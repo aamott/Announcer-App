@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { createEmailService } from './service.js';
+import { InMemoryNotificationStore, RecordingTransport } from './testing.js';
+
+function setup() {
+  const store = new InMemoryNotificationStore();
+  const transport = new RecordingTransport();
+  const service = createEmailService({ store, transport });
+  return { store, transport, service };
+}
+
+describe('createEmailService', () => {
+  it('routes each notification to the correct kind and sends it', async () => {
+    const { store, transport, service } = setup();
+
+    await service.sendVerification({
+      userId: 'u1',
+      to: 'a@example.com',
+      verificationUrl: 'https://x/verify',
+    });
+    await service.sendPasswordReset({ userId: 'u1', to: 'a@example.com', resetUrl: 'https://x/reset' });
+    await service.sendBudgetWarning80({
+      userId: 'u1',
+      to: 'a@example.com',
+      spendingCapCents: 2000,
+      accruedCents: 1600,
+      manageBillingUrl: 'https://x/billing',
+    });
+    await service.sendBudgetWarning90({
+      userId: 'u1',
+      to: 'a@example.com',
+      spendingCapCents: 2000,
+      accruedCents: 1800,
+      manageBillingUrl: 'https://x/billing',
+    });
+    await service.sendPaymentFailure({
+      userId: 'u1',
+      to: 'a@example.com',
+      amountCents: 999,
+      manageBillingUrl: 'https://x/billing',
+    });
+    await service.sendInviteSent({
+      userId: 'u1',
+      to: 'b@example.com',
+      inviterName: 'Ada',
+      widgetName: 'W',
+      role: 'editor',
+      acceptUrl: 'https://x/invite',
+    });
+    await service.sendInviteAccepted({
+      userId: 'u1',
+      to: 'a@example.com',
+      collaboratorName: 'Bob',
+      widgetName: 'W',
+      role: 'editor',
+    });
+    await service.sendOwnershipTransferred({
+      userId: 'u1',
+      to: 'a@example.com',
+      widgetName: 'W',
+      newOwnerName: 'Bob',
+      previousOwnerName: 'Ada',
+      isNewOwner: false,
+    });
+
+    const kinds = store.all().map((r) => r.kind);
+    expect(kinds).toEqual([
+      'account.verification',
+      'account.password_reset',
+      'billing.budget_warning_80',
+      'billing.budget_warning_90',
+      'billing.payment_failure',
+      'collaboration.invite_sent',
+      'collaboration.invite_accepted',
+      'collaboration.ownership_transferred',
+    ]);
+    expect(transport.sent).toHaveLength(8);
+    expect(store.all().every((r) => r.status === 'sent')).toBe(true);
+  });
+
+  it('passes the idempotency key and metadata through to the persisted row', async () => {
+    const { store, service } = setup();
+    await service.sendVerification({
+      userId: 'u1',
+      to: 'a@example.com',
+      verificationUrl: 'https://x/verify',
+      idempotencyKey: 'verify:u1',
+      metadata: { widgetId: 'w1' },
+    });
+    const row = store.all()[0];
+    expect(row?.payload.idempotencyKey).toBe('verify:u1');
+    expect(row?.payload.widgetId).toBe('w1');
+  });
+
+  it('retries via the service facade', async () => {
+    const store = new InMemoryNotificationStore();
+    const transport = new RecordingTransport({ failFirst: 1 });
+    const service = createEmailService({ store, transport });
+
+    const first = await service.sendVerification({
+      userId: 'u1',
+      to: 'a@example.com',
+      verificationUrl: 'https://x/verify',
+    });
+    expect(first.status).toBe('failed');
+
+    const retried = await service.retry(first.notificationId);
+    expect(retried.status).toBe('sent');
+  });
+});

@@ -17,6 +17,7 @@
     "verify:payg": "vitest run --config packages/billing/vitest.integration.config.ts",
     "verify:worker": "vitest run --config apps/widget-runtime/vitest.integration.config.ts",
     "verify:billing-api": "vitest run --config apps/api/vitest.integration.config.ts",
+    "verify:email": "vitest run --config packages/email/vitest.integration.config.ts",
     "dev:api": "npm run dev --workspace @announceit/api",
     "dev:dashboard": "npm run dev --workspace @announceit/dashboard",
     "dev:admin": "npm run dev --workspace @announceit/admin",

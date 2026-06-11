@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { retryNotification, sendNotification, type NotificationDeps } from './orchestrator.js';
+import { InMemoryNotificationStore, RecordingTransport } from './testing.js';
+import { buildVerificationEmail } from './templates/index.js';
+
+const content = buildVerificationEmail({ verificationUrl: 'https://app.example.com/verify?t=1' });
+
+function deps(transport: RecordingTransport): NotificationDeps & { store: InMemoryNotificationStore } {
+  const store = new InMemoryNotificationStore();
+  return { store, transport };
+}
+
+describe('sendNotification', () => {
+  it('persists a pending row, sends, then marks it sent', async () => {
+    const transport = new RecordingTransport({ messageId: 'msg_1' });
+    const d = deps(transport);
+
+    const result = await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    expect(result.status).toBe('sent');
+    expect(result.deduplicated).toBe(false);
+    expect(result.providerMessageId).toBe('msg_1');
+    expect(transport.sent).toHaveLength(1);
+
+    const rows = d.store.all();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.status).toBe('sent');
+    expect(rows[0]?.kind).toBe('account.verification');
+    expect(rows[0]?.sentAt).not.toBeNull();
+    expect(rows[0]?.payload.providerMessageId).toBe('msg_1');
+  });
+
+  it('marks the row failed (not thrown) when the transport fails, preserving it for retry', async () => {
+    const transport = new RecordingTransport({ failFirst: 1 });
+    const d = deps(transport);
+
+    const result = await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    expect(result.status).toBe('failed');
+    expect(result.error).toMatch(/transient/i);
+    const row = d.store.all()[0];
+    expect(row?.status).toBe('failed');
+    expect(row?.payload.attempts).toBe(1);
+    // The rendered email is persisted so a later retry can resend it.
+    expect((row?.payload.email as { subject: string }).subject).toBe(content.subject);
+  });
+
+  it('is idempotent: a second send with the same key does not resend', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+    const params = {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification' as const,
+      content,
+      idempotencyKey: 'verify:user_1',
+    };
+
+    const first = await sendNotification(d, params);
+    const second = await sendNotification(d, params);
+
+    expect(first.deduplicated).toBe(false);
+    expect(second.deduplicated).toBe(true);
+    expect(second.notificationId).toBe(first.notificationId);
+    expect(transport.sent).toHaveLength(1); // sent exactly once
+    expect(d.store.all()).toHaveLength(1); // no duplicate row
+  });
+
+  it('retries an existing failed row (same key) instead of creating a duplicate', async () => {
+    // Fails on the first attempt, succeeds on the second.
+    const transport = new RecordingTransport({ failFirst: 1 });
+    const d = deps(transport);
+    const params = {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification' as const,
+      content,
+      idempotencyKey: 'verify:user_1',
+    };
+
+    const first = await sendNotification(d, params);
+    expect(first.status).toBe('failed');
+
+    const second = await sendNotification(d, params);
+    expect(second.status).toBe('sent');
+    expect(second.notificationId).toBe(first.notificationId);
+    expect(d.store.all()).toHaveLength(1);
+  });
+});
+
+describe('retryNotification', () => {
+  it('resends a failed notification from its persisted payload', async () => {
+    const transport = new RecordingTransport({ failFirst: 1 });
+    const d = deps(transport);
+
+    const first = await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+    expect(first.status).toBe('failed');
+
+    const retried = await retryNotification(d, first.notificationId);
+    expect(retried.status).toBe('sent');
+    expect(transport.sent).toHaveLength(2);
+    expect(d.store.all()[0]?.status).toBe('sent');
+  });
+
+  it('does not resend an already-sent notification', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    const first = await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    const retried = await retryNotification(d, first.notificationId);
+    expect(retried.deduplicated).toBe(true);
+    expect(transport.sent).toHaveLength(1);
+  });
+
+  it('throws for an unknown notification id', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+    await expect(retryNotification(d, 'missing')).rejects.toThrow(/not found/);
+  });
+});
