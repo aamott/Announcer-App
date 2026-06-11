@@ -2,3 +2,4 @@
 export * from './client.js';
 export * from './mappers.js';
 export * from './widgets.js';
+export * from './announcements.js';

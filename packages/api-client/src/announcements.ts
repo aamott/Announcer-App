@@ -1,0 +1,154 @@
+/**
+ * Typed announcement data-access for the dashboard (WP-08).
+ *
+ * All announcement CRUD goes through the browser Supabase client; Row Level
+ * Security (migrations 0001/0002) is the authoritative authorization layer. The
+ * `announcements_write` policy already restricts writes to
+ * owner/editor/announcement_manager and reads to any widget member, so a denied
+ * write surfaces here as a Supabase error rather than silently succeeding. These
+ * helpers never use the billing API worker (that is reserved for Stripe secrets).
+ *
+ * The functions are pure data-access (they take an explicit `SupabaseClient`),
+ * which keeps them framework-agnostic and unit-testable with a fake client. This
+ * mirrors the WP-07 widget data-access in `widgets.ts`.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Announcement } from '@announceit/types';
+import { mapAnnouncement, type AnnouncementRow } from './mappers.js';
+
+/** Table + column list reused by every query so the row shape stays in sync. */
+const ANNOUNCEMENTS_TABLE = 'announcements';
+const ANNOUNCEMENT_COLUMNS =
+  'id, widget_id, title, content, published, sort_order, created_at, updated_at';
+
+/** Fields required to create an announcement. */
+export interface CreateAnnouncementInput {
+  /** Owning widget; RLS requires the caller to hold a writing role on it. */
+  readonly widgetId: string;
+  readonly title: string;
+  readonly content: string;
+  /** Defaults to the DB default (`true`) when omitted. No drafts in Phase 1. */
+  readonly published?: boolean;
+  /** Manual feed ordering; lower sorts first. Defaults to the DB default (0). */
+  readonly sortOrder?: number;
+}
+
+/**
+ * Partial update for an announcement. Only provided fields are written; the
+ * `updated_at` column is always refreshed.
+ */
+export interface UpdateAnnouncementInput {
+  readonly title?: string;
+  readonly content?: string;
+  readonly published?: boolean;
+  readonly sortOrder?: number;
+}
+
+/**
+ * Throws a descriptive error when a Supabase call fails.
+ *
+ * @param error - The `{ message }` error returned by supabase-js, if any.
+ * @param action - Human-readable description used in the thrown message.
+ */
+function assertNoError(error: { message: string } | null, action: string): void {
+  if (error) {
+    throw new Error(`Failed to ${action}: ${error.message}`);
+  }
+}
+
+/**
+ * Lists announcements visible to the current user, optionally scoped to a single
+ * widget. Visibility (cross-tenant isolation) is enforced by RLS, not this query.
+ *
+ * Ordering matches the runtime feed: manual `sort_order` ascending, then newest
+ * first — deterministic for both the cross-widget hub and a single widget's tab.
+ *
+ * @param client - Supabase client running with the caller's session.
+ * @param widgetId - When provided, restricts results to that widget.
+ */
+export async function listAnnouncements(
+  client: SupabaseClient,
+  widgetId?: string,
+): Promise<Announcement[]> {
+  let query = client.from(ANNOUNCEMENTS_TABLE).select(ANNOUNCEMENT_COLUMNS);
+  if (widgetId) {
+    query = query.eq('widget_id', widgetId);
+  }
+  const { data, error } = await query
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false });
+  assertNoError(error, 'load announcements');
+  return ((data ?? []) as AnnouncementRow[]).map(mapAnnouncement);
+}
+
+/** Fetches a single announcement by id, or `null` when not found / not permitted. */
+export async function getAnnouncement(
+  client: SupabaseClient,
+  id: string,
+): Promise<Announcement | null> {
+  const { data, error } = await client
+    .from(ANNOUNCEMENTS_TABLE)
+    .select(ANNOUNCEMENT_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  assertNoError(error, 'load announcement');
+  return data ? mapAnnouncement(data as AnnouncementRow) : null;
+}
+
+/** Persists a new announcement row and returns the created announcement. */
+export async function createAnnouncement(
+  client: SupabaseClient,
+  input: CreateAnnouncementInput,
+): Promise<Announcement> {
+  // Build the row with only the columns we set; the DB fills `published`/
+  // `sort_order` defaults when those optional fields are omitted.
+  const row: Record<string, unknown> = {
+    widget_id: input.widgetId,
+    title: input.title,
+    content: input.content,
+  };
+  if (input.published !== undefined) row['published'] = input.published;
+  if (input.sortOrder !== undefined) row['sort_order'] = input.sortOrder;
+
+  const { data, error } = await client
+    .from(ANNOUNCEMENTS_TABLE)
+    .insert(row)
+    .select(ANNOUNCEMENT_COLUMNS)
+    .single();
+  assertNoError(error, 'create announcement');
+  return mapAnnouncement(data as AnnouncementRow);
+}
+
+/**
+ * Applies a partial update to an announcement and returns the updated row.
+ *
+ * @param client - Supabase client.
+ * @param id - Id of the announcement to update.
+ * @param patch - Fields to change; omitted fields are left untouched.
+ */
+export async function updateAnnouncement(
+  client: SupabaseClient,
+  id: string,
+  patch: UpdateAnnouncementInput,
+): Promise<Announcement> {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.title !== undefined) row['title'] = patch.title;
+  if (patch.content !== undefined) row['content'] = patch.content;
+  if (patch.published !== undefined) row['published'] = patch.published;
+  if (patch.sortOrder !== undefined) row['sort_order'] = patch.sortOrder;
+
+  const { data, error } = await client
+    .from(ANNOUNCEMENTS_TABLE)
+    .update(row)
+    .eq('id', id)
+    .select(ANNOUNCEMENT_COLUMNS)
+    .single();
+  assertNoError(error, 'update announcement');
+  return mapAnnouncement(data as AnnouncementRow);
+}
+
+/** Permanently deletes an announcement. */
+export async function deleteAnnouncement(client: SupabaseClient, id: string): Promise<void> {
+  const { error } = await client.from(ANNOUNCEMENTS_TABLE).delete().eq('id', id);
+  assertNoError(error, 'delete announcement');
+}
