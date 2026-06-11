@@ -4,6 +4,7 @@
     { "path": "./packages/types" },
     { "path": "./packages/permissions" },
     { "path": "./packages/billing" },
+    { "path": "./packages/email" },
     { "path": "./packages/api-client" },
     { "path": "./packages/ui" },
     { "path": "./apps/dashboard" },
