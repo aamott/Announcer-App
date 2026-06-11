@@ -8,7 +8,8 @@ port = 8787
 
 # api.announceit.com - authenticated dashboard API (billing, etc.).
 # Secrets set via `wrangler secret put`: SUPABASE_URL, SUPABASE_ANON_KEY,
-# SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY. Never commit secrets.
+# SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, TURNSTILE_SECRET_KEY (WP-15,
+# optional in dev — verification is bypassed when unset). Never commit secrets.
 
 [vars]
 # Comma-separated list of allowed dashboard origins for CORS.

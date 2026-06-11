@@ -12,6 +12,9 @@ port = 8788
 
 [vars]
 DEFAULT_CACHE_TTL_SECONDS = "30"
+# PAYG rate in cents per view (mirrors the API worker). Used by the WP-15
+# spending-cap guard to estimate accrued PAYG spend when deciding restricted state.
+PAYG_CENTS_PER_VIEW = "0.05"
 
 # [[kv_namespaces]]  # edge cache binding (configure before deploy)
 # binding = "WIDGET_CACHE"
