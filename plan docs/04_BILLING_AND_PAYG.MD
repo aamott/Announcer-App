@@ -99,7 +99,7 @@ Display:
 Announcements temporarily unavailable.
 ```
 
-Do not serve additional billable content.
+Do not serve additional billable content. Update the text per widget type.
 
 ---
 

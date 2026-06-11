@@ -1,0 +1,40 @@
+{
+  "name": "announceit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AnnounceIt - embeddable content widgets for static websites (Phase 1 MVP).",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --build --verbose",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "verify:payg": "vitest run --config packages/billing/vitest.integration.config.ts",
+    "verify:worker": "vitest run --config apps/widget-runtime/vitest.integration.config.ts",
+    "dev:dashboard": "npm run dev --workspace @announceit/dashboard",
+    "dev:admin": "npm run dev --workspace @announceit/admin",
+    "dev:worker": "npm run dev --workspace @announceit/widget-runtime",
+    "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.2",
+    "pg": "^8.13.1",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react": "^7.37.2",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

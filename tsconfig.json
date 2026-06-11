@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/types" },
+    { "path": "./packages/permissions" },
+    { "path": "./packages/billing" },
+    { "path": "./packages/api-client" },
+    { "path": "./packages/ui" },
+    { "path": "./apps/dashboard" },
+    { "path": "./apps/admin" },
+    { "path": "./apps/widget-runtime" }
+  ]
+}

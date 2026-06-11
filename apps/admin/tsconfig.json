@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["react", "react-dom", "vite/client"],
+    "composite": true
+  },
+  "references": [
+    { "path": "../../packages/types" },
+    { "path": "../../packages/api-client" },
+    { "path": "../../packages/ui" }
+  ],
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

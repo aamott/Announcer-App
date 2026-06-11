@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "lib": ["ES2022", "WebWorker"],
+    "types": ["@cloudflare/workers-types"],
+    "composite": true
+  },
+  "references": [
+    { "path": "../../packages/types" },
+    { "path": "../../packages/billing" }
+  ],
+  "include": ["src/**/*.ts"]
+}

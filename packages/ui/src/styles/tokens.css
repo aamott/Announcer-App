@@ -1,0 +1,60 @@
+/**
+ * AnnounceIt design tokens. Imported once at the app root.
+ * Mobile-first; components reference these custom properties (no inline CSS).
+ */
+:root {
+  /* Color */
+  --ai-color-bg: #ffffff;
+  --ai-color-surface: #f7f8fa;
+  --ai-color-border: #e2e5ea;
+  --ai-color-text: #1b1f24;
+  --ai-color-text-muted: #5a6472;
+  --ai-color-primary: #3b5bdb;
+  --ai-color-primary-contrast: #ffffff;
+  --ai-color-danger: #e03131;
+  --ai-color-warning: #f08c00;
+  --ai-color-success: #2f9e44;
+
+  /* Spacing */
+  --ai-space-1: 4px;
+  --ai-space-2: 8px;
+  --ai-space-3: 12px;
+  --ai-space-4: 16px;
+  --ai-space-6: 24px;
+  --ai-space-8: 32px;
+
+  /* Radius + typography */
+  --ai-radius: 8px;
+  --ai-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --ai-font-size-sm: 13px;
+  --ai-font-size-base: 15px;
+  --ai-font-size-lg: 18px;
+  --ai-font-size-xl: 24px;
+
+  /* Elevation */
+  --ai-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ai-color-bg: #14171c;
+    --ai-color-surface: #1c2128;
+    --ai-color-border: #2b313b;
+    --ai-color-text: #eef1f5;
+    --ai-color-text-muted: #9aa4b2;
+    --ai-color-primary: #5c7cfa;
+    --ai-color-primary-contrast: #0b0e12;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ai-font-sans);
+  font-size: var(--ai-font-size-base);
+  color: var(--ai-color-text);
+  background: var(--ai-color-bg);
+}

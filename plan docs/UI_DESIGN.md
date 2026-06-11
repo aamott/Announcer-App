@@ -1,5 +1,8 @@
 # UI_DESIGN.md
 
+# Notes
+This document is end state. 
+
 # UI Philosophy
 
 AnnounceIt is optimized for publishing content, not configuring widgets.

@@ -1,0 +1,8 @@
+.main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--ai-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-4);
+}

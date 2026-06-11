@@ -1,0 +1,23 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--ai-space-3);
+  padding: var(--ai-space-8) var(--ai-space-4);
+  border: 1px dashed var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-surface);
+  color: var(--ai-color-text-muted);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ai-font-size-lg);
+  color: var(--ai-color-text);
+}
+
+.description {
+  margin: 0;
+  max-width: 42ch;
+}

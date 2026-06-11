@@ -1,0 +1,23 @@
+.tabs {
+  display: flex;
+  gap: var(--ai-space-1);
+  border-bottom: 1px solid var(--ai-color-border);
+  margin-bottom: var(--ai-space-6);
+  overflow-x: auto;
+}
+
+.tab {
+  padding: var(--ai-space-2) var(--ai-space-3);
+  color: var(--ai-color-text-muted);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.tab:hover {
+  color: var(--ai-color-text);
+}
+.tabActive {
+  color: var(--ai-color-primary);
+  border-bottom-color: var(--ai-color-primary);
+}
