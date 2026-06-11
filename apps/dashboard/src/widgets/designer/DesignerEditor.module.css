@@ -1,0 +1,156 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Compact tab strip; scrolls sideways when it overflows (mobile). */
+.tabs {
+  display: flex;
+  gap: var(--ai-space-1);
+  padding: var(--ai-space-1) var(--ai-space-2);
+  border-bottom: 1px solid var(--ai-color-border);
+  background: var(--ai-color-surface);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tab {
+  flex: 0 0 auto;
+  padding: var(--ai-space-1) var(--ai-space-3);
+  border: 0;
+  border-radius: var(--ai-radius);
+  background: transparent;
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--ai-color-text);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--ai-color-primary);
+  outline-offset: 1px;
+}
+
+.tabActive {
+  background: var(--ai-color-bg);
+  color: var(--ai-color-primary);
+}
+
+.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ai-space-4);
+}
+
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--ai-space-3);
+  font-size: var(--ai-font-size-sm);
+  font-weight: 600;
+  color: var(--ai-color-text-muted);
+}
+
+.themeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--ai-space-3);
+}
+
+.themeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  cursor: pointer;
+}
+
+.themeCardActive {
+  border-color: var(--ai-color-primary);
+  box-shadow: 0 0 0 1px var(--ai-color-primary);
+}
+
+.themeRadio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.themeName {
+  font-weight: 600;
+}
+
+.themeDesc {
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-text-muted);
+}
+
+.fields {
+  display: grid;
+  gap: var(--ai-space-4);
+  max-width: 520px;
+}
+
+.field {
+  display: grid;
+  gap: var(--ai-space-1);
+}
+
+.label {
+  font-size: var(--ai-font-size-sm);
+  font-weight: 600;
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ai-space-2);
+}
+
+.colorSwatch {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: none;
+  cursor: pointer;
+}
+
+.textInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  color: var(--ai-color-text);
+  font-family: var(--ai-font-sans);
+  font-size: var(--ai-font-size-sm);
+}
+
+.textInput:focus-visible {
+  outline: 2px solid var(--ai-color-primary);
+  outline-offset: 1px;
+}

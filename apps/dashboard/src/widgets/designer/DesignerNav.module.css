@@ -1,0 +1,159 @@
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--ai-space-2);
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-bottom: 1px solid var(--ai-color-border);
+  background: var(--ai-color-surface);
+  min-height: 48px;
+}
+
+.fillers,
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--ai-space-1);
+}
+
+/* Square icon button — fixed equal width/height so every control is square. */
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ai-radius);
+  background: transparent;
+  color: var(--ai-color-text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--ai-color-bg);
+  color: var(--ai-color-text);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--ai-color-primary);
+  outline-offset: 1px;
+}
+
+.iconButton[aria-pressed='true'] {
+  background: var(--ai-color-bg);
+  border-color: var(--ai-color-border);
+  color: var(--ai-color-primary);
+}
+
+.iconButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.save:not(:disabled) {
+  color: var(--ai-color-primary);
+}
+
+.discard:not(:disabled) {
+  color: var(--ai-color-danger);
+}
+
+/* Decorative filler icons read as muted, non-interactive squares. */
+.filler {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ai-radius);
+  color: var(--ai-color-border);
+}
+
+.divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 6px 0;
+  background: var(--ai-color-border);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* Mobile dropdowns: trigger shows the current item's icon. */
+.selectField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.selectIcon {
+  position: absolute;
+  left: 8px;
+  display: inline-flex;
+  pointer-events: none;
+  color: var(--ai-color-text-muted);
+}
+
+.select {
+  appearance: none;
+  height: 36px;
+  padding: 0 var(--ai-space-3) 0 32px;
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  color: var(--ai-color-text);
+  font-size: var(--ai-font-size-sm);
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 10;
+  min-width: 160px;
+  padding: var(--ai-space-1);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  box-shadow: var(--ai-shadow-1);
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border: 0;
+  border-radius: var(--ai-radius);
+  background: transparent;
+  color: var(--ai-color-text);
+  text-align: left;
+  font-size: var(--ai-font-size-sm);
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled) {
+  background: var(--ai-color-surface);
+}
+
+.menuItem:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,27 +1,63 @@
 /**
- * Widget Design tab — the Widget Customizer.
+ * Widget Design tab — the entry point to the Widget Customizer (WP-16).
  *
- * DEFERRED (see plan docs/PHASE_1_BUILD_PLAN.md §5 / WP-16). A detailed design
- * spec (themes, custom HTML, custom CSS, live preview) will be supplied later.
+ * Previously a placeholder. It now loads the widget and exposes a "Customize"
+ * button that opens the designer modal dialog. The dialog edits a typed
+ * {@link WidgetConfig} and persists it to `widgets.config` on Save.
  *
- * The tab and the typed WidgetConfig contract exist now so the customizer can be
- * added without structural rework. Do NOT build the theme gallery / CSS editor /
- * live preview until the design spec lands. The widget runtime already reads
- * WidgetConfig.themeId + customCss when rendering.
+ * Capability gating: only roles holding `widget.design.edit` (editor/owner) can
+ * open or save the designer; viewers and announcement managers see a read-only
+ * notice. The client gate is advisory UX — RLS enforces the same rule on write.
  */
-import { StatusMessage } from '@announceit/ui';
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import type { WidgetConfig } from '@announceit/types';
+import { Button, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../../auth/PermissionGate.js';
+import { useWidget } from '../../widgets/useWidgets.js';
+import { updateWidgetConfig } from '../../widgets/widgetsApi.js';
+import { WidgetDesignerDialog } from '../../widgets/designer/WidgetDesignerDialog.js';
+import { themeById } from '../../widgets/designer/themes.js';
 
 export function DesignTab() {
+  const { widgetId = '' } = useParams();
+  const { widget, loading, error, setWidget } = useWidget(widgetId);
+  const [open, setOpen] = useState(false);
+
+  if (loading) return <Spinner label="Loading widget" />;
+  if (error) return <StatusMessage tone="error">{error}</StatusMessage>;
+  if (!widget) return <StatusMessage tone="error">Widget not found.</StatusMessage>;
+
+  async function handleSave(config: WidgetConfig): Promise<void> {
+    const updated = await updateWidgetConfig(widgetId, config);
+    setWidget(updated);
+  }
+
+  const theme = themeById(widget.config.themeId);
+
   return (
     <PermissionGate
       capability="widget.design.edit"
-      fallback={<StatusMessage tone="info">You do not have permission to edit design.</StatusMessage>}
+      fallback={
+        <StatusMessage tone="info">You do not have permission to edit this widget&apos;s design.</StatusMessage>
+      }
     >
-      <StatusMessage tone="info">
-        Design customizer coming soon. Theme, colors, typography, and custom CSS will be configured
-        here once the detailed design is finalized.
-      </StatusMessage>
+      <div>
+        <p>
+          Active theme: <strong>{theme.label}</strong>
+          {widget.config.customCss ? ' · custom CSS applied' : ''}
+        </p>
+        <Button onClick={() => setOpen(true)}>Customize</Button>
+      </div>
+
+      {open ? (
+        <WidgetDesignerDialog
+          widgetName={widget.name}
+          config={widget.config}
+          onClose={() => setOpen(false)}
+          onSave={handleSave}
+        />
+      ) : null}
     </PermissionGate>
   );
 }

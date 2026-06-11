@@ -9,6 +9,7 @@ import {
   getWidget,
   listWidgets,
   renameWidget,
+  updateWidgetConfig,
 } from './widgets.js';
 import type { WidgetRow } from './mappers.js';
 
@@ -85,6 +86,15 @@ describe('widget data-access', () => {
     expect(builder['update']).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Renamed' }),
     );
+  });
+
+  it('updates a widget config (Design tab)', async () => {
+    const newConfig = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}', customHtml: null };
+    const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
+    const widget = await updateWidgetConfig(client, 'w1', newConfig);
+    expect(widget.config).toEqual(newConfig);
+    expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ config: newConfig }));
+    expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
   });
 
   it('deletes a widget', async () => {
