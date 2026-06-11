@@ -2,7 +2,9 @@
 
 All core features are documented in the `plan docs` folder. Each document is self-contained and describes a specific aspect of the application. Agents should use the relevant phase and planning documents as the authoritative implementation reference for their task.
 
-The current Phase is: Phase 1 - MVP (PHASE_1_MVP.md).
+The current Phase is (Update as needed): Phase 1 - MVP (PHASE_1_MVP.md).
+
+Note that sub-agents don't automatically get gitignored files, like .env. 
 
 # Phase Strategy
 
