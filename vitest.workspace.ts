@@ -9,4 +9,5 @@ export default defineWorkspace([
   'packages/*',
   'apps/dashboard',
   'apps/widget-runtime',
+  'apps/api',
 ]);

@@ -1,0 +1,17 @@
+/** API worker environment. Secrets via `wrangler secret put`; vars in wrangler.toml. */
+export interface Env {
+  readonly SUPABASE_URL: string;
+  readonly SUPABASE_ANON_KEY: string;
+  readonly SUPABASE_SERVICE_ROLE_KEY: string;
+  readonly STRIPE_SECRET_KEY: string;
+  readonly ALLOWED_ORIGINS: string;
+  readonly PAYG_CENTS_PER_VIEW: string;
+  /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */
+  readonly ALLOW_DEV_AUTH: string;
+}
+
+/** Parsed PAYG rate (cents per view) with a safe default. */
+export function paygCentsPerView(env: Env): number {
+  const n = Number.parseFloat(env.PAYG_CENTS_PER_VIEW ?? '');
+  return Number.isFinite(n) && n >= 0 ? n : 0.05;
+}

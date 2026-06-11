@@ -3,6 +3,8 @@
  * the billing UI, and the widget runtime. These are decisions DERIVED from usage;
  * Stripe remains the billing source of truth (see `04_BILLING_AND_PAYG.MD`).
  */
+import type { Tier } from './tiers.js';
+import type { SubscriptionStatus } from './models.js';
 
 /** Where an account sits relative to its spending cap. */
 export type SpendingState = 'ok' | 'warn_80' | 'warn_90' | 'capped';
@@ -22,4 +24,38 @@ export interface SpendingEvaluation {
   readonly billableUsageBlocked: boolean;
   /** Whether accrued unbilled spend has crossed the $5.00 threshold. */
   readonly thresholdBillingDue: boolean;
+}
+
+/**
+ * Billing status returned by the API `/billing/status` endpoint and rendered by
+ * the dashboard Billing UI. Monetary fields are in whole cents.
+ */
+export interface BillingStatus {
+  readonly tier: Tier;
+  readonly status: SubscriptionStatus;
+  readonly paygEnabled: boolean;
+  /** Whether the current tier permits PAYG at all. */
+  readonly paygAvailable: boolean;
+  readonly spendingCapCents: number | null;
+  readonly includedViews: number;
+  readonly viewsThisPeriod: number;
+  /** Subscription base cost this period. */
+  readonly baseCents: number;
+  /** Estimated PAYG charge this period (informational; Stripe is source of truth). */
+  readonly paygCents: number;
+  /** baseCents + paygCents. */
+  readonly accruedCents: number;
+  readonly spending: SpendingEvaluation;
+  readonly currentPeriodEnd: string;
+}
+
+/** Request body for enabling/disabling PAYG and setting a spending cap. */
+export interface UpdatePaygRequest {
+  readonly enabled: boolean;
+  readonly spendingCapCents: number | null;
+}
+
+/** Request body for changing the subscription tier. */
+export interface ChangeSubscriptionRequest {
+  readonly tier: Tier;
 }

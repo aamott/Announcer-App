@@ -52,6 +52,12 @@ export const TIER_LIMITS: Record<Tier, TierLimits> = {
 /** $5.00 threshold-billing trigger, expressed in cents to avoid float drift. */
 export const THRESHOLD_BILLING_CENTS = 500;
 
+/**
+ * Default monthly subscription amounts in cents (placeholders; tune for launch).
+ * Free is implicitly 0. Used for UI display and accrued-spend estimates.
+ */
+export const DEFAULT_TIER_PRICE_CENTS = { standard: 900, premium: 2900 } as const;
+
 /** Spending-cap warning thresholds as fractions of the configured cap. */
 export const SPENDING_WARNING_THRESHOLDS = {
   warn80: 0.8,

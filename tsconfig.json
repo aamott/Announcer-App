@@ -8,6 +8,7 @@
     { "path": "./packages/ui" },
     { "path": "./apps/dashboard" },
     { "path": "./apps/admin" },
-    { "path": "./apps/widget-runtime" }
+    { "path": "./apps/widget-runtime" },
+    { "path": "./apps/api" }
   ]
 }

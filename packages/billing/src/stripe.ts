@@ -13,7 +13,7 @@
  */
 import Stripe from 'stripe';
 import type { Tier } from '@announceit/types';
-import { THRESHOLD_BILLING_CENTS } from '@announceit/types';
+import { DEFAULT_TIER_PRICE_CENTS, THRESHOLD_BILLING_CENTS } from '@announceit/types';
 import { overageViews, paygChargeCents } from './index.js';
 
 /** Pay-as-you-go pricing for overage views. */
@@ -40,18 +40,47 @@ export function paygCentsForViews(tier: Tier, views: number, rate: PaygRate): nu
 }
 
 /**
+ * Returns an existing customer by id, or creates a new one.
+ *
+ * @param stripe - Stripe client.
+ * @param params - Existing customer id (reused if present) and/or an email.
+ */
+export async function ensureCustomer(
+  stripe: Stripe,
+  params: { customerId?: string | null; email?: string | null },
+): Promise<Stripe.Customer> {
+  if (params.customerId) {
+    const existing = await stripe.customers.retrieve(params.customerId);
+    if (!existing.deleted) return existing;
+  }
+  return stripe.customers.create(params.email ? { email: params.email } : {});
+}
+
+/**
+ * Attaches Stripe's test card (`pm_card_visa`) as the customer's default payment
+ * method. TEST MODE ONLY — used so subscriptions/invoices settle during
+ * verification. Production uses Stripe Checkout/Elements instead.
+ *
+ * @param stripe - Stripe client (must be a test key).
+ * @param customerId - Customer to attach the card to.
+ */
+export async function attachTestCard(stripe: Stripe, customerId: string): Promise<void> {
+  const pm = await stripe.paymentMethods.attach('pm_card_visa', { customer: customerId });
+  await stripe.customers.update(customerId, {
+    invoice_settings: { default_payment_method: pm.id },
+  });
+}
+
+/**
  * Creates a TEST-mode customer with an attached default card, so invoices can be
- * finalized and paid during verification. Uses Stripe's test token `pm_card_visa`.
+ * finalized and paid during verification.
  *
  * @param stripe - Stripe client (must be a test key).
  * @param email - Customer email.
  */
 export async function createTestCustomerWithCard(stripe: Stripe, email: string): Promise<Stripe.Customer> {
   const customer = await stripe.customers.create({ email });
-  const pm = await stripe.paymentMethods.attach('pm_card_visa', { customer: customer.id });
-  await stripe.customers.update(customer.id, {
-    invoice_settings: { default_payment_method: pm.id },
-  });
+  await attachTestCard(stripe, customer.id);
   return customer;
 }
 
@@ -60,9 +89,6 @@ export const TIER_PRICE_LOOKUP_KEYS = {
   standard: 'announceit_standard_monthly',
   premium: 'announceit_premium_monthly',
 } as const;
-
-/** Default monthly subscription amounts in cents (placeholders; tune for launch). */
-export const DEFAULT_TIER_PRICE_CENTS = { standard: 900, premium: 2900 } as const;
 
 export interface TierPriceIds {
   readonly standard: string;
