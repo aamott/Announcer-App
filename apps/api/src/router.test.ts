@@ -18,4 +18,43 @@ describe('api router', () => {
     expect(resolveRoute('GET', '/billing/payg').kind).toBe('not_found');
     expect(resolveRoute('GET', '/nope').kind).toBe('not_found');
   });
+
+  it('resolves collaboration routes with captured params', () => {
+    expect(resolveRoute('GET', '/widgets/w1/collaborators')).toEqual({
+      kind: 'collaborators_list',
+      widgetId: 'w1',
+    });
+    expect(resolveRoute('POST', '/widgets/w1/collaborators')).toEqual({
+      kind: 'collaborator_invite',
+      widgetId: 'w1',
+    });
+    expect(resolveRoute('POST', '/widgets/w1/collaborators/accept')).toEqual({
+      kind: 'collaborator_accept',
+      widgetId: 'w1',
+    });
+    expect(resolveRoute('PATCH', '/widgets/w1/collaborators/u2')).toEqual({
+      kind: 'collaborator_role',
+      widgetId: 'w1',
+      userId: 'u2',
+    });
+    expect(resolveRoute('DELETE', '/widgets/w1/collaborators/u2')).toEqual({
+      kind: 'collaborator_remove',
+      widgetId: 'w1',
+      userId: 'u2',
+    });
+    expect(resolveRoute('POST', '/widgets/w1/ownership')).toEqual({
+      kind: 'ownership_transfer',
+      widgetId: 'w1',
+    });
+    expect(resolveRoute('GET', '/widgets/w1/membership')).toEqual({
+      kind: 'widget_membership',
+      widgetId: 'w1',
+    });
+  });
+
+  it('rejects unknown widget sub-paths and wrong methods', () => {
+    expect(resolveRoute('GET', '/widgets').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/widgets/w1/ownership').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/widgets/w1/collaborators/accept').kind).toBe('not_found');
+  });
 });

@@ -12,7 +12,7 @@ export function corsHeaders(env: Env, requestOrigin: string | null): Record<stri
   const origin = allowOrigin(env, requestOrigin);
   return {
     'Access-Control-Allow-Origin': origin ?? 'null',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Dev-User-Id',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

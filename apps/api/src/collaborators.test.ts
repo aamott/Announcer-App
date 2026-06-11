@@ -1,0 +1,328 @@
+/**
+ * Unit tests for the WP-09 collaboration handlers.
+ *
+ * The {@link CollaboratorStore} is an in-memory fake and the email service is the
+ * real `@announceit/email` facade wired to the package's test helpers
+ * (`InMemoryNotificationStore` + `RecordingTransport`), so we assert both the
+ * audit-log writes and the email triggers without a DB or network.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Role, Tier } from '@announceit/types';
+import { createEmailService, type EmailService } from '@announceit/email';
+import { InMemoryNotificationStore, RecordingTransport } from '@announceit/email/testing';
+import {
+  CollaborationError,
+  acceptInvite,
+  changeCollaboratorRole,
+  inviteCollaborator,
+  listCollaborators,
+  removeCollaborator,
+  transferOwnership,
+  type CollaborationDeps,
+} from './collaborators.js';
+import type {
+  CollaboratorStore,
+  InsertAuditLogInput,
+  UserRecord,
+} from './collaboratorsStore.js';
+
+const OWNER = 'u-owner';
+const INVITEE = 'u-invitee';
+const WIDGET = 'w1';
+
+/** Mutable in-test collaborator row (the public record type is readonly). */
+interface MutableCollab {
+  id: string;
+  widgetId: string;
+  userId: string;
+  role: Role;
+  accepted: boolean;
+  invitedAt: string;
+  acceptedAt: string | null;
+}
+
+/** Builds an in-memory store + handler deps with recording email transport. */
+function setup(options: { tier?: Tier; collaborators?: MutableCollab[] } = {}) {
+  const widget = { id: WIDGET, ownerId: OWNER as string, name: 'Product updates' };
+  const users = new Map<string, UserRecord>([
+    [OWNER, { id: OWNER, email: 'owner@example.com', displayName: 'Owner Olive' }],
+    [INVITEE, { id: INVITEE, email: 'invitee@example.com', displayName: 'Invitee Ivan' }],
+  ]);
+  const usersByEmail = new Map<string, UserRecord>(
+    [...users.values()].map((u) => [u.email, u]),
+  );
+  const collaborators: MutableCollab[] = [...(options.collaborators ?? [])];
+  const audits: InsertAuditLogInput[] = [];
+  let seq = 0;
+
+  const store: CollaboratorStore = {
+    async getWidget(id) {
+      return id === widget.id ? { ...widget } : null;
+    },
+    async getUserByEmail(email) {
+      return usersByEmail.get(email) ?? null;
+    },
+    async getUserById(id) {
+      return users.get(id) ?? null;
+    },
+    async getOwnerTier() {
+      return options.tier ?? 'standard';
+    },
+    async listCollaborators(widgetId) {
+      return collaborators.filter((c) => c.widgetId === widgetId).map((c) => ({ ...c }));
+    },
+    async getCollaborator(widgetId, userId) {
+      const row = collaborators.find((c) => c.widgetId === widgetId && c.userId === userId);
+      return row ? { ...row } : null;
+    },
+    async insertCollaborator(input) {
+      seq += 1;
+      const record: MutableCollab = {
+        id: `c-${seq}`,
+        widgetId: input.widgetId,
+        userId: input.userId,
+        role: input.role,
+        accepted: input.accepted,
+        invitedAt: '2026-02-01T00:00:00.000Z',
+        acceptedAt: input.acceptedAt,
+      };
+      collaborators.push(record);
+      return { ...record };
+    },
+    async updateCollaboratorRole(id, role) {
+      const row = collaborators.find((c) => c.id === id);
+      if (!row) throw new Error('not found');
+      row.role = role;
+      return { ...row };
+    },
+    async acceptCollaborator(id, acceptedAt) {
+      const row = collaborators.find((c) => c.id === id);
+      if (!row) throw new Error('not found');
+      row.accepted = true;
+      row.acceptedAt = acceptedAt;
+      return { ...row };
+    },
+    async deleteCollaborator(id) {
+      const idx = collaborators.findIndex((c) => c.id === id);
+      if (idx >= 0) collaborators.splice(idx, 1);
+    },
+    async setWidgetOwner(_widgetId, newOwnerId) {
+      widget.ownerId = newOwnerId;
+    },
+    async insertAuditLog(input) {
+      audits.push(input);
+    },
+  };
+
+  const notifications = new InMemoryNotificationStore();
+  const transport = new RecordingTransport();
+  const email: EmailService = createEmailService({ store: notifications, transport });
+
+  const deps: CollaborationDeps = {
+    store,
+    email,
+    dashboardUrl: 'http://localhost:5173',
+    now: () => new Date('2026-02-01T00:00:00.000Z'),
+  };
+
+  return { deps, widget, collaborators, audits, transport, notifications };
+}
+
+/** Builds a collaborator row for seeding. */
+function collab(userId: string, role: Role, accepted: boolean): MutableCollab {
+  return {
+    id: `seed-${userId}`,
+    widgetId: WIDGET,
+    userId,
+    role,
+    accepted,
+    invitedAt: '2026-01-01T00:00:00.000Z',
+    acceptedAt: accepted ? '2026-01-02T00:00:00.000Z' : null,
+  };
+}
+
+describe('inviteCollaborator', () => {
+  it('creates a pending invite, writes an audit log, and emails the invitee', async () => {
+    const ctx = setup();
+    const res = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'editor',
+    });
+
+    // Pending until accepted.
+    const created = ctx.collaborators.find((c) => c.userId === INVITEE);
+    expect(created?.accepted).toBe(false);
+    expect(created?.role).toBe('editor');
+
+    // Response surfaces the owner row + the pending collaborator.
+    expect(res.collaborators[0]?.isOwner).toBe(true);
+    expect(res.collaboratorCount).toBe(1);
+
+    // Immutable audit entry for the share.
+    expect(ctx.audits).toContainEqual(
+      expect.objectContaining({ action: 'widget.shared', actorUserId: OWNER }),
+    );
+
+    // Invitee was emailed (WP-14).
+    expect(ctx.transport.sent).toHaveLength(1);
+    expect(ctx.transport.sent[0]?.to).toBe('invitee@example.com');
+    expect(ctx.transport.sent[0]?.subject).toMatch(/invited you to collaborate/i);
+  });
+
+  it('rejects non-owners (role gating)', async () => {
+    const ctx = setup();
+    await expect(
+      inviteCollaborator(ctx.deps, INVITEE, WIDGET, { email: 'x@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('blocks at the tier collaborator limit (owner excluded)', async () => {
+    // Free tier allows exactly 1 collaborator; seed one so the next is blocked.
+    const ctx = setup({ tier: 'free', collaborators: [collab('u-existing', 'viewer', true)] });
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('allows up to the limit and reports canInvite=false once full', async () => {
+    const ctx = setup({ tier: 'free' });
+    const res = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'viewer',
+    });
+    expect(res.collaboratorCount).toBe(1);
+    expect(res.collaboratorLimit).toBe(1);
+    expect(res.canInvite).toBe(false);
+  });
+
+  it('rejects an unknown email with 404', async () => {
+    const ctx = setup();
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'nobody@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rejects inviting an existing collaborator', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'editor' }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('changeCollaboratorRole', () => {
+  it('updates the role and writes a role.changed audit log (owner only)', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
+    expect(ctx.audits).toContainEqual(
+      expect.objectContaining({ action: 'role.changed', metadata: expect.objectContaining({ to: 'editor' }) }),
+    );
+  });
+
+  it('rejects non-owners', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await expect(
+      changeCollaboratorRole(ctx.deps, INVITEE, WIDGET, INVITEE, 'editor'),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('removeCollaborator', () => {
+  it('removes the collaborator and writes a collaborator.removed audit log', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
+
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.removed' }));
+  });
+});
+
+describe('acceptInvite', () => {
+  it('activates the invite, audits collaborator.added, and emails the owner', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', false)] });
+    const res = await acceptInvite(ctx.deps, INVITEE, WIDGET);
+
+    expect(res.accepted).toBe(true);
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.accepted).toBe(true);
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.added' }));
+
+    expect(ctx.transport.sent).toHaveLength(1);
+    expect(ctx.transport.sent[0]?.to).toBe('owner@example.com');
+    expect(ctx.transport.sent[0]?.subject).toMatch(/accepted your AnnounceIt invitation/i);
+  });
+
+  it('rejects when there is no invite for the actor', async () => {
+    const ctx = setup();
+    await expect(acceptInvite(ctx.deps, INVITEE, WIDGET)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('transferOwnership', () => {
+  it('requires confirmation', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: INVITEE, confirmed: false }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('rejects non-owners', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await expect(
+      transferOwnership(ctx.deps, INVITEE, WIDGET, { newOwnerUserId: OWNER, confirmed: true }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('transfers ownership, demotes the prior owner to editor, and emails both parties', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    const res = await transferOwnership(ctx.deps, OWNER, WIDGET, {
+      newOwnerUserId: INVITEE,
+      confirmed: true,
+    });
+
+    // Single owner: the invitee now owns the widget.
+    expect(ctx.widget.ownerId).toBe(INVITEE);
+    // The new owner no longer has a collaborator row (owner is owner_id only).
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    // The prior owner becomes an active editor collaborator.
+    const priorOwnerRow = ctx.collaborators.find((c) => c.userId === OWNER);
+    expect(priorOwnerRow?.role).toBe('editor');
+    expect(priorOwnerRow?.accepted).toBe(true);
+
+    // Audit log for the transfer.
+    expect(ctx.audits).toContainEqual(
+      expect.objectContaining({
+        action: 'ownership.transferred',
+        metadata: expect.objectContaining({ newOwnerId: INVITEE, previousOwnerNewRole: 'editor' }),
+      }),
+    );
+
+    // Both parties emailed (new owner + prior owner).
+    expect(ctx.transport.sent).toHaveLength(2);
+    const recipients = ctx.transport.sent.map((m) => m.to).sort();
+    expect(recipients).toEqual(['invitee@example.com', 'owner@example.com']);
+
+    // Response reflects the new ownership.
+    expect(res.collaborators[0]?.isOwner).toBe(true);
+    expect(res.collaborators[0]?.userId).toBe(INVITEE);
+  });
+});
+
+describe('listCollaborators', () => {
+  it('is owner-only', async () => {
+    const ctx = setup();
+    await expect(listCollaborators(ctx.deps, INVITEE, WIDGET)).rejects.toBeInstanceOf(
+      CollaborationError,
+    );
+  });
+
+  it('returns the owner row plus collaborators with tier-limit context', async () => {
+    const ctx = setup({ tier: 'standard', collaborators: [collab(INVITEE, 'viewer', true)] });
+    const res = await listCollaborators(ctx.deps, OWNER, WIDGET);
+    expect(res.collaborators).toHaveLength(2);
+    expect(res.collaboratorLimit).toBe(5);
+    expect(res.canInvite).toBe(true);
+  });
+});
