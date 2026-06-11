@@ -1,0 +1,6 @@
+/* Reserved space for the Turnstile widget WP-15 mounts. Collapses when empty. */
+.slot:not(:empty) {
+  display: flex;
+  justify-content: center;
+  margin-block: var(--ai-space-2);
+}

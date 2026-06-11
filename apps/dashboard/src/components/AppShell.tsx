@@ -3,7 +3,9 @@
  * routed content outlet. SHARED shell file — feature WPs render inside <Outlet/>.
  */
 import { NavLink, Outlet } from 'react-router-dom';
+import { Button } from '@announceit/ui';
 import { NAV_ITEMS } from '../routing/navigation.js';
+import { useSession } from '../auth/SessionContext.js';
 import { RoleSwitcher } from './RoleSwitcher.js';
 import styles from './AppShell.module.css';
 
@@ -12,6 +14,8 @@ function linkClass({ isActive }: { isActive: boolean }) {
 }
 
 export function AppShell() {
+  // WP-06: real session — surface the signed-in user and a sign-out control.
+  const { user, signOut } = useSession();
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
@@ -27,11 +31,13 @@ export function AppShell() {
           ))}
         </nav>
 
-        {import.meta.env.DEV ? (
-          <div className={styles.devBar}>
-            <RoleSwitcher />
-          </div>
-        ) : null}
+        <div className={styles.devBar}>
+          {import.meta.env.DEV ? <RoleSwitcher /> : null}
+          {user ? <span className={styles.userEmail}>{user.email}</span> : null}
+          <Button variant="secondary" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </div>
       </header>
 
       <main className={styles.main}>

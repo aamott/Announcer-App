@@ -1,0 +1,111 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
+
+// Fake Supabase auth surface; each test inspects the recorded calls.
+const auth = {
+  signUp: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signInWithOAuth: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+  resend: vi.fn(),
+  updateUser: vi.fn(),
+  signOut: vi.fn(),
+};
+
+const fakeClient = { auth } as unknown as import('@supabase/supabase-js').SupabaseClient;
+
+vi.mock('./supabaseClient.js', () => ({
+  getDashboardSupabase: () => fakeClient,
+  authRedirectUrl: (path: string) => `http://localhost:5173${path}`,
+}));
+
+// Imported after the mock so the module binds to the fake client.
+const {
+  mapSupabaseUser,
+  signUpWithPassword,
+  signInWithPassword,
+  requestPasswordReset,
+} = await import('./authApi.js');
+
+afterEach(() => vi.clearAllMocks());
+
+describe('mapSupabaseUser', () => {
+  it('derives emailVerified from email_confirmed_at and reads display name metadata', () => {
+    const supa = {
+      id: 'u1',
+      email: 'a@b.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+      created_at: '2025-12-01T00:00:00Z',
+      user_metadata: { full_name: 'Ada Lovelace' },
+    } as unknown as SupabaseAuthUser;
+
+    const user = mapSupabaseUser(supa);
+    expect(user).toMatchObject({
+      id: 'u1',
+      email: 'a@b.com',
+      displayName: 'Ada Lovelace',
+      emailVerified: true,
+    });
+  });
+
+  it('treats a null email_confirmed_at as unverified', () => {
+    const supa = {
+      id: 'u2',
+      email: 'c@d.com',
+      email_confirmed_at: null,
+      created_at: '2025-12-01T00:00:00Z',
+      user_metadata: {},
+    } as unknown as SupabaseAuthUser;
+    expect(mapSupabaseUser(supa).emailVerified).toBe(false);
+  });
+});
+
+describe('signUpWithPassword', () => {
+  it('forwards display name + captcha token and reports verification is required', async () => {
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+
+    const result = await signUpWithPassword({
+      email: 'new@user.com',
+      password: 'sup3rsecret',
+      displayName: 'New User',
+      captchaToken: 'tok-123',
+    });
+
+    expect(result.needsVerification).toBe(true);
+    const arg = auth.signUp.mock.calls[0]?.[0];
+    expect(arg.email).toBe('new@user.com');
+    expect(arg.options.data).toEqual({ display_name: 'New User' });
+    expect(arg.options.captchaToken).toBe('tok-123');
+    expect(arg.options.emailRedirectTo).toContain('/signin');
+  });
+
+  it('reports no verification needed when a session is returned', async () => {
+    auth.signUp.mockResolvedValue({ data: { session: { access_token: 'x' } }, error: null });
+    const result = await signUpWithPassword({ email: 'a@b.com', password: 'pwpwpwpw' });
+    expect(result.needsVerification).toBe(false);
+    // Omits captchaToken entirely when not provided (exactOptionalPropertyTypes).
+    const sentOptions = auth.signUp.mock.calls[0]?.[0]?.options ?? {};
+    expect('captchaToken' in sentOptions).toBe(false);
+  });
+});
+
+describe('signInWithPassword', () => {
+  it('throws the Supabase error message on failure', async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: {},
+      error: new Error('Email not confirmed'),
+    });
+    await expect(
+      signInWithPassword({ email: 'a@b.com', password: 'nope' }),
+    ).rejects.toThrow('Email not confirmed');
+  });
+});
+
+describe('requestPasswordReset', () => {
+  it('points the recovery link at the update-password screen', async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+    await requestPasswordReset('a@b.com');
+    const [, options] = auth.resetPasswordForEmail.mock.calls[0] ?? [];
+    expect(options.redirectTo).toContain('/update-password');
+  });
+});

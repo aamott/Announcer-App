@@ -3,9 +3,18 @@
  * announcement-specific — so later widget types reuse the same structure.
  *
  * SHARED shell file. Feature WPs add page bodies, not new top-level route shapes.
+ *
+ * WP-06 additions: public auth routes (sign in/up, password reset, verify email)
+ * and an authenticated boundary (`RequireAuth`) gating the app shell.
  */
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { AppShell } from '../components/AppShell.js';
+import { RequireAuth, RedirectAuthed } from '../auth/RequireAuth.js';
+import { SignInPage } from '../pages/auth/SignInPage.js';
+import { SignUpPage } from '../pages/auth/SignUpPage.js';
+import { ResetPasswordRequestPage } from '../pages/auth/ResetPasswordRequestPage.js';
+import { UpdatePasswordPage } from '../pages/auth/UpdatePasswordPage.js';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage.js';
 import { HomePage } from '../pages/HomePage.js';
 import { ContentPage } from '../pages/ContentPage.js';
 import { WidgetsPage } from '../pages/WidgetsPage.js';
@@ -21,9 +30,20 @@ import { SharingTab } from '../pages/widget/SharingTab.js';
 import { SettingsTab } from '../pages/widget/SettingsTab.js';
 
 export const routes: RouteObject[] = [
+  // Public auth routes (no shell). Already-authenticated users are redirected away
+  // from the sign in/up forms; verify-email and update-password stay reachable.
+  { path: '/signin', element: <RedirectAuthed><SignInPage /></RedirectAuthed> },
+  { path: '/signup', element: <RedirectAuthed><SignUpPage /></RedirectAuthed> },
+  { path: '/reset-password', element: <RedirectAuthed><ResetPasswordRequestPage /></RedirectAuthed> },
+  { path: '/update-password', element: <UpdatePasswordPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
   {
     path: '/',
-    element: <AppShell />,
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     children: [
       { index: true, element: <Navigate to="/home" replace /> },
       { path: 'home', element: <HomePage /> },
