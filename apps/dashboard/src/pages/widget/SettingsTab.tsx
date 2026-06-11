@@ -1,19 +1,63 @@
 /**
- * Widget Settings tab: name, basic config, embed code access, destructive
- * actions (delete). WP-07 implements these controls behind role gates.
+ * Widget Settings tab (WP-07): name edit, embed-code access, and destructive
+ * delete. Loads the widget, wires the data layer, and navigates back to the
+ * widgets list after a successful delete. The presentational UI + role gating
+ * live in `WidgetSettings`.
  */
-import { StatusMessage, Button } from '@announceit/ui';
-import { PermissionGate } from '../../auth/PermissionGate.js';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Spinner, StatusMessage } from '@announceit/ui';
+import { useWidget } from '../../widgets/useWidgets.js';
+import { deleteWidget, renameWidget } from '../../widgets/widgetsApi.js';
+import { WidgetSettings } from '../../widgets/WidgetSettings.js';
 
 export function SettingsTab() {
+  const { widgetId = '' } = useParams();
+  const navigate = useNavigate();
+  const { widget, loading, error, setWidget } = useWidget(widgetId);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (loading) return <Spinner label="Loading widget" />;
+  if (error) return <StatusMessage tone="error">{error}</StatusMessage>;
+  if (!widget) return <StatusMessage tone="error">Widget not found.</StatusMessage>;
+
+  async function handleRename(name: string): Promise<void> {
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      setWidget(await renameWidget(widgetId, name));
+      setNotice('Widget name saved.');
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to rename widget.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(): Promise<void> {
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await deleteWidget(widgetId);
+      navigate('/widgets');
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to delete widget.');
+      setBusy(false);
+    }
+  }
+
   return (
-    <>
-      {/* TODO(WP-07): widget name, embed code, basic configuration. */}
-      <StatusMessage tone="info">Widget settings (name, embed code) will appear here.</StatusMessage>
-      <PermissionGate capability="widget.delete">
-        {/* TODO(WP-07): wire destructive-action confirmation dialog. */}
-        <Button variant="danger">Delete widget</Button>
-      </PermissionGate>
-    </>
+    <WidgetSettings
+      widget={widget}
+      busy={busy}
+      error={actionError}
+      notice={notice}
+      onRename={handleRename}
+      onDelete={handleDelete}
+    />
   );
 }

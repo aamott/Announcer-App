@@ -1,0 +1,20 @@
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-2);
+  padding: var(--ai-space-3);
+  border: 1px solid var(--ai-color-danger);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-surface);
+}
+
+.question {
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-text);
+}
+
+.actions {
+  display: flex;
+  gap: var(--ai-space-2);
+  flex-wrap: wrap;
+}

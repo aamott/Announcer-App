@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { buildEmbedSnippet, widgetRuntimeOrigin } from './embed.js';
+
+describe('embed snippet', () => {
+  it('targets the runtime loader route and a keyed mount element', () => {
+    const snippet = buildEmbedSnippet('widget-123', 'https://widgets.example.com');
+    expect(snippet).toContain('<div data-announceit="widget-123"></div>');
+    expect(snippet).toContain(
+      '<script src="https://widgets.example.com/embed/widget-123.js" async></script>',
+    );
+  });
+
+  it('trims a trailing slash from the origin', () => {
+    const snippet = buildEmbedSnippet('w1', 'https://widgets.example.com/');
+    expect(snippet).toContain('https://widgets.example.com/embed/w1.js');
+    expect(snippet).not.toContain('.com//embed');
+  });
+
+  it('falls back to a stable default origin', () => {
+    expect(widgetRuntimeOrigin()).toMatch(/^https?:\/\//);
+  });
+});
