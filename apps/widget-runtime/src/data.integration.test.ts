@@ -24,6 +24,27 @@ const widgetId = process.env.TEST_WIDGET_ID;
 const ready = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && widgetId);
 const run = describe.skipIf(!ready);
 
+interface AnnouncementRow {
+  readonly id: string;
+  readonly title: string;
+  readonly published: boolean;
+  readonly sort_order: number;
+}
+
+async function fetchAnnouncementRows(id: string): Promise<AnnouncementRow[]> {
+  const res = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/announcements?widget_id=eq.${id}&select=id,title,published,sort_order&order=sort_order.asc`,
+    {
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+    },
+  );
+  expect(res.ok).toBe(true);
+  return (await res.json()) as AnnouncementRow[];
+}
+
 /** Counts usage_events for a widget via PostgREST exact count. */
 async function countUsageEvents(id: string): Promise<number> {
   const res = await fetch(
@@ -43,12 +64,16 @@ async function countUsageEvents(id: string): Promise<number> {
 
 run('widget runtime data pipeline (live Supabase)', () => {
   it('serves config + only published announcements', async () => {
+    const rows = await fetchAnnouncementRows(widgetId as string);
+    const publishedRows = rows.filter((row) => row.published);
+    const draftIds = new Set(rows.filter((row) => !row.published).map((row) => row.id));
     const payload = await loadWidgetPayload(env, widgetId as string, 30);
     expect(payload).not.toBeNull();
     expect(payload?.config.themeId).toBeTruthy();
-    // Seed has 2 published + 1 draft; the draft must not be served.
-    expect(payload?.announcements.length).toBe(2);
+    // The live database can accumulate content; drafts must not be served.
+    expect(payload?.announcements.length).toBe(publishedRows.length);
     expect(payload?.announcements.every((a) => typeof a.title === 'string')).toBe(true);
+    expect(payload?.announcements.every((a) => !draftIds.has(a.id))).toBe(true);
     // Ordered by sortOrder ascending.
     const orders = payload?.announcements.map((a) => a.sortOrder) ?? [];
     expect(orders).toEqual([...orders].sort((x, y) => x - y));
