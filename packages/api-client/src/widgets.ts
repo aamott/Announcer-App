@@ -105,6 +105,35 @@ export async function createWidget(
   return mapWidget(data as WidgetRow);
 }
 
+/**
+ * Persists a widget's visual {@link WidgetConfig} (Design tab / WP-16) and
+ * returns the updated row.
+ *
+ * The config object is written verbatim to the `widgets.config` JSONB column;
+ * RLS (migrations 0001/0002) restricts updates to the owner + editors, so a
+ * viewer/announcement_manager attempting this surfaces a Supabase error rather
+ * than silently succeeding. The client-side capability gate is advisory UX only.
+ *
+ * @param client - Supabase client bound to the caller's session.
+ * @param id - Id of the widget whose design is being saved.
+ * @param config - The complete, typed configuration to persist.
+ * @returns The updated {@link Widget}.
+ */
+export async function updateWidgetConfig(
+  client: SupabaseClient,
+  id: string,
+  config: WidgetConfig,
+): Promise<Widget> {
+  const { data, error } = await client
+    .from(WIDGETS_TABLE)
+    .update({ config, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select(WIDGET_COLUMNS)
+    .single();
+  assertNoError(error, 'update widget design');
+  return mapWidget(data as WidgetRow);
+}
+
 /** Renames a widget and returns the updated row. */
 export async function renameWidget(
   client: SupabaseClient,

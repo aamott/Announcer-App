@@ -1,0 +1,39 @@
+.code {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.langTabs {
+  display: flex;
+  gap: var(--ai-space-1);
+  padding: var(--ai-space-1) var(--ai-space-2);
+  border-bottom: 1px solid var(--ai-color-border);
+  background: var(--ai-color-surface);
+}
+
+.langTab {
+  padding: var(--ai-space-1) var(--ai-space-3);
+  border: 0;
+  border-radius: var(--ai-radius);
+  background: transparent;
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+  cursor: pointer;
+}
+
+.langTab:focus-visible {
+  outline: 2px solid var(--ai-color-primary);
+  outline-offset: 1px;
+}
+
+.langTabActive {
+  background: var(--ai-color-bg);
+  color: var(--ai-color-primary);
+}
+
+.editorHost {
+  flex: 1 1 auto;
+  min-height: 0;
+}

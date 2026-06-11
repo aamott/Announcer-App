@@ -7,7 +7,7 @@
  * worker is reserved for Stripe secret operations and is intentionally NOT used
  * for widget CRUD.
  */
-import type { Widget } from '@announceit/types';
+import type { Widget, WidgetConfig } from '@announceit/types';
 import {
   cloneWidget as cloneWidgetRow,
   createWidget as createWidgetRow,
@@ -16,6 +16,7 @@ import {
   getWidget as getWidgetRow,
   listWidgets as listWidgetRows,
   renameWidget as renameWidgetRow,
+  updateWidgetConfig as updateWidgetConfigRow,
   type CreateWidgetInput,
 } from '@announceit/api-client';
 import { getDashboardSupabase } from '../auth/supabaseClient.js';
@@ -53,6 +54,11 @@ export function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Wid
 
 export function renameWidget(id: string, name: string): Promise<Widget> {
   return renameWidgetRow(requireClient(), id, name);
+}
+
+/** Persists the Design-tab configuration (WP-16) for a widget. */
+export function updateWidgetConfig(id: string, config: WidgetConfig): Promise<Widget> {
+  return updateWidgetConfigRow(requireClient(), id, config);
 }
 
 export function deleteWidget(id: string): Promise<void> {
