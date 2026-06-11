@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
-import { SessionProvider } from '../auth/SessionContext.js';
+import { StaticSessionProvider } from '../auth/SessionContext.js';
+import { makeSession } from '../test/session.js';
 import { routes } from './routes.js';
 
-function renderAt(path: string) {
+/** Renders the app at `path` with an explicit session (authenticated by default). */
+function renderAt(path: string, sessionOverrides = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   return render(
-    <SessionProvider>
+    <StaticSessionProvider value={makeSession(sessionOverrides)}>
       <RouterProvider router={router} />
-    </SessionProvider>,
+    </StaticSessionProvider>,
   );
 }
 
@@ -38,5 +40,15 @@ describe('dashboard routing', () => {
   it('shows a not-found page for unknown routes', () => {
     renderAt('/totally-unknown');
     expect(screen.getByText('Page not found')).toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated users from a protected route to sign in', () => {
+    renderAt('/home', { status: 'unauthenticated' });
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('sends an unverified session to the verify-email screen', () => {
+    renderAt('/home', { status: 'unverified', emailVerified: false });
+    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
   });
 });

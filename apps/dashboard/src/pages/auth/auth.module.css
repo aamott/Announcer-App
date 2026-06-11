@@ -1,0 +1,112 @@
+/* Shared styles for the auth screens. Mobile-first; no inline CSS. */
+.screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ai-space-6) var(--ai-space-4);
+  background: var(--ai-color-surface);
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--ai-color-bg);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  box-shadow: var(--ai-shadow-1);
+  padding: var(--ai-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-4);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: var(--ai-font-size-lg);
+  color: var(--ai-color-primary);
+  text-decoration: none;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--ai-font-size-xl);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-1);
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--ai-font-size-sm);
+}
+
+.input {
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  color: var(--ai-color-text);
+  font-size: var(--ai-font-size-base);
+  font-family: inherit;
+}
+.input:focus-visible {
+  outline: 2px solid var(--ai-color-primary);
+  outline-offset: 1px;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--ai-color-danger);
+}
+
+.hint {
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--ai-space-3);
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ai-color-border);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-2);
+  text-align: center;
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-text-muted);
+}
+
+.link {
+  color: var(--ai-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}

@@ -3,18 +3,29 @@
  * and Billing are reachable (they are hidden from the mobile bottom nav).
  */
 import { Link } from 'react-router-dom';
-import { StatusMessage } from '@announceit/ui';
+import { Button, StatusMessage } from '@announceit/ui';
 import { useSession } from '../auth/SessionContext.js';
 import { Page } from '../components/Page.js';
 
 export function AccountPage() {
-  const { user, tier } = useSession();
+  const { user, tier, emailVerified, signOut } = useSession();
   return (
-    <Page title="Account" subtitle="Profile and authentication settings.">
-      {/* TODO(WP-06): profile editing, linked auth providers, password/email. */}
+    <Page
+      title="Account"
+      subtitle="Profile and authentication settings."
+      actions={
+        <Button variant="secondary" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      }
+    >
       <StatusMessage tone="info">
-        Signed in as {user?.email ?? 'unknown'} ({tier} tier).
+        Signed in as {user?.displayName ?? user?.email ?? 'unknown'} ({tier} tier).
       </StatusMessage>
+      <StatusMessage tone={emailVerified ? 'success' : 'warning'}>
+        Email {user?.email ?? ''} is {emailVerified ? 'verified' : 'not verified yet'}.
+      </StatusMessage>
+      {/* TODO(future WP): profile editing, linked auth providers, change email/password. */}
 
       {/* Mobile access to nested destinations. */}
       <nav aria-label="Account sections">
