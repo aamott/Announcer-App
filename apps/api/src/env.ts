@@ -8,6 +8,12 @@ export interface Env {
   readonly PAYG_CENTS_PER_VIEW: string;
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */
   readonly ALLOW_DEV_AUTH: string;
+  /**
+   * Cloudflare Turnstile secret (WP-15). Used server-side to verify Turnstile
+   * tokens on auth-adjacent / public endpoints. Optional: when unset (dev),
+   * verification is bypassed; when set, it is ENFORCED. Set via `wrangler secret put`.
+   */
+  readonly TURNSTILE_SECRET_KEY?: string;
 }
 
 /** Parsed PAYG rate (cents per view) with a safe default. */

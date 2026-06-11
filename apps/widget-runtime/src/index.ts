@@ -9,9 +9,15 @@
  */
 import type { Env } from './env.js';
 import { resolveRoute } from './router.js';
-import { jsonResponse, notFound, preflight } from './responses.js';
+import { jsonResponse, notFound, preflight, restrictedPayload } from './responses.js';
 import { loadWidgetPayload, recordBillableView } from './data.js';
 import { embedScript } from './embed.js';
+import { FraudGuard, signalFromRequest } from './fraud.js';
+import { evaluateWidgetSpending } from './billing-guard.js';
+
+// Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; the spending
+// cap is the authoritative billing protection. See `fraud.ts`.
+const fraudGuard = new FraudGuard();
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -26,9 +32,20 @@ export default {
       case 'widget': {
         const payload = await loadWidgetPayload(env, route.widgetId, defaultTtl);
         if (!payload) return notFound();
-        // A billable view requires successful delivery; record out-of-band so it
-        // never delays the response (and never blocks on cache hits per spec).
-        ctx.waitUntil(recordBillableView(env, route.widgetId));
+
+        // WP-15: spending cap is the PRIMARY billing protection. If the owner is
+        // at/over their cap, serve the restricted state and do NOT count a view.
+        // Fails open (serves content) when billing data is unavailable.
+        const spending = await evaluateWidgetSpending(env, route.widgetId);
+        if (spending && !spending.canServe) {
+          return jsonResponse(restrictedPayload(route.widgetId), payload.cacheTtlSeconds);
+        }
+
+        // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
+        // before it counts as billable. Recording is out-of-band so it never
+        // delays the response (and never blocks on cache hits per spec).
+        const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
+        ctx.waitUntil(recordBillableView(env, route.widgetId, decision));
         return jsonResponse(payload, payload.cacheTtlSeconds);
       }
 
