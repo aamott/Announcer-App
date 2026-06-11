@@ -1,0 +1,153 @@
+/**
+ * Typed widget data-access for the dashboard (WP-07).
+ *
+ * All widget CRUD goes through the browser Supabase client; Row Level Security
+ * (migrations 0001/0002) is the authoritative authorization layer. These helpers
+ * never bypass RLS — they run with the caller's anon session, so a denied write
+ * surfaces as a Supabase error rather than silently succeeding.
+ *
+ * The functions are pure data-access (they take an explicit `SupabaseClient`),
+ * which keeps them framework-agnostic and unit-testable with a fake client.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Widget, WidgetConfig, WidgetType } from '@announceit/types';
+import { mapWidget, type WidgetRow } from './mappers.js';
+
+/** Table + column list reused by every query so the row shape stays in sync. */
+const WIDGETS_TABLE = 'widgets';
+const WIDGET_COLUMNS = 'id, owner_id, type, name, config, created_at, updated_at';
+
+/**
+ * Returns the default {@link WidgetConfig} persisted for a brand-new widget.
+ *
+ * Mirrors the DB column default in `supabase/migrations/0001_init.sql`. The
+ * Design/Customizer UI (WP-16) is deferred, but this typed contract is written
+ * now so the runtime + future customizer share a stable shape.
+ */
+export function defaultWidgetConfig(): WidgetConfig {
+  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null };
+}
+
+/** Input required to create a widget. `type`/`config` fall back to sensible defaults. */
+export interface CreateWidgetInput {
+  /** Owner user id; RLS requires this to equal `auth.uid()`. */
+  readonly ownerId: string;
+  readonly name: string;
+  readonly type?: WidgetType;
+  readonly config?: WidgetConfig;
+}
+
+/**
+ * Throws a descriptive error when a Supabase call fails.
+ *
+ * @param error - The `{ message }` error returned by supabase-js, if any.
+ * @param action - Human-readable description used in the thrown message.
+ */
+function assertNoError(error: { message: string } | null, action: string): void {
+  if (error) {
+    throw new Error(`Failed to ${action}: ${error.message}`);
+  }
+}
+
+/**
+ * Lists widgets visible to the current user (owned + accepted collaborations),
+ * newest first. Visibility is enforced by RLS, not by this query.
+ */
+export async function listWidgets(client: SupabaseClient): Promise<Widget[]> {
+  const { data, error } = await client
+    .from(WIDGETS_TABLE)
+    .select(WIDGET_COLUMNS)
+    .order('created_at', { ascending: false });
+  assertNoError(error, 'load widgets');
+  return ((data ?? []) as WidgetRow[]).map(mapWidget);
+}
+
+/** Fetches a single widget by id, or `null` when not found / not permitted. */
+export async function getWidget(client: SupabaseClient, id: string): Promise<Widget | null> {
+  const { data, error } = await client
+    .from(WIDGETS_TABLE)
+    .select(WIDGET_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  assertNoError(error, 'load widget');
+  return data ? mapWidget(data as WidgetRow) : null;
+}
+
+/**
+ * Counts widgets OWNED by a user (collaborations excluded). Used for per-tier
+ * widget-cap enforcement, which must count ownership rather than visibility.
+ */
+export async function countOwnedWidgets(client: SupabaseClient, ownerId: string): Promise<number> {
+  const { count, error } = await client
+    .from(WIDGETS_TABLE)
+    .select('id', { count: 'exact', head: true })
+    .eq('owner_id', ownerId);
+  assertNoError(error, 'count widgets');
+  return count ?? 0;
+}
+
+/** Persists a new widget row and returns the created widget. */
+export async function createWidget(
+  client: SupabaseClient,
+  input: CreateWidgetInput,
+): Promise<Widget> {
+  const { data, error } = await client
+    .from(WIDGETS_TABLE)
+    .insert({
+      owner_id: input.ownerId,
+      type: input.type ?? 'announcement',
+      name: input.name,
+      config: input.config ?? defaultWidgetConfig(),
+    })
+    .select(WIDGET_COLUMNS)
+    .single();
+  assertNoError(error, 'create widget');
+  return mapWidget(data as WidgetRow);
+}
+
+/** Renames a widget and returns the updated row. */
+export async function renameWidget(
+  client: SupabaseClient,
+  id: string,
+  name: string,
+): Promise<Widget> {
+  const { data, error } = await client
+    .from(WIDGETS_TABLE)
+    .update({ name, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select(WIDGET_COLUMNS)
+    .single();
+  assertNoError(error, 'rename widget');
+  return mapWidget(data as WidgetRow);
+}
+
+/** Permanently deletes a widget (cascades to its announcements via FK). */
+export async function deleteWidget(client: SupabaseClient, id: string): Promise<void> {
+  const { error } = await client.from(WIDGETS_TABLE).delete().eq('id', id);
+  assertNoError(error, 'delete widget');
+}
+
+/**
+ * Clones a widget: copies its type + config into a new widget owned by
+ * `ownerId`, with a "Copy of …" name. The clone starts with no announcements.
+ *
+ * @param client - Supabase client.
+ * @param sourceId - Id of the widget to copy.
+ * @param ownerId - Owner of the new widget (RLS requires `auth.uid()`).
+ */
+export async function cloneWidget(
+  client: SupabaseClient,
+  sourceId: string,
+  ownerId: string,
+): Promise<Widget> {
+  const source = await getWidget(client, sourceId);
+  if (!source) {
+    throw new Error('Failed to clone widget: source widget not found.');
+  }
+  return createWidget(client, {
+    ownerId,
+    name: `Copy of ${source.name}`,
+    type: source.type,
+    config: source.config,
+  });
+}
