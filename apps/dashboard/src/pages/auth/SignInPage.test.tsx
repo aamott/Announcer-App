@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { TURNSTILE_BYPASS_TOKEN } from '../../auth/TurnstileSlot.js';
 
 const signInWithPassword = vi.fn();
 const signInWithGoogle = vi.fn();
@@ -35,7 +36,14 @@ describe('SignInPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => expect(signInWithPassword).toHaveBeenCalledTimes(1));
-    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'secret123' });
+    // The integrated TurnstileSlot (WP-15) emits a bypass token in dev/no-site-key,
+    // which the form forwards to Supabase as captchaToken (ignored server-side when
+    // captcha is unconfigured; enforced when a secret is set).
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.com',
+      password: 'secret123',
+      captchaToken: TURNSTILE_BYPASS_TOKEN,
+    });
     expect(await screen.findByText('HOME SHELL')).toBeInTheDocument();
   });
 

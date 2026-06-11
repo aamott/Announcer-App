@@ -21,7 +21,7 @@ describe('TurnstileSlot (bypass path)', () => {
   });
 
   it('does not render the real widget container in bypass mode', () => {
-    render(<TurnstileSlot action="login" onToken={vi.fn()} siteKey="" />);
+    render(<TurnstileSlot action="signin" onToken={vi.fn()} siteKey="" />);
     expect(screen.queryByTestId('turnstile-widget')).not.toBeInTheDocument();
   });
 });
@@ -47,7 +47,7 @@ describe('TurnstileSlot (real challenge path)', () => {
       reset: vi.fn(),
     };
 
-    render(<TurnstileSlot action="reset" onToken={onToken} siteKey="0xSITEKEY" />);
+    render(<TurnstileSlot action="password_reset" onToken={onToken} siteKey="0xSITEKEY" />);
 
     // The widget container is rendered (no dev note).
     expect(screen.getByTestId('turnstile-widget')).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('TurnstileSlot (real challenge path)', () => {
 
     await waitFor(() => expect(onToken).toHaveBeenCalledWith('solved-token'));
     // The configured action is passed to Cloudflare.
-    expect(renderSpy.mock.calls[0]?.[1].action).toBe('reset');
+    expect(renderSpy.mock.calls[0]?.[1].action).toBe('password_reset');
   });
 
   it('invokes onError when the challenge errors', async () => {
@@ -69,7 +69,7 @@ describe('TurnstileSlot (real challenge path)', () => {
       reset: vi.fn(),
     };
 
-    render(<TurnstileSlot action="login" onToken={vi.fn()} onError={onError} siteKey="0xSITEKEY" />);
+    render(<TurnstileSlot action="signin" onToken={vi.fn()} onError={onError} siteKey="0xSITEKEY" />);
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
   });
 });
