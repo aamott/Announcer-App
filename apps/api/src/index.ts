@@ -9,16 +9,42 @@
 import type {
   BillingStatus,
   ChangeSubscriptionRequest,
+  ChangeCollaboratorRoleRequest,
+  InviteCollaboratorRequest,
+  TransferOwnershipRequest,
   UpdatePaygRequest,
 } from '@announceit/types';
 import type { Env } from './env.js';
 import { authenticate } from './auth.js';
+import { dashboardUrl } from './env.js';
 import { json, corsHeaders } from './cors.js';
 import { resolveRoute } from './router.js';
 import { buildStatus, changeSubscription, updatePayg, type HandlerError } from './billing.js';
+import {
+  CollaborationError,
+  acceptInvite,
+  changeCollaboratorRole,
+  getMembership,
+  inviteCollaborator,
+  listCollaborators,
+  removeCollaborator,
+  transferOwnership,
+  type CollaborationDeps,
+} from './collaborators.js';
+import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
+import { createApiEmailService } from './email.js';
 
 function isError(value: BillingStatus | HandlerError): value is HandlerError {
   return (value as HandlerError).status !== undefined && (value as HandlerError).message !== undefined;
+}
+
+/** Builds the collaboration handler dependencies from the worker env. */
+function collabDeps(env: Env): CollaborationDeps {
+  return {
+    store: createSupabaseCollaboratorStore(env),
+    email: createApiEmailService(env),
+    dashboardUrl: dashboardUrl(env),
+  };
 }
 
 export default {
@@ -58,10 +84,60 @@ export default {
           if (isError(result)) return json(env, origin, { error: result.message }, result.status);
           return json(env, origin, result);
         }
+        case 'collaborators_list': {
+          return json(env, origin, await listCollaborators(collabDeps(env), user.id, route.widgetId));
+        }
+        case 'widget_membership': {
+          return json(env, origin, await getMembership(collabDeps(env), user.id, route.widgetId));
+        }
+        case 'collaborator_invite': {
+          const body = (await request.json()) as InviteCollaboratorRequest;
+          return json(
+            env,
+            origin,
+            await inviteCollaborator(collabDeps(env), user.id, route.widgetId, body),
+          );
+        }
+        case 'collaborator_role': {
+          const body = (await request.json()) as ChangeCollaboratorRoleRequest;
+          return json(
+            env,
+            origin,
+            await changeCollaboratorRole(
+              collabDeps(env),
+              user.id,
+              route.widgetId,
+              route.userId,
+              body.role,
+            ),
+          );
+        }
+        case 'collaborator_remove': {
+          return json(
+            env,
+            origin,
+            await removeCollaborator(collabDeps(env), user.id, route.widgetId, route.userId),
+          );
+        }
+        case 'collaborator_accept': {
+          return json(env, origin, await acceptInvite(collabDeps(env), user.id, route.widgetId));
+        }
+        case 'ownership_transfer': {
+          const body = (await request.json()) as TransferOwnershipRequest;
+          return json(
+            env,
+            origin,
+            await transferOwnership(collabDeps(env), user.id, route.widgetId, body),
+          );
+        }
         default:
           return json(env, origin, { error: 'not_found' }, 404);
       }
     } catch (err) {
+      // Handler-level failures carry an HTTP status; everything else is a 500.
+      if (err instanceof CollaborationError) {
+        return json(env, origin, { error: err.message }, err.status);
+      }
       const message = err instanceof Error ? err.message : 'internal_error';
       return json(env, origin, { error: message }, 500);
     }

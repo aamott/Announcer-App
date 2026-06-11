@@ -9,7 +9,9 @@
   },
   "references": [
     { "path": "../../packages/types" },
-    { "path": "../../packages/billing" }
+    { "path": "../../packages/billing" },
+    { "path": "../../packages/email" },
+    { "path": "../../packages/permissions" }
   ],
   "include": ["src/**/*.ts"]
 }

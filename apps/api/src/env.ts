@@ -14,6 +14,27 @@ export interface Env {
    * verification is bypassed; when set, it is ENFORCED. Set via `wrangler secret put`.
    */
   readonly TURNSTILE_SECRET_KEY?: string;
+  /**
+   * Resend API key (WP-14). Optional: when unset, collaboration emails no-op
+   * (the transport falls back to NoopTransport). Set via `wrangler secret put`.
+   */
+  readonly RESEND_API_KEY?: string;
+  /** Default "from" address for outbound email; required for real sends. */
+  readonly EMAIL_FROM?: string;
+  /**
+   * Public dashboard base URL used to build collaboration links (e.g. the invite
+   * accept URL). Falls back to the first allowed origin when unset.
+   */
+  readonly DASHBOARD_URL?: string;
+}
+
+/** Resolves the dashboard base URL for building user-facing links. */
+export function dashboardUrl(env: Env): string {
+  if (env.DASHBOARD_URL?.trim()) return env.DASHBOARD_URL.trim().replace(/\/$/, '');
+  const firstOrigin = env.ALLOWED_ORIGINS.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)[0];
+  return (firstOrigin ?? 'http://localhost:5173').replace(/\/$/, '');
 }
 
 /** Parsed PAYG rate (cents per view) with a safe default. */

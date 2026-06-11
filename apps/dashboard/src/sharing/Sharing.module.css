@@ -1,0 +1,150 @@
+.grid {
+  display: grid;
+  gap: var(--ai-space-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-surface);
+  padding: var(--ai-space-4);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--ai-font-size-lg);
+}
+
+.muted {
+  margin: 0;
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+
+/* Mobile-first: stack the invite fields; widen on larger viewports. */
+.inviteForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-3);
+  align-items: stretch;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-2);
+}
+
+.field input,
+.field select,
+.controls select {
+  font: inherit;
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  color: var(--ai-color-text);
+}
+
+.field input:disabled,
+.field select:disabled,
+.controls select:disabled {
+  opacity: 0.6;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-2);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-3);
+  padding: var(--ai-space-3) 0;
+  border-top: 1px solid var(--ai-color-border);
+}
+
+.row:first-child {
+  border-top: none;
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.email {
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+
+.pending {
+  align-self: flex-start;
+  margin-top: var(--ai-space-2);
+  padding: 2px var(--ai-space-2);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  border: 1px solid var(--ai-color-border);
+  color: var(--ai-color-text-muted);
+  font-size: var(--ai-font-size-sm);
+}
+
+.badge {
+  align-self: flex-start;
+  padding: 2px var(--ai-space-2);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-bg);
+  border: 1px solid var(--ai-color-border);
+  font-size: var(--ai-font-size-sm);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ai-space-2);
+  align-items: center;
+}
+
+/* Visually hidden but available to screen readers. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 640px) {
+  .inviteForm {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .inviteForm .field {
+    flex: 1 1 14rem;
+  }
+
+  .row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

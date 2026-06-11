@@ -6,10 +6,12 @@ compatibility_flags = ["nodejs_compat"]
 [dev]
 port = 8787
 
-# api.announceit.com - authenticated dashboard API (billing, etc.).
+# api.announceit.com - authenticated dashboard API (billing, collaboration, etc.).
 # Secrets set via `wrangler secret put`: SUPABASE_URL, SUPABASE_ANON_KEY,
 # SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, TURNSTILE_SECRET_KEY (WP-15,
-# optional in dev — verification is bypassed when unset). Never commit secrets.
+# optional in dev — verification is bypassed when unset), RESEND_API_KEY +
+# EMAIL_FROM (WP-14 collaboration emails; optional — sends no-op when unset).
+# Never commit secrets.
 
 [vars]
 # Comma-separated list of allowed dashboard origins for CORS.
@@ -18,3 +20,6 @@ ALLOWED_ORIGINS = "http://localhost:5173"
 PAYG_CENTS_PER_VIEW = "0.05"
 # Dev-only auth bypass. MUST be "false" in production.
 ALLOW_DEV_AUTH = "false"
+# Public dashboard base URL for collaboration links (invite accept URL).
+# Falls back to the first ALLOWED_ORIGINS entry when unset.
+DASHBOARD_URL = "http://localhost:5173"

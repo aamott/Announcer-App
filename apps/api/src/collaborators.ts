@@ -1,0 +1,425 @@
+/**
+ * Collaboration handlers (WP-09): invites, role assignment, collaborator-limit
+ * enforcement, ownership transfer, and immutable audit-log writes.
+ *
+ * These are pure of the Workers runtime: they depend only on an injected
+ * {@link CollaboratorStore}, an `@announceit/email` {@link EmailService}, and a
+ * clock, so they are unit-testable with in-memory fakes (see
+ * `collaborators.test.ts`). The shared permission engine (`@announceit/permissions`)
+ * is the single source for the collaborator-limit and ownership-transfer rules —
+ * they are NOT re-derived here.
+ *
+ * Authorization: the worker authenticates the caller and passes their user id as
+ * `actorId`. Every handler re-checks ownership server-side; the dashboard's
+ * role gating is UX only. RLS (`supabase/migrations/0002_rls.sql`) is the final
+ * guard for any direct database access.
+ *
+ * Source of truth for the rules: `plan docs/02_AUTH_AND_PERMISSIONS.MD`.
+ */
+import type {
+  AcceptInviteResponse,
+  AssignableCollaboratorRole,
+  CollaboratorView,
+  CollaboratorsResponse,
+  InviteCollaboratorRequest,
+  MembershipView,
+  TransferOwnershipRequest,
+} from '@announceit/types';
+import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
+import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
+import type { EmailService } from '@announceit/email';
+import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
+
+/** A handler failure carrying the HTTP status the worker should return. */
+export class CollaborationError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'CollaborationError';
+  }
+}
+
+/** Injected dependencies for the collaboration handlers. */
+export interface CollaborationDeps {
+  readonly store: CollaboratorStore;
+  readonly email: EmailService;
+  /** Dashboard base URL used to build the invite accept link. */
+  readonly dashboardUrl: string;
+  /** Clock injection for deterministic timestamps (tests). */
+  readonly now?: () => Date;
+}
+
+/** Returns the current time as an ISO string, honouring an injected clock. */
+function nowIso(deps: CollaborationDeps): string {
+  return (deps.now ?? (() => new Date()))().toISOString();
+}
+
+/** A user's best display name for copy, falling back to their email. */
+function nameOf(user: { displayName: string | null; email: string }): string {
+  return user.displayName ?? user.email;
+}
+
+/** Loads a widget or throws a 404. */
+async function requireWidget(deps: CollaborationDeps, widgetId: string): Promise<WidgetRecord> {
+  const widget = await deps.store.getWidget(widgetId);
+  if (!widget) throw new CollaborationError('Widget not found.', 404);
+  return widget;
+}
+
+/** Throws 403 unless the actor owns the widget (owner-only management guard). */
+function requireOwner(widget: WidgetRecord, actorId: string): void {
+  if (widget.ownerId !== actorId) {
+    throw new CollaborationError('Only the owner can manage collaborators.', 403);
+  }
+}
+
+/**
+ * Builds the {@link CollaboratorsResponse} for a widget: a synthetic owner row
+ * first, then collaborators (accepted + pending), plus tier-limit context.
+ */
+async function buildResponse(
+  deps: CollaborationDeps,
+  widget: WidgetRecord,
+): Promise<CollaboratorsResponse> {
+  const rows = await deps.store.listCollaborators(widget.id);
+  const owner = await deps.store.getUserById(widget.ownerId);
+
+  const ownerView: CollaboratorView = {
+    userId: widget.ownerId,
+    email: owner?.email ?? '',
+    displayName: owner?.displayName ?? null,
+    role: 'owner',
+    accepted: true,
+    invitedAt: '',
+    acceptedAt: null,
+    isOwner: true,
+  };
+
+  const collaboratorViews: CollaboratorView[] = [];
+  for (const row of rows) {
+    const user = await deps.store.getUserById(row.userId);
+    collaboratorViews.push({
+      userId: row.userId,
+      email: user?.email ?? '',
+      displayName: user?.displayName ?? null,
+      role: row.role,
+      accepted: row.accepted,
+      invitedAt: row.invitedAt,
+      acceptedAt: row.acceptedAt,
+      isOwner: false,
+    });
+  }
+
+  const tier = await deps.store.getOwnerTier(widget.ownerId);
+  const collaboratorCount = rows.length;
+  const collaboratorLimit = TIER_LIMITS[tier].maxCollaborators;
+
+  return {
+    widgetId: widget.id,
+    collaborators: [ownerView, ...collaboratorViews],
+    collaboratorCount,
+    collaboratorLimit,
+    canInvite: canAddCollaborator(tier, collaboratorCount),
+  };
+}
+
+/**
+ * Lists a widget's collaborators. Owner-only (mirrors the Sharing tab gating).
+ *
+ * @throws {CollaborationError} 404 when the widget is missing, 403 for non-owners.
+ */
+export async function listCollaborators(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+): Promise<CollaboratorsResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  requireOwner(widget, actorId);
+  return buildResponse(deps, widget);
+}
+
+/**
+ * Returns the actor's own membership status on a widget. Available to any
+ * authenticated user (so a pending invitee can discover + accept an invite).
+ */
+export async function getMembership(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+): Promise<MembershipView> {
+  const widget = await requireWidget(deps, widgetId);
+  if (widget.ownerId === actorId) {
+    return { widgetId, isOwner: true, role: 'owner', accepted: true, pending: false };
+  }
+  const membership = await deps.store.getCollaborator(widgetId, actorId);
+  return {
+    widgetId,
+    isOwner: false,
+    role: membership?.role ?? null,
+    accepted: membership?.accepted ?? false,
+    pending: membership ? !membership.accepted : false,
+  };
+}
+
+/**
+ * Invites a collaborator by email with a role. The invite is created as
+ * `pending` (accept-before-active) and an `inviteSent` email is dispatched.
+ *
+ * Server-side guards: owner-only, valid assignable role, the invitee must have an
+ * account, the invitee is not already the owner/collaborator, and the per-tier
+ * collaborator limit (owner excluded) is not exceeded.
+ */
+export async function inviteCollaborator(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+  body: InviteCollaboratorRequest,
+): Promise<CollaboratorsResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  requireOwner(widget, actorId);
+
+  const email = body.email?.trim().toLowerCase();
+  if (!email) throw new CollaborationError('An email address is required.', 400);
+  if (!isAssignableCollaboratorRole(body.role)) {
+    throw new CollaborationError('Invalid collaborator role.', 400);
+  }
+
+  // Resolve the invitee. Phase 1 requires the invitee to already have an account.
+  const invitee = await deps.store.getUserByEmail(email);
+  if (!invitee) {
+    throw new CollaborationError(
+      'No AnnounceIt account was found for that email. Ask them to sign up first.',
+      404,
+    );
+  }
+  if (invitee.id === widget.ownerId) {
+    throw new CollaborationError('That user already owns this widget.', 409);
+  }
+  const existing = await deps.store.getCollaborator(widgetId, invitee.id);
+  if (existing) {
+    throw new CollaborationError('That user is already a collaborator or has a pending invite.', 409);
+  }
+
+  // Collaborator-limit enforcement by tier (owner excluded) — via permissions.
+  const tier = await deps.store.getOwnerTier(widget.ownerId);
+  const currentCount = (await deps.store.listCollaborators(widgetId)).length;
+  if (!canAddCollaborator(tier, currentCount)) {
+    const limit = TIER_LIMITS[tier].maxCollaborators;
+    throw new CollaborationError(
+      `You have reached the ${tier} plan limit of ${limit} collaborator${limit === 1 ? '' : 's'}. ` +
+        'Upgrade your plan to invite more.',
+      409,
+    );
+  }
+
+  await deps.store.insertCollaborator({
+    widgetId,
+    userId: invitee.id,
+    role: body.role,
+    accepted: false,
+    acceptedAt: null,
+  });
+
+  // Audit: a widget was shared via an invitation (immutable insert).
+  await deps.store.insertAuditLog({
+    widgetId,
+    actorUserId: actorId,
+    action: 'widget.shared',
+    metadata: { invitedUserId: invitee.id, email, role: body.role, accepted: false },
+  });
+
+  // Notify the invitee (WP-14). No-ops when email is not configured.
+  const inviter = await deps.store.getUserById(actorId);
+  await deps.email.sendInviteSent({
+    userId: invitee.id,
+    to: invitee.email,
+    inviterName: inviter ? nameOf(inviter) : 'A teammate',
+    widgetName: widget.name,
+    role: body.role,
+    acceptUrl: `${deps.dashboardUrl}/widgets/${widgetId}/sharing`,
+  });
+
+  return buildResponse(deps, widget);
+}
+
+/**
+ * Changes an existing collaborator's role. Owner-only. `owner` is not assignable
+ * here — use {@link transferOwnership}.
+ */
+export async function changeCollaboratorRole(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+  targetUserId: string,
+  role: AssignableCollaboratorRole,
+): Promise<CollaboratorsResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  requireOwner(widget, actorId);
+  if (!isAssignableCollaboratorRole(role)) {
+    throw new CollaborationError('Invalid collaborator role.', 400);
+  }
+
+  const membership = await deps.store.getCollaborator(widgetId, targetUserId);
+  if (!membership) throw new CollaborationError('Collaborator not found.', 404);
+  if (membership.role === role) return buildResponse(deps, widget);
+
+  await deps.store.updateCollaboratorRole(membership.id, role);
+  await deps.store.insertAuditLog({
+    widgetId,
+    actorUserId: actorId,
+    action: 'role.changed',
+    metadata: { targetUserId, from: membership.role, to: role },
+  });
+
+  return buildResponse(deps, widget);
+}
+
+/** Removes a collaborator from a widget. Owner-only. */
+export async function removeCollaborator(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+  targetUserId: string,
+): Promise<CollaboratorsResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  requireOwner(widget, actorId);
+
+  const membership = await deps.store.getCollaborator(widgetId, targetUserId);
+  if (!membership) throw new CollaborationError('Collaborator not found.', 404);
+
+  await deps.store.deleteCollaborator(membership.id);
+  await deps.store.insertAuditLog({
+    widgetId,
+    actorUserId: actorId,
+    action: 'collaborator.removed',
+    metadata: { targetUserId, role: membership.role },
+  });
+
+  return buildResponse(deps, widget);
+}
+
+/**
+ * Accepts the actor's own pending invitation, activating their membership, and
+ * emails the owner that the invite was accepted. Available to the invitee only.
+ */
+export async function acceptInvite(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+): Promise<AcceptInviteResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  const membership = await deps.store.getCollaborator(widgetId, actorId);
+  if (!membership) throw new CollaborationError('No invitation found for your account.', 404);
+  if (membership.accepted) return { accepted: true };
+
+  await deps.store.acceptCollaborator(membership.id, nowIso(deps));
+  await deps.store.insertAuditLog({
+    widgetId,
+    actorUserId: actorId,
+    action: 'collaborator.added',
+    metadata: { role: membership.role },
+  });
+
+  // Notify the owner that the invite was accepted (WP-14).
+  const owner = await deps.store.getUserById(widget.ownerId);
+  const accepter = await deps.store.getUserById(actorId);
+  if (owner) {
+    await deps.email.sendInviteAccepted({
+      userId: owner.id,
+      to: owner.email,
+      recipientName: nameOf(owner),
+      collaboratorName: accepter ? nameOf(accepter) : 'A collaborator',
+      widgetName: widget.name,
+      role: membership.role,
+    });
+  }
+
+  return { accepted: true };
+}
+
+/**
+ * Transfers ownership of a widget to an existing collaborator. Confirmation is
+ * required; the prior owner is demoted to editor; exactly one owner remains.
+ *
+ * The exactly-one-owner / confirmation / prior-owner→editor rules come from
+ * `@announceit/permissions` ({@link evaluateOwnershipTransfer}); they are not
+ * re-derived here. Both parties are emailed the ownership-transfer notice.
+ */
+export async function transferOwnership(
+  deps: CollaborationDeps,
+  actorId: string,
+  widgetId: string,
+  body: TransferOwnershipRequest,
+): Promise<CollaboratorsResponse> {
+  const widget = await requireWidget(deps, widgetId);
+  requireOwner(widget, actorId);
+
+  const targetIsCurrentOwner = body.newOwnerUserId === widget.ownerId;
+  // Actor is the owner (asserted above); ask the shared engine to validate.
+  const decision = evaluateOwnershipTransfer('owner', targetIsCurrentOwner, body.confirmed);
+  if (!decision.allowed) {
+    throw new CollaborationError(decision.reason ?? 'Ownership transfer not allowed.', 400);
+  }
+
+  const newOwner = await deps.store.getUserById(body.newOwnerUserId);
+  if (!newOwner) throw new CollaborationError('The new owner account was not found.', 404);
+
+  // 1) Promote the target to owner (single source: widgets.owner_id).
+  await deps.store.setWidgetOwner(widgetId, body.newOwnerUserId);
+
+  // 2) The new owner must not also hold a collaborator row.
+  const newOwnerMembership = await deps.store.getCollaborator(widgetId, body.newOwnerUserId);
+  if (newOwnerMembership) await deps.store.deleteCollaborator(newOwnerMembership.id);
+
+  // 3) Demote the prior owner to an active editor collaborator.
+  await deps.store.insertCollaborator({
+    widgetId,
+    userId: actorId,
+    role: decision.previousOwnerNewRole,
+    accepted: true,
+    acceptedAt: nowIso(deps),
+  });
+
+  // 4) Immutable audit entry for the transfer.
+  await deps.store.insertAuditLog({
+    widgetId,
+    actorUserId: actorId,
+    action: 'ownership.transferred',
+    metadata: {
+      previousOwnerId: actorId,
+      newOwnerId: body.newOwnerUserId,
+      previousOwnerNewRole: decision.previousOwnerNewRole,
+    },
+  });
+
+  // 5) Notify both parties (WP-14), framed for each recipient.
+  const priorOwner = await deps.store.getUserById(actorId);
+  const newOwnerName = nameOf(newOwner);
+  const previousOwnerName = priorOwner ? nameOf(priorOwner) : 'The previous owner';
+  await deps.email.sendOwnershipTransferred({
+    userId: newOwner.id,
+    to: newOwner.email,
+    recipientName: newOwnerName,
+    widgetName: widget.name,
+    newOwnerName,
+    previousOwnerName,
+    isNewOwner: true,
+  });
+  if (priorOwner) {
+    await deps.email.sendOwnershipTransferred({
+      userId: priorOwner.id,
+      to: priorOwner.email,
+      recipientName: previousOwnerName,
+      widgetName: widget.name,
+      newOwnerName,
+      previousOwnerName,
+      isNewOwner: false,
+    });
+  }
+
+  // The widget's owner changed; reload via the updated record for the response.
+  const updated = await requireWidget(deps, widgetId);
+  return buildResponse(deps, updated);
+}
