@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 // Dashboard app (dashboard.announceit.com). Hosted on Cloudflare Pages.
 export default defineConfig({
+  envDir: '../../',
   plugins: [react()],
   server: { port: 5173 },
   test: {
