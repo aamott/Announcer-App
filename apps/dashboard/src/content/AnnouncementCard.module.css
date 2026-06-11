@@ -1,0 +1,75 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-color-surface);
+  padding: var(--ai-space-4);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ai-space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ai-font-size-lg);
+}
+
+.badgePublished,
+.badgeUnpublished {
+  flex-shrink: 0;
+  padding: var(--ai-space-1) var(--ai-space-2);
+  border-radius: var(--ai-radius);
+  font-size: var(--ai-font-size-sm);
+  font-weight: 600;
+}
+
+.badgePublished {
+  background: color-mix(in srgb, var(--ai-color-success) 16%, transparent);
+  color: var(--ai-color-success);
+}
+
+.badgeUnpublished {
+  background: color-mix(in srgb, var(--ai-color-text-muted) 16%, transparent);
+  color: var(--ai-color-text-muted);
+}
+
+.content {
+  margin: 0;
+  color: var(--ai-color-text);
+  /* Clamp long bodies so the management list stays scannable. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ai-space-3);
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-text-muted);
+}
+
+.widgetLink {
+  color: var(--ai-color-primary);
+  text-decoration: none;
+}
+
+.widgetLink:hover {
+  text-decoration: underline;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ai-space-3);
+}

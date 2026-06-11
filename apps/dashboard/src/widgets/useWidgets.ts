@@ -23,7 +23,10 @@ export function useWidgets(): WidgetsListState {
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
-    listWidgets()
+    // Defer into the promise chain so a synchronous "not configured" throw from
+    // the data layer becomes an error state instead of crashing the render.
+    Promise.resolve()
+      .then(() => listWidgets())
       .then(setWidgets)
       .catch((e: unknown) => setError(messageOf(e, 'Failed to load widgets')))
       .finally(() => setLoading(false));
@@ -54,7 +57,10 @@ export function useWidget(widgetId: string): WidgetState {
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
-    getWidget(widgetId)
+    // Defer into the promise chain so a synchronous "not configured" throw from
+    // the data layer becomes an error state instead of crashing the render.
+    Promise.resolve()
+      .then(() => getWidget(widgetId))
       .then(setWidget)
       .catch((e: unknown) => setError(messageOf(e, 'Failed to load widget')))
       .finally(() => setLoading(false));
