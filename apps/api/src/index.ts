@@ -15,6 +15,7 @@ import type {
   UpdatePaygRequest,
 } from '@announceit/types';
 import type { Env } from './env.js';
+import { AdminError, lookupAdmin } from './admin.js';
 import { authenticate } from './auth.js';
 import { dashboardUrl } from './env.js';
 import { json, corsHeaders } from './cors.js';
@@ -130,12 +131,19 @@ export default {
             await transferOwnership(collabDeps(env), user.id, route.widgetId, body),
           );
         }
+        case 'admin_lookup': {
+          const q = new URL(request.url).searchParams.get('q') ?? '';
+          return json(env, origin, await lookupAdmin(env, user.id, q));
+        }
         default:
           return json(env, origin, { error: 'not_found' }, 404);
       }
     } catch (err) {
       // Handler-level failures carry an HTTP status; everything else is a 500.
       if (err instanceof CollaborationError) {
+        return json(env, origin, { error: err.message }, err.status);
+      }
+      if (err instanceof AdminError) {
         return json(env, origin, { error: err.message }, err.status);
       }
       const message = err instanceof Error ? err.message : 'internal_error';

@@ -6,3 +6,51 @@
   flex-direction: column;
   gap: var(--ai-space-4);
 }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ai-space-2);
+}
+
+.header h1 {
+  margin: 0;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--ai-space-3);
+}
+
+.userEmail {
+  font-size: var(--ai-text-sm);
+  color: var(--ai-color-text-secondary);
+}
+
+.signOutButton {
+  padding: var(--ai-space-1) var(--ai-space-3);
+  border: 1px solid var(--ai-color-border);
+  border-radius: var(--ai-radius-md);
+  background: transparent;
+  color: var(--ai-color-text);
+  cursor: pointer;
+  font-size: var(--ai-text-sm);
+}
+
+.signOutButton:hover {
+  background: var(--ai-color-hover);
+}
+
+@media (max-width: 600px) {
+  .main {
+    padding: var(--ai-space-3);
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -57,4 +57,13 @@ describe('api router', () => {
     expect(resolveRoute('GET', '/widgets/w1/ownership').kind).toBe('not_found');
     expect(resolveRoute('GET', '/widgets/w1/collaborators/accept').kind).toBe('not_found');
   });
+
+  it('resolves admin lookup route', () => {
+    expect(resolveRoute('GET', '/admin/lookup')).toEqual({ kind: 'admin_lookup' });
+  });
+
+  it('rejects wrong methods for admin lookup', () => {
+    expect(resolveRoute('POST', '/admin/lookup').kind).toBe('not_found');
+    expect(resolveRoute('DELETE', '/admin/lookup').kind).toBe('not_found');
+  });
 });

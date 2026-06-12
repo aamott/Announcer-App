@@ -12,6 +12,8 @@ export type ApiRoute =
   | { readonly kind: 'collaborator_remove'; readonly widgetId: string; readonly userId: string }
   | { readonly kind: 'ownership_transfer'; readonly widgetId: string }
   | { readonly kind: 'widget_membership'; readonly widgetId: string }
+  // Admin lookup (WP-13). Query is passed via `?q=`.
+  | { readonly kind: 'admin_lookup' }
   | { readonly kind: 'health' }
   | { readonly kind: 'not_found' };
 
@@ -77,6 +79,7 @@ export function resolveRoute(method: string, pathname: string): ApiRoute {
     return { kind: 'billing_subscription' };
   }
   if (pathname === '/billing/payg' && method === 'POST') return { kind: 'billing_payg' };
+  if (pathname === '/admin/lookup' && method === 'GET') return { kind: 'admin_lookup' };
 
   const parts = segments(pathname);
   if (parts[0] === 'widgets') return resolveWidgetRoute(method, parts);

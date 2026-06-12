@@ -19,3 +19,9 @@ coverage/
 # Logs
 *.log
 npm-debug.log*
+
+# Playwright (WP-17)
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/

@@ -19,7 +19,7 @@ Each phase should extend the same core UI, API, routing, and data-model foundati
 Use plan docs/UI_DESIGN.md as the end-state UI architecture reference. Implement only the subset allowed by the active phase while preserving the information architecture, route structure, and extension points needed for later phases.
 
 # TODO
-- [ ] PHASE_1_MVP.md
+- [x] PHASE_1_MVP.md
 - [ ] After Phase 1, plan:
   - [ ] 03_WIDGETS.md
   - [ ] 05_ANALYTICS.md

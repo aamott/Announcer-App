@@ -1,0 +1,193 @@
+# Deployment Guide
+
+This repository deploys to Cloudflare as four production units:
+
+- Dashboard -> Cloudflare Pages
+- Admin -> Cloudflare Pages
+- API -> Cloudflare Worker
+- Widget runtime -> Cloudflare Worker
+
+Supabase remains the hosted database and auth provider. Stripe backs billing. Resend and Turnstile are optional but recommended for production.
+
+## Deployment model
+
+- Pushes to `main` auto-deploy the Workers through GitHub Actions.
+- Pushes to `main` auto-deploy the Pages apps through Cloudflare Pages Git integration.
+- Worker runtime secrets are stored in Cloudflare, not GitHub.
+- Pages build-time environment variables are stored in Cloudflare Pages, not in git.
+
+## Production domains
+
+Recommended mapping:
+
+- `dashboard.<your-domain>` -> dashboard Pages project
+- `admin.<your-domain>` -> admin Pages project
+- `api.<your-domain>` -> API Worker
+- `widgets.<your-domain>` -> widget runtime Worker
+
+## One-time prerequisites
+
+Complete these steps before enabling auto-deploys:
+
+1. Connect the Git repository to GitHub.
+2. Create a Cloudflare API token with permission to deploy Workers.
+3. Add GitHub repository secrets:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. Authenticate Wrangler locally if you want to do first-time manual deploys.
+5. Make sure Supabase production redirect URLs include the dashboard and admin domains.
+
+## Cloudflare Pages setup
+
+Create two separate Pages projects from the same repository.
+
+### Dashboard Pages project
+
+Use these settings:
+
+- Production branch: `main`
+- Root directory: repository root
+- Build command: `npm run build --workspace @announceit/dashboard`
+- Build output directory: `apps/dashboard/dist`
+
+Set these environment variables in Cloudflare Pages:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `VITE_API_BASE_URL`
+- `VITE_WIDGET_RUNTIME_URL`
+
+### Admin Pages project
+
+Use these settings:
+
+- Production branch: `main`
+- Root directory: repository root
+- Build command: `npm run build --workspace @announceit/admin`
+- Build output directory: `apps/admin/dist`
+
+Set these environment variables in Cloudflare Pages:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `VITE_API_URL`
+
+## Cloudflare Worker setup
+
+Two Workers are deployed from this repository:
+
+- `apps/api/wrangler.toml`
+- `apps/widget-runtime/wrangler.toml`
+
+### API worker secrets
+
+Set these secrets in Cloudflare for the API Worker:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `STRIPE_SECRET_KEY`
+
+Optional but recommended:
+
+- `TURNSTILE_SECRET_KEY`
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
+
+### API worker variables
+
+Configure production values in `apps/api/wrangler.toml` or through Cloudflare environments:
+
+- `ALLOWED_ORIGINS`
+- `PAYG_CENTS_PER_VIEW`
+- `ALLOW_DEV_AUTH` must remain `"false"`
+- `DASHBOARD_URL`
+
+### Widget runtime worker secrets
+
+Set these secrets in Cloudflare for the widget runtime Worker:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+### Widget runtime worker variables
+
+Configure production values in `apps/widget-runtime/wrangler.toml` or through Cloudflare environments:
+
+- `DEFAULT_CACHE_TTL_SECONDS`
+- `PAYG_CENTS_PER_VIEW`
+
+## GitHub Actions Worker deploy
+
+This repository includes `.github/workflows/deploy-workers.yml`.
+
+It runs on pushes to `main` and will:
+
+- install dependencies
+- run `npm run typecheck`
+- run `npm run lint`
+- run `npm run test:run`
+- deploy the API Worker
+- deploy the widget runtime Worker
+
+The workflow only needs GitHub secrets for Cloudflare deployment. Worker application secrets remain stored in Cloudflare.
+
+## Recommended first deploy
+
+Do one manual deploy first so you can verify Cloudflare resources and secrets before relying on automation.
+
+### Manual API deploy
+
+Run from the repository root:
+
+```bash
+npx wrangler secret put SUPABASE_URL --config apps/api/wrangler.toml
+npx wrangler secret put SUPABASE_ANON_KEY --config apps/api/wrangler.toml
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config apps/api/wrangler.toml
+npx wrangler secret put STRIPE_SECRET_KEY --config apps/api/wrangler.toml
+npx wrangler deploy --config apps/api/wrangler.toml
+```
+
+### Manual widget runtime deploy
+
+```bash
+npx wrangler secret put SUPABASE_URL --config apps/widget-runtime/wrangler.toml
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config apps/widget-runtime/wrangler.toml
+npx wrangler deploy --config apps/widget-runtime/wrangler.toml
+```
+
+## Supabase production checklist
+
+Before public traffic reaches the apps, verify:
+
+- auth redirect URLs include dashboard and admin domains
+- allowed site URLs are correct
+- admin users are marked with `is_admin = true`
+- required migrations are applied
+- seeded or initial production data exists if needed
+
+## Billing and email checklist
+
+Before using production billing/email:
+
+- decide whether Stripe should remain in test mode or switch to production keys
+- configure any Stripe webhook endpoints required by your billing flow
+- configure Resend if you want real collaboration emails
+- configure Turnstile if you want production auth protection enabled
+
+## Release checklist
+
+Run these before relying on a production release:
+
+```bash
+npm run typecheck
+npm run lint
+npm run test:run
+```
+
+When your production services are configured, also run:
+
+```bash
+npm run test:e2e
+npm run verify:billing-e2e
+```

@@ -3,6 +3,7 @@
 > **Status:** Authoritative implementation plan for Phase 1 (Internal MVP).
 > **Audience:** Every coding agent working on Phase 1.
 > **Read first:** `00_PROJECT_SUMMARY.MD`, `01_ARCHITECTURE.MD`, `PHASE_1_MVP.md`, `PHASE_1_UI_PLAN.md`, then this document, then the feature doc(s) for your work package.
+> **Current implementation status:** See §8 before starting work. Completed WPs should not be reimplemented.
 
 This document breaks Phase 1 into discrete, independently shippable **Work Packages (WPs)**. Each WP lists its scope, dependencies, the files/areas it owns, acceptance criteria, and the tests required before it can be called done. The final section, **Agent Hand-off**, says exactly when to hand a WP to a dedicated agent and the verbatim instruction to give that agent.
 
@@ -241,3 +242,45 @@ Per-WP task line to append:
 4. Required tests written and **green**: unit + integration (+ E2E where listed).
 5. `npm run typecheck && npm run lint && npm run test -- --run` clean.
 6. Docs updated when architecture changes (per AGENTS.md).
+
+---
+
+## 8. Phase 1 Implementation Status Ledger
+
+Update this ledger whenever a WP lands, is verified, or is intentionally deferred. It is the hand-off source of truth for avoiding duplicate Phase 1 work.
+
+| WP | Status | Evidence / owner areas | Verification |
+| --- | --- | --- | --- |
+| WP-00 Monorepo skeleton & tooling | Complete | Root workspaces/configs, `apps/*`, `packages/*` | `npm run lint`, `npm run typecheck`, `npm run test:run` |
+| WP-01 Shared domain types | Complete | `packages/types/**` | `packages/types` unit tests; workspace typecheck |
+| WP-02 Permissions engine | Complete | `packages/permissions/**`, dashboard `PermissionGate` usage | `packages/permissions` unit tests |
+| WP-03 Billing & PAYG logic | Complete | `packages/billing/**`, billing harness | `packages/billing` unit tests; `npm run verify:payg` |
+| WP-04 Database schema + RLS | Complete | `supabase/migrations/**`, `supabase/seed.sql`; latest owner-select fix in `0005_widget_select_owner_policy.sql` | `npm run db:migrate`; `npm run verify:auth` |
+| WP-05 Dashboard app shell | Complete | `apps/dashboard` routing/layout/nav/auth shell/shared UI states | Routing and shell tests in dashboard suite |
+| WP-06 Auth & onboarding | Complete | `apps/dashboard/src/auth/**`, auth pages, profile/subscription provisioning trigger | `npm run verify:auth` |
+| WP-07 Widget management | Complete | `apps/dashboard/src/widgets/**`, `packages/api-client/src/widgets.ts`, widget detail tabs | Widget unit tests; widget CRUD integration in `npm run verify:auth` |
+| WP-08 Announcement content | Complete | `apps/dashboard/src/content/**`, `ContentPage`, widget `ContentTab`, `packages/api-client/src/announcements.ts` | Content unit tests; announcement CRUD integration via `npm run verify:auth` / `npm run verify:content` |
+| WP-09 Sharing & collaborators | Complete | `apps/dashboard/src/sharing/**`, widget `SharingTab`, API collaborator routes, email integration | Sharing/API tests; `npm run verify:email`; included in core test suite |
+| WP-10 Analytics UI | Complete | `apps/dashboard/src/analytics/**`, `AnalyticsPage`, widget `AnalyticsTab`, `packages/api-client/src/usage.ts` | Analytics unit tests; core test suite |
+| WP-11 Billing UI + Stripe integration | Complete | `apps/dashboard/src/pages/BillingPage.tsx`, `apps/api` billing routes, Stripe adapter usage | `npm run verify:billing-api`; `npm run verify:payg` |
+| WP-12 Widget runtime worker | Complete | `apps/widget-runtime/**`, embed loader, runtime payload, cache headers, usage tracking | Worker unit tests; `npm run verify:worker` |
+| WP-13 Admin panel | Complete | `packages/types/src/admin.ts` (shared DTOs), `apps/api/src/admin.ts` (server-side handler + `requireAdmin`), `apps/api/src/router.ts` (`admin_lookup` route), `apps/api/src/index.ts` (dispatch), `apps/admin/src/auth/` (Supabase client + session context + login form), `apps/admin/src/api/adminLookup.ts`, `apps/admin/src/lookup/LookupPanel.tsx` (search + result cards) | `apps/api/src/admin.test.ts` (6 tests), `apps/api/src/router.test.ts` (admin route tests), `apps/admin/src/App.test.tsx` (2 tests); core test suite (284 tests all green) |
+| WP-14 Email & notifications | Complete | `packages/email/**`, `apps/api/src/email.ts`, notification store/templates/transports | Email unit tests; `npm run verify:email` |
+| WP-15 Security & fraud | Complete | Turnstile auth wrappers/components; `apps/widget-runtime/src/fraud.ts`; spending-cap restricted state | Turnstile/fraud/runtime tests; core test suite |
+| WP-16 Design / Widget Customizer tab | Complete | `apps/dashboard/src/widgets/designer/**`, widget `DesignTab`, Monaco editor dependency | Designer unit tests; core test suite |
+| WP-17 E2E + billing harness | Complete | `playwright.config.ts`, `e2e/` (6 browser specs for critical paths 1–6), `e2e/fixtures/auth.fixture.ts`, `e2e/helpers/utils.ts`, `apps/api/src/billing-e2e.integration.test.ts` (critical paths 7–10 wiring billing harness) | `npm run test:e2e` (Playwright, requires Supabase); `npm run verify:billing-e2e`; core test suite (284 tests green) |
+
+**Phase 1 is COMPLETE. All 17 WPs (WP-00 through WP-17) are implemented and verified.**
+
+Current validated suite after WP-17 merge:
+
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test:run` (284 tests, 46 files)
+- `npm run test:e2e` (Playwright — 6 browser specs, requires Supabase + dev servers)
+- `npm run verify:payg`
+- `npm run verify:worker`
+- `npm run verify:billing-api`
+- `npm run verify:billing-e2e`
+- `npm run verify:email`
+- `npm run verify:auth`

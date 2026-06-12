@@ -8,6 +8,7 @@ import { defineWorkspace } from 'vitest/config';
 export default defineWorkspace([
   'packages/*',
   'apps/dashboard',
+  'apps/admin',
   'apps/widget-runtime',
   'apps/api',
 ]);

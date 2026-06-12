@@ -5,10 +5,10 @@ This is the announcement widget designer and the Design/Code switch used on the 
 The widget customizer is a **modal dialog** that opens when users click the "Customize" button. It's the central UI for designing announcement widgets.
 
 ### Layout
-Mobile-first design. 
+Mobile-first design. No "outside container" - the descriptions below describe the whole content, which fills the screen. 
 
 - **Desktop**: Full-screen modal, max width 1200px, stacked vertical layout. 
-  - **Navigation Pane** (controls): View selector (Desktop, Tablet, and Mobile) and Design/Code editor switch, Save and Discard. All icons are square. Filler icons at the start.
+  - **Navigation Pane** (controls): View selector (Desktop, Tablet, and Mobile) and Design/Code editor switch, Save and Discard. All icons are square. Filler icons at the start. No X button - the user must cancel or save. 
   - **Top pane** (preview): Live preview of the widget. Live content, no server calls during editing. 
   - **Bottom pane** (editor):
     - Designer: Scrollable editor with tabs and customizer options. 
