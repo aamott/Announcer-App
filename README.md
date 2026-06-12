@@ -81,7 +81,7 @@ so the header is ignored and a real Supabase access token is required.
 
 ## Deploying
 
-Phase 1 deploys as three Cloudflare units (two Workers + the dashboard as a Pages/static build),
+Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds),
 all backed by the same hosted Supabase project and Stripe account.
 
 ```bash
@@ -113,11 +113,15 @@ npx wrangler deploy
 cd ../dashboard
 # set build-time env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_BASE_URL=<api worker url>
 npm run build      # outputs dist/
+
+# Admin (static build -> Cloudflare Pages or any static host)
+cd ../admin
+# set build-time env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_URL=<api worker url>
+npm run build      # outputs dist/
 ```
 
-After the API worker is live, configure the **Stripe webhook** to point at it (endpoint +
-`STRIPE_WEBHOOK_SECRET`) so subscription/invoice events reconcile back into Supabase. Webhook
-handling is a follow-up work package; threshold-billing logic is already verified.
+Do not configure a **Stripe webhook** yet unless a webhook route is added to the API worker.
+Webhook handling is a follow-up work package; threshold-billing logic is already verified.
 
 ## Working as multiple agents
 

@@ -18,7 +18,14 @@ Supabase remains the hosted database and auth provider. Stripe backs billing. Re
 
 ## Production domains
 
-Recommended mapping:
+Current Cloudflare deployments:
+
+- `https://announceit-dashboard.pages.dev/` -> dashboard Pages project
+- `https://announceit-admin.pages.dev/` -> admin Pages project
+- `https://announceit-api.adam-amott-bcb.workers.dev/` -> API Worker
+- `https://announceit-widget-runtime.adam-amott-bcb.workers.dev/` -> widget runtime Worker
+
+Recommended future custom-domain mapping:
 
 - `dashboard.<your-domain>` -> dashboard Pages project
 - `admin.<your-domain>` -> admin Pages project
@@ -54,8 +61,8 @@ Set these environment variables in Cloudflare Pages:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
-- `VITE_API_BASE_URL`
-- `VITE_WIDGET_RUNTIME_URL`
+- `VITE_API_BASE_URL=https://announceit-api.adam-amott-bcb.workers.dev`
+- `VITE_WIDGET_RUNTIME_URL=https://announceit-widget-runtime.adam-amott-bcb.workers.dev`
 
 ### Admin Pages project
 
@@ -70,7 +77,7 @@ Set these environment variables in Cloudflare Pages:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
-- `VITE_API_URL`
+- `VITE_API_URL=https://announceit-api.adam-amott-bcb.workers.dev`
 
 ## Cloudflare Worker setup
 
@@ -98,10 +105,10 @@ Optional but recommended:
 
 Configure production values in `apps/api/wrangler.toml` or through Cloudflare environments:
 
-- `ALLOWED_ORIGINS`
+- `ALLOWED_ORIGINS=https://announceit-dashboard.pages.dev,https://announceit-admin.pages.dev`
 - `PAYG_CENTS_PER_VIEW`
 - `ALLOW_DEV_AUTH` must remain `"false"`
-- `DASHBOARD_URL`
+- `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
 
 ### Widget runtime worker secrets
 
@@ -171,8 +178,8 @@ Before public traffic reaches the apps, verify:
 Before using production billing/email:
 
 - decide whether Stripe should remain in test mode or switch to production keys
-- configure any Stripe webhook endpoints required by your billing flow
-- configure Resend if you want real collaboration emails
+- do not configure a Stripe webhook yet unless a webhook route is added to the API Worker; there is currently no webhook endpoint in `apps/api/src/router.ts`
+- configure Resend if you want real collaboration emails by setting `RESEND_API_KEY` and `EMAIL_FROM` on the API Worker
 - configure Turnstile if you want production auth protection enabled
 
 ## Release checklist
