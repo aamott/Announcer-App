@@ -75,31 +75,34 @@ Do not redesign the information architecture to avoid temporarily unused space.
 Phase 1 should support this dashboard navigation model:
 
 ```text
-Home
-Content
+Overview
 Widgets
+Content
 Analytics
 Billing
 Account
 ```
 
-Phase 1 may hide or limit destinations that are not fully built yet, but should preserve the same top-level structure where practical.
+The desktop shell should use a dashboard-style left navigation rail. The sidebar may be collapsible, but the expanded state should be the default on desktop.
+
+The top bar should be reserved for page title, page-specific primary action, search when useful, account menu, and compact status indicators.
 
 ## Mobile Navigation
 
 Phase 1 should support this mobile navigation model:
 
 ```text
-Home
-Content
+Overview
 Widgets
+Content
 Account
 ```
 
 Analytics and Billing may be nested under Account on smaller screens.
 
----
+Mobile should use an app-like bottom navigation and avoid dense table-first screens.
 
+---
 # Phase 1 Route Model
 
 Phase 1 should establish stable route families for the dashboard.
@@ -108,7 +111,7 @@ Suggested route groups:
 
 ```text
 /
-/home
+/overview
 /content
 /widgets
 /widgets/:widgetId
@@ -122,9 +125,9 @@ Suggested route groups:
 /account
 ```
 
-The exact URL naming may vary, but the route model should preserve:
+The exact URL naming may vary, and `/home` may redirect to `/overview`, but the route model should preserve:
 
-* A dashboard home
+* An account overview landing page
 * A content workspace
 * A widget list
 * A widget detail shell
@@ -134,21 +137,23 @@ The exact URL naming may vary, but the route model should preserve:
 Do not create a route structure that assumes announcement widgets are the only widget type forever.
 
 ---
-
 # Phase 1 Information Architecture
 
 Phase 1 should implement the following application structure:
 
 * Dashboard shell
-* Home
-* Content
+* Overview
 * Widgets
+* Content
 * Analytics
 * Billing
 * Account
 
+The UI should be widget-type agnostic even though Phase 1 supports announcement widgets only.
+
 Within widgets, every widget should fit the same conceptual structure even if not every section is equally complete in Phase 1:
 
+* Overview
 * Content
 * Design
 * Analytics
@@ -157,8 +162,14 @@ Within widgets, every widget should fit the same conceptual structure even if no
 
 This shared structure is required so later widget types can reuse the same page model.
 
----
+Do not assume:
 
+* Only one widget exists
+* Only one widget type will ever exist
+* Announcement-specific navigation should remain permanent
+* A widget name will be short
+
+---
 # Phase 1 Supported Content Model
 
 Phase 1 supports announcement content only.
@@ -175,37 +186,69 @@ Do not expose Blog, Changelog, Status, or Newsletter workflows to users in Phase
 
 ---
 
-# Phase 1 Home Page
+# Phase 1 Overview Page
 
 ## Purpose
 
-Provide immediate access to announcement publishing and recent announcement-related activity.
+Provide an account-level landing page with lightweight status, usage, and recent widget summaries.
+
+The page should not be an announcement-only dashboard. It should show Phase 1 announcement-widget data through the same multi-widget layout that later phases will reuse.
 
 ## Required Phase 1 Content
 
-Home should prioritize:
+Overview should prioritize:
 
-* Primary create action
-* Recent announcement activity
-* Recently updated widgets
-* Billing warnings when relevant
-* Collaboration or invitation events if available
+* Billing usage summary
+* Overview stats
+* Recently updated widgets, limited to the most recent 3-5
+* Action-needed alerts when relevant
+* Collaboration or invitation events if available from the same summary payload
+* Recent activity only if it is available without an additional expensive query
 
-## Primary Action
+## Primary Actions
 
-The primary action may use either of these labels:
+The page-level primary action should be:
 
-* `Create Content`
-* `New Announcement`
+```text
++ New Widget
+```
 
-If `Create Content` is used, the underlying flow should still be Phase 1 announcement-only.
+Recent widget cards may expose contextual `Publish` and `Design` actions.
 
-## Phase 1 Constraint
+## Low-API Requirement
 
-The layout should preserve the same structure intended for cross-widget recent activity later, even though only announcement activity is shown now.
+The Overview page should minimize API usage.
+
+Prefer a single compact summary payload:
+
+```text
+accountSummary
+billingSummary
+widgetSummaries[]
+alerts[]
+```
+
+The Overview page should not perform one request per widget.
+
+Frontend may calculate display-only totals from already-loaded widget summaries:
+
+* Total widgets
+* Active embeds
+* Published item count
+* Recent widget ordering
+* Display-only monthly view totals
+
+Frontend must not be treated as source of truth for:
+
+* Billing usage
+* PAYG charges
+* Spending cap enforcement
+* Permissions
+* Ownership
+
+Billing usage must remain server-sourced and must not be inferred from dashboard analytics.
 
 ---
-
 # Phase 1 Content Page
 
 ## Purpose
@@ -296,39 +339,133 @@ Do not add:
 
 ## Purpose
 
-Allow users to manage announcement widgets and access widget-specific sections.
+Allow users to manage widgets and access widget-specific sections.
+
+Phase 1 displays announcement widgets only, but the page should be structured as Widgets Home for all supported widget types.
 
 ## Required Behaviors
 
 Support:
 
 * Create widget
-* Edit widget
+* Publish new content to a widget
+* Open Widget Designer
+* Rename widget
+* Copy embed code
 * Delete widget
 * Clone widget
 * Share widget
+* Open Widget Details
 
-## Widget List Requirements
+## Recommended Layout
 
-Each widget card or row should preserve the long-term structure and make it easy to enter:
+Use responsive widget cards by default.
 
-* Content
-* Design
-* Analytics
-* Sharing
+* Mobile: cards only
+* Desktop: cards by default, optional dense list/table toggle later
+
+Do not make a table the only layout. Table-first UI works poorly on mobile and makes widgets feel like database records instead of publishing destinations.
+
+## Widget Card Behavior
+
+Each widget card should preserve the long-term structure and make it easy to enter widget-specific sections.
+
+Click behavior:
+
+* Card body opens Widget Details
+* `Publish` opens the content editor for that widget type
+* `Design` opens the Widget Designer
+* Kebab menu contains secondary and destructive actions
+
+Visible card actions:
+
+* `Publish`
+* `Design`
+
+Kebab menu actions:
+
+* View details
+* Copy embed code
+* Rename
+* Clone
+* Share
 * Settings
+* Delete
 
-Phase 1 may visually downplay sections that are lighter-weight, but should not introduce a different structural model.
+Delete must not be a primary visible card action. It belongs in the kebab menu with confirmation.
+
+## Card Content
+
+Each card should show:
+
+* Widget type badge
+* Widget name
+* Embed or setup status
+* Published item count if available from summary data
+* Monthly views if available from summary data
+* Last updated timestamp if available from summary data
+* Permission-aware actions
+
+## Long Widget Names
+
+Widget cards must handle long names gracefully.
+
+Required behavior:
+
+* Names wrap to at least two lines before truncating
+* Action buttons stay reachable
+* Kebab menu stays reachable
+* Type and status badges do not collide with the name
+* Full names are available via accessible title text or an equivalent tooltip when truncated
+
+Do not design widget cards that only work with names like `My Widget`.
 
 ---
-
 # Phase 1 Widget Detail
 
-## Required Tabs
+## Purpose
 
-Each announcement widget should fit within this tab model:
+Display a single widget's details with minimal API usage.
+
+The root widget detail page should answer:
+
+* What is this widget?
+* What type is it?
+* Is it embedded or active?
+* How is it performing at a summary level?
+* What was recently published?
+* What actions can the current user take?
+
+## Required Sections
+
+The Widget Details root page should include:
+
+* Identity and status
+* Primary actions
+* Statistics summary
+* Published content summary
+* Embed status
+* Collaborator summary if available from summary data
+* Small preview if cheap
+
+## Header Actions
+
+Use the same action model as widget cards, with room for one extra visible action on larger screens:
 
 ```text
+[ Publish ] [ Design ] [ Copy embed ] [ ... ]
+```
+
+On mobile, collapse lower-priority actions into the kebab menu if needed.
+
+The widget name must wrap on mobile and must not push actions off-screen.
+
+## Required Sections/Tabs
+
+Each announcement widget should fit within this section model:
+
+```text
+Overview
 Content
 Design
 Analytics
@@ -336,7 +473,9 @@ Sharing
 Settings
 ```
 
-## Expectations by Tab
+### Overview
+
+Show single-widget summary information and shortcuts into the other sections.
 
 ### Content
 
@@ -373,8 +512,29 @@ Examples may include:
 
 If a setting does not belong clearly in Design or Sharing, it should usually live here.
 
----
+## Low-API Requirement
 
+The Widget Details root page should load one compact widget summary first.
+
+Recommended initial summary:
+
+```text
+widget identity
+widget type
+status
+permission flags
+basic stats
+recent content summaries
+embed status
+collaborator count
+design metadata
+```
+
+Do not fetch full content bodies, full analytics charts, full collaborator lists, or full design code just to render the Widget Details overview.
+
+Lazy-load heavier data only when the user opens a deeper section.
+
+---
 # Phase 1 Permissions-Aware UI
 
 The UI must reflect role boundaries without trusting the client as the source of truth.

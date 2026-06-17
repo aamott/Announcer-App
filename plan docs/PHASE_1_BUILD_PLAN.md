@@ -56,7 +56,7 @@ WP-00 Skeleton/Monorepo ─┬─> WP-01 Types ─┬─> WP-02 Permissions
                          │                ├─> WP-03 Billing logic
                          │                └─> WP-04 DB schema + RLS
                          │
-                         └─> WP-05 Dashboard shell (nav/routes/auth-aware) 
+                         └─> WP-05 Dashboard shell (nav/routes/auth-aware)
                                    │
    (WP-01..05 done) ──────────────┴──> the parallelizable feature WPs below:
         WP-06 Auth & onboarding
@@ -69,7 +69,7 @@ WP-00 Skeleton/Monorepo ─┬─> WP-01 Types ─┬─> WP-02 Permissions
         WP-13 Admin panel
         WP-14 Email/notifications (Resend)
         WP-15 Security (Turnstile, fraud guards)
-   WP-16 Design/Customizer tab  ── DEFERRED (see §5)
+   WP-16 Design/Customizer tab  ── see §5
    WP-17 E2E + billing harness  ── after the feature WPs it covers
 ```
 
@@ -115,7 +115,7 @@ WP-00 Skeleton/Monorepo ─┬─> WP-01 Types ─┬─> WP-02 Permissions
 **Tests (integration, may land with WP-06/09):** RLS allow/deny tests per role.
 
 ### WP-05 — Dashboard app shell  *(LEAD AGENT)*
-**Scope:** `apps/dashboard`. Vite+React+TS app. Router with the full Phase 1 route model (`/`, `/home`, `/content`, `/widgets`, `/widgets/:id/{content,design,analytics,sharing,settings}`, `/analytics`, `/billing`, `/account`). Responsive nav (desktop: Home/Content/Widgets/Analytics/Billing/Account; mobile: Home/Content/Widgets/Account with Analytics+Billing nested). Auth-aware layout (session context, protected routes), permission-gate component (consumes WP-02), shared feedback primitives (loading/error/success/permission-denied/destructive-confirm), and **defined empty states** for every surface. Pages are stubs that feature WPs fill in.
+**Scope:** `apps/dashboard`. Vite+React+TS app. Router with the full Phase 1 route model (`/`, `/overview`, `/content`, `/widgets`, `/widgets/:id`, `/widgets/:id/{overview,content,design,analytics,sharing,settings}`, `/analytics`, `/billing`, `/account`; `/home` may redirect to `/overview`). Responsive nav (desktop: Overview/Widgets/Content/Analytics/Billing/Account; mobile: Overview/Widgets/Content/Account with Analytics+Billing nested under Account). Auth-aware layout (session context, protected routes), permission-gate component (consumes WP-02), shared feedback primitives (loading/error/success/permission-denied/destructive-confirm), and **defined empty states** for every surface. Pages are stubs that feature WPs fill in.
 **Depends on:** WP-00, WP-01, WP-02, WP-05 uses `packages/ui`.
 **Owns:** `apps/dashboard/**` shell + routing + layout; feature WPs own their page bodies.
 **Acceptance:** every route renders a page shell; nav matches IA; switching role in a dev toggle hides/disables the right controls; mobile nav collapses correctly.
@@ -131,7 +131,7 @@ Supabase Auth: email/password + Google SSO + required email verification. Sign-u
 **Feature doc:** `02_AUTH_AND_PERMISSIONS.MD`.
 
 ### WP-07 — Widget management
-Widget CRUD + clone + the creation wizard (Step1 type — Announcement is the only selectable option but the step exists; Step2 name; Step3 appearance = placeholder until WP-16; Step4 embed code). Widgets grid + widget detail shell tabs. Enforce per-tier widget caps via WP-03/WP-02.
+Widget CRUD + clone + the creation wizard (Step 1 type — Announcement is the only selectable option but the step exists; Step 2 name; Step 3 appearance/design entry point; Step 4 embed code). Widgets Home uses responsive widget cards by default; card body opens Widget Details; visible card actions are `Publish` and `Design`; secondary/destructive actions live in the kebab menu. Widget Details includes an Overview plus Content/Design/Analytics/Sharing/Settings sections. Enforce per-tier widget caps via WP-03/WP-02.
 **Depends on:** WP-04, WP-05, WP-01.
 **Feature doc:** `UI_DESIGN.md` (Widgets), `PHASE_1_UI_PLAN.md`.
 
@@ -175,7 +175,7 @@ Turnstile on signup/login/reset/public endpoints. View-fraud guards in the worke
 **Depends on:** WP-05 (forms), WP-12 (worker).
 **Feature doc:** `10_SECURITY_AND_FRAUD.MD`.
 
-### WP-16 — Design / Widget Customizer tab  *(DEFERRED — see §5)*
+### WP-16 — Design / Widget Customizer tab  *(see §5)*
 
 ### WP-17 — E2E + billing harness
 Playwright E2E for the 10 critical paths in `07_TESTING.MD`. Wires WP-03's billing harness into integration/E2E.
@@ -193,35 +193,37 @@ WP-00 → WP-01 → WP-02 + WP-03 + WP-04 (these three can overlap once types la
 - First wave (no cross-deps beyond the spine): **WP-06 (Auth)**, **WP-12 (Worker)**, **WP-14 (Email)**, **WP-15 (Security)**.
 - Second wave (depend on first wave): **WP-07 (Widgets)** → then **WP-08 (Content)**, **WP-09 (Sharing)**, **WP-10 (Analytics)**, **WP-11 (Billing)**.
 
-**Stage C — Integration:** WP-17 E2E once its covered paths exist. WP-16 when the design spec arrives.
+**Stage C — Integration:** WP-17 E2E once its covered paths exist. WP-16 should be implemented from the Widget Designer specification in §5 and `plan docs/suggestions/Widget Designer.md`.
 
-**Practical note on conflicts:** the spine establishes shared files (router table, nav config, types). Feature agents should *add* route bodies and feature folders, not edit the shared shell. Keep one owner for shared files (the lead) to avoid merge churn.
+**Practical note on conflicts:** the spine establishes shared files (router table, nav config, types). Feature agents own their WP's feature files, but they must read related plan docs for cross-cutting compatibility before implementation. They should *add* route bodies and feature folders, not edit the shared shell. Keep one owner for shared files (the lead) to avoid merge churn, and report plan conflicts instead of silently choosing one source.
 
 ---
 
-## 5. Deferred: Widget Customizer (WP-16)
+## 5. Widget Customizer (WP-16)
 
-The **Design tab / Widget Customizer** is **postponed** at the product owner's request. A detailed design (themes, custom HTML, custom CSS) will be supplied later.
+The **Design tab / Widget Customizer** is owned by WP-16 and should be implemented from `plan docs/suggestions/Widget Designer.md` while preserving compatibility with `UI_DESIGN.md`, `PHASE_1_UI_PLAN.md`, WP-07 widget management, WP-12 runtime rendering, and WP-02 permissions.
 
-**What Phase 1 still must do now (so deferral costs nothing later):**
-- Keep the `Design` tab and wizard "Customize Appearance" step present as **placeholders** ("Design coming soon").
-- Persist a typed `WidgetConfig` (theme id, color tokens, typography, `customCss`, and a reserved `customHtml` field) on the `widgets` row so the runtime + future customizer have a stable contract.
-- The widget runtime (WP-12) must already read `WidgetConfig` and apply `theme` + `customCss` when rendering, even if the editing UI is stubbed.
+Required compatibility:
 
-**Do not** build the live-preview editor, theme gallery, or CSS editor UI until the design spec lands.
+- WP-07 owns widget CRUD, Widgets Home, Widget Details, and entry points into `Design`.
+- WP-16 owns the designer/customizer experience opened from those entry points.
+- WP-12 must render saved `WidgetConfig` consistently with what the designer edits.
+- WP-02 permissions must gate who can modify design/config.
+
+The designer should be mobile-first, full-screen when open, and generic across future widget types. Editing should use local draft state and client-side preview updates; server calls occur only on explicit Save. Discard/close must protect unsaved changes. The first/basic editing surface must include the widget name so long names can be handled and renamed without leaving the designer.
 
 ---
 
 ## 6. Agent Hand-off Instructions
 
-Give each agent the block below verbatim (fill the WP id). All agents inherit the global constraints in §0 and must follow `AGENTS.md` testing rules.
+Give each agent the block below verbatim (fill the WP id). All agents inherit the global constraints in §0 and must follow `AGENTS.md` testing rules. A WP-specific feature file defines primary ownership, not isolation: agents must read every related plan file needed for routing, UI, permissions, data model, billing, runtime, or testing compatibility.
 
 > **Standard preamble for every feature agent:**
-> "You are implementing **<WP-id> <name>** for the AnnounceIt Phase 1 MVP. Before writing code, read `plan docs/00_PROJECT_SUMMARY.MD`, `plan docs/01_ARCHITECTURE.MD`, `plan docs/PHASE_1_MVP.md`, `plan docs/PHASE_1_UI_PLAN.md`, `plan docs/PHASE_1_BUILD_PLAN.md` (this WP's section), and your feature doc(s) listed in the WP. Reuse `packages/types`, `packages/permissions`, `packages/billing`, `packages/ui`, and the dashboard shell in `apps/dashboard` — do not create parallel/duplicate systems. Only add code inside the files your WP owns; do not modify shared shell files (router table, nav config, base layout) — if you need a change there, list it for the lead agent. Strict TS, fully typed, no inline CSS, accessible, mobile-first. Write unit + integration tests as required by `AGENTS.md`; run `npm run typecheck && npm run lint && npm run test -- --run` and ensure clean before declaring done. Stop and report if a requirement implies out-of-Phase-1 scope."
+> "You are implementing **<WP-id> <name>** for the AnnounceIt Phase 1 MVP. Before writing code, read `plan docs/00_PROJECT_SUMMARY.MD`, `plan docs/01_ARCHITECTURE.MD`, `plan docs/PHASE_1_MVP.md`, `plan docs/PHASE_1_UI_PLAN.md`, `plan docs/PHASE_1_BUILD_PLAN.md` (this WP's section), and your feature doc(s) listed in the WP. Also read any related feature docs needed for cross-cutting compatibility; for example, auth work that changes screens must read the UI plan, and widget work that changes design/config must read the runtime, permissions, and UI plans. Reuse `packages/types`, `packages/permissions`, `packages/billing`, `packages/ui`, and the dashboard shell in `apps/dashboard` — do not create parallel/duplicate systems. Only add code inside the files your WP owns; do not modify shared shell files (router table, nav config, base layout) — if you need a change there, list it for the lead agent. Strict TS, fully typed, no inline CSS, accessible, mobile-first. Write unit + integration tests as required by `AGENTS.md`; run `npm run typecheck && npm run lint && npm run test -- --run` and ensure clean before declaring done. Stop and report if a requirement implies out-of-Phase-1 scope or if plan documents conflict."
 
 Per-WP task line to append:
 - **WP-06 Auth:** "Implement Supabase email/password + Google SSO + required email verification, the auth screens (Turnstile-protected), session bootstrap, and profile creation. Cover the signup→verify→login critical path with an integration/E2E test."
-- **WP-07 Widgets:** "Implement widget CRUD, clone, and the 4-step creation wizard (Announcement is the only selectable type; Step 3 appearance is a placeholder), the widgets grid, and the widget-detail tab shell. Enforce per-tier widget caps via `packages/billing`/`packages/permissions`."
+- **WP-07 Widgets:** "Implement widget CRUD, clone, and the 4-step creation wizard (Announcement is the only selectable type; Step 3 appearance/design entry point), Widgets Home responsive cards, and the widget-detail Overview + tab shell. Enforce per-tier widget caps via `packages/billing`/`packages/permissions`."
 - **WP-08 Content:** "Implement the announcement editor (Title + Content, optional ordering/publish toggle, NO drafts/scheduling) and the Content hub (cross-widget list, filter by widget, role-gated create/edit/delete). Reuse a shared editor shell."
 - **WP-09 Sharing:** "Implement collaborator invites (accept-before-active), role assignment, tier collaborator limits (owner excluded), and ownership transfer (confirmation; prior owner→editor). Write immutable audit-log entries and trigger WP-14 emails."
 - **WP-10 Analytics:** "Implement total/monthly/per-widget views UI at `/analytics` and the widget Analytics tab from `usage_events`. Make clear in code/comments this is informational, not the billing source of truth."

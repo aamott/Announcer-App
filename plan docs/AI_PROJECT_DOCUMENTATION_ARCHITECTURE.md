@@ -89,6 +89,10 @@ Every coding agent should read:
 
 Then read any feature-specific documents required for the task.
 
+Agents should treat the assigned feature document as their ownership boundary, not as their only context. If implementation touches shared UI, routing, permissions, API contracts, database schema, billing state, runtime rendering, email, security, or tests, the agent must read the related feature documents before changing code.
+
+If two documents appear to conflict, agents must stop and report the conflict instead of choosing one silently.
+
 ---
 
 # Design Principles
