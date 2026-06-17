@@ -37,9 +37,15 @@ describe('dashboard routing', () => {
 
   it('renders the generic widget-detail tabs', () => {
     renderAt('/widgets/demo/content');
-    for (const tab of ['Content', 'Design', 'Analytics', 'Sharing', 'Settings']) {
+    for (const tab of ['Overview', 'Content', 'Design', 'Analytics', 'Sharing', 'Settings']) {
       expect(screen.getAllByText(tab).length).toBeGreaterThan(0);
     }
+  });
+
+  it('redirects the widget-detail index to the Overview tab', () => {
+    renderAt('/widgets/demo');
+    // The Overview tab renders its embed-status card regardless of data load.
+    expect(screen.getByText('Embed status')).toBeInTheDocument();
   });
 
   it('shows a not-found page for unknown routes', () => {

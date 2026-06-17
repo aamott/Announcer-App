@@ -52,10 +52,25 @@ contain comments describing the design customizer as deferred. The designer
 ## OPI-003 — Widget card name link depends on the widget-detail index redirect
 
 - **Found during:** UI-B (widget card rewrite).
-- **Status:** tracked (cross-WP dependency, not a defect).
+- **Status:** resolved in UI-C.
 - **Severity:** low.
 
-The card name links to `/widgets/:id` (the detail index). Today that index
-redirects to `content`; once UI-C lands it should redirect to `overview`. No
-change needed in UI-B, but UI-C must update the index redirect so the name link
-lands on the widget Overview tab as intended.
+The card name links to `/widgets/:id` (the detail index). UI-C changed that
+index to redirect to `overview`, so the name link now lands on the widget
+Overview tab as intended.
+
+---
+
+## OPI-004 — No widget lifecycle status in the Phase 1 data model
+
+- **Found during:** UI-C (widget detail header + Overview tab).
+- **Status:** open (tracked for a future task).
+- **Severity:** low.
+
+`UI_DESIGN.md` shows a widget detail header with name / type / **status**, and
+the Overview spec lists "Identity and status". The Phase 1 `Widget` model
+(`packages/types`) has no status field (no active/paused/draft lifecycle), so
+the header shows name + type only and the Overview tab uses embed readiness
+("Your widget is ready to embed") rather than a fabricated status. If a real
+lifecycle status is wanted, it needs a data-model + API addition and should be
+scoped as its own task.

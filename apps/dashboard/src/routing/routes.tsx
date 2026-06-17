@@ -23,6 +23,7 @@ import { BillingPage } from '../pages/BillingPage.js';
 import { AccountPage } from '../pages/AccountPage.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { WidgetDetailLayout } from '../pages/widget/WidgetDetailLayout.js';
+import { OverviewTab } from '../pages/widget/OverviewTab.js';
 import { ContentTab } from '../pages/widget/ContentTab.js';
 import { DesignTab } from '../pages/widget/DesignTab.js';
 import { AnalyticsTab } from '../pages/widget/AnalyticsTab.js';
@@ -56,7 +57,8 @@ export const routes: RouteObject[] = [
         path: 'widgets/:widgetId',
         element: <WidgetDetailLayout />,
         children: [
-          { index: true, element: <Navigate to="content" replace /> },
+          { index: true, element: <Navigate to="overview" replace /> },
+          { path: 'overview', element: <OverviewTab /> },
           { path: 'content', element: <ContentTab /> },
           { path: 'design', element: <DesignTab /> },
           { path: 'analytics', element: <AnalyticsTab /> },

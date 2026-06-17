@@ -26,8 +26,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Account', path: '/account', mobile: true },
 ];
 
-/** Widget-detail sub-sections. Generic across widget types by design. */
+/** Widget-detail sub-sections. Generic across widget types by design.
+ * `overview` is the lightweight landing tab (UI-C) and the detail index target. */
 export const WIDGET_TABS = [
+  { label: 'Overview', segment: 'overview' },
   { label: 'Content', segment: 'content' },
   { label: 'Design', segment: 'design' },
   { label: 'Analytics', segment: 'analytics' },

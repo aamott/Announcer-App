@@ -12,7 +12,6 @@
  * primary actions stay reachable). Copy-embed runs locally; no per-card API
  * fan-out happens during render.
  */
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import { Button } from '@announceit/ui';
@@ -24,7 +23,7 @@ import {
   MenuItemLink,
   MenuDivider,
 } from '../components/KebabMenu.js';
-import { buildEmbedSnippet } from './embed.js';
+import { useCopyEmbed } from './useCopyEmbed.js';
 import styles from './WidgetCard.module.css';
 
 export interface WidgetCardProps {
@@ -36,20 +35,7 @@ export interface WidgetCardProps {
 
 export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCardProps) {
   const base = `/widgets/${widget.id}`;
-  const [copied, setCopied] = useState(false);
-
-  async function copyEmbed(): Promise<void> {
-    const snippet = buildEmbedSnippet(widget.id);
-    try {
-      await navigator.clipboard?.writeText(snippet);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard may be unavailable (e.g. insecure context); fail quietly — the
-      // Settings tab exposes the full, selectable embed snippet as a fallback.
-      setCopied(false);
-    }
-  }
+  const { copied, copy } = useCopyEmbed(widget.id);
 
   return (
     <article className={styles.card} aria-label={widget.name}>
@@ -87,7 +73,7 @@ export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCa
 
               <MenuItemButton
                 onClick={() => {
-                  void copyEmbed();
+                  void copy();
                   close();
                 }}
               >
