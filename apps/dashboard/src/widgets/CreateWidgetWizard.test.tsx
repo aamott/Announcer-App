@@ -44,9 +44,9 @@ describe('CreateWidgetWizard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
-    // Step 3: appearance placeholder (deferred WP-16).
+    // Step 3: appearance — default theme now, full design afterward in the Design tab.
     expect(screen.getByText('Customize appearance')).toBeInTheDocument();
-    expect(screen.getByText(/Design coming soon/)).toBeInTheDocument();
+    expect(screen.getByText(/open the Design\s+tab to customize/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Create widget' }));
 
     // Persisted with the collected input.

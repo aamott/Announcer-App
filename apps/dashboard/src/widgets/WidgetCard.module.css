@@ -40,32 +40,22 @@
   padding: 0 var(--ai-space-2);
 }
 
-.sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ai-space-1) var(--ai-space-3);
-}
-
-.section {
-  font-size: var(--ai-font-size-sm);
-  font-weight: 600;
-  color: var(--ai-color-text-muted);
-  text-decoration: none;
-}
-.section:hover {
-  color: var(--ai-color-primary);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--ai-space-2);
   margin-top: auto;
   padding-top: var(--ai-space-2);
   border-top: 1px solid var(--ai-color-border);
 }
 
-.openLink {
+.actionLink {
   text-decoration: none;
+}
+
+/* Push the kebab to the far end so primary actions stay left-aligned and the
+   overflow menu stays reachable even when the name wraps to several lines. */
+.kebab {
+  margin-left: auto;
 }

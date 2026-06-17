@@ -53,7 +53,7 @@ describe('WidgetsPage', () => {
     expect(screen.getByRole('button', { name: 'Create your first widget' })).toBeEnabled();
   });
 
-  it('renders a card per widget with section quick links', () => {
+  it('renders a card per widget with the primary actions', () => {
     listState = {
       widgets: [makeWidget('w1', 'Product updates'), makeWidget('w2', 'Release notes')],
       loading: false,
@@ -63,8 +63,11 @@ describe('WidgetsPage', () => {
     renderPage();
     expect(screen.getByRole('article', { name: 'Product updates' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Release notes' })).toBeInTheDocument();
-    // Each card links into all five detail sections.
-    expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(2);
+    // Each card surfaces the two visible primary actions (UI-B action model);
+    // secondary/destructive actions live behind a per-card kebab menu.
+    expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Design' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Actions for/ })).toHaveLength(2);
   });
 
   it('surfaces an error state', () => {

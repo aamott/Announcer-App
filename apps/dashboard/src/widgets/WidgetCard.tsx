@@ -1,18 +1,30 @@
 /**
- * A single widget card in the Widgets grid (WP-07).
+ * A single widget card in the Widgets grid (WP-07, UI-B).
  *
- * Presentational: it receives the widget plus action callbacks and renders
- * quick links into every detail section (Content, Design, Analytics, Sharing,
- * Settings) so the long-term multi-section IA is preserved. Mutating actions
- * (Clone, Delete) are role-gated via {@link PermissionGate}; gating is UX only —
- * RLS remains the real guard.
+ * Action model (PHASE_1_UI_IMPLEMENTATION_BRIEF.md): two visible primary
+ * actions — `Publish` (routes to the widget Content tab where content is
+ * published) and `Design` (routes to the Design tab) — plus a kebab menu that
+ * holds the secondary/destructive actions (Clone, Copy embed code, Settings,
+ * Delete). Mutating actions (Clone, Delete) are role-gated via
+ * {@link PermissionGate}; gating is UX only — RLS remains the real guard.
+ *
+ * Generic across widget types and long-name safe (names wrap; the kebab and
+ * primary actions stay reachable). Copy-embed runs locally; no per-card API
+ * fan-out happens during render.
  */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import { Button } from '@announceit/ui';
-import { WIDGET_TABS } from '../routing/navigation.js';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
+import {
+  KebabMenu,
+  MenuItemButton,
+  MenuItemLink,
+  MenuDivider,
+} from '../components/KebabMenu.js';
+import { buildEmbedSnippet } from './embed.js';
 import styles from './WidgetCard.module.css';
 
 export interface WidgetCardProps {
@@ -24,43 +36,81 @@ export interface WidgetCardProps {
 
 export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCardProps) {
   const base = `/widgets/${widget.id}`;
+  const [copied, setCopied] = useState(false);
+
+  async function copyEmbed(): Promise<void> {
+    const snippet = buildEmbedSnippet(widget.id);
+    try {
+      await navigator.clipboard?.writeText(snippet);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard may be unavailable (e.g. insecure context); fail quietly — the
+      // Settings tab exposes the full, selectable embed snippet as a fallback.
+      setCopied(false);
+    }
+  }
+
   return (
     <article className={styles.card} aria-label={widget.name}>
       <div className={styles.head}>
         <h2 className={styles.name}>
-          <Link to={`${base}/content`} className={styles.nameLink}>
+          <Link to={base} className={styles.nameLink}>
             {widget.name}
           </Link>
         </h2>
         <span className={styles.type}>{widget.type}</span>
       </div>
 
-      <nav className={styles.sections} aria-label={`${widget.name} sections`}>
-        {WIDGET_TABS.map((tab) => (
-          <Link key={tab.segment} to={`${base}/${tab.segment}`} className={styles.section}>
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-
       <div className={styles.actions}>
-        <Link to={`${base}/content`} className={styles.openLink}>
-          <Button variant="secondary">Open</Button>
+        <Link to={`${base}/content`} className={styles.actionLink}>
+          <Button>Publish</Button>
         </Link>
-        <PermissionGate capability="widget.clone">
-          <Button variant="secondary" disabled={busy} onClick={() => onClone(widget)}>
-            Clone
-          </Button>
-        </PermissionGate>
-        <PermissionGate capability="widget.delete">
-          <ConfirmButton
-            label="Delete"
-            question={`Delete "${widget.name}"? This permanently removes the widget and its announcements.`}
-            confirmLabel="Delete widget"
-            disabled={busy}
-            onConfirm={() => onDelete(widget)}
-          />
-        </PermissionGate>
+        <Link to={`${base}/design`} className={styles.actionLink}>
+          <Button variant="secondary">Design</Button>
+        </Link>
+
+        <KebabMenu label={`Actions for ${widget.name}`} className={styles.kebab}>
+          {(close) => (
+            <>
+              <PermissionGate capability="widget.clone">
+                <MenuItemButton
+                  disabled={busy}
+                  onClick={() => {
+                    close();
+                    onClone(widget);
+                  }}
+                >
+                  Clone
+                </MenuItemButton>
+              </PermissionGate>
+
+              <MenuItemButton
+                onClick={() => {
+                  void copyEmbed();
+                  close();
+                }}
+              >
+                {copied ? 'Copied!' : 'Copy embed code'}
+              </MenuItemButton>
+
+              <MenuItemLink to={`${base}/settings`} onSelect={close}>
+                Settings
+              </MenuItemLink>
+
+              <PermissionGate capability="widget.delete">
+                <MenuDivider />
+                <ConfirmButton
+                  label="Delete"
+                  question={`Delete "${widget.name}"? This permanently removes the widget and its announcements.`}
+                  confirmLabel="Delete widget"
+                  disabled={busy}
+                  onConfirm={() => onDelete(widget)}
+                />
+              </PermissionGate>
+            </>
+          )}
+        </KebabMenu>
       </div>
     </article>
   );

@@ -1,0 +1,61 @@
+# Off-Path Issues Log
+
+Running log of shortcomings discovered while implementing scoped work packages.
+The team rule: when a dev finds an issue outside their current lane, they write
+it here instead of fixing it inline, so it can be triaged as a separate task.
+
+Format per entry:
+
+- **ID** — short title
+- **Found during** — work package / context
+- **Status** — `open` | `resolved` | `tracked`
+- **Severity** — `low` | `medium` | `high`
+- Details + suggested owner/next step.
+
+---
+
+## OPI-001 — Repo `.env` leaks into the dashboard unit test environment
+
+- **Found during:** UI-A (route/shell rewrite), surfaced by `SignInPage` test.
+- **Status:** resolved (mitigation in place); root cause `tracked`.
+- **Severity:** medium (was causing a non-deterministic test failure locally).
+
+`apps/dashboard/vite.config.ts` sets `envDir: '../../'`, so the repo-root `.env`
+is loaded into `import.meta.env` during the Vitest run. When a developer has a
+real `VITE_TURNSTILE_SITE_KEY` set, `TurnstileSlot` takes its real-challenge
+path and never emits the dev-bypass token, breaking auth tests that assume the
+bypass.
+
+**Mitigation applied:** `apps/dashboard/src/test/setup.ts` now stubs
+`VITE_TURNSTILE_SITE_KEY=''` for the offline unit suite.
+
+**Follow-up to consider (separate task):** decide whether unit tests should load
+the root `.env` at all, or whether test-relevant `VITE_*` values should be
+pinned in a dedicated test env file so behavior never depends on a developer's
+local secrets.
+
+---
+
+## OPI-002 — Stale "design/customizer deferred" comments in shared packages
+
+- **Found during:** UI-A/UI-B review against the implementation brief.
+- **Status:** open (assigned to UI-E cleanup).
+- **Severity:** low (comments only; no behavioral impact).
+
+`packages/types/src/models.ts` and `packages/api-client/src/widgets.ts` still
+contain comments describing the design customizer as deferred. The designer
+(WP-16) exists, so these are misleading. UI-E owns the stale-reference sweep
+(`Home`, `/home`, `DEFERRED`, `Design coming soon`, customizer-deferred notes).
+
+---
+
+## OPI-003 — Widget card name link depends on the widget-detail index redirect
+
+- **Found during:** UI-B (widget card rewrite).
+- **Status:** tracked (cross-WP dependency, not a defect).
+- **Severity:** low.
+
+The card name links to `/widgets/:id` (the detail index). Today that index
+redirects to `content`; once UI-C lands it should redirect to `overview`. No
+change needed in UI-B, but UI-C must update the index redirect so the name link
+lands on the widget Overview tab as intended.
