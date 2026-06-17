@@ -4,7 +4,48 @@
   flex-direction: column;
 }
 
-.header {
+/* Desktop left navigation rail — hidden on mobile (bottom nav used instead). */
+.rail {
+  display: none;
+  flex-direction: column;
+  gap: var(--ai-space-4);
+  width: 240px;
+  padding: var(--ai-space-4) var(--ai-space-3);
+  border-right: 1px solid var(--ai-color-border);
+  background: var(--ai-color-bg);
+}
+
+.railNav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-1);
+}
+
+.railLink {
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-radius: var(--ai-radius);
+  color: var(--ai-color-text-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.railLink:hover {
+  background: var(--ai-color-surface);
+  color: var(--ai-color-text);
+}
+.railLinkActive {
+  background: var(--ai-color-surface);
+  color: var(--ai-color-primary);
+}
+
+/* Right-hand body column (top bar + routed content). */
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.topBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -21,26 +62,12 @@
   text-decoration: none;
 }
 
-/* Desktop primary nav */
-.desktopNav {
-  display: none;
-  gap: var(--ai-space-2);
-}
-
-.navLink {
-  padding: var(--ai-space-2) var(--ai-space-3);
-  border-radius: var(--ai-radius);
-  color: var(--ai-color-text-muted);
-  text-decoration: none;
-  font-weight: 600;
-}
-.navLink:hover {
-  background: var(--ai-color-surface);
+/* Brand in the top bar — shown only on mobile (the rail owns it on desktop). */
+.brandMobile {
+  font-weight: 700;
+  font-size: var(--ai-font-size-lg);
   color: var(--ai-color-text);
-}
-.navLinkActive {
-  background: var(--ai-color-surface);
-  color: var(--ai-color-primary);
+  text-decoration: none;
 }
 
 .main {
@@ -60,6 +87,20 @@
   border-top: 1px solid var(--ai-color-border);
   background: var(--ai-color-bg);
   padding: var(--ai-space-2) 0;
+}
+
+.mobileLink {
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-radius: var(--ai-radius);
+  color: var(--ai-color-text-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.mobileLink:hover {
+  color: var(--ai-color-text);
+}
+.mobileLinkActive {
+  color: var(--ai-color-primary);
 }
 
 .devBar {
@@ -86,8 +127,14 @@
 }
 
 @media (min-width: 768px) {
-  .desktopNav {
+  .shell {
+    flex-direction: row;
+  }
+  .rail {
     display: flex;
+  }
+  .brandMobile {
+    display: none;
   }
   .mobileNav {
     display: none;

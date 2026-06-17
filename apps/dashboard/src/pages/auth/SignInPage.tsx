@@ -17,7 +17,7 @@ interface LocationState {
 export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as LocationState | null)?.from ?? '/home';
+  const from = (location.state as LocationState | null)?.from ?? '/overview';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

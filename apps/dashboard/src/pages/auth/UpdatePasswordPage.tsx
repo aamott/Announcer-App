@@ -41,7 +41,7 @@ export function UpdatePasswordPage() {
       await updatePassword(password);
       setDone(true);
       // Recovery session is now a full session; send them into the app shortly.
-      window.setTimeout(() => navigate('/home', { replace: true }), 1200);
+      window.setTimeout(() => navigate('/overview', { replace: true }), 1200);
     } catch (e) {
       setError(
         e instanceof Error

@@ -16,18 +16,23 @@ function renderAt(path: string, sessionOverrides = {}) {
 }
 
 describe('dashboard routing', () => {
-  it('renders the Home page and primary navigation', () => {
-    renderAt('/home');
+  it('renders the Overview page and primary navigation', () => {
+    renderAt('/overview');
     expect(screen.getAllByText('AnnounceIt').length).toBeGreaterThan(0);
     // Primary nav destinations from the Phase 1 IA.
-    for (const label of ['Home', 'Content', 'Widgets', 'Analytics', 'Billing', 'Account']) {
+    for (const label of ['Overview', 'Content', 'Widgets', 'Analytics', 'Billing', 'Account']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
   });
 
-  it('redirects index to /home', () => {
+  it('redirects index to /overview', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+  });
+
+  it('redirects the legacy /home route to /overview', () => {
+    renderAt('/home');
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
   });
 
   it('renders the generic widget-detail tabs', () => {
@@ -43,12 +48,12 @@ describe('dashboard routing', () => {
   });
 
   it('redirects unauthenticated users from a protected route to sign in', () => {
-    renderAt('/home', { status: 'unauthenticated' });
+    renderAt('/overview', { status: 'unauthenticated' });
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('sends an unverified session to the verify-email screen', () => {
-    renderAt('/home', { status: 'unverified', emailVerified: false });
+    renderAt('/overview', { status: 'unverified', emailVerified: false });
     expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
   });
 });

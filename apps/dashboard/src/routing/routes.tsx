@@ -15,7 +15,7 @@ import { SignUpPage } from '../pages/auth/SignUpPage.js';
 import { ResetPasswordRequestPage } from '../pages/auth/ResetPasswordRequestPage.js';
 import { UpdatePasswordPage } from '../pages/auth/UpdatePasswordPage.js';
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage.js';
-import { HomePage } from '../pages/HomePage.js';
+import { OverviewPage } from '../pages/OverviewPage.js';
 import { ContentPage } from '../pages/ContentPage.js';
 import { WidgetsPage } from '../pages/WidgetsPage.js';
 import { AnalyticsPage } from '../pages/AnalyticsPage.js';
@@ -45,8 +45,11 @@ export const routes: RouteObject[] = [
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <Navigate to="/home" replace /> },
-      { path: 'home', element: <HomePage /> },
+      // `/overview` is the canonical signed-in landing route. `/` and the legacy
+      // `/home` both redirect to it for compatibility (PHASE_1_UI_IMPLEMENTATION_BRIEF.md).
+      { index: true, element: <Navigate to="/overview" replace /> },
+      { path: 'overview', element: <OverviewPage /> },
+      { path: 'home', element: <Navigate to="/overview" replace /> },
       { path: 'content', element: <ContentPage /> },
       { path: 'widgets', element: <WidgetsPage /> },
       {

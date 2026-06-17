@@ -40,7 +40,7 @@ export function RedirectAuthed({ children }: { children: ReactNode }) {
   const { status } = useSession();
 
   if (status === 'loading') return <BootstrapLoader />;
-  if (status === 'authenticated') return <Navigate to="/home" replace />;
+  if (status === 'authenticated') return <Navigate to="/overview" replace />;
   if (status === 'unverified') return <Navigate to="/verify-email" replace />;
   return <>{children}</>;
 }

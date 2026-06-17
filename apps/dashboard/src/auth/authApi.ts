@@ -171,7 +171,7 @@ export async function signInWithPassword(params: SignInParams): Promise<void> {
 /** Starts the Google SSO redirect flow. Returns to the app shell on success. */
 export async function signInWithGoogle(): Promise<void> {
   const client = requireClient();
-  const redirectTo = authRedirectUrl('/home');
+  const redirectTo = authRedirectUrl('/overview');
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
     options: redirectTo ? { redirectTo } : {},

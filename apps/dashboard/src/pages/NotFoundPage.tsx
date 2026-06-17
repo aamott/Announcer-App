@@ -9,8 +9,8 @@ export function NotFoundPage() {
         title="Page not found"
         description="The page you are looking for does not exist."
         action={
-          <Link to="/home">
-            <Button variant="secondary">Back to Home</Button>
+          <Link to="/overview">
+            <Button variant="secondary">Back to Overview</Button>
           </Link>
         }
       />

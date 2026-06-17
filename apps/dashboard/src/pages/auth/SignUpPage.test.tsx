@@ -18,7 +18,7 @@ function renderSignUp() {
       <Routes>
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/verify-email" element={<div>VERIFY SCREEN</div>} />
-        <Route path="/home" element={<div>HOME SHELL</div>} />
+        <Route path="/overview" element={<div>OVERVIEW SHELL</div>} />
       </Routes>
     </MemoryRouter>,
   );

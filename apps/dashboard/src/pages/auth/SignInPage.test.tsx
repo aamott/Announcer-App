@@ -18,7 +18,7 @@ function renderSignIn() {
     <MemoryRouter initialEntries={['/signin']}>
       <Routes>
         <Route path="/signin" element={<SignInPage />} />
-        <Route path="/home" element={<div>HOME SHELL</div>} />
+        <Route path="/overview" element={<div>OVERVIEW SHELL</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -44,7 +44,7 @@ describe('SignInPage', () => {
       password: 'secret123',
       captchaToken: TURNSTILE_BYPASS_TOKEN,
     });
-    expect(await screen.findByText('HOME SHELL')).toBeInTheDocument();
+    expect(await screen.findByText('OVERVIEW SHELL')).toBeInTheDocument();
   });
 
   it('shows an error message when sign-in fails', async () => {

@@ -1,8 +1,10 @@
 /**
- * Top-level navigation model. Matches the Phase 1 IA in PHASE_1_UI_PLAN.md.
+ * Top-level navigation model. Matches the Phase 1 IA in PHASE_1_UI_PLAN.md and
+ * PHASE_1_UI_IMPLEMENTATION_BRIEF.md.
  *
- * Desktop: Home, Content, Widgets, Analytics, Billing, Account.
- * Mobile:  Home, Content, Widgets, Account (Analytics + Billing nested in Account).
+ * Desktop (left rail): Overview, Widgets, Content, Analytics, Billing, Account.
+ * Mobile (bottom nav): Overview, Widgets, Content, Account (Analytics + Billing
+ * reachable from Account on smaller screens).
  *
  * This is a SHARED shell file. Feature WPs should not edit the nav structure;
  * they add page bodies behind these routes. Future widget types reuse this model
@@ -16,9 +18,9 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Home', path: '/home', mobile: true },
-  { label: 'Content', path: '/content', mobile: true },
+  { label: 'Overview', path: '/overview', mobile: true },
   { label: 'Widgets', path: '/widgets', mobile: true },
+  { label: 'Content', path: '/content', mobile: true },
   { label: 'Analytics', path: '/analytics', mobile: false },
   { label: 'Billing', path: '/billing', mobile: false },
   { label: 'Account', path: '/account', mobile: true },

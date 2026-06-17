@@ -51,7 +51,7 @@ export function SignUpPage() {
       if (needsVerification) {
         navigate('/verify-email', { replace: true, state: { email } });
       } else {
-        navigate('/home', { replace: true });
+        navigate('/overview', { replace: true });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to create your account.');

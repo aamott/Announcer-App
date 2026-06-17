@@ -27,7 +27,7 @@ export function VerifyEmailPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Already verified — no reason to stay here.
-  if (status === 'authenticated') return <Navigate to="/home" replace />;
+  if (status === 'authenticated') return <Navigate to="/overview" replace />;
 
   async function handleResend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

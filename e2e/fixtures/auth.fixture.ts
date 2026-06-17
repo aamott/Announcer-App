@@ -37,7 +37,7 @@ async function signInAsOwner(page: Page): Promise<void> {
   await page.locator('#password').fill(OWNER_PASSWORD);
   await page.getByRole('button', { name: /sign in/i }).click();
   // Wait for redirect to authenticated area.
-  await expect(page).toHaveURL(/\/(home|widgets|content)/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/(overview|widgets|content)/, { timeout: 15_000 });
   await page.context().storageState({ path: OWNER_STATE });
 }
 
