@@ -17,8 +17,10 @@ vi.mock('../../widgets/useWidgets.js', () => ({
 }));
 
 const updateWidgetConfig = vi.fn();
+const renameWidget = vi.fn();
 vi.mock('../../widgets/widgetsApi.js', () => ({
   updateWidgetConfig: (...args: unknown[]) => updateWidgetConfig(...args),
+  renameWidget: (...args: unknown[]) => renameWidget(...args),
 }));
 
 const { DesignTab } = await import('./DesignTab.js');

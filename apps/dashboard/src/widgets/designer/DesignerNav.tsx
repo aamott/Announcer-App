@@ -43,6 +43,8 @@ export interface DesignerNavProps {
   readonly dirty: boolean;
   /** Whether a save is in flight (disables the controls). */
   readonly saving: boolean;
+  /** Whether the draft is valid to persist (e.g. non-empty name). */
+  readonly canSave: boolean;
 }
 
 const VIEWPORTS: ReadonlyArray<{ id: PreviewViewport; label: string }> = [
@@ -59,7 +61,8 @@ function ViewportIcon({ viewport }: { viewport: PreviewViewport }) {
 
 /** Inline square-icon controls for the desktop layout. */
 function DesktopControls(props: DesignerNavProps) {
-  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving } = props;
+  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving, canSave } =
+    props;
 
   return (
     <>
@@ -130,7 +133,7 @@ function DesktopControls(props: DesignerNavProps) {
           type="button"
           className={`${styles.iconButton} ${styles.save}`}
           aria-label="Save design"
-          disabled={saving || !dirty}
+          disabled={saving || !dirty || !canSave}
           onClick={onSave}
         >
           <SaveIcon />
@@ -142,7 +145,8 @@ function DesktopControls(props: DesignerNavProps) {
 
 /** Dropdowns + kebab menu for the compact mobile layout. */
 function MobileControls(props: DesignerNavProps) {
-  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving } = props;
+  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving, canSave } =
+    props;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -215,7 +219,7 @@ function MobileControls(props: DesignerNavProps) {
               type="button"
               role="menuitem"
               className={styles.menuItem}
-              disabled={!dirty}
+              disabled={!dirty || !canSave}
               onClick={() => {
                 setMenuOpen(false);
                 onSave();

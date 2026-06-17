@@ -70,6 +70,10 @@ describe('WidgetCard', () => {
     const menu = openMenu();
     expect(within(menu).getByRole('menuitem', { name: 'Clone' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Copy embed code' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Sharing' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/sharing',
+    );
     expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toHaveAttribute(
       'href',
       '/widgets/w1/settings',

@@ -12,7 +12,7 @@
  * unsaved-changes confirmation). Save/Discard live in the navigation pane.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { WidgetConfig } from '@announceit/types';
+import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { StatusMessage } from '@announceit/ui';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
@@ -23,11 +23,15 @@ import { SAMPLE_ANNOUNCEMENTS, type PreviewViewport } from './preview.js';
 import styles from './WidgetDesignerDialog.module.css';
 
 export interface WidgetDesignerDialogProps {
+  readonly widgetId: string;
   readonly widgetName: string;
+  readonly widgetType: WidgetType;
   readonly config: WidgetConfig;
   readonly onClose: () => void;
   /** Persists the config; rejects to surface an error without closing. */
   readonly onSave: (config: WidgetConfig) => Promise<void>;
+  /** Persists a renamed widget; rejects to surface an error without closing. */
+  readonly onRename: (name: string) => Promise<void>;
 }
 
 /** CSS selector for the focusable elements used by the focus trap. */
@@ -35,10 +39,13 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
 export function WidgetDesignerDialog({
+  widgetId,
   widgetName,
+  widgetType,
   config,
   onClose,
   onSave,
+  onRename,
 }: WidgetDesignerDialogProps) {
   const designer = useDesignerState(config);
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
@@ -46,12 +53,20 @@ export function WidgetDesignerDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Widget-name draft (Basics tab). Tracked locally; persisted only on Save.
+  const [savedName, setSavedName] = useState(widgetName);
+  const [nameDraft, setNameDraft] = useState(widgetName);
   // A close/discard intent awaiting confirmation because of unsaved changes.
   const [pending, setPending] = useState<'close' | 'discard' | null>(null);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const { dirty } = designer;
+
+  const nameValue = nameDraft.trim();
+  const nameValid = nameValue.length > 0;
+  const nameDirty = nameValue !== savedName;
+  // Combined unsaved state across the config draft AND the name draft.
+  const dirty = designer.dirty || nameDirty;
 
   // Remember the trigger so focus can be restored when the dialog closes.
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -71,41 +86,57 @@ export function WidgetDesignerDialog({
     onClose();
   }, [dirty, onClose]);
 
+  const discardLocal = useCallback(() => {
+    designer.reset();
+    setNameDraft(savedName);
+  }, [designer, savedName]);
+
   const requestDiscard = useCallback(() => {
     if (dirty) {
       setPending('discard');
       return;
     }
-    designer.reset();
-  }, [dirty, designer]);
+    discardLocal();
+  }, [dirty, discardLocal]);
 
   const confirmPending = useCallback(() => {
     if (pending === 'close') {
       setPending(null);
       onClose();
     } else if (pending === 'discard') {
-      designer.reset();
+      discardLocal();
       setPending(null);
       setNotice(null);
       setError(null);
     }
-  }, [pending, onClose, designer]);
+  }, [pending, onClose, discardLocal]);
 
   const handleSave = useCallback(async () => {
+    if (!nameValid) return;
     setSaving(true);
     setError(null);
     setNotice(null);
     const persisted = designer.toPersisted();
     try {
-      await onSave(persisted);
+      // Persist ONLY what changed to keep API usage minimal (separate endpoints;
+      // there is no combined patch). Rename first so a partial failure doesn't
+      // re-issue it on retry.
+      if (nameDirty) {
+        await onRename(nameValue);
+        setSavedName(nameValue);
+        setNameDraft(nameValue);
+      }
+      if (designer.dirty) {
+        await onSave(persisted);
+      }
       designer.commit(persisted);
-      setNotice('Design saved.');
+      setNotice('Changes saved.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save design.');
+      setError(e instanceof Error ? e.message : 'Failed to save changes.');
     } finally {
       setSaving(false);
     }
-  }, [designer, onSave]);
+  }, [designer, onSave, onRename, nameDirty, nameValid, nameValue]);
 
   // Escape to close + a simple focus trap on Tab.
   const onKeyDown = useCallback(
@@ -167,6 +198,7 @@ export function WidgetDesignerDialog({
           onDiscard={requestDiscard}
           dirty={dirty}
           saving={saving}
+          canSave={nameValid}
         />
 
         {error ? (
@@ -217,6 +249,10 @@ export function WidgetDesignerDialog({
               config={designer.draft}
               onSelectTheme={designer.setThemeId}
               onSetToken={designer.setToken}
+              name={nameDraft}
+              onNameChange={setNameDraft}
+              widgetType={widgetType}
+              widgetId={widgetId}
             />
           ) : (
             <CodeEditor

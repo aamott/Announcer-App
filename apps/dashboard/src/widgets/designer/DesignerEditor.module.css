@@ -154,3 +154,15 @@
   outline: 2px solid var(--ai-color-primary);
   outline-offset: 1px;
 }
+
+/* Read-only Basics field (e.g. widget type), rendered as static text. */
+.readonly {
+  margin: 0;
+  text-transform: capitalize;
+  color: var(--ai-color-text-muted);
+}
+
+.error {
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-danger, #b42318);
+}

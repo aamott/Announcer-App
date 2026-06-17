@@ -4,8 +4,8 @@
  * Action model (PHASE_1_UI_IMPLEMENTATION_BRIEF.md): two visible primary
  * actions — `Publish` (routes to the widget Content tab where content is
  * published) and `Design` (routes to the Design tab) — plus a kebab menu that
- * holds the secondary/destructive actions (Clone, Copy embed code, Settings,
- * Delete). Mutating actions (Clone, Delete) are role-gated via
+ * holds the secondary/destructive actions (Clone, Copy embed code, Sharing,
+ * Settings, Delete). Mutating actions (Clone, Delete) are role-gated via
  * {@link PermissionGate}; gating is UX only — RLS remains the real guard.
  *
  * Generic across widget types and long-name safe (names wrap; the kebab and
@@ -79,6 +79,10 @@ export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCa
               >
                 {copied ? 'Copied!' : 'Copy embed code'}
               </MenuItemButton>
+
+              <MenuItemLink to={`${base}/sharing`} onSelect={close}>
+                Sharing
+              </MenuItemLink>
 
               <MenuItemLink to={`${base}/settings`} onSelect={close}>
                 Settings

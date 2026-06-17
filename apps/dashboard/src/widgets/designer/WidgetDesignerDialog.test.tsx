@@ -17,69 +17,146 @@ vi.mock('@monaco-editor/react', () => ({
 
 const { WidgetDesignerDialog } = await import('./WidgetDesignerDialog.js');
 
+const LONG_NAME =
+  'Main Website Announcements for the Downtown Summer Events Program and Emergency Weather Updates';
+
 function baseConfig(): WidgetConfig {
   return { themeId: 'default', tokens: {}, customCss: null, customHtml: null };
 }
 
+interface DialogOverrides {
+  widgetName?: string;
+  config?: WidgetConfig;
+  onClose?: () => void;
+  onSave?: ReturnType<typeof vi.fn>;
+  onRename?: ReturnType<typeof vi.fn>;
+}
+
+/** Renders the dialog with sensible defaults; returns the (mock) callbacks. */
+function renderDialog(overrides: DialogOverrides = {}) {
+  const props = {
+    widgetId: 'w1',
+    widgetName: overrides.widgetName ?? 'Product updates',
+    widgetType: 'announcement' as const,
+    config: overrides.config ?? baseConfig(),
+    onClose: overrides.onClose ?? vi.fn(),
+    onSave: overrides.onSave ?? vi.fn().mockResolvedValue(undefined),
+    onRename: overrides.onRename ?? vi.fn().mockResolvedValue(undefined),
+  };
+  render(<WidgetDesignerDialog {...props} />);
+  return props;
+}
+
+/** Picks a theme on the Theme tab (Basics is the default tab now). */
+function chooseTheme(name: RegExp) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Theme' }));
+  fireEvent.click(screen.getByRole('radio', { name }));
+}
+
 describe('WidgetDesignerDialog', () => {
   it('renders an accessible modal labelled by its title', () => {
-    render(
-      <WidgetDesignerDialog
-        widgetName="Product updates"
-        config={baseConfig()}
-        onClose={vi.fn()}
-        onSave={vi.fn()}
-      />,
-    );
+    renderDialog();
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByText(/Customize — Product updates/)).toBeInTheDocument();
   });
 
+  it('opens on the Basics tab with the name field and read-only type', () => {
+    renderDialog();
+    expect((screen.getByLabelText('Widget name') as HTMLInputElement).value).toBe(
+      'Product updates',
+    );
+    expect(screen.getByText('Widget type')).toBeInTheDocument();
+    expect(screen.getByText('announcement')).toBeInTheDocument();
+  });
+
   it('keeps Save/Discard disabled until there are changes, then saves the config', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(
-      <WidgetDesignerDialog widgetName="W" config={baseConfig()} onClose={vi.fn()} onSave={onSave} />,
-    );
+    const { onRename } = renderDialog({ onSave });
 
     expect(screen.getByRole('button', { name: 'Save design' })).toBeDisabled();
 
-    // Switching theme makes the draft dirty.
-    fireEvent.click(screen.getByRole('radio', { name: /Midnight/ }));
+    chooseTheme(/Midnight/);
     const save = screen.getByRole('button', { name: 'Save design' });
     expect(save).toBeEnabled();
 
     fireEvent.click(save);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ themeId: 'midnight' });
-    expect(await screen.findByText('Design saved.')).toBeInTheDocument();
+    // Name unchanged → no rename call (minimal API).
+    expect(onRename).not.toHaveBeenCalled();
+    expect(await screen.findByText('Changes saved.')).toBeInTheDocument();
   });
 
-  it('confirms before discarding unsaved changes and then reverts', async () => {
-    render(
-      <WidgetDesignerDialog widgetName="W" config={baseConfig()} onClose={vi.fn()} onSave={vi.fn()} />,
-    );
+  it('renames from the Basics tab and persists only the name', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onRename = vi.fn().mockResolvedValue(undefined);
+    renderDialog({ onSave, onRename });
 
-    fireEvent.click(screen.getByRole('radio', { name: /Midnight/ }));
-    expect((screen.getByRole('radio', { name: /Midnight/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('Widget name'), { target: { value: 'Renamed widget' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save design' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-    // A confirmation appears; confirming reverts to the saved theme.
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, discard' }));
+    await waitFor(() => expect(onRename).toHaveBeenCalledWith('Renamed widget'));
+    // Config unchanged → no config save.
+    expect(onSave).not.toHaveBeenCalled();
+    expect(await screen.findByText('Changes saved.')).toBeInTheDocument();
+  });
 
-    expect((screen.getByRole('radio', { name: /Default/ }) as HTMLInputElement).checked).toBe(true);
+  it('rejects a whitespace-only name and disables Save', () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText('Widget name'), { target: { value: '   ' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Widget name is required.');
     expect(screen.getByRole('button', { name: 'Save design' })).toBeDisabled();
   });
 
-  it('confirms before closing when there are unsaved changes', async () => {
-    const onClose = vi.fn();
-    render(
-      <WidgetDesignerDialog widgetName="W" config={baseConfig()} onClose={onClose} onSave={vi.fn()} />,
-    );
+  it('accepts a very long name and keeps Save reachable', async () => {
+    const onRename = vi.fn().mockResolvedValue(undefined);
+    renderDialog({ onRename });
 
-    fireEvent.click(screen.getByRole('radio', { name: /Midnight/ }));
+    fireEvent.change(screen.getByLabelText('Widget name'), { target: { value: LONG_NAME } });
+    const save = screen.getByRole('button', { name: 'Save design' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(onRename).toHaveBeenCalledWith(LONG_NAME));
+  });
+
+  it('persists both a renamed widget and a config change in one Save', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onRename = vi.fn().mockResolvedValue(undefined);
+    renderDialog({ onSave, onRename });
+
+    chooseTheme(/Midnight/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Basics' }));
+    fireEvent.change(screen.getByLabelText('Widget name'), { target: { value: 'Both changed' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save design' }));
+    await waitFor(() => expect(onRename).toHaveBeenCalledWith('Both changed'));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ themeId: 'midnight' });
+  });
+
+  it('confirms before discarding unsaved changes and reverts both name and config', async () => {
+    renderDialog();
+
+    // Dirty the name (Basics) and the theme.
+    fireEvent.change(screen.getByLabelText('Widget name'), { target: { value: 'Temp name' } });
+    chooseTheme(/Midnight/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, discard' }));
+
+    expect((screen.getByRole('radio', { name: /Default/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Basics' }));
+    expect((screen.getByLabelText('Widget name') as HTMLInputElement).value).toBe('Product updates');
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeDisabled();
+  });
+
+  it('confirms before closing when there are unsaved changes', () => {
+    const onClose = vi.fn();
+    renderDialog({ onClose });
+
+    chooseTheme(/Midnight/);
     fireEvent.click(screen.getByRole('button', { name: 'Close designer' }));
-    // Not closed yet — confirmation required.
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Close without saving' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -87,19 +164,15 @@ describe('WidgetDesignerDialog', () => {
 
   it('surfaces a save error without closing', async () => {
     const onSave = vi.fn().mockRejectedValue(new Error('RLS denied'));
-    render(
-      <WidgetDesignerDialog widgetName="W" config={baseConfig()} onClose={vi.fn()} onSave={onSave} />,
-    );
+    renderDialog({ onSave });
 
-    fireEvent.click(screen.getByRole('radio', { name: /Midnight/ }));
+    chooseTheme(/Midnight/);
     fireEvent.click(screen.getByRole('button', { name: 'Save design' }));
     expect(await screen.findByText('RLS denied')).toBeInTheDocument();
   });
 
   it('syncs Designer token edits into the code editor (Design -> Code)', () => {
-    render(
-      <WidgetDesignerDialog widgetName="W" config={baseConfig()} onClose={vi.fn()} onSave={vi.fn()} />,
-    );
+    renderDialog();
 
     // Edit the accent colour in the Colors tab.
     fireEvent.click(screen.getByRole('tab', { name: 'Colors' }));

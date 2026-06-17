@@ -74,3 +74,20 @@ the header shows name + type only and the Overview tab uses embed readiness
 ("Your widget is ready to embed") rather than a fabricated status. If a real
 lifecycle status is wanted, it needs a data-model + API addition and should be
 scoped as its own task.
+
+---
+
+## OPI-005 — No "most recent X announcements" limit in the widget config
+
+- **Found during:** UI-D (designer Basics tab); product clarification from owner.
+- **Status:** open (tracked for a dedicated task).
+- **Severity:** medium (product behavior gap, not a defect).
+
+Product intent: a widget shows the most recent X published announcements, where
+X is configurable. The Phase 1 `WidgetConfig` (`packages/types/src/models.ts`)
+has no item-count field, and the widget-runtime renderer has no corresponding
+limit input. Implementing this spans three layers — `@announceit/types`
+(`WidgetConfig.maxItems` or similar), `@announceit/api-client` mapping, and the
+`apps/widget-runtime` renderer/query — plus a Designer control (likely the
+Layout tab) and tests. Deliberately deferred from UI-D to keep that work package
+scoped; recommend a dedicated task spanning types → api-client → runtime → UI.

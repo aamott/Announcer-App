@@ -15,7 +15,7 @@ import type { WidgetConfig } from '@announceit/types';
 import { Button, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../../auth/PermissionGate.js';
 import { useWidget } from '../../widgets/useWidgets.js';
-import { updateWidgetConfig } from '../../widgets/widgetsApi.js';
+import { renameWidget, updateWidgetConfig } from '../../widgets/widgetsApi.js';
 import { WidgetDesignerDialog } from '../../widgets/designer/WidgetDesignerDialog.js';
 import { themeById } from '../../widgets/designer/themes.js';
 
@@ -30,6 +30,13 @@ export function DesignTab() {
 
   async function handleSave(config: WidgetConfig): Promise<void> {
     const updated = await updateWidgetConfig(widgetId, config);
+    setWidget(updated);
+  }
+
+  // Rename is its own persistence call; the designer invokes it from Save only
+  // when the name actually changed (keeps API usage minimal).
+  async function handleRename(name: string): Promise<void> {
+    const updated = await renameWidget(widgetId, name);
     setWidget(updated);
   }
 
@@ -52,10 +59,13 @@ export function DesignTab() {
 
       {open ? (
         <WidgetDesignerDialog
+          widgetId={widget.id}
           widgetName={widget.name}
+          widgetType={widget.type}
           config={widget.config}
           onClose={() => setOpen(false)}
           onSave={handleSave}
+          onRename={handleRename}
         />
       ) : null}
     </PermissionGate>
