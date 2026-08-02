@@ -1,120 +1,126 @@
 # AGENTS.md
 
-All core features are documented in the `plan docs` folder. Each document is self-contained and describes a specific aspect of the application. Agents should use the relevant phase and planning documents as the authoritative implementation reference for their task.
+## Product
+AnnounceIt is a TypeScript monorepo for embeddable content widgets. Phase 1 validates
+the platform with the Announcement Widget.
+Lets you update your website from your phone without touching your website.
 
-The current Phase is (Update as needed): Phase 1 - MVP (PHASE_1_MVP.md).
+## Read order
 
-Note that sub-agents don't automatically get gitignored files, like .env. 
+1. **architecture.md** — stable system blueprint (apps, packages, invariants)
+2. **STATUS.md** — current phase and implementation progress
+3. **OPEN_ITEMS.md** — active tasks, blockers, in-flight detail (if any)
+4. **plans/README.md** — which plan doc applies to your task
+5. Feature-specific plan under **plans/** for your area
+6. **DEPLOYMENT.md** — when changing deploy units, env vars, secrets, or production config
 
-# Phase Strategy
+## Code Base Directory Map
 
-Phase 1 is an internal MVP intended to validate architecture, extensibility, and shared systems for the full multi-widget platform.
+```
+/
+├── apps/
+│   ├── admin/            # Internal Operator SPA (key: src/lookup/LookupPanel.tsx)
+│   ├── api/              # Central API Worker (key: src/router.ts, src/billing.ts)
+│   ├── dashboard/        # Customer SPA (key: src/routing/routes.tsx, src/widgets/designer/)
+│   └── widget-runtime/   # Edge Embed Worker (key: src/embed.ts, src/fraud.ts)
+├── packages/
+│   ├── api-client/       # Shared API SDK (key: src/client.ts)
+│   ├── billing/          # Stripe Engine (key: src/stripe.ts, src/harness.ts)
+│   ├── email/            # Resend Pipeline (key: src/orchestrator.ts, src/templates/)
+│   ├── permissions/      # Universal RBAC (key: src/matrix.ts)
+│   ├── types/            # TypeScript Models (key: src/models.ts, src/roles.ts)
+│   └── ui/               # Components (key: src/styles/tokens.css)
+├── supabase/
+│   ├── migrations/       # SQL Migrations (0001_init.sql, 0002_rls.sql)
+│   └── seed.sql          # Local dev seed data
+├── scripts/              # Automation (db-migrate.mjs, stripe-setup.mjs)
+├── e2e/                  # Playwright Specs (*.spec.ts, fixtures/auth.fixture.ts)
+├── plans/                # Project plans & docs (Blueprint.md, epic/, other_tasks/)
+├── AGENTS.md             # This file (AI instructions & rules)
+├── architecture.md       # Stable system blueprint & invariants
+├── DEPLOYMENT.md         # Deployment configs & env var definitions
+├── OPEN_ITEMS.md         # Active tasks, blockers, & in-flight details
+├── STATUS.md             # Current phase & implementation progress
+└── package.json          # Workspace root dependencies & scripts
+```
 
-Do not optimize Phase 1 for the fastest monetization path or treat it as the public launch.
+## Source of truth hierarchy
 
-Public deployment is planned for Phase 3 after the full widget system is implemented.
+When documents disagree, prefer (highest first):
 
-Each phase should extend the same core UI, API, routing, and data-model foundations with minimal rewrites.
+1. Code + `supabase/migrations/`
+2. `plans/features/*`
+3. Phase plans (`plans/phase-*`)
+4. UI end-state plans (`plans/ui-design-*`)
+5. `plans/archive/*` (historical reference only — do not implement from archive)
 
-Use plan docs/UI_DESIGN.md as the end-state UI architecture reference. Implement only the subset allowed by the active phase while preserving the information architecture, route structure, and extension points needed for later phases.
+If code and active plans conflict, fix the plan or stop and report. Do not pick silently.
 
-# TODO
-- [x] PHASE_1_MVP.md
-- [ ] After Phase 1, plan:
-  - [ ] 03_WIDGETS.md
-  - [ ] 05_ANALYTICS.md
-  - [ ] 06_ADMIN_PANEL.md
-  - [ ] PHASE_2_BLOG.md
-  - [ ] PHASE_3_ADVANCED_WIDGETS.md
+## Non-negotiables
 
-# Development Standards
+- TypeScript strict, fully typed, modular, testable
+- No inline CSS; reusable components; accessible; mobile-first
+- Validate inputs; enforce authorization server-side (RLS + API/worker)
+- Stripe is billing source of truth — never derive billable usage from dashboard analytics
+- Search for existing implementations before adding new systems
 
-All code must be:
+## Testing
 
-* TypeScript
-* Strict mode enabled
-* Fully typed
-* Modular
-* Testable
+Major features need unit + integration tests. Billing, PAYG, permissions, quotas,
+and ownership transfer need dedicated coverage. E2E for critical paths.
 
----
+**Always run before declaring done:**
 
-# Frontend Rules
+```bash
+npm run typecheck && npm run lint && npm run test:run
+```
 
-* No inline CSS
-* Reusable components preferred
-* Accessibility considered
-* Mobile-first design
+**Integration verify scripts** (require `.env`, hosted Supabase, and often Stripe test mode):
 
----
+| Script | When to run |
+|--------|-------------|
+| `npm run verify:auth` | Auth, widgets, announcements, dashboard integration |
+| `npm run verify:content` | Announcement CRUD paths |
+| `npm run verify:email` | Email/notification pipeline |
+| `npm run verify:payg` | Billing logic + usage → Stripe charge chain |
+| `npm run verify:billing-api` | API billing routes + Stripe subscription |
+| `npm run verify:billing-e2e` | Billing harness critical paths 7–10 |
+| `npm run verify:worker` | Widget runtime + billable view recording |
+| `npm run test:e2e` | Playwright browser specs (dev servers + Supabase) |
 
-# Backend Rules
+See `plans/features/testing.md` for the 10 critical paths.
 
-* Validate all inputs
-* Never trust client permissions
-* Enforce authorization server-side
+## Plans
+List relevant folder to see task status. Review after milestones. Task reviewer deletes tasks after review, or updates status if work is not complete. Add action items from review as stories unless they are immediately fixable. 
 
----
+**Plan folder structure**
+```
+docs/plans/
+├── Blueprint.md  # summary of the app. Ignore for now - needs updating. 
+├── status-epic-difficulty.md
+├── epic/
+│   └── status-story-difficulty.md
+└── other_tasks/ # bugs, chores, etc.
+    └── status-task-difficulty-urgency.md
+```
 
-# Architecture Rules
+## Documentation duties
 
-Do not create duplicate systems.
+| File | Max lines | When to update |
+|------|-----------|----------------|
+| architecture.md | 200 | Architecture changes |
+| STATUS.md | 300 | WP/phase status changes |
+| OPEN_ITEMS.md | ~150 | Active work only; keep lean |
+| plans/features/* | 100 | Feature requirements |
+| plans/phase-* | 120 | Phase scope and WPs |
 
-Search for existing implementations before adding new code.
+**OPEN_ITEMS hygiene:** Resolved items → one line in `STATUS.md` only (remove from
+OPEN_ITEMS). Active section → full task detail. Backlog → title, one-line context,
+plan link — promote to Active before adding checklists.
 
-Prefer extending existing functionality over replacing it.
+When a feature's TODO items in STATUS.md are all done, collapse them to a
+one-line summary.
 
----
+## Environment note
 
-# Testing Requirements
-
-Every major feature requires tests.
-
-Required:
-
-* Unit tests
-* Integration tests
-
-Required for:
-
-* Billing
-* PAYG
-* Permissions
-* Quotas
-* Ownership transfer
-
-Also require:
-
-* End-to-end tests
-
----
-
-# Billing Rules
-
-Stripe is the billing source of truth.
-
-Do not calculate billable usage from dashboard statistics.
-
-All billable events must originate from billing events.
-
----
-
-# Documentation Rules
-
-Update documentation when architecture changes.
-
-Do not leave undocumented behavior.
-
----
-
-# Scope Rules
-
-Read current PHASE document before implementation.
-
-Do not implement features outside current phase.
-
-If a requested feature belongs to a future phase:
-
-Stop and document the dependency.
-
-
+Sub-agents do not automatically see gitignored files (e.g. `.env`).

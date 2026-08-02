@@ -1,0 +1,20 @@
+# Scripts (`scripts`)
+
+## Scope / Purpose
+Operational scripts for database migrations, schema RLS verification, live test data provisioning, and Stripe API/price setup.
+
+## Commands
+- **Run migrations**: `npm run db:migrate`
+- **Verify schema RLS**: `npm run db:verify`
+- **Provision test data**: `node --env-file=.env scripts/seed-test-data.mjs`
+- **Check Stripe connectivity**: `node --env-file=.env scripts/stripe-check.mjs`
+- **Setup Stripe prices**: `node --env-file=.env scripts/stripe-setup.mjs`
+
+## File Map
+- `db-migrate.mjs` - Idempotent SQL migration runner applying `supabase/migrations/*.sql`.
+- `db-verify.mjs` - Validates table presence, RLS flags, and `audit_logs` immutability.
+- `seed-test-data.mjs` - Provisions live entities for integration testing.
+- `stripe-check.mjs` - Validates Stripe API secret key & credentials.
+- `stripe-setup.mjs` - Idempotently creates test products & prices in Stripe.
+
+Keep this AGENTS.md updated when adding or refactoring files in this directory.
