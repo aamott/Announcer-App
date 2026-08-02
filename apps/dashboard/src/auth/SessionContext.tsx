@@ -7,7 +7,7 @@
  * (`status`, `emailVerified`, `signOut`, `refresh`) are additive.
  *
  * The client role is for UI gating ONLY — the server (RLS) is the authoritative
- * authority (see plan docs/PHASE_1_UI_PLAN.md "Permissions-Aware UI"). The
+ * authority (see `plans/phase-1-ui-nav.md`). The
  * dev-only role switcher remains so role-gated UI stays previewable; it never
  * grants real privileges.
  */

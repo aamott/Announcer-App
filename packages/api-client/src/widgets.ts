@@ -20,9 +20,8 @@ const WIDGET_COLUMNS = 'id, owner_id, type, name, config, created_at, updated_at
 /**
  * Returns the default {@link WidgetConfig} persisted for a brand-new widget.
  *
- * Mirrors the DB column default in `supabase/migrations/0001_init.sql`. The
- * Design/Customizer UI (WP-16) is deferred, but this typed contract is written
- * now so the runtime + future customizer share a stable shape.
+ * Mirrors the DB column default in `supabase/migrations/0001_init.sql`. Shared
+ * by the runtime and the Widget Designer (WP-16); see plans/suggestions/widget-designer.md.
  */
 export function defaultWidgetConfig(): WidgetConfig {
   return { themeId: 'default', tokens: {}, customCss: null, customHtml: null };

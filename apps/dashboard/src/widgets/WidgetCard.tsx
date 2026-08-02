@@ -1,7 +1,7 @@
 /**
  * A single widget card in the Widgets grid (WP-07, UI-B).
  *
- * Action model (PHASE_1_UI_IMPLEMENTATION_BRIEF.md): two visible primary
+ * Action model (plans/phase-1-ui-widgets.md): two visible primary
  * actions — `Publish` (routes to the widget Content tab where content is
  * published) and `Design` (routes to the Design tab) — plus a kebab menu that
  * holds the secondary/destructive actions (Clone, Copy embed code, Sharing,

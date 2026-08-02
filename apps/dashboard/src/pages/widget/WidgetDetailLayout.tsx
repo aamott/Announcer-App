@@ -6,7 +6,7 @@
  * The layout loads the widget ONCE and shares it with child tabs via the Outlet
  * context (see `widgetDetailContext.ts`) so lightweight tabs reuse it instead of
  * re-fetching — aligning with the low-API guidance in
- * PHASE_1_UI_IMPLEMENTATION_BRIEF.md. The header degrades gracefully while the
+ * plans/phase-1-ui-widgets.md. The header degrades gracefully while the
  * widget loads or if the load fails; the tabs always render.
  *
  * Feature WPs fill the individual tab bodies; they must not change the tab set.

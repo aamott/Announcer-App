@@ -6,9 +6,10 @@ AnnounceIt is a platform for **embeddable content widgets** that add dynamic con
 websites. The flagship Phase 1 product is the **Announcement Widget**: embed once, then publish
 announcements from a dashboard — no redeploys.
 
-This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is an internal MVP that
-validates the architecture for the full multi-widget platform. See `plan docs/` for the authoritative
-specs and `plan docs/PHASE_1_BUILD_PLAN.md` for the broken-out implementation plan and agent hand-offs.
+This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is complete — it validated
+the architecture for the full multi-widget platform. See **architecture.md** for the system
+blueprint, **STATUS.md** for progress, and **plans/** for phase and feature specifications.
+Agents: start with **AGENTS.md**.
 
 ## Layout
 
@@ -27,7 +28,7 @@ packages/
 supabase/
   migrations/       SQL schema + RLS
   seed.sql
-plan docs/          Product + architecture specifications
+plans/              Phase and feature specifications (see architecture.md, STATUS.md)
 ```
 
 ## Tech stack
@@ -67,7 +68,7 @@ npm run verify:worker       # widget runtime records billable views in the DB
 
 ### Local billing UI
 
-To click through the Billing UI before auth (WP-06) exists, set in `.env`:
+To click through the Billing UI without signing in locally, set in `.env`:
 
 ```bash
 ALLOW_DEV_AUTH=true                 # API: honour the dev-user header (NEVER in prod)
@@ -125,11 +126,5 @@ Webhook handling is a follow-up work package; threshold-billing logic is already
 
 ## Working as multiple agents
 
-Read `plan docs/PHASE_1_BUILD_PLAN.md`. The **serial spine** (monorepo, shared types, permissions,
-billing, DB schema, dashboard shell) is built first by the lead agent. After that, the feature work
-packages (auth, widgets, content, sharing, analytics, billing UI, worker, admin, email, security)
-fan out to parallel agents. The build plan contains verbatim hand-off instructions per package.
-
-The **Widget Customizer / Design tab is deferred** pending a detailed design spec (themes, custom
-HTML/CSS). The `Design` tab and a typed `WidgetConfig` contract exist as placeholders so it can be
-added later without rework.
+Read **AGENTS.md**, then **plans/phase-1-build-spine.md** and **plans/phase-1-build-features.md**
+for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.

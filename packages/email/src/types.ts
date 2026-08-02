@@ -5,7 +5,7 @@
  * the transport + orchestration perform I/O (Resend + Supabase) and must run in
  * a trusted server context (Cloudflare Worker / server job), never the browser.
  *
- * Source of truth for the notification catalogue: `plan docs/09_EMAIL_AND_NOTIFICATIONS.MD`.
+ * Source of truth for the notification catalogue: `plans/features/email.md`.
  */
 import type { NotificationStatus, Role } from '@announceit/types';
 

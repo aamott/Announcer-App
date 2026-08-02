@@ -2,7 +2,7 @@
  * Billing email templates: spending-cap warnings (80%/90%) and payment failure.
  *
  * Pure functions of typed inputs. These are notifications ABOUT billing state;
- * Stripe remains the billing source of truth (AGENTS.md / 04_BILLING_AND_PAYG.MD).
+ * Stripe remains the billing source of truth (AGENTS.md / plans/features/billing.md).
  * Consumed by WP-11 (Billing).
  */
 import type { BudgetWarningEmailInput, EmailContent, PaymentFailureEmailInput } from '../types.js';

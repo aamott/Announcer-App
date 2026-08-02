@@ -1,6 +1,5 @@
 /**
- * Top-level navigation model. Matches the Phase 1 IA in PHASE_1_UI_PLAN.md and
- * PHASE_1_UI_IMPLEMENTATION_BRIEF.md.
+ * Top-level navigation model. Matches the Phase 1 IA in plans/phase-1-ui-nav.md.
  *
  * Desktop (left rail): Overview, Widgets, Content, Analytics, Billing, Account.
  * Mobile (bottom nav): Overview, Widgets, Content, Account (Analytics + Billing

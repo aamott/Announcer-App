@@ -2,12 +2,12 @@
  * Stripe billing adapter (server-only).
  *
  * This is the side-effecting counterpart to the pure logic in `./index.ts`.
- * Stripe is the billing source of truth (AGENTS.md / 04_BILLING_AND_PAYG.MD);
+ * Stripe is the billing source of truth (AGENTS.md / plans/features/billing.md);
  * this module performs the actual reporting + threshold invoicing. It must run
  * ONLY in trusted server contexts (a Worker / server job) using the secret key —
  * never in the browser.
  *
- * PAYG threshold billing (04_BILLING_AND_PAYG.MD): when accrued unbilled spend
+ * PAYG threshold billing (plans/features/billing-payg.md): when accrued unbilled spend
  * reaches $5.00, create an invoice item, finalize an invoice, and attempt
  * payment. Below threshold, usage is billed normally at cycle renewal.
  */
@@ -188,7 +188,7 @@ export interface ThresholdBillingResult {
 /**
  * Runs threshold billing if accrued spend has reached the $5.00 trigger.
  *
- * Steps (matching 04_BILLING_AND_PAYG.MD): create invoice item → create invoice
+ * Steps (matching plans/features/billing-payg.md): create invoice item → create invoice
  * → finalize → attempt payment.
  *
  * @param stripe - Stripe client.

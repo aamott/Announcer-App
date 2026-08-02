@@ -38,7 +38,7 @@ export async function loadWidgetPayload(
  * Records a billable view for analytics + billing reporting.
  *
  * A billable view requires: widget loaded successfully, data delivered, the
- * request not fully satisfied from browser cache (see 04_BILLING_AND_PAYG.MD),
+ * request not fully satisfied from browser cache (see plans/features/billing.md),
  * AND that the request passed the WP-15 fraud guards (see `fraud.ts`). When a
  * fraud decision marks the view as non-billable it is skipped entirely — content
  * is still served to the visitor, but the view is not counted or charged.

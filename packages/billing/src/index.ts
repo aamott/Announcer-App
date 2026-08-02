@@ -1,7 +1,7 @@
 /**
  * Pure billing decision logic for AnnounceIt.
  *
- * Source of truth: `plan docs/04_BILLING_AND_PAYG.MD`.
+ * Source of truth: `plans/features/billing.md`, `plans/features/billing-payg.md`.
  *
  * IMPORTANT: Stripe is the billing source of truth. This module contains ONLY
  * pure decisions derived from usage and configuration — no Stripe calls, no I/O.

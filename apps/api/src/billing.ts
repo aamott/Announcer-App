@@ -4,7 +4,7 @@
  * Reads/writes the `subscriptions` mirror in Supabase and performs the real
  * Stripe side effects via `@announceit/billing/stripe`. All spending decisions
  * use the pure logic in `@announceit/billing`. Stripe remains the source of
- * truth (04_BILLING_AND_PAYG.MD); the dashboard never computes billable usage.
+ * truth (plans/features/billing.md); the dashboard never computes billable usage.
  */
 import type {
   BillingStatus,

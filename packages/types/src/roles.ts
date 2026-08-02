@@ -1,7 +1,7 @@
 /**
  * Collaboration roles for a widget.
  *
- * Source of truth: `plan docs/02_AUTH_AND_PERMISSIONS.MD`.
+ * Source of truth: `plans/features/auth.md`.
  * Each widget has exactly one `owner`. All other collaborators hold one of the
  * remaining roles. Authorization is enforced server-side (RLS + worker); these
  * types only describe the shape used by the shared permission engine and UI.

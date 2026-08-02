@@ -1,10 +1,10 @@
 /**
  * Overview: the canonical signed-in landing page (/overview). Gives immediate
  * access to content creation and preserves the cross-widget "Recent Activity"
- * model (UI_DESIGN.md) while Phase 1 populates it with announcements only.
+ * model (plans/ui-design-core.md) while Phase 1 populates it with announcements only.
  *
  * Owned by the shell (UI-A); WP-08 (Content) wires real recent activity, WP-11
- * wires billing warnings. Per PHASE_1_UI_IMPLEMENTATION_BRIEF.md this surface
+ * wires billing warnings. Per plans/phase-1-ui-pages.md this surface
  * must avoid chatty API usage — prefer already-loaded summaries over per-widget
  * requests.
  */

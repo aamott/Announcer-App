@@ -1,6 +1,6 @@
 -- AnnounceIt Phase 1 schema.
--- Source of truth: plan docs/11_DATABASE_SCHEMA.md, 02_AUTH_AND_PERMISSIONS.MD,
--- 04_BILLING_AND_PAYG.MD.
+-- Source of truth: plans/features/database.md, plans/features/auth.md,
+-- plans/features/billing.md.
 --
 -- Authorization is enforced server-side via Row Level Security (RLS). The shared
 -- permission matrix in @announceit/permissions mirrors these rules; the client is

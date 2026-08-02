@@ -1,7 +1,7 @@
 /**
  * Server-side Cloudflare Turnstile verification (WP-15).
  *
- * Source of truth: `plan docs/10_SECURITY_AND_FRAUD.MD` ("Turnstile" — required
+ * Source of truth: `plans/features/security.md` ("Turnstile" — required
  * on signup, login, password reset, and public endpoints).
  *
  * This util verifies a client-issued Turnstile token against Cloudflare's

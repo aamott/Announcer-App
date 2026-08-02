@@ -1,7 +1,7 @@
 /**
  * Pure aggregation + formatting for the Phase 1 analytics metrics (WP-10).
  *
- * Phase 1 metrics (per `plan docs/PHASE_1_UI_PLAN.md` "Phase 1 Analytics UI"):
+ * Phase 1 metrics (per `plans/phase-1-ui-pages.md`):
  *   - Total views (all time)
  *   - Monthly views (current calendar month)
  *   - Per-widget views (a breakdown by widget)

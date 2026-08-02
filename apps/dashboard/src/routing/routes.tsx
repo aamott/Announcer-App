@@ -1,5 +1,5 @@
 /**
- * Phase 1 route model (PHASE_1_UI_PLAN.md). Generic route groups — NOT
+ * Phase 1 route model (plans/phase-1-ui-nav.md). Generic route groups — NOT
  * announcement-specific — so later widget types reuse the same structure.
  *
  * SHARED shell file. Feature WPs add page bodies, not new top-level route shapes.
@@ -47,7 +47,7 @@ export const routes: RouteObject[] = [
     ),
     children: [
       // `/overview` is the canonical signed-in landing route. `/` and the legacy
-      // `/home` both redirect to it for compatibility (PHASE_1_UI_IMPLEMENTATION_BRIEF.md).
+      // `/home` both redirect to it for compatibility (plans/phase-1-ui-nav.md).
       { index: true, element: <Navigate to="/overview" replace /> },
       { path: 'overview', element: <OverviewPage /> },
       { path: 'home', element: <Navigate to="/overview" replace /> },

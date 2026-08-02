@@ -1,8 +1,8 @@
 /**
  * Role -> capability matrix.
  *
- * Source of truth: `plan docs/02_AUTH_AND_PERMISSIONS.MD` and the
- * "Phase 1 Permissions-Aware UI" section of `plan docs/PHASE_1_UI_PLAN.md`.
+ * Source of truth: `plans/features/auth.md` and
+ * `plans/phase-1-ui-nav.md` (permissions-aware UI).
  *
  * This matrix is the single definition consumed by:
  *   - the dashboard UI (to hide/disable controls), and

@@ -1,6 +1,6 @@
 /**
  * Accessible "kebab" (overflow) menu used to hold a card's secondary and
- * destructive actions (UI-B, PHASE_1_UI_IMPLEMENTATION_BRIEF.md). Reusable and
+ * destructive actions (plans/phase-1-ui-widgets.md). Reusable and
  * presentational: callers pass the menu contents via a render prop so they can
  * compose links, buttons, permission gates, and confirm flows.
  *

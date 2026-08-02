@@ -3,7 +3,7 @@
  *
  * `RequireAuth` gates the authenticated app shell: unauthenticated users are sent
  * to sign-in, signed-in-but-unverified users to the verify-email screen. Email
- * verification is REQUIRED for Phase 1 (02_AUTH_AND_PERMISSIONS.MD), so only a
+ * verification is REQUIRED for Phase 1 (plans/features/auth.md), so only a
  * verified session reaches the shell.
  *
  * `RedirectAuthed` wraps the public auth screens so an already-signed-in user is

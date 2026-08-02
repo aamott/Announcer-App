@@ -6,7 +6,7 @@
  * but persistence is injected via `onSubmit` so the component stays testable and
  * free of data-access concerns.
  *
- * Phase 1 scope (see `PHASE_1_UI_PLAN.md` "Announcement Editor"): Title + Content
+ * Phase 1 scope (see `plans/phase-1-ui-pages.md`): Title + Content
  * are required; Published and Sort order are optional controls backed by columns
  * the schema already has. There is intentionally NO draft, scheduling, or
  * revision UI.

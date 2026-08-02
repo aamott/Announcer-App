@@ -29,7 +29,7 @@ export function capabilitiesFor(role: Role): Capability[] {
 /**
  * Result of validating an ownership transfer.
  *
- * Ownership rules (`02_AUTH_AND_PERMISSIONS.MD`): each widget has exactly one
+ * Ownership rules (`plans/features/auth.md`): each widget has exactly one
  * owner; assigning the owner role transfers ownership; the previous owner
  * becomes an editor; explicit confirmation is required.
  */

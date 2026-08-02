@@ -1,7 +1,7 @@
 /**
  * AnnounceIt widget runtime (Cloudflare Worker) — widgets.announceit.com.
  *
- * Responsibilities (01_ARCHITECTURE.MD): serve widget content, edge caching,
+ * Responsibilities (architecture.md): serve widget content, edge caching,
  * usage tracking, permission/billing validation. This is the SPINE: routing,
  * response contracts, caching headers, restricted-state handling, and the embed
  * loader are in place. WP-12 wires real Supabase reads + usage persistence and

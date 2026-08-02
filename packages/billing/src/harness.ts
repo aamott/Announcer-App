@@ -1,5 +1,5 @@
 /**
- * Billing test harness (required by `plan docs/04_BILLING_AND_PAYG.MD`).
+ * Billing test harness (required by `plans/features/billing-payg.md`).
  *
  * Generates simulated usage (10 / 100 / 1000 / 10000 views) WITHOUT real traffic
  * so billing flows can be tested deterministically in unit, integration, and E2E

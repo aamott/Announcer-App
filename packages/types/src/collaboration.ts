@@ -8,7 +8,7 @@
  *
  * Authorization is enforced server-side (the worker re-checks ownership and the
  * RLS policies in `supabase/migrations`); these types only describe payloads.
- * Source of truth for the rules: `plan docs/02_AUTH_AND_PERMISSIONS.MD`.
+ * Source of truth for the rules: `plans/features/auth.md`.
  */
 import type { IsoTimestamp } from './models.js';
 import type { Role } from './roles.js';

@@ -1,7 +1,7 @@
 /**
  * Cloudflare Turnstile slot for the dashboard auth + public forms (WP-15).
  *
- * Source of truth: `plan docs/10_SECURITY_AND_FRAUD.MD` ("Turnstile" — required on
+ * Source of truth: `plans/features/security.md` ("Turnstile" — required on
  * signup, login, password reset, and public endpoints).
  *
  * CONTRACT (shared with WP-06 Auth, which renders this slot on the auth forms):

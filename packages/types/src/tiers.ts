@@ -1,8 +1,8 @@
 /**
  * Subscription tiers and their Phase 1 limits.
  *
- * Source of truth: `plan docs/04_BILLING_AND_PAYG.MD` and
- * `plan docs/02_AUTH_AND_PERMISSIONS.MD`.
+ * Source of truth: `plans/features/billing.md` and
+ * `plans/features/auth.md`.
  *
  * NOTE: Stripe is the billing source of truth. These constants drive UI gating
  * and pure decision logic only; they never replace Stripe for billable usage.
@@ -24,7 +24,7 @@ export interface TierLimits {
 }
 
 /**
- * Phase 1 tier limit table. Keep in sync with `04_BILLING_AND_PAYG.MD`.
+ * Phase 1 tier limit table. Keep in sync with `plans/features/billing.md`.
  * `includedMonthlyViews` values are placeholders ("View limits are configurable")
  * and should be sourced from billing config at runtime where available.
  */

@@ -1,6 +1,6 @@
 /**
  * Core domain models. These mirror the database tables defined in
- * `plan docs/11_DATABASE_SCHEMA.md` and the Supabase migrations under `supabase/`.
+ * `plans/features/database.md` and the Supabase migrations under `supabase/`.
  *
  * Field names use camelCase in TypeScript; the data-access layer in
  * `@announceit/api-client` is responsible for mapping to/from snake_case columns.
@@ -26,18 +26,17 @@ export interface User {
 /**
  * Visual + behavioral configuration for a widget.
  *
- * The Widget Customizer UI (Design tab) is DEFERRED, but this typed contract is
- * persisted now so the runtime and the future customizer share a stable shape.
- * See `plan docs/PHASE_1_BUILD_PLAN.md` §5.
+ * Persisted configuration edited via the Widget Designer (WP-16) and rendered
+ * by the widget runtime. See `plans/phase-1-build-features.md`.
  */
 export interface WidgetConfig {
-  /** Identifier of a built-in theme (e.g. 'default'). Theme gallery is deferred. */
+  /** Identifier of a built-in theme (e.g. 'default'). */
   readonly themeId: string;
-  /** Design token overrides (colors, typography). Editing UI is deferred. */
+  /** Design token overrides (colors, typography). */
   readonly tokens: Record<string, string>;
-  /** Raw custom CSS applied by the runtime. Editing UI is deferred. */
+  /** Raw custom CSS applied by the runtime. */
   readonly customCss: string | null;
-  /** Reserved for future custom HTML support. Not editable in Phase 1. */
+  /** Reserved for future custom HTML support. */
   readonly customHtml: string | null;
 }
 

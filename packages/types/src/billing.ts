@@ -1,7 +1,7 @@
 /**
  * Billing decision shapes shared between the pure logic in `@announceit/billing`,
  * the billing UI, and the widget runtime. These are decisions DERIVED from usage;
- * Stripe remains the billing source of truth (see `04_BILLING_AND_PAYG.MD`).
+ * Stripe remains the billing source of truth (see `plans/features/billing.md`).
  */
 import type { Tier } from './tiers.js';
 import type { SubscriptionStatus } from './models.js';

@@ -2,8 +2,8 @@
  * Read-only access to `usage_events` for INFORMATIONAL analytics (WP-10).
  *
  * IMPORTANT: this data is informational only. It is **NOT** the billing source
- * of truth — Stripe is (see `plan docs/11_DATABASE_SCHEMA.md` and
- * `plan docs/04_BILLING_AND_PAYG.MD`). Never compute billable usage from these
+ * of truth — Stripe is (see `plans/features/database.md` and
+ * `plans/features/billing.md`). Never compute billable usage from these
  * rows; billing is reconciled from Stripe-verified billing events (WP-11).
  *
  * Reads run with the caller's anon session; Row Level Security (migration 0002,

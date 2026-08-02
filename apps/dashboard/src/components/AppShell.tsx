@@ -3,7 +3,7 @@
  * mobile bottom nav, with a top bar (brand + account controls) and the routed
  * content outlet. SHARED shell file — feature WPs render inside <Outlet/>.
  *
- * Layout (PHASE_1_UI_IMPLEMENTATION_BRIEF.md):
+ * Layout (plans/phase-1-ui-nav.md):
  * - Desktop (>=768px): persistent left rail with the primary destinations.
  * - Mobile: bottom nav with the `mobile` destinations only.
  */

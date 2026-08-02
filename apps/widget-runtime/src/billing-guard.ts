@@ -4,7 +4,7 @@
  * The spending cap is the PRIMARY billing protection (10_SECURITY_AND_FRAUD.MD →
  * "Billing Protection"). When an account reaches its cap, the runtime must stop
  * counting billable usage and serve the restricted state instead of content
- * (04_BILLING_AND_PAYG.MD).
+ * (plans/features/billing-payg.md).
  *
  * This module REUSES the pure billing core (`@announceit/billing`) for every
  * decision — it never reimplements cap/threshold logic. It only composes the

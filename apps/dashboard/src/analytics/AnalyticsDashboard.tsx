@@ -11,7 +11,7 @@
  * `<meter>` element (accessible + no charting library, no inline CSS).
  *
  * The data shown here is INFORMATIONAL. A standing footnote makes clear it is
- * not the billing source of truth (Stripe is), per `PHASE_1_UI_PLAN.md`.
+ * not the billing source of truth (Stripe is), per `plans/phase-1-ui-pages.md`.
  */
 import { Link } from 'react-router-dom';
 import type { AnalyticsSummary } from './metrics.js';

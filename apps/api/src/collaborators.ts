@@ -14,7 +14,7 @@
  * role gating is UX only. RLS (`supabase/migrations/0002_rls.sql`) is the final
  * guard for any direct database access.
  *
- * Source of truth for the rules: `plan docs/02_AUTH_AND_PERMISSIONS.MD`.
+ * Source of truth for the rules: `plans/features/auth.md`.
  */
 import type {
   AcceptInviteResponse,

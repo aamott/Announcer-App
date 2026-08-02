@@ -4,7 +4,7 @@
  * `WidgetDetailLayout` (via Outlet context) and the same per-widget analytics
  * summary the Analytics tab uses; it does NOT fetch content bodies, full
  * collaborator lists, or design code just to render (see
- * PHASE_1_UI_IMPLEMENTATION_BRIEF.md "Widget cards and detail overview").
+ * plans/phase-1-ui-widgets.md "Widget detail overview").
  *
  * Content: an at-a-glance stats strip, embed status with copy, and quick links
  * into the deeper sections. No future-phase workflows are introduced here.

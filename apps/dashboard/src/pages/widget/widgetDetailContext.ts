@@ -5,7 +5,7 @@
  * the router `Outlet` context, so lightweight tabs (e.g. the Overview tab) can
  * reuse the already-loaded widget instead of issuing their own request. This
  * keeps the detail surface aligned with the low-API guidance in
- * PHASE_1_UI_IMPLEMENTATION_BRIEF.md.
+ * plans/phase-1-ui-widgets.md.
  */
 import { useOutletContext } from 'react-router-dom';
 import type { WidgetState } from '../../widgets/useWidgets.js';
