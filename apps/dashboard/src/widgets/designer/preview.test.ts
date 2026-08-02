@@ -7,7 +7,14 @@ import {
 } from './preview.js';
 
 function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
-  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null, ...overrides };
+  return {
+    themeId: 'default',
+    tokens: {},
+    customCss: null,
+    customHtml: null,
+    maxItems: null,
+    ...overrides,
+  };
 }
 
 describe('preview renderer', () => {

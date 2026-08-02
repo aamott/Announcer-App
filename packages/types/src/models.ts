@@ -38,6 +38,12 @@ export interface WidgetConfig {
   readonly customCss: string | null;
   /** Reserved for future custom HTML support. */
   readonly customHtml: string | null;
+  /**
+   * Maximum number of announcements rendered in the feed.
+   * `null` = unbounded (backward compat for widgets without the field).
+   * Positive integer caps the feed; runtime honors via query limit + defensive slice.
+   */
+  readonly maxItems: number | null;
 }
 
 export interface Widget {

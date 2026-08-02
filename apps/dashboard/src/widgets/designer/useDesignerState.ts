@@ -32,6 +32,8 @@ export interface DesignerState {
   readonly dirty: boolean;
   /** Selects a theme (token overrides are preserved as a cascade on top). */
   readonly setThemeId: (themeId: string) => void;
+  /** Sets the per-widget feed cap (`null` = unbounded). */
+  readonly setMaxItems: (value: number | null) => void;
   /** Sets a single token override and regenerates the CSS text. */
   readonly setToken: (key: string, value: string) => void;
   /** Replaces the CSS text and re-derives tokens + custom CSS from it. */
@@ -61,6 +63,10 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
 
   const setThemeId = useCallback((themeId: string) => {
     setDraft((prev) => ({ ...prev, themeId }));
+  }, []);
+
+  const setMaxItems = useCallback((value: number | null) => {
+    setDraft((prev) => ({ ...prev, maxItems: value }));
   }, []);
 
   const setToken = useCallback((key: string, value: string) => {
@@ -111,6 +117,7 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     saved,
     dirty,
     setThemeId,
+    setMaxItems,
     setToken,
     setCssText,
     setHtmlText,

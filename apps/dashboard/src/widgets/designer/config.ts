@@ -24,8 +24,23 @@ export function configsEqual(a: WidgetConfig, b: WidgetConfig): boolean {
     a.themeId === b.themeId &&
     a.customCss === b.customCss &&
     a.customHtml === b.customHtml &&
+    a.maxItems === b.maxItems &&
     tokensEqual(a.tokens, b.tokens)
   );
+}
+
+/**
+ * Coerces a `maxItems` draft value into its persisted shape: `null` means
+ * unbounded; a positive finite number is floored to an integer (very large
+ * values are clamped to `Number.MAX_SAFE_INTEGER` to avoid scientific-notation
+ * rendering downstream); anything else (NaN, non-finite, `<= 0` after flooring)
+ * collapses to `null`. Flooring happens BEFORE the positivity check so that
+ * fractional values `0 < value < 1` floor to `0` and are treated as unbounded.
+ */
+function normalizeMaxItems(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  const n = Math.floor(Math.min(value, Number.MAX_SAFE_INTEGER));
+  return n > 0 ? n : null;
 }
 
 /**
@@ -41,5 +56,6 @@ export function normalizeConfig(config: WidgetConfig): WidgetConfig {
     tokens: { ...config.tokens },
     customCss: customCss.length > 0 ? customCss : null,
     customHtml: customHtml.length > 0 ? customHtml : null,
+    maxItems: normalizeMaxItems(config.maxItems),
   };
 }

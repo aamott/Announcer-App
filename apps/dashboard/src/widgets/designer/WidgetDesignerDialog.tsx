@@ -253,6 +253,7 @@ export function WidgetDesignerDialog({
               onNameChange={setNameDraft}
               widgetType={widgetType}
               widgetId={widgetId}
+              onSetMaxItems={designer.setMaxItems}
             />
           ) : (
             <CodeEditor

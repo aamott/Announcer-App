@@ -20,7 +20,7 @@ function makeWidget(id: string, name: string, ownerId = '00000000-0000-0000-0000
     ownerId,
     type: 'announcement' as const,
     name,
-    config: { themeId: 'default', tokens: {}, customCss: null, customHtml: null },
+    config: { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null },
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };

@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-07-03
+Last updated: 2026-08-02
 
 ## Current phase
 
@@ -35,7 +35,20 @@ All verified. WP definitions: `plans/phase-1-build-spine.md`, `plans/phase-1-bui
 | WP-16 | Widget designer | designer tests |
 | WP-17 | E2E + billing harness | test:e2e, verify:billing-e2e |
 
-**Suite:** 284 unit tests; 6 Playwright specs; all `verify:*` scripts green.
+**Suite:** 325 unit tests; 6 Playwright specs; all `verify:*` scripts green.
+
+## Phase 1 hardening (in progress)
+
+| Item | Status | Plan |
+|------|--------|------|
+| OPI-005 — Configurable `maxItems` per widget | **Complete** | `plans/other_tasks/complete-opi-005-maxitems-small.md` |
+| OPI-004 — Widget lifecycle status field | Pending | `plans/phase-1-hardening.md` |
+| Stripe webhook — signed route + idempotent handlers | Pending | `plans/phase-1-hardening.md` |
+
+OPI-005 added `maxItems: number | null` to `WidgetConfig` (null = unbounded),
+enforced in the widget runtime via PostgREST query limit + `capAnnouncements`
+defensive slice, exposed in the designer Basics tab. Migration `0006` backfills
+existing rows to `null`. 23 new tests cover cap/normalize/floor/clamp edge cases.
 
 ## Phase 2 planning (not started)
 

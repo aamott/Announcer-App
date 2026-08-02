@@ -49,11 +49,18 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
 export async function fetchPublishedAnnouncements(
   env: Env,
   widgetId: string,
+  maxItems: number | null = null,
 ): Promise<PublicAnnouncement[]> {
   const c = creds(env);
-  const url =
+  let url =
     `${c.url}/rest/v1/announcements?widget_id=eq.${encodeURIComponent(widgetId)}` +
     `&published=eq.true&select=id,title,content,sort_order&order=sort_order.asc`;
+  if (maxItems !== null && Number.isFinite(maxItems)) {
+    const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
+    if (n > 0) {
+      url += `&limit=${n}`;
+    }
+  }
   const res = await fetch(url, { headers: headers(c) });
   if (!res.ok) throw new Error(`fetchPublishedAnnouncements failed: ${res.status}`);
   const rows = (await res.json()) as Array<{

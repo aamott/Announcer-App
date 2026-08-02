@@ -27,6 +27,8 @@ export interface DesignerEditorProps {
   readonly widgetType: WidgetType;
   /** Widget id, used for the Basics copy-embed entry point. */
   readonly widgetId: string;
+  /** Sets the per-widget feed cap (`null` = unbounded). Basics tab. */
+  readonly onSetMaxItems: (value: number | null) => void;
 }
 
 type EditorTab = 'basics' | 'theme' | TokenGroup;
@@ -52,6 +54,7 @@ export function DesignerEditor({
   onNameChange,
   widgetType,
   widgetId,
+  onSetMaxItems,
 }: DesignerEditorProps) {
   const [tab, setTab] = useState<EditorTab>('basics');
   const baseId = useId();
@@ -117,6 +120,30 @@ export function DesignerEditor({
                   {copied ? 'Copied!' : 'Copy embed code'}
                 </Button>
               </div>
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor={`${baseId}-maxItems`} className={styles.label}>
+                Max announcements
+              </label>
+              <input
+                id={`${baseId}-maxItems`}
+                type="number"
+                min={1}
+                step={1}
+                className={styles.textInput}
+                value={config.maxItems ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '') {
+                    onSetMaxItems(null);
+                    return;
+                  }
+                  const n = Number(v);
+                  onSetMaxItems(Number.isFinite(n) && n > 0 ? n : null);
+                }}
+              />
+              <span className={styles.helper}>Leave blank for no limit.</span>
             </div>
           </div>
         ) : tab === 'theme' ? (

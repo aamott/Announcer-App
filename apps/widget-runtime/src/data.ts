@@ -6,9 +6,29 @@
  * `recordBillableView`, and the spending-cap guard (`billing-guard.ts`) gates
  * serving vs. the restricted state in `index.ts`.
  */
-import type { WidgetRuntimePayload } from '@announceit/types';
+import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
 import type { Env } from './env.js';
 import { fetchPublishedAnnouncements, fetchWidget, insertUsageEvent } from './supabase.js';
+
+/**
+ * Caps an announcement feed to `maxItems` entries. `null`, non-positive, or
+ * non-finite `maxItems` means unbounded (returns the input unchanged). Very
+ * large values are clamped to `Number.MAX_SAFE_INTEGER` before flooring to
+ * avoid scientific-notation rendering downstream. Flooring happens BEFORE the
+ * positivity check so fractional values `0 < maxItems < 1` floor to `0` and
+ * are treated as unbounded. This is a defensive guard — the fetch path also
+ * applies a query limit — so the contract holds even if the fetch path changes.
+ */
+export function capAnnouncements(
+  announcements: readonly PublicAnnouncement[],
+  maxItems: number | null,
+): PublicAnnouncement[] {
+  if (maxItems === null || !Number.isFinite(maxItems)) {
+    return [...announcements];
+  }
+  const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
+  return n > 0 ? announcements.slice(0, n) : [...announcements];
+}
 
 /**
  * Loads a widget's runtime payload (config + published announcements).
@@ -25,11 +45,13 @@ export async function loadWidgetPayload(
 ): Promise<WidgetRuntimePayload | null> {
   const widget = await fetchWidget(env, widgetId);
   if (!widget) return null;
-  const announcements = await fetchPublishedAnnouncements(env, widgetId);
+  const announcements = await fetchPublishedAnnouncements(
+    env, widgetId, widget.config.maxItems,
+  );
   return {
     widgetId: widget.id,
     config: widget.config,
-    announcements,
+    announcements: capAnnouncements(announcements, widget.config.maxItems),
     cacheTtlSeconds: defaultTtl,
   };
 }

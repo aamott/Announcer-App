@@ -21,7 +21,7 @@ const LONG_NAME =
   'Main Website Announcements for the Downtown Summer Events Program and Emergency Weather Updates';
 
 function baseConfig(): WidgetConfig {
-  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null };
+  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null };
 }
 
 interface DialogOverrides {
@@ -182,5 +182,20 @@ describe('WidgetDesignerDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Code editor' }));
     const code = screen.getByLabelText('code editor') as HTMLTextAreaElement;
     expect(code.value).toContain('--aw-accent: #abcdef;');
+  });
+
+  it('dirties the dialog when maxItems changes and persists on Save', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderDialog({ onSave });
+
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/max announcements/i), { target: { value: '3' } });
+    const save = screen.getByRole('button', { name: 'Save design' });
+    expect(save).toBeEnabled();
+
+    fireEvent.click(save);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ maxItems: 3 });
   });
 });

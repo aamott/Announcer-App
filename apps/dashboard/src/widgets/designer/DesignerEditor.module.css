@@ -166,3 +166,9 @@
   font-size: var(--ai-font-size-sm);
   color: var(--ai-color-danger, #b42318);
 }
+
+/* Helper text below a Basics field (e.g. max-items hint). */
+.helper {
+  font-size: var(--ai-font-size-sm);
+  color: var(--ai-color-text-muted);
+}

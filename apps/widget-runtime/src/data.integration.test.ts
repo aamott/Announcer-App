@@ -85,4 +85,11 @@ run('widget runtime data pipeline (live Supabase)', () => {
     const after = await countUsageEvents(widgetId as string);
     expect(after).toBe(before + 1);
   });
+
+  // OPI-005 (configurable maxItems): integration coverage for loadWidgetPayload
+  // capping is deferred. The TEST_WIDGET_ID's live config may not carry a
+  // maxItems, and mutating it here would risk breaking the assertions above
+  // (which expect payload.announcements.length === publishedRows.length) and
+  // leave the shared fixture in a polluted state. The pure unit test for
+  // capAnnouncements in data.test.ts covers the capping logic end-to-end.
 });

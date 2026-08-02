@@ -16,7 +16,7 @@ Keep this file under ~150 lines. Promote backlog items to Active when work start
 
 ## Active
 
-*(none — Phase 1 complete)*
+*(none — OPI-005 complete; OPI-004 + Stripe webhook remain in backlog)*
 
 ---
 
@@ -25,7 +25,6 @@ Keep this file under ~150 lines. Promote backlog items to Active when work start
 | ID | Summary | Plan / notes |
 |----|---------|--------------|
 | OPI-004 | Widget lifecycle status field (data model + header UI) | `plans/phase-1-hardening.md` |
-| OPI-005 | Configurable max announcements per widget (`maxItems`) | `plans/phase-1-hardening.md` |
 | OPI-001 follow-up | Pin test `VITE_*` vs loading root `.env` in Vitest | dev ergonomics |
 | Stripe webhook | Signed webhook route + idempotent handlers (ops gate) | `plans/phase-1-hardening.md`, `DEPLOYMENT.md` |
 
