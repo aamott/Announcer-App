@@ -10,6 +10,14 @@
 /** Production fallback origin; overridable via `VITE_WIDGET_RUNTIME_URL`. */
 const DEFAULT_RUNTIME_ORIGIN = 'https://widgets.announceit.com';
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /**
  * Resolves the widget-runtime origin, trimming any trailing slash so paths
  * concatenate cleanly.
@@ -17,7 +25,7 @@ const DEFAULT_RUNTIME_ORIGIN = 'https://widgets.announceit.com';
 export function widgetRuntimeOrigin(): string {
   const configured = import.meta.env.VITE_WIDGET_RUNTIME_URL?.trim();
   const origin = configured && configured.length > 0 ? configured : DEFAULT_RUNTIME_ORIGIN;
-  return origin.replace(/\/+$/, '');
+  return trimTrailingSlashes(origin);
 }
 
 /**
@@ -28,7 +36,7 @@ export function widgetRuntimeOrigin(): string {
  * @returns An HTML snippet: a mount `<div>` plus the async loader `<script>`.
  */
 export function buildEmbedSnippet(widgetId: string, origin: string = widgetRuntimeOrigin()): string {
-  const base = origin.replace(/\/+$/, '');
+  const base = trimTrailingSlashes(origin);
   return [
     '<!-- AnnounceIt widget -->',
     `<div data-announceit="${widgetId}"></div>`,
