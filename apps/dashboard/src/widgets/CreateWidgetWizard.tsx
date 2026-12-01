@@ -138,10 +138,8 @@ export function CreateWidgetWizard({
                     checked={type === option.type}
                     onChange={() => setType(option.type)}
                   />
-                  <span>
-                    <strong>{option.label}</strong>
-                    <span className={styles.typeDesc}>{option.description}</span>
-                  </span>
+                  <strong>{option.label}</strong>
+                  <span className={styles.typeDesc}>{option.description}</span>
                 </label>
               ))}
             </fieldset>

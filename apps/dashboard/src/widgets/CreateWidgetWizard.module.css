@@ -62,24 +62,32 @@
 }
 
 .typeOption {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ai-space-3);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: var(--ai-space-3);
+  row-gap: var(--ai-space-1);
   border: 1px solid var(--ai-color-border);
   border-radius: var(--ai-radius);
   padding: var(--ai-space-3);
   cursor: pointer;
 }
 
+.typeOption input {
+  grid-row: 1 / span 2;
+  margin-top: 0.2em;
+}
+
 .typeOption strong {
   display: block;
+  grid-column: 2;
 }
 
 .typeDesc {
   display: block;
+  grid-column: 2;
   font-size: var(--ai-font-size-sm);
   color: var(--ai-color-text-muted);
-  margin-top: var(--ai-space-1);
 }
 
 .field {

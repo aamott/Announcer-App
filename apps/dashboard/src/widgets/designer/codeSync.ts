@@ -65,14 +65,15 @@ export function composeCss(tokens: Record<string, string>, customCss: string | n
  */
 function parseTokenBlock(block: string): Record<string, string> {
   const tokens: Record<string, string> = {};
-  // Match `--aw-foo: value;` declarations; values may contain commas/quotes.
-  const declRe = /(--[\w-]+)\s*:\s*([^;]+);/g;
-  let match: RegExpExecArray | null;
-  while ((match = declRe.exec(block)) !== null) {
-    const cssVar = match[1];
-    const rawValue = match[2];
-    if (!cssVar || rawValue === undefined) continue;
-    const value = rawValue.trim();
+  // Parse declarations linearly; values may contain commas/quotes.
+  for (const declaration of block.split(';')) {
+    const propertyStart = declaration.indexOf('--');
+    if (propertyStart === -1) continue;
+    const property = declaration.slice(propertyStart);
+    const separatorIndex = property.indexOf(':');
+    if (separatorIndex === -1) continue;
+    const cssVar = property.slice(0, separatorIndex).trim();
+    const value = property.slice(separatorIndex + 1).trim();
     const tokenKey = TOKEN_BY_CSS_VAR[cssVar];
     if (tokenKey && value.length > 0) {
       tokens[tokenKey] = value;

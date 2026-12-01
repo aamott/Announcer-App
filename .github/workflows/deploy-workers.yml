@@ -34,7 +34,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Validate workspace
         run: |
@@ -43,13 +43,13 @@ jobs:
           npm run test:run
 
       - name: Deploy API worker
-        run: npx wrangler deploy --config apps/api/wrangler.toml
+        run: npm run deploy --workspace @announceit/api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy widget runtime worker
-        run: npx wrangler deploy --config apps/widget-runtime/wrangler.toml
+        run: npm run deploy --workspace @announceit/widget-runtime
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
