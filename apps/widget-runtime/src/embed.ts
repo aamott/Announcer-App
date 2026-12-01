@@ -1,8 +1,14 @@
 /**
  * Embed loader script served at /embed/:id.js. The user pastes a single
  * <script> tag; this fetches the widget payload, applies theme + custom CSS,
- * and renders the announcement feed. Browser caching via LocalStorage (default
- * 30s) per 08_INFRASTRUCTURE.MD.
+ * and renders the announcement feed. LocalStorage (default 30s) only provides
+ * instant first paint; correctness + billing dedup come from the browser HTTP
+ * cache — the payload is served `Cache-Control: private, max-age=<ttl>`, so a
+ * repeat load within the TTL is satisfied locally and never reaches the
+ * runtime (hence is not billable), while the unconditional fetch below stays
+ * cache-aware and free of any forgeable "cache hit" signalling. Custom CSS
+ * is sanitized server-side before serving; see `sanitize-css.ts` for the
+ * trusted-collaborator threat model.
  *
  * SPINE STUB: minimal, dependency-free renderer. WP-12/WP-16 expand theming.
  */

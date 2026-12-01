@@ -6,6 +6,8 @@ describe('api router', () => {
     expect(resolveRoute('GET', '/billing/status').kind).toBe('billing_status');
     expect(resolveRoute('POST', '/billing/subscription').kind).toBe('billing_subscription');
     expect(resolveRoute('POST', '/billing/payg').kind).toBe('billing_payg');
+    expect(resolveRoute('POST', '/billing/webhook').kind).toBe('billing_webhook');
+    expect(resolveRoute('GET', '/billing/webhook').kind).toBe('not_found');
     expect(resolveRoute('GET', '/health').kind).toBe('health');
   });
 

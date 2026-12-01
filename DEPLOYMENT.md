@@ -94,10 +94,11 @@ Set these secrets in Cloudflare for the API Worker:
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create the webhook endpoint in the Stripe dashboard pointing at `https://<api-host>/billing/webhook` with events `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Without this secret the webhook endpoint fails closed (500) and subscription state is never reconciled.
 
 Optional but recommended:
 
-- `TURNSTILE_SECRET_KEY`
+- `TURNSTILE_SECRET_KEY` — note: signup/login/password-reset run through Supabase Auth directly, so bot protection for those flows is configured in the Supabase Auth captcha settings (Cloudflare Turnstile), not in this worker. The worker secret is only needed if/when the API adds genuinely public endpoints.
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
 
@@ -152,6 +153,7 @@ npx wrangler secret put SUPABASE_URL --config apps/api/wrangler.toml
 npx wrangler secret put SUPABASE_ANON_KEY --config apps/api/wrangler.toml
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config apps/api/wrangler.toml
 npx wrangler secret put STRIPE_SECRET_KEY --config apps/api/wrangler.toml
+npx wrangler secret put STRIPE_WEBHOOK_SECRET --config apps/api/wrangler.toml
 npx wrangler deploy --config apps/api/wrangler.toml
 ```
 
@@ -178,9 +180,9 @@ Before public traffic reaches the apps, verify:
 Before using production billing/email:
 
 - decide whether Stripe should remain in test mode or switch to production keys
-- do not configure a Stripe webhook yet unless a webhook route is added to the API Worker; there is currently no webhook endpoint in `apps/api/src/router.ts`
+- configure a Stripe webhook endpoint (`https://<api-host>/billing/webhook`) for the subscription/invoice events listed above and set `STRIPE_WEBHOOK_SECRET` on the API Worker — without it, payment completions, failures, and cancellations never reach the subscriptions mirror
 - configure Resend if you want real collaboration emails by setting `RESEND_API_KEY` and `EMAIL_FROM` on the API Worker
-- configure Turnstile if you want production auth protection enabled
+- configure Turnstile in Supabase Auth captcha settings if you want production auth bot protection (signup/login go through Supabase Auth, not the API Worker)
 
 ## Release checklist
 

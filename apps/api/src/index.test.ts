@@ -1,0 +1,72 @@
+/**
+ * Unit tests for worker-level behavior (offline): the 500 error sanitizer and
+ * the unauthenticated-but-signature-verified webhook wiring.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import worker from './index.js';
+import type { Env } from './env.js';
+
+const baseEnv: Env = {
+  SUPABASE_URL: 'https://db.test',
+  SUPABASE_ANON_KEY: 'anon',
+  SUPABASE_SERVICE_ROLE_KEY: 'service',
+  STRIPE_SECRET_KEY: 'sk_test_x',
+  ALLOWED_ORIGINS: 'http://localhost:5173',
+  PAYG_CENTS_PER_VIEW: '0.05',
+  ALLOW_DEV_AUTH: 'true',
+};
+
+function authed(method: string, path: string): Request {
+  return new Request(`https://api.test${path}`, {
+    method,
+    headers: { 'X-Dev-User-Id': 'user-1', Origin: 'http://localhost:5173' },
+  });
+}
+
+describe('500 error sanitization', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns a generic internal_error and never leaks internal details', async () => {
+    const sensitive = 'getSubscription failed: 401 service_role key sk-secret leaked';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error(sensitive);
+      }),
+    );
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const res = await worker.fetch(authed('GET', '/billing/status'), baseEnv);
+
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('internal_error');
+    expect(JSON.stringify(body)).not.toContain('service_role');
+    // Details are logged server-side instead.
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+});
+
+describe('webhook wiring', () => {
+  it('routes POST /billing/webhook without requiring user auth', async () => {
+    // No auth headers at all; without a configured secret the handler itself
+    // must fail closed with webhook_not_configured — proving the request
+    // reached the webhook handler rather than the 401 auth gate.
+    const res = await worker.fetch(
+      new Request('https://api.test/billing/webhook', { method: 'POST', body: '{}' }),
+      { ...baseEnv, ALLOW_DEV_AUTH: 'false' },
+    );
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('webhook_not_configured');
+  });
+
+  it('still rejects unauthenticated requests to protected routes', async () => {
+    const res = await worker.fetch(
+      new Request('https://api.test/billing/status', { method: 'GET' }),
+      { ...baseEnv, ALLOW_DEV_AUTH: 'false' },
+    );
+    expect(res.status).toBe(401);
+  });
+});

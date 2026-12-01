@@ -35,6 +35,30 @@ export async function getSubscription(env: Env, userId: string): Promise<Subscri
   return rows[0] ?? null;
 }
 
+/** Fetches the subscription row for a Stripe customer id, or `null`. */
+export async function getSubscriptionByStripeCustomer(
+  env: Env,
+  stripeCustomerId: string,
+): Promise<SubscriptionRow | null> {
+  const url = `${env.SUPABASE_URL}/rest/v1/subscriptions?stripe_customer_id=eq.${stripeCustomerId}&limit=1`;
+  const res = await fetch(url, { headers: headers(env) });
+  if (!res.ok) throw new Error(`getSubscriptionByStripeCustomer failed: ${res.status}`);
+  const rows = (await res.json()) as SubscriptionRow[];
+  return rows[0] ?? null;
+}
+
+/** Fetches the subscription row for a Stripe subscription id, or `null`. */
+export async function getSubscriptionByStripeSubscription(
+  env: Env,
+  stripeSubscriptionId: string,
+): Promise<SubscriptionRow | null> {
+  const url = `${env.SUPABASE_URL}/rest/v1/subscriptions?stripe_subscription_id=eq.${stripeSubscriptionId}&limit=1`;
+  const res = await fetch(url, { headers: headers(env) });
+  if (!res.ok) throw new Error(`getSubscriptionByStripeSubscription failed: ${res.status}`);
+  const rows = (await res.json()) as SubscriptionRow[];
+  return rows[0] ?? null;
+}
+
 /** Ensures a subscription row exists for the user (default free), returns it. */
 export async function ensureSubscription(env: Env, userId: string): Promise<SubscriptionRow> {
   const existing = await getSubscription(env, userId);

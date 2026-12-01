@@ -16,6 +16,17 @@
  *
  * WP-06 (Auth) owns the auth endpoints; they should call {@link requireTurnstile}
  * (or {@link verifyTurnstile} directly) before performing the protected action.
+ *
+ * SECURITY-HARDENING AUDIT (why nothing in this worker calls it yet): every route
+ * in this worker requires a Supabase access token (see `authenticate` in auth.ts),
+ * except `/health` (trivial) and `/billing/webhook` (authenticated by Stripe HMAC
+ * signature, not bots-and-humans — Turnstile does not apply). Signup, login, and
+ * password reset go through SUPABASE AUTH DIRECTLY, not through this worker, so
+ * Turnstile enforcement for those flows must be configured in the Supabase Auth
+ * captcha settings (Supabase supports Cloudflare Turnstile natively). This util is
+ * retained — and tested — for the first genuinely public endpoint this worker adds
+ * (per plans/features/security.md: Turnstile is required on public endpoints); any
+ * such endpoint MUST call {@link requireTurnstile} before acting.
  */
 import type { Env } from './env.js';
 

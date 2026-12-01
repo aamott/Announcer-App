@@ -34,6 +34,7 @@ import {
 } from './collaborators.js';
 import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
 import { createApiEmailService } from './email.js';
+import { handleStripeWebhook } from './webhook.js';
 
 function isError(value: BillingStatus | HandlerError): value is HandlerError {
   return (value as HandlerError).status !== undefined && (value as HandlerError).message !== undefined;
@@ -64,7 +65,14 @@ export default {
       return json(env, origin, { error: 'not_found' }, 404);
     }
 
-    // All billing routes require authentication.
+    // Stripe webhook: unauthenticated (Stripe is the caller) but every payload is
+    // HMAC-signature-verified inside the handler. Must run before JWT auth.
+    if (route.kind === 'billing_webhook') {
+      const result = await handleStripeWebhook(request, env);
+      return json(env, origin, result.body, result.status);
+    }
+
+    // All other routes require authentication.
     const user = await authenticate(request, env);
     if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
 
@@ -146,8 +154,10 @@ export default {
       if (err instanceof AdminError) {
         return json(env, origin, { error: err.message }, err.status);
       }
-      const message = err instanceof Error ? err.message : 'internal_error';
-      return json(env, origin, { error: message }, 500);
+      // Never leak internal error details (Supabase/Stripe internals, SQL, keys)
+      // to clients. Log them server-side; return a generic error instead.
+      console.error('Unhandled API error', err);
+      return json(env, origin, { error: 'internal_error' }, 500);
     }
   },
 } satisfies ExportedHandler<Env>;
