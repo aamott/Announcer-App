@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decideServing, evaluateWidgetSpending, type WidgetSpendingInputs } from './billing-guard.js';
+import {
+  decideServing,
+  entitledPaygEnabled,
+  entitledTier,
+  evaluateWidgetSpending,
+  type WidgetSpendingInputs,
+} from './billing-guard.js';
 import type { Env } from './env.js';
 
 const inputs = (overrides: Partial<WidgetSpendingInputs> = {}): WidgetSpendingInputs => ({
@@ -157,3 +163,131 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
 function jsonResponse(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as unknown as Response;
 }
+
+describe('entitledTier / entitledPaygEnabled (subscription-status enforcement)', () => {
+  it('keeps the mirrored tier for active subscriptions', () => {
+    expect(entitledTier('premium', 'active')).toBe('premium');
+    expect(entitledTier('standard', 'active')).toBe('standard');
+    expect(entitledTier('free', 'active')).toBe('free');
+  });
+
+  it('grants past_due subscriptions a grace period (dunning in flight)', () => {
+    expect(entitledTier('premium', 'past_due')).toBe('premium');
+    expect(entitledPaygEnabled(true, 'past_due')).toBe(true);
+  });
+
+  it('strips paid tier entitlements for canceled subscriptions', () => {
+    expect(entitledTier('premium', 'canceled')).toBe('free');
+    expect(entitledTier('standard', 'canceled')).toBe('free');
+    expect(entitledPaygEnabled(true, 'canceled')).toBe(false);
+  });
+
+  it('strips paid tier entitlements for incomplete (never paid) subscriptions', () => {
+    expect(entitledTier('premium', 'incomplete')).toBe('free');
+    expect(entitledTier('standard', 'incomplete')).toBe('free');
+    expect(entitledPaygEnabled(true, 'incomplete')).toBe(false);
+  });
+
+  it('fails open on a missing status (consistent with the guard philosophy)', () => {
+    expect(entitledTier('standard', null)).toBe('standard');
+    expect(entitledTier('standard', undefined)).toBe('standard');
+    expect(entitledPaygEnabled(true, null)).toBe(true);
+  });
+});
+
+describe('evaluateWidgetSpending — subscription-status enforcement', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const env: Env = {
+    DEFAULT_CACHE_TTL_SECONDS: '30',
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    PAYG_CENTS_PER_VIEW: '0.05',
+  };
+
+  /** Stubs fetch for an owner whose subscription row carries the given status/tier. */
+  function stubBillingFetch(subscription: Record<string, unknown>, viewCount: number) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
+        if (input.includes('/subscriptions?')) return jsonResponse([subscription]);
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([{ view_count: viewCount }]);
+        return jsonResponse([]);
+      }),
+    );
+  }
+
+  it('enforces the cap for a past_due subscription (grace: entitlements intact)', async () => {
+    // 182k views on standard: 82k overage * 0.05c = 4100c + 900c base = 5000c cap.
+    stubBillingFetch(
+      {
+        tier: 'standard',
+        status: 'past_due',
+        payg_enabled: true,
+        spending_cap_cents: 5_000,
+        current_period_start: '2026-01-01T00:00:00Z',
+      },
+      182_000,
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result?.evaluation.state).toBe('capped');
+    expect(result?.canServe).toBe(false);
+  });
+
+  it('ignores a mirrored paid tier + PAYG for a canceled subscription', async () => {
+    // Same numbers as the active case — which would cap — but with the tier
+    // stripped to free and PAYG off, nothing accrues: the account cannot be
+    // charged for a subscription Stripe reports as canceled.
+    stubBillingFetch(
+      {
+        tier: 'standard',
+        status: 'canceled',
+        payg_enabled: true,
+        spending_cap_cents: 5_000,
+        current_period_start: '2026-01-01T00:00:00Z',
+      },
+      182_000,
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result).not.toBeNull();
+    expect(result?.evaluation.state).toBe('ok');
+    expect(result?.evaluation.capFraction).toBe(0);
+    expect(result?.canServe).toBe(true);
+  });
+
+  it('ignores a mirrored paid tier + PAYG for an incomplete (never paid) subscription', async () => {
+    stubBillingFetch(
+      {
+        tier: 'premium',
+        status: 'incomplete',
+        payg_enabled: true,
+        spending_cap_cents: 5_000,
+        current_period_start: '2026-01-01T00:00:00Z',
+      },
+      2_000_000,
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    // 2M views on premium would be 1M overage * 0.05c = 50,000c — way past cap
+    // if the mirrored premium tier were honored. Enforcement strips it.
+    expect(result?.evaluation.state).toBe('ok');
+    expect(result?.evaluation.capFraction).toBe(0);
+  });
+
+  it('still enforces normally for active subscriptions', async () => {
+    stubBillingFetch(
+      {
+        tier: 'standard',
+        status: 'active',
+        payg_enabled: true,
+        spending_cap_cents: 5_000,
+        current_period_start: '2026-01-01T00:00:00Z',
+      },
+      182_000,
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result?.evaluation.state).toBe('capped');
+    expect(result?.canServe).toBe(false);
+  });
+});
