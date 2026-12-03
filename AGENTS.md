@@ -49,7 +49,6 @@ When documents disagree, prefer (highest first):
 1. Code + `supabase/migrations/`
 2. `plans/features/*` (living specs)
 3. Work items (status-named epics/stories/tasks)
-4. `plans/archive/*` (historical reference only — do not implement from archive)
 
 If code and active plans conflict, fix the plan or stop and report. Do not pick silently.
 

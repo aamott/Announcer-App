@@ -10,8 +10,7 @@
  *      (AGENTS.md, STATUS.md, ...). Trailing `/` = directory reference.
  *
  * External links (http/https), anchors (#...), and non-path inline code are
- * ignored. plans/archive/ is excluded — archived docs are historical snapshots
- * whose references are expected to be stale. Lines containing
+ * ignored. Lines containing
  * "docs-links-ignore" are skipped — use sparingly for deliberate forward
  * references (files a plan says will be authored).
  *
@@ -28,8 +27,6 @@ const EXCLUDED_DIRS = new Set([
   'node_modules', '.git', 'dist', 'build', '.wrangler', 'coverage',
   'test-results', 'playwright-report',
 ]);
-// Archived docs are snapshots in time; their stale references are intentional.
-const EXCLUDED_PREFIXES = ['plans/archive/'];
 
 const ROOT_PREFIXES = ['apps/', 'packages/', 'plans/', 'supabase/', 'scripts/', 'e2e/', '.github/'];
 const ROOT_FILES = new Set([
@@ -43,8 +40,6 @@ function collectMarkdownFiles(dir) {
   for (const entry of readdirSync(dir)) {
     if (EXCLUDED_DIRS.has(entry)) continue;
     const full = join(dir, entry);
-    const rel = relative(ROOT, full);
-    if (EXCLUDED_PREFIXES.some((p) => rel.startsWith(p))) continue;
     if (statSync(full).isDirectory()) out.push(...collectMarkdownFiles(full));
     else if (entry.endsWith('.md')) out.push(full);
   }

@@ -9,9 +9,8 @@ Two layers, two lifecycles:
 
 ## Source of truth
 
-Per `AGENTS.md`: code + migrations > `features/*` (specs) > work items > `archive/*`.
-Do not implement from `archive/`. If plans conflict with code, fix the plan or
-stop and report.
+Per `AGENTS.md`: code + migrations > `features/*` (specs) > work items.
+If plans conflict with code, fix the plan or stop and report.
 
 ## Work item naming
 
@@ -71,7 +70,7 @@ Write cross-references as repo-rooted backtick paths (`` `plans/features/auth.md
 or standard relative markdown links. Both are validated by `npm run lint:docs`
 (part of `npm run lint`, CI, and the pre-push gate) — broken references fail the
 build. Deliberate forward references (files a plan says will be authored) need
-`<!-- docs-links-ignore -->` on the line. `plans/archive/` is exempt.
+`<!-- docs-links-ignore -->` on the line.
 
 ## Line limits
 

@@ -5,6 +5,12 @@ the platform with the Announcement Widget.
 
 > Update your website from your phone without touching your website.
 
+**This document describes the end-goal architecture, not just the launch state.**
+Activation is staged — launch, release 1.1 (PAYG, ~weeks after launch), Phase 2
+(Blog) — but the architecture is built once, end-state-first: staged features are
+designed in and dormant, never retrofitted. Where a subsystem is not yet active
+that is a deliberate activation state, not a speculative maybe.
+
 ## Applications
 
 | App | Host | Stack | Role |
@@ -45,7 +51,7 @@ e2e/                  Playwright critical-path specs
 
 | Service | Role |
 |---------|------|
-| Stripe | Subscriptions (**source of truth**); PAYG/usage billing deferred to release 1.1 |
+| Stripe | Subscriptions + PAYG usage billing (**source of truth**). PAYG activates in release 1.1 — metering, threshold logic, and cap enforcement are already built; 1.1 adds only the scheduled reporting loop and UI un-hiding |
 | Resend | Transactional email |
 | Sentry | Error monitoring |
 | Cloudflare Turnstile | Bot protection on auth (configured in Supabase Auth captcha settings) |
@@ -58,13 +64,19 @@ e2e/                  Playwright critical-path specs
    analytics from `usage_events` is informational only
 4. **Immutable audit trail** — collaboration events append to `audit_logs`
 5. **Multi-widget IA** — routes, tabs, and types are widget-agnostic even when
-   Phase 1 only ships Announcement
+   Phase 1 only ships Announcement. This is load-bearing end-goal architecture
+   (Blog is committed, not speculative), distinct from speculative generality in
+   *new* work: build new features for the consumer at hand, generalize when a
+   second real consumer exists — but do not tear out the widget-agnostic shell
+   that already exists
 
 ## Widget delivery
 
-Embed once → runtime worker serves config + announcements. Billable views
-recorded per `plans/features/billing-payg.md`. Restricted state enforced at
-spending cap.
+Embed once → runtime worker serves config + announcements. Usage metering
+(`usage_events`) is always on — it feeds analytics at launch and becomes the
+PAYG input at release 1.1. Billable views recorded per
+`plans/features/billing-payg.md`. Restricted state enforced at spending cap.
+The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
 ### Trust boundaries (widget runtime)
 
@@ -104,7 +116,7 @@ Accessible. Mobile-first.
 | Phase | Goal | Status |
 |-------|------|--------|
 | Phase 1 | MVP — architecture validation | Complete |
-| — | Launch readiness + release 1.1 (PAYG) — see `plans/` epics | Planned |
+| 1.1 | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned |
 | Phase 2 | Blog widget | Not started (gated by hardening epic) |
 | Phase 3 | Advanced widgets | Not started |
 

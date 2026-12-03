@@ -18,7 +18,7 @@ Operational scripts for database migrations, schema RLS verification, live test 
 - `seed-test-data.mjs` - Provisions live entities for integration testing.
 - `stripe-check.mjs` - Validates Stripe API secret key & credentials.
 - `stripe-setup.mjs` - Idempotently creates test products & prices in Stripe.
-- `lint-docs-links.mjs` - Validates markdown links and backtick repo paths in all .md files (excludes `plans/archive/`). Inline opt-out: `docs-links-ignore` on the line.
+- `lint-docs-links.mjs` - Validates markdown links and backtick repo paths in all .md files Inline opt-out: `docs-links-ignore` on the line.
 - `pre-push.sh` - Local validation gate (typecheck/lint/tests before pushes to main). Install: `cp scripts/pre-push.sh .git/hooks/pre-push`. Bypass: `--no-verify` or `SKIP_PREPUSH=1`.
 
 Keep this AGENTS.md updated when adding or refactoring files in this directory.
