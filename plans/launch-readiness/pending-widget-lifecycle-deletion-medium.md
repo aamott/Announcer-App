@@ -1,6 +1,6 @@
 # Story: Widget deletion + lifecycle semantics
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P0/P1 — data loss + silent embed failure
 
@@ -10,7 +10,7 @@ Deleting a widget cascades away `usage_events` (billing/analytics/audit history 
 `on delete cascade` in migration `0001`) and leaves embedded sites with a silent
 no-op (embed loader swallows fetch errors). Deletion warning copy explains none
 of this. Related to but distinct from the status-field story
-(`plans/phase1-hardening/pending-widget-lifecycle-status-small.md`).
+(`plan:widget-lifecycle-status`).
 
 ## Scope
 

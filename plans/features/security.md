@@ -20,7 +20,7 @@ Implementation: `apps/widget-runtime/src/fraud.ts`.
 
 Known limitations (in-memory, per-isolate): distributed floods never trip heuristics.
 The **spending cap is the primary protection**; fraud heuristics are best-effort.
-No embed domain allowlist exists yet — planned for release 1.1: `plans/release-1.1/pending-domain-allowlist-medium.md`.
+No embed domain allowlist exists yet — planned for release 1.1: `plan:domain-allowlist`.
 
 ## Billing protection (priority order)
 

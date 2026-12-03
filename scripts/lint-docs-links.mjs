@@ -2,37 +2,56 @@
 /**
  * lint-docs-links.mjs — validate cross-references in markdown documentation.
  *
- * Checks two kinds of references in every repo .md file:
+ * Checks references in every repo .md file:
  *   1. Markdown links: [text](relative/path.md) — target must exist.
  *   2. Backtick repo paths: `plans/features/auth.md` — target must exist.
  *      Only flagged when the path starts with a known root (apps/, packages/,
  *      plans/, supabase/, scripts/, e2e/, .github/) or is a root-level file
- *      (AGENTS.md, STATUS.md, ...). Trailing `/` = directory reference.
+ *      (AGENTS.md, OPEN_ITEMS.md, ...). Trailing `/` = directory reference.
+ *   3. Stable work-item references: `plan:phase1-hardening` — slug must resolve
+ *      to exactly one status-named plan file, regardless of its current status.
+ *
+ * Statusful work-item filenames in links or inline code are rejected because
+ * they rot when the item is renamed. Refer to the stable slug instead.
  *
  * External links (http/https), anchors (#...), and non-path inline code are
- * ignored. Lines containing
- * "docs-links-ignore" are skipped — use sparingly for deliberate forward
- * references (files a plan says will be authored).
+ * ignored. Lines containing "docs-links-ignore" are skipped — use sparingly
+ * for deliberate forward references (files a plan says will be authored).
  *
  * Exit 0 = clean, 1 = broken references found.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const EXCLUDED_DIRS = new Set([
-  'node_modules', '.git', 'dist', 'build', '.wrangler', 'coverage',
-  'test-results', 'playwright-report',
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  '.wrangler',
+  'coverage',
+  'test-results',
+  'playwright-report',
 ]);
 
 const ROOT_PREFIXES = ['apps/', 'packages/', 'plans/', 'supabase/', 'scripts/', 'e2e/', '.github/'];
 const ROOT_FILES = new Set([
-  'AGENTS.md', 'STATUS.md', 'OPEN_ITEMS.md', 'architecture.md',
-  'DEPLOYMENT.md', 'README.md', 'package.json',
+  'AGENTS.md',
+  'STATUS.md',
+  'OPEN_ITEMS.md',
+  'architecture.md',
+  'DEPLOYMENT.md',
+  'README.md',
+  'package.json',
 ]);
+
+// Difficulty is currently small/medium/large; non-epic tasks may append urgency.
+const WORK_ITEM_FILE_RE =
+  /^(pending|active|blocked|complete)-(.+)-(small|medium|large)(?:-(?:low|med|high))?\.md$/;
 
 /** Recursively collect .md files, honoring exclusions. */
 function collectMarkdownFiles(dir) {
@@ -46,6 +65,43 @@ function collectMarkdownFiles(dir) {
   return out;
 }
 
+function parseWorkItemFilename(filename) {
+  const match = filename.match(WORK_ITEM_FILE_RE);
+  return match ? { status: match[1], slug: match[2] } : null;
+}
+
+/** Map stable work-item slugs to the statusful files that currently implement them. */
+function collectPlanReferences() {
+  const refs = new Map();
+  const plansDir = join(ROOT, 'plans');
+  if (!existsSync(plansDir)) return refs;
+
+  const addFile = (file) => {
+    const parsed = parseWorkItemFilename(basename(file));
+    if (!parsed) return;
+    if (!refs.has(parsed.slug)) refs.set(parsed.slug, []);
+    refs.get(parsed.slug).push(relative(ROOT, file));
+  };
+
+  const scanShallow = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isFile() && entry.endsWith('.md')) addFile(full);
+    }
+  };
+
+  scanShallow(plansDir);
+  for (const entry of readdirSync(plansDir)) {
+    if (entry === 'features') continue;
+    const full = join(plansDir, entry);
+    if (statSync(full).isDirectory()) scanShallow(full);
+  }
+
+  return refs;
+}
+
+const PLAN_REFERENCES = collectPlanReferences();
+
 /** True if inline-code text looks like a repo-rooted file/dir reference. */
 function looksLikeRepoPath(text) {
   if (text.includes(' ') || text.includes('*') || text.includes('$')) return false;
@@ -55,8 +111,18 @@ function looksLikeRepoPath(text) {
 
 /** Strip anchors and line refs; return null if not checkable. */
 function normalizeTarget(raw) {
-  let t = raw.split('#')[0].replace(/:\d+(-\d+)?$/, '');
+  const t = raw.split('#')[0].replace(/:\d+(-\d+)?$/, '');
   return t === '' ? null : t;
+}
+
+function parseStatusfulWorkItemReference(raw) {
+  const target = normalizeTarget(raw);
+  if (!target) return null;
+  return parseWorkItemFilename(target.split('/').pop() ?? '');
+}
+
+function statusfulReferenceProblem(loc, raw, parsed) {
+  return `${loc}: statusful work-item reference → \`${raw}\`; use stable reference \`plan:${parsed.slug}\` instead`;
 }
 
 function checkFile(file) {
@@ -75,19 +141,46 @@ function checkFile(file) {
       if (/^(https?:|mailto:|#)/.test(raw)) continue;
       const target = normalizeTarget(decodeURIComponent(raw));
       if (!target) continue;
+
+      const statusful = parseStatusfulWorkItemReference(target);
+      if (statusful) {
+        problems.push(statusfulReferenceProblem(loc, raw, statusful));
+        continue;
+      }
+
       const abs = resolve(dirname(file), target);
       if (!existsSync(abs)) {
         problems.push(`${loc}: broken markdown link → ${raw}`);
       }
     }
 
-    // 2. Backtick repo paths — repo-rooted references only
+    // 2. Backtick references — stable plan refs + repo-rooted paths
     for (const m of line.matchAll(/`([^`\n]+)`/g)) {
       const raw = m[1];
+
+      if (raw.startsWith('plan:')) {
+        const slug = raw.slice('plan:'.length);
+        if (slug.startsWith('<') && slug.endsWith('>')) continue; // placeholder examples
+        const matches = PLAN_REFERENCES.get(slug) ?? [];
+        if (matches.length === 0) {
+          problems.push(`${loc}: unknown stable plan reference → \`${raw}\``);
+        } else if (matches.length > 1) {
+          problems.push(
+            `${loc}: ambiguous stable plan reference → \`${raw}\` (${matches.join(', ')})`,
+          );
+        }
+        continue;
+      }
+
+      const statusful = parseStatusfulWorkItemReference(raw);
+      if (statusful) {
+        problems.push(statusfulReferenceProblem(loc, raw, statusful));
+        continue;
+      }
+
       if (!looksLikeRepoPath(raw)) continue;
       const target = normalizeTarget(raw);
       if (!target) continue;
-      // Strip epic-folder shorthand: `plans/<epic>/` entries like `phase1-hardening/`
       const abs = resolve(ROOT, target);
       if (!existsSync(abs)) {
         problems.push(`${loc}: broken repo path → \`${raw}\``);
@@ -99,7 +192,13 @@ function checkFile(file) {
 }
 
 const files = collectMarkdownFiles(ROOT);
-const problems = files.flatMap(checkFile);
+const duplicateProblems = [...PLAN_REFERENCES.entries()]
+  .filter(([, filesForSlug]) => filesForSlug.length > 1)
+  .map(
+    ([slug, filesForSlug]) =>
+      `plans: duplicate work-item slug \`${slug}\` (${filesForSlug.join(', ')})`,
+  );
+const problems = [...duplicateProblems, ...files.flatMap(checkFile)];
 
 if (problems.length > 0) {
   console.error(`docs-links: ${problems.length} broken reference(s):`);

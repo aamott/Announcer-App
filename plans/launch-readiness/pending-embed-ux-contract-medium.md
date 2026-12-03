@@ -1,6 +1,6 @@
 # Story: Embed UX contract (end-user states)
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P1 — the embedded widget is the product surface end users see
 

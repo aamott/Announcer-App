@@ -1,6 +1,6 @@
 # Story: Widget-scoped role resolution in dashboard
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P0 — permissions UI is wrong for every non-owner; effectively a bug
 

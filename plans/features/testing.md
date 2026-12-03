@@ -17,7 +17,7 @@ Playwright: `e2e/` (paths 1–6). Billing harness integration: paths 7–10
 
 Required flows: onboarding, widget creation/sharing, announcement publishing,
 subscription upgrades. PAYG billing flows are release-1.1 gated
-(`plans/pending-release-1.1-payg-medium.md`), not launch.
+(`plan:release-1.1-payg`), not launch.
 
 ## Critical paths (must always pass)
 
@@ -39,6 +39,8 @@ Every bug: reproduction test → fix → regression test before closure.
 ## Test environment
 
 Stripe test cards, simulated usage generation, multiple accounts, role testing.
+Offline dashboard tests pin public Supabase/Turnstile env to deterministic
+placeholders; live credentials belong only to the `verify:*` integration configs.
 
 ## Release gate
 

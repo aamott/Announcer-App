@@ -3,7 +3,7 @@
 - **Phase / WP:** Phase 1 Hardening gate (pre-Phase 2)
 - **Difficulty:** small
 - **Urgency:** high (gates Phase 2)
-- **Plan ref:** `plans/pending-phase1-hardening-medium.md`
+- **Plan ref:** `plan:phase1-hardening`
 - **Status:** complete
 
 ## Goal
@@ -63,9 +63,9 @@ Spans three packages + one migration:
 - [x] Update `normalizeConfig` + `configsEqual` in `apps/dashboard/src/widgets/designer/config.ts`
 - [x] Update `defaultWidgetConfig` in `packages/api-client/src/widgets.ts`
 - [x] Tests: `config.test.ts` (maxItems dirty + normalize), `preview.test.ts`
-  (`makeConfig` default), `WidgetDesignerDialog.test.tsx` (edit maxItems dirties
-  + persists), runtime `capAnnouncements` unit test, `data.integration.test.ts`
-  (overflow case — deferred; pure unit test covers the logic)
+      (`makeConfig` default), `WidgetDesignerDialog.test.tsx` (edit maxItems dirties
+  - persists), runtime `capAnnouncements` unit test, `data.integration.test.ts`
+    (overflow case — deferred; pure unit test covers the logic)
 - [x] `npm run typecheck && npm run lint && npm run test:run` green
 
 ## Acceptance

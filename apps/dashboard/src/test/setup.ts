@@ -7,3 +7,5 @@ import { vi } from 'vitest';
 // VITE_TURNSTILE_SITE_KEY (see auth/TurnstileSlot.tsx). Live captcha behavior is
 // covered separately by the integration suite.
 vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '');
+vi.stubEnv('VITE_SUPABASE_URL', 'https://placeholder.supabase.co');
+vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'ci-placeholder-anon-key');

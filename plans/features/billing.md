@@ -4,11 +4,11 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 
 ## Subscription tiers
 
-| Tier | Widgets | Collaborators | PAYG |
-|------|---------|---------------|------|
-| Free | 2 | 1 | No |
-| Standard | 5 | 5 | Yes |
-| Premium | 10 | Unlimited | Yes |
+| Tier     | Widgets | Collaborators | PAYG |
+| -------- | ------- | ------------- | ---- |
+| Free     | 2       | 1             | No   |
+| Standard | 5       | 5             | Yes  |
+| Premium  | 10      | Unlimited     | Yes  |
 
 ## Included usage
 
@@ -26,7 +26,7 @@ At spending cap: do not serve additional billable content. **Target behavior
 (decided 2026-12-02): the widget disappears by default** — renders nothing so
 visitors never see billing problems; owners can opt into a public unavailable
 message. Current implementation still renders "temporarily unavailable" publicly;
-the change is part of `plans/launch-readiness/pending-embed-ux-contract-medium.md`.
+the change is part of `plan:embed-ux-contract`.
 Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open
 when billing data cannot be loaded (availability tradeoff — see `architecture.md`).
 Product copy must not promise a hard cap.

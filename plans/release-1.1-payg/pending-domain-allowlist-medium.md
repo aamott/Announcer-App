@@ -1,6 +1,6 @@
 # Story: Per-widget embed domain allowlist
 
-- **Epic:** `plans/pending-release-1.1-payg-medium.md`
+- **Epic:** `plan:release-1.1-payg`
 - **Difficulty:** medium
 - **Urgency:** medium — 1.1, right after launch (decided 2026-12-02)
 

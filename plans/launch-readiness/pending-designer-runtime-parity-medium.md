@@ -1,6 +1,6 @@
 # Story: Designer/runtime rendering parity
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P1 — what users design is not what ships
 

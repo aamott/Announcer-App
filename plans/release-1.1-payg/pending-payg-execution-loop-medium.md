@@ -1,6 +1,6 @@
 # Story: PAYG execution loop — usage reporting + threshold invoicing
 
-- **Epic:** `plans/pending-release-1.1-payg-medium.md`
+- **Epic:** `plan:release-1.1-payg`
 - **Difficulty:** medium
 - **Urgency:** medium — first post-launch release
 
@@ -19,7 +19,7 @@ Execute the already-built billing machinery in production:
 ## Out of scope
 
 - Subscription checkout/payment-method collection — that ships at launch, see
-  `plans/launch-readiness/pending-billing-self-service-large.md`
+  `plan:billing-self-service`
 
 ## Acceptance
 

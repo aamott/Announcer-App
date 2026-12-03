@@ -11,7 +11,7 @@ the items below are done.
 
 ## Gate
 
-Blocked by `plans/pending-phase1-hardening-medium.md` — hardening stories must be
+Blocked by `plan:phase1-hardening` — hardening stories must be
 complete or waived first.
 
 ## Reserved schema

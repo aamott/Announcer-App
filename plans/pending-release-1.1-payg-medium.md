@@ -20,7 +20,7 @@ small delta, not a rebuild.
 
 ## Stories
 
-See `plans/release-1.1/` — status visible in filenames. Includes the PAYG
+See `plans/release-1.1-payg/` — status visible in filenames. Includes the PAYG
 execution loop and the domain allowlist (anti-griefing control deferred from
 launch, decided 2026-12-02).
 

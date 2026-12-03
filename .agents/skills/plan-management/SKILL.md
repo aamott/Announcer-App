@@ -8,7 +8,7 @@ description: Create, discover, update, and complete this project's epic and stor
 Two layers, two lifecycles:
 
 - **Specs** (`plans/features/*.md`) — evergreen documentation of what the
-  system *is*. Never carry status; never deleted.
+  system _is_. Never carry status; never deleted.
 - **Work items** (epics, stories, tasks) — ephemeral units of work with
   status-visible filenames. Renamed on status change; deleted after review
   once complete.
@@ -18,16 +18,17 @@ Two layers, two lifecycles:
 ```
 plans/
 ├── status-epic-difficulty.md          # epic files at top level
-├── epic/                              # folder named after the epic
+├── <epic>/                            # folder named after the epic
 │   └── status-story-difficulty.md     # stories inside
 ├── features/                          # living specs — NOT work items
 └── other_tasks/                       # bugs, chores, etc.
-    └── status-task-difficulty-urgency.md
+    └── status-task-difficulty[-urgency].md
 ```
 
 Use `pending`, `active`, `blocked`, or `complete` as the status prefix. Epic
-and story filenames carry difficulty; non-epic tasks in `other_tasks/` carry
-both difficulty and urgency (stories inherit urgency from their epic).
+and story filenames carry difficulty (`small`, `medium`, or `large`). Non-epic
+tasks in `other_tasks/` may append urgency (`low`, `med`, or `high`); omit
+urgency for the default `med`. Stories inherit urgency from their epic.
 
 ## Discover work
 
@@ -40,8 +41,9 @@ both difficulty and urgency (stories inherit urgency from their epic).
 
 - Epics: `<status>-<epic>-<difficulty>.md` at the top level of `plans/`, with a sibling `<epic>/` folder holding its stories.
 - Stories: `<status>-<story>-<difficulty>.md` inside the epic's folder.
-- Non-epic tasks (bugs, chores): `<status>-<task>-<difficulty>-<urgency>.md` inside `plans/other_tasks/`.
-- On a status change, rename the file; do not copy it or leave a stale status in its filename. Update links and the epic summary in the same change.
+- Non-epic tasks (bugs, chores): `<status>-<task>-<difficulty>[-<urgency>].md` inside `plans/other_tasks/`.
+- On a status change, rename the file; do not copy it or leave a stale status in its filename. Update the epic summary in the same change.
+- Refer to work items in prose by stable slug (`plan:<work-item-slug>`), not by statusful filename. Keep slugs unique across epics, stories, and tasks; `npm run lint:docs` validates these references.
 - Keep plans concise and executable in one branch/work item. Record deferred gaps in `OPEN_ITEMS.md` backlog, not by silently expanding a story.
 
 ## Complete work

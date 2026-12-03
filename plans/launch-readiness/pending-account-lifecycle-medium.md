@@ -1,6 +1,6 @@
 # Story: Account lifecycle self-service
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P1
 

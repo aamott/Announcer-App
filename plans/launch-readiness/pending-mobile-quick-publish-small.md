@@ -1,6 +1,6 @@
 # Story: Mobile quick-publish safety
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** small
 - **Priority:** P1 — "update your site from your phone" is the product promise
 

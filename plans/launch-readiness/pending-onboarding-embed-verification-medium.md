@@ -1,6 +1,6 @@
 # Story: First-run onboarding + embed verification
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** medium
 - **Priority:** P0 — the core activation journey is incomplete
 

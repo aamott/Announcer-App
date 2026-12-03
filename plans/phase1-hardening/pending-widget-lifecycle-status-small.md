@@ -1,6 +1,6 @@
 # Story: Widget lifecycle status field
 
-- **Epic:** `plans/pending-phase1-hardening-medium.md`
+- **Epic:** `plan:phase1-hardening`
 - **Difficulty:** small
 - **Urgency:** high (gates Phase 2)
 - **ID:** OPI-004

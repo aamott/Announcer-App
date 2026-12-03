@@ -1,6 +1,6 @@
 # Story: Production billing self-service + failed-payment recovery
 
-- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Epic:** `plan:launch-readiness`
 - **Difficulty:** large
 - **Priority:** P0 — real money cannot flow without it
 
@@ -11,7 +11,7 @@ no customer portal/invoices, no failed-payment recovery journey. Payment-failure
 email templates exist but nothing invokes them. Dashboard shows raw `past_due`/
 `incomplete` status text with no explanation or recovery CTA.
 
-PAYG is postponed to release 1.1 (`plans/pending-release-1.1-payg-medium.md`) —
+PAYG is postponed to release 1.1 (`plan:release-1.1-payg`) —
 this story covers **subscription** billing, which launch needs regardless.
 
 ## Scope
