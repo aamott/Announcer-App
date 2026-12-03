@@ -125,20 +125,52 @@ Configure production values in `apps/widget-runtime/wrangler.toml` or through Cl
 - `DEFAULT_CACHE_TTL_SECONDS`
 - `PAYG_CENTS_PER_VIEW`
 
-## GitHub Actions Worker deploy
+## GitHub Actions CI/CD
 
-This repository includes `.github/workflows/deploy-workers.yml`.
+This repository includes two workflows.
 
-It runs on pushes to `main` and will:
+### CI — `.github/workflows/ci.yml`
 
-- install dependencies
-- run `npm run typecheck`
-- run `npm run lint`
-- run `npm run test:run`
-- deploy the API Worker
-- deploy the widget runtime Worker
+Runs on every pull request and every push to `main`:
 
-The workflow only needs GitHub secrets for Cloudflare deployment. Worker application secrets remain stored in Cloudflare.
+- install dependencies (`npm ci --ignore-scripts`)
+- `npm run typecheck`
+- `npm run lint`
+- `npm run test:run` with placeholder `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` values (no secrets needed — the dashboard routing test only requires the variables to be syntactically present)
+- `npm audit --omit=dev --audit-level=high` — fails the build on new high/critical vulnerabilities in production dependencies only. Dev-only vulnerabilities (e.g. the known vitest 2.x chain) are visible in `npm audit` output but do not gate merging, since they cannot reach production artifacts.
+- `wrangler deploy --dry-run` for both Workers — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials.
+
+Action references are pinned to full commit SHAs (with the version tag in a trailing comment) per supply-chain hardening practice and SonarCloud rule githubactions:S7637.
+
+### CD — `.github/workflows/deploy-workers.yml`
+
+Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and required status checks (below) guarantee every merge passed CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
+
+The workflow only needs GitHub secrets for Cloudflare deployment:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Worker application secrets remain stored in Cloudflare.
+
+### Recommended branching process and branch protection
+
+CI/CD only validates code if merges are forced through it. Configure in GitHub under Settings -> Branches -> Add branch ruleset (or classic branch protection) for `main`:
+
+1. Require a pull request before merging (no direct pushes).
+2. Require status checks to pass before merging, and select the `validate` check from the `CI` workflow.
+3. Require branches to be up to date before merging.
+4. (Optional) Require conversation resolution before merging.
+
+With auto-merge enabled, a PR then merges only after `validate` is green.
+
+### Database migrations
+
+Migrations are deliberately NOT automated against production Supabase — a broken migration applied automatically on merge is unrecoverable damage. Recommended process:
+
+1. Verify migrations locally first (`npm run db:migrate` against a local/staging project).
+2. After the deploy workflow succeeds on `main`, apply migrations manually: `npm run db:migrate` with production `.env`.
+3. For destructive or large migrations, run them as a separate change window before deploying the code that depends on them.
 
 ## Recommended first deploy
 
