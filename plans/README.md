@@ -7,12 +7,9 @@ Two layers, two lifecycles:
 | **Specs** — what the system *is* | `features/*.md` | Evergreen. Updated as part of every story's acceptance. Never deleted. |
 | **Work** — what to do *next* | status-named files (epics/stories/tasks) | Ephemeral. Renamed on status change, **deleted after review** when complete. |
 
-**Not** for live status snapshots — use `STATUS.md`.
-
 ## Source of truth
 
-Code + migrations > `features/*` (specs) > work items > `archive/*`
-
+Per `AGENTS.md`: code + migrations > `features/*` (specs) > work items > `archive/*`.
 Do not implement from `archive/`. If plans conflict with code, fix the plan or
 stop and report.
 
@@ -29,7 +26,7 @@ plans/
 
 Statuses: `pending`, `active`, `blocked`, `complete`. Scan `ls` for portfolio
 state — never open a file just to learn its status. On status change, rename
-the file; update links and `STATUS.md` in the same commit.
+the file; update links in the same commit.
 
 ## Specs (living documentation)
 
@@ -44,14 +41,10 @@ the file; update links and `STATUS.md` in the same commit.
 | features/infrastructure.md | Cloudflare, caching, deploy units |
 | features/testing.md | Critical paths, harness |
 | features/ui-design-core.md | End-state shell, navigation philosophy |
-| features/ui-design-widgets.md | End-state widget cards, detail model |
+| features/ui-design-widgets.md | End-state widget cards, detail model, designer |
 
 Specs describe current reality, not history. When a story changes behavior,
 updating the relevant spec is part of its acceptance criteria.
-
-## Suggestions (unphased ideas)
-
-`suggestions/` — not work items until promoted into an epic or `other_tasks/`.
 
 ## Design principles
 
@@ -65,10 +58,11 @@ updating the relevant spec is part of its acceptance criteria.
 
 ## Agent workflow
 
-1. Read `architecture.md` + `STATUS.md`
-2. `ls plans/` — pick work by status-prefixed filename
+1. Read `architecture.md` + `OPEN_ITEMS.md`
+2. `ls plans/` — pick work by status-prefixed filename (filenames ARE the status;
+   there is no separate status document)
 3. Read the story + its epic summary + only the specs the story touches
-4. On completion: update specs, rename story to `complete-`, update `STATUS.md`
+4. On completion: update specs, rename story to `complete-`
 5. If plans conflict, stop and report — do not pick silently
 
 ## Linking between plans
@@ -81,10 +75,4 @@ build. Deliberate forward references (files a plan says will be authored) need
 
 ## Line limits
 
-| Path | Max lines |
-|------|-----------|
-| features/* | 100 |
-| epics, stories, tasks | 120 |
-| suggestions/* | 100 |
-
-Split before adding content.
+See the documentation-duties table in `AGENTS.md`. Split before adding content.

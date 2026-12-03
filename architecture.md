@@ -12,7 +12,7 @@ the platform with the Announcement Widget.
 | Dashboard | dashboard.announceit.com | React + Vite | User-facing management UI |
 | Admin | admin.announceit.com | React + Vite | Support lookup (read-mostly) |
 | API | api.announceit.com | Cloudflare Worker | Billing, collaborators, email |
-| Widget runtime | widgets.announceit.com | Cloudflare Worker | Edge serve, cache, view tracking |
+| Widget runtime | widgets.announceit.com | Cloudflare Worker | Edge serve, view tracking |
 
 ## Repository layout
 
@@ -38,17 +38,17 @@ e2e/                  Playwright critical-path specs
 - **Ownership:** every widget is owned by an individual user (`owner_id`) —
   there are no organizations in Phase 1. Collaborators are per-widget grants
   of a role; ownership transfer moves `owner_id` between users.
-- **Auth:** Supabase Auth (email/password, Google SSO, email verification)
+- **Auth:** Supabase Auth (email/password, Google SSO; email verification intended, not yet enforced)
 - **Authorization:** RLS policies + API/worker checks mirroring `packages/permissions`
 
 ## External services
 
 | Service | Role |
 |---------|------|
-| Stripe | Subscriptions, PAYG, threshold billing (**source of truth**) |
+| Stripe | Subscriptions (**source of truth**); PAYG/usage billing deferred to release 1.1 |
 | Resend | Transactional email |
 | Sentry | Error monitoring |
-| Cloudflare Turnstile | Bot protection on auth and public endpoints |
+| Cloudflare Turnstile | Bot protection on auth (configured in Supabase Auth captcha settings) |
 
 ## Core invariants
 
@@ -103,9 +103,10 @@ Accessible. Mobile-first.
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| Phase 1 | Internal MVP — architecture validation | Complete |
-| Phase 2 | Blog widget | Not started |
-| Phase 3 | Advanced widgets + public launch | Not started |
+| Phase 1 | MVP — architecture validation | Complete |
+| — | Launch readiness + release 1.1 (PAYG) — see `plans/` epics | Planned |
+| Phase 2 | Blog widget | Not started (gated by hardening epic) |
+| Phase 3 | Advanced widgets | Not started |
 
 Each phase extends the same UI shell, API patterns, and data model.
 
@@ -113,7 +114,6 @@ Each phase extends the same UI shell, API patterns, and data model.
 
 | Doc | Purpose |
 |-----|---------|
-| `STATUS.md` | Implementation progress |
 | `OPEN_ITEMS.md` | Active work detail |
 | `plans/` | Living specs (`features/`) + status-named work items |
 | `DEPLOYMENT.md` | Production deploy runbook |

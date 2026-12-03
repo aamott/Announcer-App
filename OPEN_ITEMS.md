@@ -1,6 +1,6 @@
 # OPEN_ITEMS
 
-Granular detail for **active** work only. For high-level progress, see `STATUS.md`.
+Granular detail for **active** work only. Portfolio status lives in `plans/` filenames.
 
 ## Hygiene
 
@@ -8,7 +8,7 @@ Granular detail for **active** work only. For high-level progress, see `STATUS.m
 |---------|-----|
 | **Active** | In-flight work — full tasks, owner, blockers, acceptance |
 | **Backlog** | Triaged ideas — one line + plan link; no checklists until promoted |
-| **Resolved** | Do not store here — summarize in `STATUS.md` and delete |
+| **Resolved** | Do not store here — delete; the spec layer is the record |
 
 Keep this file under ~150 lines. Promote backlog items to Active when work starts.
 
@@ -25,7 +25,6 @@ runtime trust boundaries, Stripe webhook implementation)
 
 | ID | Summary | Plan / notes |
 |----|---------|--------------|
-| OPI-004 | Widget lifecycle status field (data model + header UI) | `plans/phase1-hardening/pending-widget-lifecycle-status-small.md` |
 | OPI-001 follow-up | Pin test `VITE_*` vs loading root `.env` in Vitest | dev ergonomics |
 | Sandboxed widget rendering | Iframe isolation would fully close the custom-CSS defacement vector; deferred (architecture change) | `architecture.md` trust boundaries |
 | Email verification enforcement | Intended but never enforced server-side; enforcement point unspecified | `plans/features/auth.md` |
