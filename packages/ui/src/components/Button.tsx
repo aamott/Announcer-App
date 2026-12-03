@@ -1,7 +1,33 @@
+import { cva } from 'class-variance-authority';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import styles from './Button.module.css';
+import { cn } from '../utils/cn.js';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+
+const buttonVariants = cva(
+  `
+    inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border
+    border-transparent px-4 py-2 font-semibold transition-feedback
+    disabled:cursor-not-allowed disabled:opacity-50
+  `,
+  {
+    variants: {
+      variant: {
+        primary: 'bg-primary text-primary-contrast',
+        secondary: 'border-border bg-surface text-foreground',
+        danger: 'bg-danger text-danger-contrast',
+      },
+      fullWidth: {
+        true: 'w-full',
+        false: '',
+      },
+    },
+    defaultVariants: {
+      variant: 'primary',
+      fullWidth: false,
+    },
+  },
+);
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
@@ -9,7 +35,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly children: ReactNode;
 }
 
-/** Shared button. No inline CSS; variants are class-driven and accessible. */
+/** Shared button with token-driven, accessible variants. */
 export function Button({
   variant = 'primary',
   fullWidth = false,
@@ -18,11 +44,8 @@ export function Button({
   type = 'button',
   ...rest
 }: ButtonProps) {
-  const classes = [styles.button, styles[variant], fullWidth ? styles.full : '', className ?? '']
-    .filter(Boolean)
-    .join(' ');
   return (
-    <button type={type} className={classes} {...rest}>
+    <button type={type} className={cn(buttonVariants({ variant, fullWidth }), className)} {...rest}>
       {children}
     </button>
   );

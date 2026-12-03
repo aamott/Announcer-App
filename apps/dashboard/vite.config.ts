@@ -1,10 +1,11 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 // Dashboard app (dashboard.announceit.com). Hosted on Cloudflare Pages.
 export default defineConfig({
   envDir: '../../',
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   server: { port: 5173 },
   test: {
     environment: 'jsdom',

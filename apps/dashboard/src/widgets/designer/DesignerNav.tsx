@@ -12,6 +12,7 @@
  * The mobile/desktop split is chosen with a media query so only one accessible
  * control exists per action (no duplicate-name ambiguity).
  */
+import { cn } from '@announceit/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { PreviewViewport } from './preview.js';
 import { useMediaQuery } from './useMediaQuery.js';
@@ -61,8 +62,17 @@ function ViewportIcon({ viewport }: { viewport: PreviewViewport }) {
 
 /** Inline square-icon controls for the desktop layout. */
 function DesktopControls(props: DesignerNavProps) {
-  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving, canSave } =
-    props;
+  const {
+    viewport,
+    onViewportChange,
+    mode,
+    onModeChange,
+    onSave,
+    onDiscard,
+    dirty,
+    saving,
+    canSave,
+  } = props;
 
   return (
     <>
@@ -122,7 +132,7 @@ function DesktopControls(props: DesignerNavProps) {
       <div className={styles.group} role="group" aria-label="Save and discard">
         <button
           type="button"
-          className={`${styles.iconButton} ${styles.discard}`}
+          className={cn(styles.iconButton, styles.discard)}
           aria-label="Discard changes"
           disabled={saving || !dirty}
           onClick={onDiscard}
@@ -131,7 +141,7 @@ function DesktopControls(props: DesignerNavProps) {
         </button>
         <button
           type="button"
-          className={`${styles.iconButton} ${styles.save}`}
+          className={cn(styles.iconButton, styles.save)}
           aria-label="Save design"
           disabled={saving || !dirty || !canSave}
           onClick={onSave}
@@ -145,8 +155,17 @@ function DesktopControls(props: DesignerNavProps) {
 
 /** Dropdowns + kebab menu for the compact mobile layout. */
 function MobileControls(props: DesignerNavProps) {
-  const { viewport, onViewportChange, mode, onModeChange, onSave, onDiscard, dirty, saving, canSave } =
-    props;
+  const {
+    viewport,
+    onViewportChange,
+    mode,
+    onModeChange,
+    onSave,
+    onDiscard,
+    dirty,
+    saving,
+    canSave,
+  } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 

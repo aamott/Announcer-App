@@ -41,6 +41,19 @@ widget fetches.
 Cross-widget content hub. Filters expand in later phases (draft, scheduled, type).
 Phase 1: announcements only via same shell.
 
+## Styling implementation
+
+Styling uses controlled Tailwind utilities. `packages/ui` owns runtime design tokens,
+the shared Tailwind entry, semantic theme bridge, reusable primitives, `cn`, and
+variant patterns.
+Default palette utilities are disabled in favor of semantic colors; arbitrary values
+and important modifiers are lint errors. Existing CSS modules are transitional legacy
+and should be migrated when the owning surface is otherwise being changed.
+
+Extract only meaningful repeated product concepts, not utility-only wrappers. Design
+changes should update tokens/variants and refactor affected patterns rather than adding
+parallel local implementations.
+
 ## Permissions
 
 UI gates mirror server rules. Client hints only; RLS + API authoritative.

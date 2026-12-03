@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import type { BillingStatus, SpendingState, Tier } from '@announceit/types';
 import { TIER_LIMITS } from '@announceit/types';
-import { Button, Spinner, StatusMessage } from '@announceit/ui';
+import { cn, Button, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { Page } from '../components/Page.js';
 import { changeSubscription, updatePayg, useBillingStatus } from '../api/billing.js';
@@ -69,7 +69,11 @@ function BillingPanel() {
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {actionError ? <StatusMessage tone="error">{actionError}</StatusMessage> : null}
 
-      <SubscriptionCard status={status} busy={busy} onChange={(t) => run(() => changeSubscription(t), `Switched to ${t}.`)} />
+      <SubscriptionCard
+        status={status}
+        busy={busy}
+        onChange={(t) => run(() => changeSubscription(t), `Switched to ${t}.`)}
+      />
       <UsageCard status={status} />
       <PaygCard
         status={status}
@@ -115,7 +119,7 @@ function SubscriptionCard({
         {PLAN_TIERS.map((tier) => {
           const current = tier === status.tier;
           return (
-            <div key={tier} className={`${styles.plan} ${current ? styles.planCurrent : ''}`}>
+            <div key={tier} className={cn(styles.plan, current && styles.planCurrent)}>
               <strong>{tier}</strong>
               <span className={styles.muted}>
                 {TIER_LIMITS[tier].maxWidgets} widgets ·{' '}

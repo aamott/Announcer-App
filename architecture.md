@@ -13,12 +13,12 @@ that is a deliberate activation state, not a speculative maybe.
 
 ## Applications
 
-| App | Host | Stack | Role |
-|-----|------|-------|------|
-| Dashboard | dashboard.announceit.com | React + Vite | User-facing management UI |
-| Admin | admin.announceit.com | React + Vite | Support lookup (read-mostly) |
-| API | api.announceit.com | Cloudflare Worker | Billing, collaborators, email |
-| Widget runtime | widgets.announceit.com | Cloudflare Worker | Edge serve, view tracking |
+| App            | Host                     | Stack             | Role                          |
+| -------------- | ------------------------ | ----------------- | ----------------------------- |
+| Dashboard      | dashboard.announceit.com | React + Vite      | User-facing management UI     |
+| Admin          | admin.announceit.com     | React + Vite      | Support lookup (read-mostly)  |
+| API            | api.announceit.com       | Cloudflare Worker | Billing, collaborators, email |
+| Widget runtime | widgets.announceit.com   | Cloudflare Worker | Edge serve, view tracking     |
 
 ## Repository layout
 
@@ -49,12 +49,12 @@ e2e/                  Playwright critical-path specs
 
 ## External services
 
-| Service | Role |
-|---------|------|
-| Stripe | Subscriptions + PAYG usage billing (**source of truth**). PAYG activates in release 1.1 — metering, threshold logic, and cap enforcement are already built; 1.1 adds only the scheduled reporting loop and UI un-hiding |
-| Resend | Transactional email |
-| Sentry | Error monitoring |
-| Cloudflare Turnstile | Bot protection on auth (configured in Supabase Auth captcha settings) |
+| Service              | Role                                                                                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe               | Subscriptions + PAYG usage billing (**source of truth**). PAYG activates in release 1.1 — metering, threshold logic, and cap enforcement are already built; 1.1 adds only the scheduled reporting loop and UI un-hiding |
+| Resend               | Transactional email                                                                                                                                                                                                     |
+| Sentry               | Error monitoring                                                                                                                                                                                                        |
+| Cloudflare Turnstile | Bot protection on auth (configured in Supabase Auth captcha settings)                                                                                                                                                   |
 
 ## Core invariants
 
@@ -66,7 +66,7 @@ e2e/                  Playwright critical-path specs
 5. **Multi-widget IA** — routes, tabs, and types are widget-agnostic even when
    Phase 1 only ships Announcement. This is load-bearing end-goal architecture
    (Blog is committed, not speculative), distinct from speculative generality in
-   *new* work: build new features for the consumer at hand, generalize when a
+   _new_ work: build new features for the consumer at hand, generalize when a
    second real consumer exists — but do not tear out the widget-agnostic shell
    that already exists
 
@@ -108,25 +108,26 @@ The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
 ## Frontend standards
 
-React + TypeScript + Vite on Cloudflare Pages. No inline CSS. Reusable components.
-Accessible. Mobile-first.
+React + TypeScript + Vite on Cloudflare Pages. Styling uses controlled Tailwind
+utilities with semantic tokens and reusable variants; no inline styles. Accessible.
+Mobile-first. Legacy CSS modules are transitional until migrated.
 
 ## Phase strategy
 
-| Phase | Goal | Status |
-|-------|------|--------|
-| Phase 1 | MVP — architecture validation | Complete |
-| 1.1 | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned |
-| Phase 2 | Blog widget | Not started (gated by hardening epic) |
-| Phase 3 | Advanced widgets | Not started |
+| Phase   | Goal                                                                 | Status                                |
+| ------- | -------------------------------------------------------------------- | ------------------------------------- |
+| Phase 1 | MVP — architecture validation                                        | Complete                              |
+| 1.1     | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned                               |
+| Phase 2 | Blog widget                                                          | Not started (gated by hardening epic) |
+| Phase 3 | Advanced widgets                                                     | Not started                           |
 
 Each phase extends the same UI shell, API patterns, and data model.
 
 ## Related docs
 
-| Doc | Purpose |
-|-----|---------|
-| `OPEN_ITEMS.md` | Active work detail |
-| `plans/` | Living specs (`features/`) + status-named work items |
-| `DEPLOYMENT.md` | Production deploy runbook |
-| `AGENTS.md` | Agent entry point |
+| Doc             | Purpose                                              |
+| --------------- | ---------------------------------------------------- |
+| `OPEN_ITEMS.md` | Active work detail                                   |
+| `plans/`        | Living specs (`features/`) + status-named work items |
+| `DEPLOYMENT.md` | Production deploy runbook                            |
+| `AGENTS.md`     | Agent entry point                                    |

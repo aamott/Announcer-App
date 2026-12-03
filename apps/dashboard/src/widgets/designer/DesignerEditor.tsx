@@ -10,7 +10,7 @@
  */
 import { useId, useState } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
-import { Button } from '@announceit/ui';
+import { cn, Button } from '@announceit/ui';
 import { useCopyEmbed } from '../useCopyEmbed.js';
 import { THEMES, TOKEN_DEFS, resolveTokens, type TokenGroup } from './themes.js';
 import styles from './DesignerEditor.module.css';
@@ -73,7 +73,7 @@ export function DesignerEditor({
             id={`${baseId}-tab-${t.id}`}
             aria-selected={tab === t.id}
             aria-controls={`${baseId}-panel-${t.id}`}
-            className={tab === t.id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+            className={cn(styles.tab, tab === t.id && styles.tabActive)}
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -155,7 +155,7 @@ export function DesignerEditor({
                   key={theme.id}
                   className={
                     config.themeId === theme.id
-                      ? `${styles.themeCard} ${styles.themeCardActive}`
+                      ? cn(styles.themeCard, styles.themeCardActive)
                       : styles.themeCard
                   }
                 >

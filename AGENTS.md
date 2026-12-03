@@ -33,7 +33,7 @@ accurate when making structural changes.
 │   ├── email/            # Resend Pipeline (key: src/orchestrator.ts, src/templates/)
 │   ├── permissions/      # Universal RBAC (key: src/matrix.ts)
 │   ├── types/            # TypeScript Models (key: src/models.ts, src/roles.ts)
-│   └── ui/               # Components (key: src/styles/tokens.css)
+│   └── ui/               # Components + design tokens (key: src/styles/tailwind-theme.css)
 ├── supabase/
 │   ├── migrations/       # SQL Migrations (sequenced, additive)
 │   └── seed.sql          # Local dev seed data
@@ -70,9 +70,25 @@ accurate when making structural changes.
   lines as refactor candidates and avoid exceeding 800 lines unless generated or justified.
 - Fail loudly at appropriate boundaries; return typed results rather than silently
   swallowing errors.
-- No inline CSS; reusable components; accessible; mobile-first.
+- Accessible, mobile-first, reusable UI. Detailed styling rules are in **UI & styling**.
 - Validate inputs; enforce authorization server-side (RLS + API/worker).
 - Search for existing implementations before adding new systems.
+
+## UI & styling
+
+- Tailwind utilities are the default for new or refactored React UI. Existing CSS
+  modules are transitional; do not add new module styles for ordinary component CSS.
+- Never use `style` props or inline CSS. Use semantic token utilities, component
+  variants, `cn`, and `cva` rather than raw palette utilities or one-off values.
+- The default Tailwind color palette is intentionally disabled. Add semantic tokens in
+  `packages/ui/src/styles/tailwind-theme.css` when a value is a real design-system concept.
+- Treat long, repeated, or variant-heavy class clusters as refactor candidates. Extract
+  meaningful product concepts only; do not create utility-only wrappers.
+- Design changes should filter through tokens/variants and refactor affected patterns,
+  not layer another local approximation on top.
+- Static enforcement comes from `eslint-plugin-better-tailwindcss`: ordering, wrapping,
+  duplicates, conflicts, unknown classes, arbitrary values/variants, and important
+  modifiers are errors.
 
 ## Development & verification
 
