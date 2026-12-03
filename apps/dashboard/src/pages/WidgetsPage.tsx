@@ -48,6 +48,11 @@ export function WidgetsPage() {
     setBusyId(widget.id);
     setActionError(null);
     setNotice(null);
+    if (atCap) {
+      setActionError(capMessage);
+      setBusyId(null);
+      return;
+    }
     try {
       const clone = await cloneWidget(widget.id, ownerId);
       setNotice(`Cloned “${widget.name}” as “${clone.name}”.`);

@@ -23,7 +23,7 @@ apps/api/             Authenticated billing & server mutations
 apps/widget-runtime/  Public widget delivery
 packages/types/       Domain types + tier constants
 packages/permissions/ Pure role → capability logic
-packages/billing/     Pure usage / cap / threshold logic (no Stripe)
+packages/billing/     Usage/cap/threshold decisions + Stripe SDK wrapper (stripe.ts)
 packages/api-client/  Typed Supabase access
 packages/ui/          Shared React components
 packages/email/       Resend templates + transport
@@ -115,6 +115,6 @@ Each phase extends the same UI shell, API patterns, and data model.
 |-----|---------|
 | `STATUS.md` | Implementation progress |
 | `OPEN_ITEMS.md` | Active work detail |
-| `plans/` | Phase and feature requirements |
+| `plans/` | Living specs (`features/`) + status-named work items |
 | `DEPLOYMENT.md` | Production deploy runbook |
 | `AGENTS.md` | Agent entry point |

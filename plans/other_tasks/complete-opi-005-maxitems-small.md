@@ -3,7 +3,7 @@
 - **Phase / WP:** Phase 1 Hardening gate (pre-Phase 2)
 - **Difficulty:** small
 - **Urgency:** high (gates Phase 2)
-- **Plan ref:** `plans/phase-1-hardening.md`
+- **Plan ref:** `plans/pending-phase1-hardening-medium.md`
 - **Status:** complete
 
 ## Goal

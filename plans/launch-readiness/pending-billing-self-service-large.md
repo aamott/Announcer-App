@@ -1,0 +1,34 @@
+# Story: Production billing self-service + failed-payment recovery
+
+- **Epic:** `plans/pending-launch-readiness-large.md`
+- **Difficulty:** large
+- **Priority:** P0 — real money cannot flow without it
+
+## Problem
+
+No checkout/payment-method collection in production (test-mode-only card attach),
+no customer portal/invoices, no failed-payment recovery journey. Payment-failure
+email templates exist but nothing invokes them. Dashboard shows raw `past_due`/
+`incomplete` status text with no explanation or recovery CTA.
+
+PAYG is postponed to release 1.1 (`plans/pending-release-1.1-payg-medium.md`) —
+this story covers **subscription** billing, which launch needs regardless.
+
+## Scope
+
+- Stripe Checkout/Elements for initial payment-method collection
+- Stripe Customer Portal (or first-party UI) for payment methods + invoices
+- Failed-payment recovery: dispatch payment-failure email on
+  `invoice.payment_failed`, persistent dashboard banner, update-card link,
+  defined grace period before widgets lose paid entitlements
+- Honest subscription status display (no raw Stripe status strings)
+- Hide PAYG settings UI at launch (or clearly mark "coming soon") — users must
+  not enable metering that cannot bill
+
+## Acceptance
+
+- Production user can subscribe end-to-end with a real card
+- Failed payment → email + banner + recovery path; grace behavior spec'd
+- User can view invoices and update payment method self-service
+- Living specs updated: `plans/features/billing.md`, `plans/features/email.md`
+- `verify:billing-api` / `verify:billing-e2e` cover the flow

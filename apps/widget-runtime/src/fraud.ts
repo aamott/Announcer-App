@@ -189,11 +189,10 @@ export function signalFromRequest(
   widgetId: string,
   now: number = Date.now(),
 ): ViewSignal {
-  // CF-Connecting-IP is set by Cloudflare; fall back to common proxy headers.
-  const ip =
-    request.headers.get('CF-Connecting-IP') ??
-    request.headers.get('X-Forwarded-For') ??
-    null;
+  // CF-Connecting-IP is set by Cloudflare on every worker request and cannot be
+  // spoofed through the edge. No X-Forwarded-For fallback: it is client-controlled
+  // and would let an attacker rotate IPs per request, defeating per-IP heuristics.
+  const ip = request.headers.get('CF-Connecting-IP') ?? null;
   return {
     widgetId,
     ip: ip ? ip.split(',')[0]?.trim() ?? null : null,

@@ -8,6 +8,6 @@ Universal Role-Based Access Control (RBAC) package defining permissions and eval
 
 ## File Map
 - `src/index.ts` - Main entrypoint exporting `hasPermission` evaluator and helper routines
-- `src/matrix.ts` - Master RBAC matrix mapping roles (`owner`, `admin`, `member`, `viewer`) to explicit permission sets
+- `src/matrix.ts` - Master RBAC matrix mapping roles (`owner`, `editor`, `announcement_manager`, `viewer`) to explicit permission sets
 
 Keep this AGENTS.md updated when adding or refactoring files in this directory.

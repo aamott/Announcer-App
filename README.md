@@ -126,5 +126,5 @@ Webhook handling is a follow-up work package; threshold-billing logic is already
 
 ## Working as multiple agents
 
-Read **AGENTS.md**, then **plans/phase-1-build-spine.md** and **plans/phase-1-build-features.md**
+Read **AGENTS.md**, then `ls plans/` to find status-named work items.
 for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.

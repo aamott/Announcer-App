@@ -8,7 +8,7 @@ describe('row mappers', () => {
       owner_id: 'u1',
       type: 'announcement',
       name: 'Main',
-      config: { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null },
+      config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-02T00:00:00Z',
     });

@@ -36,7 +36,7 @@ export function AnnouncementEditorDialog({
   const heading = title ?? (initial ? 'Edit announcement' : 'New announcement');
 
   return (
-    <div className={styles.overlay} role="presentation" onClick={onClose}>
+    <div className={styles.overlay} role="presentation">
       <div
         className={styles.dialog}
         role="dialog"

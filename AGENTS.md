@@ -10,8 +10,8 @@ Lets you update your website from your phone without touching your website.
 1. **architecture.md** — stable system blueprint (apps, packages, invariants)
 2. **STATUS.md** — current phase and implementation progress
 3. **OPEN_ITEMS.md** — active tasks, blockers, in-flight detail (if any)
-4. **plans/README.md** — which plan doc applies to your task
-5. Feature-specific plan under **plans/** for your area
+4. **plans/README.md** — spec vs work-item layers, naming rules
+5. The status-named story for your task + only the `plans/features/` specs it touches
 6. **DEPLOYMENT.md** — when changing deploy units, env vars, secrets, or production config
 
 ## Code Base Directory Map
@@ -35,7 +35,7 @@ Lets you update your website from your phone without touching your website.
 │   └── seed.sql          # Local dev seed data
 ├── scripts/              # Automation (db-migrate.mjs, stripe-setup.mjs)
 ├── e2e/                  # Playwright Specs (*.spec.ts, fixtures/auth.fixture.ts)
-├── plans/                # Project plans & docs (Blueprint.md, epic/, other_tasks/)
+├── plans/                # Specs (features/) + status-named work items (epic/, other_tasks/)
 ├── AGENTS.md             # This file (AI instructions & rules)
 ├── architecture.md       # Stable system blueprint & invariants
 ├── DEPLOYMENT.md         # Deployment configs & env var definitions
@@ -49,10 +49,9 @@ Lets you update your website from your phone without touching your website.
 When documents disagree, prefer (highest first):
 
 1. Code + `supabase/migrations/`
-2. `plans/features/*`
-3. Phase plans (`plans/phase-*`)
-4. UI end-state plans (`plans/ui-design-*`)
-5. `plans/archive/*` (historical reference only — do not implement from archive)
+2. `plans/features/*` (living specs)
+3. Work items (status-named epics/stories/tasks)
+4. `plans/archive/*` (historical reference only — do not implement from archive)
 
 If code and active plans conflict, fix the plan or stop and report. Do not pick silently.
 
@@ -91,16 +90,24 @@ npm run typecheck && npm run lint && npm run test:run
 See `plans/features/testing.md` for the 10 critical paths.
 
 ## Plans
-List relevant folder to see task status. Review after milestones. Task reviewer deletes tasks after review, or updates status if work is not complete. Add action items from review as stories unless they are immediately fixable. 
+
+Two layers, two lifecycles. Full rules: `plans/README.md` and the
+`plan-management` skill.
+
+- **Specs** (`plans/features/*.md`) — evergreen documentation of what the system
+  *is*. Never carry status. Updating them is part of every story's acceptance.
+- **Work items** — ephemeral, status-named (`pending`/`active`/`blocked`/`complete`).
+  Renamed on status change; reviewer deletes completed items after review.
+  Add review action items as stories unless immediately fixable.
 
 **Plan folder structure**
 ```
-docs/plans/
-├── Blueprint.md  # summary of the app. Ignore for now - needs updating. 
-├── status-epic-difficulty.md
+plans/
+├── status-epic-difficulty.md      # epics at top level
 ├── epic/
-│   └── status-story-difficulty.md
-└── other_tasks/ # bugs, chores, etc.
+│   └── status-story-difficulty.md # stories inside the epic folder
+├── features/                      # living specs — NOT work items
+└── other_tasks/                   # bugs, chores
     └── status-task-difficulty-urgency.md
 ```
 
@@ -111,8 +118,8 @@ docs/plans/
 | architecture.md | 200 | Architecture changes |
 | STATUS.md | 300 | WP/phase status changes |
 | OPEN_ITEMS.md | ~150 | Active work only; keep lean |
-| plans/features/* | 100 | Feature requirements |
-| plans/phase-* | 120 | Phase scope and WPs |
+| plans/features/* | 100 | Living specs — update when behavior changes |
+| plans work items | 120 | Epics/stories/tasks (status-named) |
 
 **OPEN_ITEMS hygiene:** Resolved items → one line in `STATUS.md` only (remove from
 OPEN_ITEMS). Active section → full task detail. Backlog → title, one-line context,

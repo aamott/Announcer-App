@@ -11,7 +11,6 @@ function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
     themeId: 'default',
     tokens: {},
     customCss: null,
-    customHtml: null,
     maxItems: null,
     ...overrides,
   };
@@ -42,12 +41,11 @@ describe('preview renderer', () => {
     expect(doc).toContain('<article>');
   });
 
-  it('injects custom HTML and custom CSS into the document', () => {
+  it('injects custom CSS into the document', () => {
     const doc = buildPreviewDocument(
-      makeConfig({ customHtml: '<div class="banner">Hi</div>', customCss: '.banner{color:red}' }),
+      makeConfig({ customCss: '.banner{color:red}' }),
       SAMPLE_ANNOUNCEMENTS,
     );
-    expect(doc).toContain('<div class="banner">Hi</div>');
     expect(doc).toContain('.banner{color:red}');
   });
 

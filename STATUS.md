@@ -1,18 +1,18 @@
 # STATUS
 
-Last updated: 2026-08-02
+Last updated: 2026-12-02
 
 ## Current phase
 
 | Phase | Status | Plan |
 |-------|--------|------|
-| Phase 1 — MVP | **Complete** | `plans/phase-1-mvp.md` |
+| Phase 1 — MVP | **Complete** | `plans/archive/phase-1-execution/phase-1-mvp.md` |
 | Phase 2 — Blog | Not started | (to be authored) |
 | Phase 3 — Advanced widgets | Not started | (to be authored) |
 
 ## Phase 1 work packages (complete)
 
-All verified. WP definitions: `plans/phase-1-build-spine.md`, `plans/phase-1-build-features.md`.
+All verified. WP definitions (historical): `plans/archive/phase-1-execution/`.
 
 | WP | Summary | Verify |
 |----|---------|--------|
@@ -35,26 +35,35 @@ All verified. WP definitions: `plans/phase-1-build-spine.md`, `plans/phase-1-bui
 | WP-16 | Widget designer | designer tests |
 | WP-17 | E2E + billing harness | test:e2e, verify:billing-e2e |
 
-**Suite:** 325 unit tests; 6 Playwright specs; all `verify:*` scripts green.
+**Suite:** 371 unit tests; 6 Playwright specs; all `verify:*` scripts green.
 
 ## Phase 1 hardening (in progress)
 
-| Item | Status | Plan |
-|------|--------|------|
-| OPI-005 — Configurable `maxItems` per widget | **Complete** | `plans/other_tasks/complete-opi-005-maxitems-small.md` |
-| OPI-004 — Widget lifecycle status field | Pending | `plans/phase-1-hardening.md` |
-| Stripe webhook — signed route + idempotent handlers | Pending | `plans/phase-1-hardening.md` |
+Epic: `plans/pending-phase1-hardening-medium.md` — stories in `plans/phase1-hardening/`,
+status visible in filenames. Gates Phase 2.
 
-OPI-005 added `maxItems: number | null` to `WidgetConfig` (null = unbounded),
-enforced in the widget runtime via PostgREST query limit + `capAnnouncements`
-defensive slice, exposed in the designer Basics tab. Migration `0006` backfills
-existing rows to `null`. 23 new tests cover cap/normalize/floor/clamp edge cases.
+- OPI-005 — Configurable `maxItems` per widget: **complete** (migration `0006`,
+  runtime cap, designer input, 23 tests).
+- OPI-004 — Widget lifecycle status field: pending.
+- Security hardening (RLS migration `0007`, runtime trust boundaries): **complete upstream**.
+- Stripe webhook — signed route implemented upstream (state-reconciliation design);
+  remaining: `verify:billing-api` coverage. Story: `plans/phase1-hardening/pending-stripe-webhook-medium.md`.
+
+## Launch readiness (planned, not started)
+
+Epic: `plans/pending-launch-readiness-large.md` — 8 user-facing gap stories (P0/P1)
+from the 2026-12 plan review. P0s block launching to real users: onboarding/embed
+verification, billing self-service, widget role resolution, lifecycle deletion.
+
+## Release 1.1 — PAYG (decided, not started)
+
+Epic: `plans/pending-release-1.1-payg-medium.md` — PAYG postponed from launch
+(decision 2026-12-02); launch is flat tiers + hard caps. Metering already records,
+so 1.1 is a small delta: cron reporting loop, cap notifications, PAYG UI.
 
 ## Phase 2 planning (not started)
 
-- [ ] Author `plans/phase-2-blog.md`
-- [ ] Author `plans/features/widgets-blog.md`
-- [ ] Update `architecture.md` for blog content model
+Epic stub: `plans/pending-phase2-blog-large.md` — blocked by hardening gate.
 
 ## Resolved follow-ups
 
@@ -69,5 +78,5 @@ existing rows to `null`. 23 new tests cover cap/normalize/floor/clamp edge cases
 | architecture.md | 200 | Architecture changes |
 | STATUS.md | 300 | WP/phase status changes |
 | OPEN_ITEMS.md | ~150 | Active work only |
-| plans/features/* | 100 | Feature requirements |
-| plans/phase-* | 120 | Phase scope and WPs |
+| plans/features/* | 100 | Living specs |
+| plans work items | 120 | Status-named epics/stories/tasks |

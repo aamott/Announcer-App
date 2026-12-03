@@ -41,4 +41,4 @@ Only roles with design/config capability (see `features/auth.md`).
 
 ## Related plans
 
-`phase-1-ui-widgets.md`, `ui-design-widgets.md`
+specs in `plans/features/ui-design-widgets.md`

@@ -10,6 +10,7 @@ Operational scripts for database migrations, schema RLS verification, live test 
 - **Check Stripe connectivity**: `node --env-file=.env scripts/stripe-check.mjs`
 - **Setup Stripe prices**: `node --env-file=.env scripts/stripe-setup.mjs`
 - **Install pre-push gate**: `cp scripts/pre-push.sh .git/hooks/pre-push`
+- **Lint doc cross-references**: `npm run lint:docs` (also runs as part of `npm run lint`)
 
 ## File Map
 - `db-migrate.mjs` - Idempotent SQL migration runner applying `supabase/migrations/*.sql`.
@@ -17,6 +18,7 @@ Operational scripts for database migrations, schema RLS verification, live test 
 - `seed-test-data.mjs` - Provisions live entities for integration testing.
 - `stripe-check.mjs` - Validates Stripe API secret key & credentials.
 - `stripe-setup.mjs` - Idempotently creates test products & prices in Stripe.
+- `lint-docs-links.mjs` - Validates markdown links and backtick repo paths in all .md files (excludes `plans/archive/`). Inline opt-out: `docs-links-ignore` on the line.
 - `pre-push.sh` - Local validation gate (typecheck/lint/tests before pushes to main). Install: `cp scripts/pre-push.sh .git/hooks/pre-push`. Bypass: `--no-verify` or `SKIP_PREPUSH=1`.
 
 Keep this AGENTS.md updated when adding or refactoring files in this directory.

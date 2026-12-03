@@ -20,12 +20,10 @@ import { configsEqual, normalizeConfig } from './config.js';
 
 /** Imperative surface returned by {@link useDesignerState}. */
 export interface DesignerState {
-  /** The in-progress configuration (themeId, token overrides, custom CSS/HTML). */
+  /** The in-progress configuration (themeId, token overrides, custom CSS). */
   readonly draft: WidgetConfig;
   /** CSS text shown in the Monaco editor (managed token block + custom CSS). */
   readonly cssText: string;
-  /** Custom HTML text shown in the Monaco HTML editor. */
-  readonly htmlText: string;
   /** The last-saved config the draft is compared against. */
   readonly saved: WidgetConfig;
   /** True when the draft differs from the last-saved config. */
@@ -38,13 +36,11 @@ export interface DesignerState {
   readonly setToken: (key: string, value: string) => void;
   /** Replaces the CSS text and re-derives tokens + custom CSS from it. */
   readonly setCssText: (text: string) => void;
-  /** Replaces the custom HTML text. */
-  readonly setHtmlText: (text: string) => void;
   /** Reverts the draft (and both editors) to the last-saved config. */
   readonly reset: () => void;
   /** Marks the current draft as saved (call after a successful persist). */
   readonly commit: (config: WidgetConfig) => void;
-  /** The normalised config to persist (empty CSS/HTML collapsed to null). */
+  /** The normalised config to persist (empty CSS collapsed to null). */
   readonly toPersisted: () => WidgetConfig;
 }
 
@@ -59,7 +55,6 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
   const [cssText, setCssTextRaw] = useState<string>(() =>
     composeCss(initial.tokens, initial.customCss),
   );
-  const [htmlText, setHtmlTextRaw] = useState<string>(initial.customHtml ?? '');
 
   const setThemeId = useCallback((themeId: string) => {
     setDraft((prev) => ({ ...prev, themeId }));
@@ -85,22 +80,15 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     setDraft((prev) => ({ ...prev, tokens, customCss }));
   }, []);
 
-  const setHtmlText = useCallback((text: string) => {
-    setHtmlTextRaw(text);
-    setDraft((prev) => ({ ...prev, customHtml: text.trim().length > 0 ? text : null }));
-  }, []);
-
   const reset = useCallback(() => {
     setDraft(saved);
     setCssTextRaw(composeCss(saved.tokens, saved.customCss));
-    setHtmlTextRaw(saved.customHtml ?? '');
   }, [saved]);
 
   const commit = useCallback((config: WidgetConfig) => {
     setSaved(config);
     setDraft(config);
     setCssTextRaw(composeCss(config.tokens, config.customCss));
-    setHtmlTextRaw(config.customHtml ?? '');
   }, []);
 
   const toPersisted = useCallback(() => normalizeConfig(draft), [draft]);
@@ -113,14 +101,12 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
   return {
     draft,
     cssText,
-    htmlText,
     saved,
     dirty,
     setThemeId,
     setMaxItems,
     setToken,
     setCssText,
-    setHtmlText,
     reset,
     commit,
     toPersisted,

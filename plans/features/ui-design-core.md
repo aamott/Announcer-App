@@ -47,4 +47,4 @@ UI gates mirror server rules. Client hints only; RLS + API authoritative.
 
 ## Related
 
-Widget-specific patterns: `ui-design-widgets.md`. Phase 1 subset: `phase-1-ui-*.md`
+Widget-specific patterns: `ui-design-widgets.md` (same folder).

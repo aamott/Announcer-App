@@ -6,7 +6,6 @@ const base: WidgetConfig = {
   themeId: 'default',
   tokens: { accentColor: '#3b5bdb' },
   customCss: null,
-  customHtml: null,
   maxItems: null,
 };
 
@@ -51,9 +50,8 @@ describe('configsEqual', () => {
 
 describe('normalizeConfig', () => {
   it('collapses empty custom CSS/HTML to null', () => {
-    const result = normalizeConfig({ ...base, customCss: '   ', customHtml: '' });
+    const result = normalizeConfig({ ...base, customCss: '   ' });
     expect(result.customCss).toBeNull();
-    expect(result.customHtml).toBeNull();
   });
 
   it('trims and keeps non-empty custom CSS', () => {

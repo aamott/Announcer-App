@@ -258,9 +258,7 @@ export function WidgetDesignerDialog({
           ) : (
             <CodeEditor
               cssText={designer.cssText}
-              htmlText={designer.htmlText}
               onCssChange={designer.setCssText}
-              onHtmlChange={designer.setHtmlText}
             />
           )}
         </section>

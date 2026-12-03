@@ -5,7 +5,7 @@ import { jsonResponse } from './responses.js';
 describe('jsonResponse cache semantics', () => {
   const body: WidgetRuntimePayload = {
     widgetId: 'w1',
-    config: { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null },
+    config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
     announcements: [],
     cacheTtlSeconds: 30,
   };

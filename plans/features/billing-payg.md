@@ -2,7 +2,12 @@
 
 Principles and tiers: `features/billing.md`.
 
-## PAYG
+## PAYG — POSTPONED to release 1.1
+
+**Launch model: flat tiers + hard monthly view caps** (restricted state at cap).
+PAYG is the first post-launch release — see `plans/pending-release-1.1-payg-medium.md`.
+Design below is the target 1.1 spec; metering (`usage_events`) already records
+from day one so 1.1 is a small delta.
 
 Disabled by default. User must: enable PAYG → configure spending cap → confirm.
 
@@ -27,7 +32,14 @@ Remaining usage below threshold bills at subscription renewal.
 
 Subscription created/changed, payment succeeded/failed, usage reported, invoice finalized.
 
-Webhook route optional follow-up — see `OPEN_ITEMS.md`.
+Webhook route: implemented (`apps/api/src/webhook.ts`) and **required** for
+production — without it, cancellations/payment failures never reconcile. Handlers
+use state reconciliation (re-retrieve object, write current state), so replays and
+out-of-order events are safe without a dedupe table.
+
+**Open gap (the 1.1 work):** nothing executes the usage-reporting/threshold-billing
+loop yet (no cron trigger). Tracked in
+`plans/release-1.1/pending-payg-execution-loop-medium.md`.
 
 ## Billing test harness
 
