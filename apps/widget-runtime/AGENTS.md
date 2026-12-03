@@ -15,6 +15,7 @@ High-performance edge worker for dynamic widget script embedding and public view
 - `src/router.ts` - Lightweight HTTP router for embed & impression endpoints
 - `src/billing-guard.ts` - Active subscription checking & view quota enforcement
 - `src/fraud.ts` - Bot detection, rate limiting, and impression deduplication
+- `src/sanitize-css.ts` - Defense-in-depth custom CSS sanitizer (trusted-collaborator model)
 - `src/data.ts` & `src/supabase.ts` - Widget data fetching & Supabase integration
 
 Keep this AGENTS.md updated when adding or refactoring files in this directory.

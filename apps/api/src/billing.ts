@@ -151,18 +151,27 @@ export async function changeSubscription(
   const prices = await ensureTierPrices(stripe);
   const priceId = body.tier === 'standard' ? prices.standard : prices.premium;
 
+  // SECURITY: mirror the tier ONLY when Stripe confirms the subscription is
+  // active (payment collected / payment method on file). With no card attached,
+  // Stripe creates the subscription as `incomplete`; mirroring the paid tier at
+  // that point would grant the tier before payment. When payment later completes,
+  // the Stripe webhook (POST /billing/webhook) reconciles the tier. Test mode
+  // attaches a test card above, so test subscriptions activate immediately.
   const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
-    tier: body.tier,
     stripe_customer_id: customer.id,
   };
 
+  const stripeActive = (status: string) => status === 'active' || status === 'trialing';
+
   if (sub.stripe_subscription_id) {
     const updated = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
-    patch.status = updated.status === 'active' ? 'active' : 'incomplete';
+    patch.status = stripeActive(updated.status) ? 'active' : 'incomplete';
+    if (stripeActive(updated.status)) patch.tier = body.tier;
   } else {
     const created = await createSubscription(stripe, customer.id, priceId);
     patch.stripe_subscription_id = created.id;
-    patch.status = created.status === 'active' ? 'active' : 'incomplete';
+    patch.status = stripeActive(created.status) ? 'active' : 'incomplete';
+    if (stripeActive(created.status)) patch.tier = body.tier;
   }
 
   await updateSubscription(env, userId, patch);

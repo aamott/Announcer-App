@@ -8,7 +8,9 @@ port = 8787
 
 # api.announceit.com - authenticated dashboard API (billing, collaboration, etc.).
 # Secrets set via `wrangler secret put`: SUPABASE_URL, SUPABASE_ANON_KEY,
-# SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, TURNSTILE_SECRET_KEY (WP-15,
+# SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (Stripe
+# webhook signing secret — required in production for POST /billing/webhook),
+# TURNSTILE_SECRET_KEY (WP-15,
 # optional in dev — verification is bypassed when unset), RESEND_API_KEY +
 # EMAIL_FROM (WP-14 collaboration emails; optional — sends no-op when unset).
 # Never commit secrets.

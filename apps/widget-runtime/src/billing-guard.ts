@@ -18,7 +18,7 @@
  * delivery; the cap is enforced as a protection, not a gate that can take a
  * widget offline on infra hiccups.
  */
-import type { SpendingEvaluation, Tier } from '@announceit/types';
+import type { SpendingEvaluation, SubscriptionStatus, Tier } from '@announceit/types';
 import { DEFAULT_TIER_PRICE_CENTS } from '@announceit/types';
 import {
   canServeBillableContent,
@@ -57,6 +57,52 @@ function baseCentsForTier(tier: Tier): number {
 }
 
 /**
+ * Subscription statuses that carry tier entitlements at serve time.
+ *
+ * - `active` covers Stripe `active`/`trialing` (the mirror normalizes both).
+ * - `past_due` is granted a grace period: payment previously succeeded and
+ *   Stripe dunning is still in flight — cutting widgets on a transient card
+ *   failure would be a product regression, and the exposure is bounded because
+ *   Stripe eventually cancels dead subscriptions (mirrored down to free by the
+ *   webhook). No grace-period spec exists in plans/features/billing*.md, so
+ *   this treats the whole dunning window as grace.
+ * - `canceled` and `incomplete` (never paid) are NOT entitled.
+ */
+export const ENTITLED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(['active', 'past_due']);
+
+/**
+ * Defense-in-depth entitlement check: the effective tier for serving decisions.
+ *
+ * The API worker and Stripe webhook already avoid mirroring paid tiers for
+ * unpaid subscriptions and mirror canceled ones down to free — but the mirror
+ * can be stale (missed/delayed webhook, out-of-order events). A mirrored paid
+ * tier whose subscription is `canceled` or `incomplete` must not grant paid
+ * allowances at the edge, so the runtime re-checks `status` on every read and
+ * falls back to `free` for non-entitled states.
+ *
+ * @param tier - The tier mirrored on the subscription row.
+ * @param status - The subscription status mirrored on the same row.
+ * @returns The tier to use for cap/allowance math.
+ */
+export function entitledTier(tier: Tier, status: SubscriptionStatus | null | undefined): Tier {
+  if (status === null || status === undefined) return tier;
+  return ENTITLED_STATUSES.has(status) ? tier : 'free';
+}
+
+/**
+ * PAYG is only honored for entitled subscriptions. A non-entitled subscription
+ * must not accrue overage charges (nor consume overage allowance math) — its
+ * widgets are limited to the free tier's included usage.
+ */
+export function entitledPaygEnabled(
+  paygEnabled: boolean,
+  status: SubscriptionStatus | null | undefined,
+): boolean {
+  if (status === null || status === undefined) return paygEnabled;
+  return ENTITLED_STATUSES.has(status) ? paygEnabled : false;
+}
+
+/**
  * Pure spending decision: composes accrued spend from usage and delegates the
  * verdict to the billing core. This is the testable heart of cap enforcement.
  *
@@ -80,6 +126,7 @@ export function decideServing(inputs: WidgetSpendingInputs): ServingDecision {
 interface OwnerBilling {
   readonly ownerId: string;
   readonly tier: Tier;
+  readonly status: SubscriptionStatus | null;
   readonly paygEnabled: boolean;
   readonly spendingCapCents: number | null;
   readonly periodStart: string;
@@ -109,12 +156,13 @@ async function fetchOwnerBilling(
 
   const subRes = await fetch(
     `${url}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(ownerId)}` +
-      `&select=tier,payg_enabled,spending_cap_cents,current_period_start&limit=1`,
+      `&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1`,
     { headers },
   );
   if (!subRes.ok) return null;
   const subRows = (await subRes.json()) as Array<{
     tier?: Tier;
+    status?: SubscriptionStatus;
     payg_enabled?: boolean;
     spending_cap_cents?: number | null;
     current_period_start?: string;
@@ -124,6 +172,7 @@ async function fetchOwnerBilling(
   return {
     ownerId,
     tier: sub?.tier ?? 'free',
+    status: sub?.status ?? null,
     paygEnabled: sub?.payg_enabled ?? false,
     spendingCapCents: sub?.spending_cap_cents ?? null,
     periodStart: sub?.current_period_start ?? new Date(0).toISOString(),
@@ -180,9 +229,11 @@ export async function evaluateWidgetSpending(
 
     const viewsThisPeriod = await fetchViewsThisPeriod(url, headers, owner.ownerId, owner.periodStart);
     return decideServing({
-      tier: owner.tier,
+      // Enforce entitlement at serve time: a canceled/incomplete subscription
+      // keeps no paid-tier allowance even if the mirror still carries one.
+      tier: entitledTier(owner.tier, owner.status),
       viewsThisPeriod,
-      paygEnabled: owner.paygEnabled,
+      paygEnabled: entitledPaygEnabled(owner.paygEnabled, owner.status),
       paygCentsPerView: paygCentsPerView(env),
       spendingCapCents: owner.spendingCapCents,
     });

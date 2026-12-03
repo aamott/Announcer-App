@@ -43,7 +43,10 @@ export default {
 
         // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
         // before it counts as billable. Recording is out-of-band so it never
-        // delays the response (and never blocks on cache hits per spec).
+        // delays the response. Note: browser-cache-satisfied repeat loads never
+        // reach this worker (payload is `Cache-Control: private, max-age`), so
+        // every request that arrives and is served IS a billable candidate —
+        // see `responses.ts` for why shared/edge caching must stay off.
         const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
         ctx.waitUntil(recordBillableView(env, route.widgetId, decision));
         return jsonResponse(payload, payload.cacheTtlSeconds);

@@ -4,6 +4,12 @@ export interface Env {
   readonly SUPABASE_ANON_KEY: string;
   readonly SUPABASE_SERVICE_ROLE_KEY: string;
   readonly STRIPE_SECRET_KEY: string;
+  /**
+   * Stripe webhook signing secret (`whsec_...`) for POST /billing/webhook.
+   * Required in production; when unset the webhook endpoint returns 500 so
+   * unsigned/unverifiable events are never processed. Set via `wrangler secret put`.
+   */
+  readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly ALLOWED_ORIGINS: string;
   readonly PAYG_CENTS_PER_VIEW: string;
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */

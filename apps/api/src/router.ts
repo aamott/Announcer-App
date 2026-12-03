@@ -4,6 +4,8 @@ export type ApiRoute =
   | { readonly kind: 'billing_status' }
   | { readonly kind: 'billing_subscription' }
   | { readonly kind: 'billing_payg' }
+  // Stripe webhook: unauthenticated but signature-verified (handled before auth).
+  | { readonly kind: 'billing_webhook' }
   // Collaboration (WP-09). `widgetId`/`userId` are captured path params.
   | { readonly kind: 'collaborators_list'; readonly widgetId: string }
   | { readonly kind: 'collaborator_invite'; readonly widgetId: string }
@@ -79,6 +81,7 @@ export function resolveRoute(method: string, pathname: string): ApiRoute {
     return { kind: 'billing_subscription' };
   }
   if (pathname === '/billing/payg' && method === 'POST') return { kind: 'billing_payg' };
+  if (pathname === '/billing/webhook' && method === 'POST') return { kind: 'billing_webhook' };
   if (pathname === '/admin/lookup' && method === 'GET') return { kind: 'admin_lookup' };
 
   const parts = segments(pathname);

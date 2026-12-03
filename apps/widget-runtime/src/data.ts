@@ -8,6 +8,7 @@
  */
 import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
 import type { Env } from './env.js';
+import { sanitizeCustomCss } from './sanitize-css.js';
 import { fetchPublishedAnnouncements, fetchWidget, insertUsageEvent } from './supabase.js';
 
 /**
@@ -50,7 +51,11 @@ export async function loadWidgetPayload(
   );
   return {
     widgetId: widget.id,
-    config: widget.config,
+    // Custom CSS is a trusted-collaborator feature, but the highest-risk
+    // constructs (@import, external url(), script-binding vectors) are
+    // stripped here as defense-in-depth. See `sanitize-css.ts` for the
+    // documented trust model and residual risk.
+    config: { ...widget.config, customCss: sanitizeCustomCss(widget.config.customCss) },
     announcements: capAnnouncements(announcements, widget.config.maxItems),
     cacheTtlSeconds: defaultTtl,
   };
@@ -59,10 +64,16 @@ export async function loadWidgetPayload(
 /**
  * Records a billable view for analytics + billing reporting.
  *
- * A billable view requires: widget loaded successfully, data delivered, the
- * request not fully satisfied from browser cache (see plans/features/billing.md),
- * AND that the request passed the WP-15 fraud guards (see `fraud.ts`). When a
- * fraud decision marks the view as non-billable it is skipped entirely — content
+ * A billable view requires: the request reached the runtime, the widget loaded
+ * successfully, data was delivered, AND the request passed the WP-15 fraud
+ * guards (see `fraud.ts`). The plans/features/billing.md carve-out for
+ * cache-satisfied loads is enforced upstream by the browser HTTP cache
+ * (`Cache-Control: private, max-age` in `responses.ts`): a repeat load fully
+ * satisfied from browser cache never reaches this worker, so there is nothing
+ * to count. Conversely, EVERY request that does arrive here and is served
+ * counts — the client cannot and must not signal cache state to skip billing
+ * (a forgeable cache-hit flag would be a billing bypass). When a fraud
+ * decision marks the view as non-billable it is skipped entirely — content
  * is still served to the visitor, but the view is not counted or charged.
  *
  * @param env - Worker environment (Supabase creds).

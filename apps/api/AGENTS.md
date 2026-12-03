@@ -13,7 +13,8 @@ Central backend service deployed as a Cloudflare Worker. Handles authentication,
 - `src/index.ts` - Cloudflare Worker fetch dispatcher entrypoint
 - `src/router.ts` - HTTP request routing & handler mapping
 - `src/auth.ts` - JWT and session auth middleware
-- `src/billing.ts` - Stripe billing routes & webhook handlers
+- `src/billing.ts` - Stripe billing routes (subscription/PAYG handlers)
+- `src/webhook.ts` - Stripe webhook endpoint (signature-verified subscription reconciliation)
 - `src/collaborators.ts` - Organization collaboration & RBAC endpoints
 - `src/email.ts` - Transactional email route handlers
 - `src/admin.ts` - Internal admin API endpoints
