@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import type { Widget } from '@announceit/types';
-import { Button, StatusMessage } from '@announceit/ui';
+import { cn, Button, StatusMessage } from '@announceit/ui';
 import { PermissionGate, useCan } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
 import { EmbedCode } from './EmbedCode.js';
@@ -74,7 +74,7 @@ export function WidgetSettings({
       </section>
 
       <PermissionGate capability="widget.delete">
-        <section className={`${styles.card} ${styles.danger}`} aria-label="Danger zone">
+        <section className={cn(styles.card, styles.danger)} aria-label="Danger zone">
           <h2 className={styles.cardTitle}>Danger zone</h2>
           <p className={styles.muted}>
             Deleting a widget permanently removes it and all of its announcements. This cannot be

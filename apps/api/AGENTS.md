@@ -1,7 +1,7 @@
 # API Worker App (`apps/api`)
 
 ## Scope / Purpose
-Central backend service deployed as a Cloudflare Worker. Handles authentication, Stripe webhooks/checkout, organization collaborators, turnstile security, and email dispatches.
+Central backend service deployed as a Cloudflare Worker. Handles authentication, Stripe webhooks/checkout, widget collaborators, turnstile security, and email dispatches.
 
 ## Commands
 - `npm run dev`: Start local worker environment (`wrangler dev`)
@@ -15,7 +15,7 @@ Central backend service deployed as a Cloudflare Worker. Handles authentication,
 - `src/auth.ts` - JWT and session auth middleware
 - `src/billing.ts` - Stripe billing routes (subscription/PAYG handlers)
 - `src/webhook.ts` - Stripe webhook endpoint (signature-verified subscription reconciliation)
-- `src/collaborators.ts` - Organization collaboration & RBAC endpoints
+- `src/collaborators.ts` - Widget collaboration & RBAC endpoints
 - `src/email.ts` - Transactional email route handlers
 - `src/admin.ts` - Internal admin API endpoints
 - `src/turnstile.ts` - Cloudflare Turnstile anti-bot verification

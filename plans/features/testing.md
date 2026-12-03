@@ -12,10 +12,12 @@ Required for: Supabase, Stripe, authentication, permissions.
 
 ## End-to-end tests
 
-Playwright: `e2e/` (paths 1–6). Billing harness integration: paths 7–10.
+Playwright: `e2e/` (paths 1–6). Billing harness integration: paths 7–10
+(PAYG-specific paths activate at release 1.1).
 
 Required flows: onboarding, widget creation/sharing, announcement publishing,
-subscription upgrades, PAYG billing.
+subscription upgrades. PAYG billing flows are release-1.1 gated
+(`plan:release-1.1-payg`), not launch.
 
 ## Critical paths (must always pass)
 
@@ -26,9 +28,9 @@ subscription upgrades, PAYG billing.
 5. Collaborator invitation
 6. Ownership transfer
 7. Subscription upgrade
-8. PAYG activation
-9. Spending cap enforcement
-10. Threshold billing
+8. Spending cap enforcement
+
+Release 1.1 adds: PAYG activation, threshold billing.
 
 ## Regression policy
 
@@ -37,6 +39,8 @@ Every bug: reproduction test → fix → regression test before closure.
 ## Test environment
 
 Stripe test cards, simulated usage generation, multiple accounts, role testing.
+Offline dashboard tests pin public Supabase/Turnstile env to deterministic
+placeholders; live credentials belong only to the `verify:*` integration configs.
 
 ## Release gate
 

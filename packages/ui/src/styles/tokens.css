@@ -1,6 +1,6 @@
 /**
  * AnnounceIt design tokens. Imported once at the app root.
- * Mobile-first; components reference these custom properties (no inline CSS).
+ * Mobile-first; Tailwind semantic utilities resolve through these custom properties.
  */
 :root {
   /* Color */
@@ -12,6 +12,7 @@
   --ai-color-primary: #3b5bdb;
   --ai-color-primary-contrast: #ffffff;
   --ai-color-danger: #e03131;
+  --ai-color-danger-contrast: #ffffff;
   --ai-color-warning: #f08c00;
   --ai-color-success: #2f9e44;
 
@@ -49,6 +50,10 @@
 
 * {
   box-sizing: border-box;
+}
+
+button {
+  font: inherit;
 }
 
 body {

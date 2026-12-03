@@ -8,8 +8,8 @@
  * The create + filter structure is generic so future widget content types reuse
  * it. There are intentionally no drafts/scheduling controls (out of Phase 1).
  */
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
 import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
@@ -35,6 +35,20 @@ export function ContentPage() {
   const [widgetFilter, setWidgetFilter] = useState('all');
   const [publishedFilter, setPublishedFilter] = useState<PublishedFilter>('all');
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Deep-link support: /content?create=1 opens the create dialog once, then
+  // consumes the param so closing the dialog doesn't reopen it on re-renders.
+  useEffect(() => {
+    if (searchParams.get('create') === '1') {
+      setDialog({ mode: 'create' });
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('create');
+        return next;
+      }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // widgetId -> display name + link into the owning widget's Content tab.
   const widgetMap = useMemo(() => {

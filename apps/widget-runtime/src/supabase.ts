@@ -54,7 +54,7 @@ export async function fetchPublishedAnnouncements(
   const c = creds(env);
   let url =
     `${c.url}/rest/v1/announcements?widget_id=eq.${encodeURIComponent(widgetId)}` +
-    `&published=eq.true&select=id,title,content,sort_order&order=sort_order.asc`;
+    `&published=eq.true&select=id,title,content,sort_order&order=sort_order.asc,created_at.desc`;
   if (maxItems !== null && Number.isFinite(maxItems)) {
     const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
     if (n > 0) {

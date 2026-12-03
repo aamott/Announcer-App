@@ -7,7 +7,7 @@
  * calls — the preview is computed entirely from the draft config while editing.
  *
  * Keeping this pure means the "does the preview apply themeId / tokens /
- * customCss / customHtml?" guarantees are unit-testable without a DOM.
+ * customCss?" guarantees are unit-testable without a DOM.
  *
  * The rendered markup mirrors the embed runtime's structure
  * (`.announceit-feed > article > h3 + p`, theme class `announceit-theme-<id>`)
@@ -123,10 +123,6 @@ export function buildPreviewDocument(
     )
     .join('');
 
-  // customHtml is reserved user content; it renders only inside the sandboxed,
-  // script-disabled iframe, so it can never touch the dashboard DOM.
-  const customHtml = config.customHtml ?? '';
-
   return `<!doctype html>
 <html>
 <head>
@@ -135,7 +131,6 @@ export function buildPreviewDocument(
 <style>${css}</style>
 </head>
 <body class="announceit-theme-${escapeHtml(themeId)}">
-${customHtml}
 <div class="announceit-feed announceit-theme-${escapeHtml(themeId)}">
 ${items}
 </div>

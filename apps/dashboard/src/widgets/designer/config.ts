@@ -23,7 +23,6 @@ export function configsEqual(a: WidgetConfig, b: WidgetConfig): boolean {
   return (
     a.themeId === b.themeId &&
     a.customCss === b.customCss &&
-    a.customHtml === b.customHtml &&
     a.maxItems === b.maxItems &&
     tokensEqual(a.tokens, b.tokens)
   );
@@ -50,12 +49,10 @@ function normalizeMaxItems(value: number | null): number | null {
  */
 export function normalizeConfig(config: WidgetConfig): WidgetConfig {
   const customCss = (config.customCss ?? '').trim();
-  const customHtml = (config.customHtml ?? '').trim();
   return {
     themeId: config.themeId,
     tokens: { ...config.tokens },
     customCss: customCss.length > 0 ? customCss : null,
-    customHtml: customHtml.length > 0 ? customHtml : null,
     maxItems: normalizeMaxItems(config.maxItems),
   };
 }

@@ -89,7 +89,7 @@ describe('widget data-access', () => {
   });
 
   it('updates a widget config (Design tab)', async () => {
-    const newConfig = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}', customHtml: null, maxItems: null };
+    const newConfig = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}', maxItems: null };
     const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
     const widget = await updateWidgetConfig(client, 'w1', newConfig);
     expect(widget.config).toEqual(newConfig);

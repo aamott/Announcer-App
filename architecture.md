@@ -5,14 +5,20 @@ the platform with the Announcement Widget.
 
 > Update your website from your phone without touching your website.
 
+**This document describes the end-goal architecture, not just the launch state.**
+Activation is staged — launch, release 1.1 (PAYG, ~weeks after launch), Phase 2
+(Blog) — but the architecture is built once, end-state-first: staged features are
+designed in and dormant, never retrofitted. Where a subsystem is not yet active
+that is a deliberate activation state, not a speculative maybe.
+
 ## Applications
 
-| App | Host | Stack | Role |
-|-----|------|-------|------|
-| Dashboard | dashboard.announceit.com | React + Vite | User-facing management UI |
-| Admin | admin.announceit.com | React + Vite | Support lookup (read-mostly) |
-| API | api.announceit.com | Cloudflare Worker | Billing, collaborators, email |
-| Widget runtime | widgets.announceit.com | Cloudflare Worker | Edge serve, cache, view tracking |
+| App            | Host                     | Stack             | Role                          |
+| -------------- | ------------------------ | ----------------- | ----------------------------- |
+| Dashboard      | dashboard.announceit.com | React + Vite      | User-facing management UI     |
+| Admin          | admin.announceit.com     | React + Vite      | Support lookup (read-mostly)  |
+| API            | api.announceit.com       | Cloudflare Worker | Billing, collaborators, email |
+| Widget runtime | widgets.announceit.com   | Cloudflare Worker | Edge serve, view tracking     |
 
 ## Repository layout
 
@@ -23,7 +29,7 @@ apps/api/             Authenticated billing & server mutations
 apps/widget-runtime/  Public widget delivery
 packages/types/       Domain types + tier constants
 packages/permissions/ Pure role → capability logic
-packages/billing/     Pure usage / cap / threshold logic (no Stripe)
+packages/billing/     Usage/cap/threshold decisions + Stripe SDK wrapper (stripe.ts)
 packages/api-client/  Typed Supabase access
 packages/ui/          Shared React components
 packages/email/       Resend templates + transport
@@ -38,17 +44,17 @@ e2e/                  Playwright critical-path specs
 - **Ownership:** every widget is owned by an individual user (`owner_id`) —
   there are no organizations in Phase 1. Collaborators are per-widget grants
   of a role; ownership transfer moves `owner_id` between users.
-- **Auth:** Supabase Auth (email/password, Google SSO, email verification)
+- **Auth:** Supabase Auth (email/password, Google SSO; email verification intended, not yet enforced)
 - **Authorization:** RLS policies + API/worker checks mirroring `packages/permissions`
 
 ## External services
 
-| Service | Role |
-|---------|------|
-| Stripe | Subscriptions, PAYG, threshold billing (**source of truth**) |
-| Resend | Transactional email |
-| Sentry | Error monitoring |
-| Cloudflare Turnstile | Bot protection on auth and public endpoints |
+| Service              | Role                                                                                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe               | Subscriptions + PAYG usage billing (**source of truth**). PAYG activates in release 1.1 — metering, threshold logic, and cap enforcement are already built; 1.1 adds only the scheduled reporting loop and UI un-hiding |
+| Resend               | Transactional email                                                                                                                                                                                                     |
+| Sentry               | Error monitoring                                                                                                                                                                                                        |
+| Cloudflare Turnstile | Bot protection on auth (configured in Supabase Auth captcha settings)                                                                                                                                                   |
 
 ## Core invariants
 
@@ -58,13 +64,19 @@ e2e/                  Playwright critical-path specs
    analytics from `usage_events` is informational only
 4. **Immutable audit trail** — collaboration events append to `audit_logs`
 5. **Multi-widget IA** — routes, tabs, and types are widget-agnostic even when
-   Phase 1 only ships Announcement
+   Phase 1 only ships Announcement. This is load-bearing end-goal architecture
+   (Blog is committed, not speculative), distinct from speculative generality in
+   _new_ work: build new features for the consumer at hand, generalize when a
+   second real consumer exists — but do not tear out the widget-agnostic shell
+   that already exists
 
 ## Widget delivery
 
-Embed once → runtime worker serves config + announcements. Billable views
-recorded per `plans/features/billing-payg.md`. Restricted state enforced at
-spending cap.
+Embed once → runtime worker serves config + announcements. Usage metering
+(`usage_events`) is always on — it feeds analytics at launch and becomes the
+PAYG input at release 1.1. Billable views recorded per
+`plans/features/billing-payg.md`. Restricted state enforced at spending cap.
+The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
 ### Trust boundaries (widget runtime)
 
@@ -96,25 +108,26 @@ spending cap.
 
 ## Frontend standards
 
-React + TypeScript + Vite on Cloudflare Pages. No inline CSS. Reusable components.
-Accessible. Mobile-first.
+React + TypeScript + Vite on Cloudflare Pages. Styling uses controlled Tailwind
+utilities with semantic tokens and reusable variants; no inline styles. Accessible.
+Mobile-first. Legacy CSS modules are transitional until migrated.
 
 ## Phase strategy
 
-| Phase | Goal | Status |
-|-------|------|--------|
-| Phase 1 | Internal MVP — architecture validation | Complete |
-| Phase 2 | Blog widget | Not started |
-| Phase 3 | Advanced widgets + public launch | Not started |
+| Phase   | Goal                                                                 | Status                                |
+| ------- | -------------------------------------------------------------------- | ------------------------------------- |
+| Phase 1 | MVP — architecture validation                                        | Complete                              |
+| 1.1     | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned                               |
+| Phase 2 | Blog widget                                                          | Not started (gated by hardening epic) |
+| Phase 3 | Advanced widgets                                                     | Not started                           |
 
 Each phase extends the same UI shell, API patterns, and data model.
 
 ## Related docs
 
-| Doc | Purpose |
-|-----|---------|
-| `STATUS.md` | Implementation progress |
-| `OPEN_ITEMS.md` | Active work detail |
-| `plans/` | Phase and feature requirements |
-| `DEPLOYMENT.md` | Production deploy runbook |
-| `AGENTS.md` | Agent entry point |
+| Doc             | Purpose                                              |
+| --------------- | ---------------------------------------------------- |
+| `OPEN_ITEMS.md` | Active work detail                                   |
+| `plans/`        | Living specs (`features/`) + status-named work items |
+| `DEPLOYMENT.md` | Production deploy runbook                            |
+| `AGENTS.md`     | Agent entry point                                    |

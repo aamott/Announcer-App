@@ -9,8 +9,6 @@
  * cache-aware and free of any forgeable "cache hit" signalling. Custom CSS
  * is sanitized server-side before serving; see `sanitize-css.ts` for the
  * trusted-collaborator threat model.
- *
- * SPINE STUB: minimal, dependency-free renderer. WP-12/WP-16 expand theming.
  */
 export function embedScript(widgetId: string, origin: string): string {
   return `(function(){

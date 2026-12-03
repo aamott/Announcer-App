@@ -21,7 +21,7 @@ const LONG_NAME =
   'Main Website Announcements for the Downtown Summer Events Program and Emergency Weather Updates';
 
 function baseConfig(): WidgetConfig {
-  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null };
+  return { themeId: 'default', tokens: {}, customCss: null, maxItems: null };
 }
 
 interface DialogOverrides {

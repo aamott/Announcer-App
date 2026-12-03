@@ -1,0 +1,46 @@
+/*
+ * Compile-time Tailwind theme bridge for the runtime --ai-* tokens.
+ * The default color palette is intentionally removed: product UI should use
+ * semantic tokens, not raw palette utilities.
+ */
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-canvas: var(--ai-color-bg);
+  --color-surface: var(--ai-color-surface);
+  --color-border: var(--ai-color-border);
+  --color-foreground: var(--ai-color-text);
+  --color-muted: var(--ai-color-text-muted);
+  --color-primary: var(--ai-color-primary);
+  --color-primary-contrast: var(--ai-color-primary-contrast);
+  --color-danger: var(--ai-color-danger);
+  --color-danger-contrast: var(--ai-color-danger-contrast);
+  --color-warning: var(--ai-color-warning);
+  --color-success: var(--ai-color-success);
+
+  --radius-card: var(--ai-radius);
+  --shadow-card: var(--ai-shadow-1);
+  --font-sans: var(--ai-font-sans);
+  --text-caption: var(--ai-font-size-sm);
+  --text-body: var(--ai-font-size-base);
+  --text-title: var(--ai-font-size-lg);
+  --text-heading: var(--ai-font-size-xl);
+  --container-copy: 42ch;
+
+  --animate-spinner: ai-spin 0.7s linear infinite;
+  --animate-spinner-reduced: ai-spin 2s linear infinite;
+
+  @keyframes ai-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@utility transition-feedback {
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}

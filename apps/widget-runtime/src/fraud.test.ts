@@ -139,11 +139,11 @@ describe('signalFromRequest', () => {
     });
   });
 
-  it('falls back to X-Forwarded-For and takes the first hop', () => {
+  it('ignores client-controlled X-Forwarded-For (no fallback)', () => {
     const req = new Request('https://widgets.test/widget/w1', {
       headers: { 'X-Forwarded-For': '203.0.113.5, 70.41.3.18' },
     });
-    expect(signalFromRequest(req, 'w1', 0).ip).toBe('203.0.113.5');
+    expect(signalFromRequest(req, 'w1', 0).ip).toBeNull();
   });
 
   it('treats a missing user agent as a (bot) signal', () => {

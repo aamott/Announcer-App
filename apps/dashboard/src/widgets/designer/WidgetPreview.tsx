@@ -2,7 +2,7 @@
  * Live, client-side widget preview (WP-16).
  *
  * Renders the in-progress {@link WidgetConfig} into a SANDBOXED iframe via
- * `srcdoc`. The sandbox (no `allow-scripts`) means user `customCss`/`customHtml`
+ * `srcdoc`. The sandbox (no `allow-scripts`) means user `customCss`
  * is fully isolated from the dashboard DOM — it cannot run scripts or restyle
  * the app. No network requests are made; the document is computed entirely from
  * the draft config + sample content (see {@link buildPreviewDocument}).

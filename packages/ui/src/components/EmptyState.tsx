@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import styles from './EmptyState.module.css';
 
 export interface EmptyStateProps {
   readonly title: string;
@@ -14,9 +13,15 @@ export interface EmptyStateProps {
  */
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className={styles.empty} role="status">
-      <h2 className={styles.title}>{title}</h2>
-      {description ? <p className={styles.description}>{description}</p> : null}
+    <div
+      className="
+        flex flex-col items-center gap-3 rounded-card border border-dashed border-border bg-surface
+        px-4 py-8 text-center text-muted
+      "
+      role="status"
+    >
+      <h2 className="m-0 text-title text-foreground">{title}</h2>
+      {description ? <p className="m-0 max-w-copy">{description}</p> : null}
       {action}
     </div>
   );

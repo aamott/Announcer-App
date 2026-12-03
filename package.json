@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --build --verbose",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/lint-docs-links.mjs",
     "format": "prettier --write .",
     "test": "vitest",
     "test:run": "vitest run",
@@ -28,17 +28,22 @@
     "dev:admin": "npm run dev --workspace @announceit/admin",
     "dev:worker": "npm run dev --workspace @announceit/widget-runtime",
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "lint:docs": "node scripts/lint-docs-links.mjs",
+    "db:verify": "node --env-file=.env scripts/db-verify.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@playwright/test": "^1.60.0",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^22.10.2",
     "eslint": "^9.17.0",
+    "eslint-plugin-better-tailwindcss": "4.11.0",
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-react-hooks": "^5.1.0",
     "pg": "^8.13.1",
     "prettier": "^3.4.2",
+    "tailwindcss": "4.3.5",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0",
     "vitest": "^2.1.8"

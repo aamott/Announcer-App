@@ -1,6 +1,6 @@
 # UI Design — Widgets (End State)
 
-Core philosophy and shell: `ui-design-core.md`.
+Core philosophy and shell: `ui-design-core.md` (same folder).
 
 ## Widgets Home
 
@@ -37,7 +37,10 @@ Phase 1 selects Announcement only; preserve steps for future types.
 
 Full-screen modal. Design/Code switch, device preview (desktop/tablet/mobile),
 local draft, explicit Save/Discard. Generic across widget types — customizes
-container/presentation, not content items. See `suggestions/widget-designer.md`.
+container/presentation, not content items.
+
+Tabs: Basics (name, behavioral config incl. `maxItems` cap — empty = unbounded),
+Theme, Custom CSS.
 
 ## Publish label by type
 

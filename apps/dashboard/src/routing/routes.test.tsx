@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useRoutes } from 'react-router-dom';
 import { StaticSessionProvider } from '../auth/SessionContext.js';
 import { makeSession } from '../test/session.js';
 import { routes } from './routes.js';
 
+function TestRoutes() {
+  return useRoutes(routes);
+}
+
 /** Renders the app at `path` with an explicit session (authenticated by default). */
 function renderAt(path: string, sessionOverrides = {}) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
   return render(
     <StaticSessionProvider value={makeSession(sessionOverrides)}>
-      <RouterProvider router={router} />
+      <MemoryRouter initialEntries={[path]}>
+        <TestRoutes />
+      </MemoryRouter>
     </StaticSessionProvider>,
   );
 }

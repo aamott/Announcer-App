@@ -8,7 +8,7 @@ announcements from a dashboard — no redeploys.
 
 This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is complete — it validated
 the architecture for the full multi-widget platform. See **architecture.md** for the system
-blueprint, **STATUS.md** for progress, and **plans/** for phase and feature specifications.
+blueprint and **plans/** for specifications + status-named work items.
 Agents: start with **AGENTS.md**.
 
 ## Layout
@@ -28,7 +28,7 @@ packages/
 supabase/
   migrations/       SQL schema + RLS
   seed.sql
-plans/              Phase and feature specifications (see architecture.md, STATUS.md)
+plans/              Specifications + status-named work items (see architecture.md)
 ```
 
 ## Tech stack
@@ -126,5 +126,5 @@ Webhook handling is a follow-up work package; threshold-billing logic is already
 
 ## Working as multiple agents
 
-Read **AGENTS.md**, then **plans/phase-1-build-spine.md** and **plans/phase-1-build-features.md**
+Read **AGENTS.md**, then `ls plans/` to find status-named work items.
 for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.

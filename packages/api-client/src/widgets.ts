@@ -24,7 +24,7 @@ const WIDGET_COLUMNS = 'id, owner_id, type, name, config, created_at, updated_at
  * by the runtime and the Widget Designer (WP-16); see plans/suggestions/widget-designer.md.
  */
 export function defaultWidgetConfig(): WidgetConfig {
-  return { themeId: 'default', tokens: {}, customCss: null, customHtml: null, maxItems: null };
+  return { themeId: 'default', tokens: {}, customCss: null, maxItems: null };
 }
 
 /** Input required to create a widget. `type`/`config` fall back to sensible defaults. */

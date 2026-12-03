@@ -27,7 +27,7 @@ export interface User {
  * Visual + behavioral configuration for a widget.
  *
  * Persisted configuration edited via the Widget Designer (WP-16) and rendered
- * by the widget runtime. See `plans/phase-1-build-features.md`.
+ * by the widget runtime. See `plans/features/database.md`.
  */
 export interface WidgetConfig {
   /** Identifier of a built-in theme (e.g. 'default'). */
@@ -36,8 +36,6 @@ export interface WidgetConfig {
   readonly tokens: Record<string, string>;
   /** Raw custom CSS applied by the runtime. */
   readonly customCss: string | null;
-  /** Reserved for future custom HTML support. */
-  readonly customHtml: string | null;
   /**
    * Maximum number of announcements rendered in the feed.
    * `null` = unbounded (backward compat for widgets without the field).

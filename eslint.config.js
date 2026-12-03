@@ -3,6 +3,9 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
+
+const tailwindRecommended = betterTailwindcss.configs['recommended-error'];
 
 export default tseslint.config(
   {
@@ -38,6 +41,39 @@ export default tseslint.config(
     },
     settings: {
       react: { version: 'detect' },
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: tailwindRecommended.plugins,
+    rules: {
+      ...tailwindRecommended.rules,
+      'better-tailwindcss/enforce-consistent-line-wrapping': [
+        'error',
+        { printWidth: 100, strictness: 'loose' },
+      ],
+      'better-tailwindcss/no-restricted-classes': [
+        'error',
+        {
+          restrict: [
+            {
+              pattern: '\\[',
+              message:
+                'Avoid arbitrary Tailwind values and variants. Add a semantic token or component variant instead; document rare exceptions.',
+            },
+            {
+              pattern: '!',
+              message:
+                'Avoid important modifiers. Fix specificity or ownership instead of forcing utility precedence.',
+            },
+          ],
+        },
+      ],
+    },
+    settings: {
+      'better-tailwindcss': {
+        entryPoint: 'apps/dashboard/src/index.css',
+      },
     },
   },
 );

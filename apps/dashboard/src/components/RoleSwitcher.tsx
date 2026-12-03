@@ -11,7 +11,7 @@ export function RoleSwitcher() {
   const onChange = (e: ChangeEvent<HTMLSelectElement>) => setActiveRole(e.target.value as Role);
 
   return (
-    <label className="dev-role">
+    <label>
       <span>Preview role:</span>
       <select value={activeRole} onChange={onChange} aria-label="Preview role">
         {ROLES.map((role) => (

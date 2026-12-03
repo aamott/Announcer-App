@@ -1,0 +1,24 @@
+# Epic: Phase 1 Hardening
+
+Post-MVP fixes gated before Phase 2 (Blog) starts. Not new features — they close
+gaps intentionally deferred during Phase 1.
+
+## Gate intent
+
+Phase 2 must not start until all stories in `phase1-hardening/` are complete or
+explicitly waived. Promote a story to `active-` when work begins (rename the file).
+
+## Stories
+
+See `plans/phase1-hardening/` — status is visible in filenames.
+
+## Out of scope
+
+- Blog widget, scheduled publishing, drafts, revision history (Phase 2+)
+- New widget types (Phase 3)
+
+## Related specs
+
+- `plans/features/billing-payg.md`, `plans/features/billing.md`
+- `plans/features/database.md`, `plans/features/ui-design-widgets.md`
+- `DEPLOYMENT.md`
