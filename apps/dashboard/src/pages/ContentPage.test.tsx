@@ -29,6 +29,9 @@ function widget(id: string, name: string): Widget {
     type: 'announcement',
     name,
     config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
+    status: 'active',
+    deletedAt: null,
+    firstServedAt: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };

@@ -13,12 +13,13 @@
  */
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { cva } from 'class-variance-authority';
-import { Badge, Button } from '@announceit/ui';
+import { Badge, Button, EmptyState } from '@announceit/ui';
 import { WIDGET_TABS } from '../../routing/navigation.js';
 import { PermissionGate } from '../../auth/PermissionGate.js';
 import { WidgetRoleProvider } from '../../auth/WidgetRoleContext.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import { useCopyEmbed } from '../../widgets/useCopyEmbed.js';
+import { lifecycleStatusBadgeTone } from '../../widgets/lifecycleCopy.js';
 
 /** Tab link treatment; the active tab is primary-colored with a visible underline border. */
 const tabVariants = cva('border-b-2 px-3 py-2 font-semibold whitespace-nowrap', {
@@ -42,13 +43,42 @@ export function WidgetDetailLayout() {
   const base = `/widgets/${widgetId}`;
   const heading = widget?.name ?? (loading ? 'Loading widget…' : 'Widget');
 
+  // Deleted/missing widgets (deep links) get a clear unavailable state rather
+  // than a broken shell of dead tabs. Soft-deleted tombstones are hidden by
+  // RLS + the data layer, so they land here exactly like unknown ids.
+  if (!loading && !widget) {
+    return (
+      <EmptyState
+        title="Widget unavailable"
+        description="This widget does not exist, has been deleted, or you no longer have access to it. Deleted widgets can only be restored by support."
+        action={
+          <Link to="/widgets">
+            <Button variant="secondary">Back to widgets</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
   return (
     <WidgetRoleProvider widgetId={widgetId}>
       <section>
         <header className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-baseline gap-x-3 gap-y-2">
             <h1 className="text-heading wrap-anywhere">{heading}</h1>
-            {widget ? <Badge className="shrink-0 capitalize">{widget.type}</Badge> : null}
+            {widget ? (
+              <>
+                {widget.status !== 'active' ? (
+                  <Badge
+                    tone={lifecycleStatusBadgeTone(widget.status)}
+                    className="shrink-0 capitalize"
+                  >
+                    {widget.status}
+                  </Badge>
+                ) : null}
+                <Badge className="shrink-0 capitalize">{widget.type}</Badge>
+              </>
+            ) : null}
           </div>
           <div className="flex flex-none flex-wrap items-center gap-2">
             <PermissionGate capability="announcement.create">

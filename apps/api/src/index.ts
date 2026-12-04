@@ -13,6 +13,7 @@ import type {
   InviteCollaboratorRequest,
   TransferOwnershipRequest,
   UpdatePaygRequest,
+  WidgetLifecycleRequest,
 } from '@announceit/types';
 import type { Env } from './env.js';
 import { AdminError, lookupAdmin } from './admin.js';
@@ -33,6 +34,8 @@ import {
   type CollaborationDeps,
 } from './collaborators.js';
 import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
+import { LifecycleError, transitionWidgetLifecycle } from './lifecycle.js';
+import { createSupabaseLifecycleStore } from './lifecycleStore.js';
 import { createApiEmailService } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
 
@@ -145,6 +148,19 @@ export default {
             await transferOwnership(collabDeps(env), user.id, route.widgetId, body),
           );
         }
+        case 'widget_lifecycle': {
+          const body = (await request.json()) as WidgetLifecycleRequest;
+          return json(
+            env,
+            origin,
+            await transitionWidgetLifecycle(
+              { store: createSupabaseLifecycleStore(env) },
+              user.id,
+              route.widgetId,
+              body,
+            ),
+          );
+        }
         case 'admin_lookup': {
           const q = new URL(request.url).searchParams.get('q') ?? '';
           return json(env, origin, await lookupAdmin(env, user.id, q));
@@ -155,6 +171,9 @@ export default {
     } catch (err) {
       // Handler-level failures carry an HTTP status; everything else is a 500.
       if (err instanceof CollaborationError) {
+        return json(env, origin, { error: err.message }, err.status);
+      }
+      if (err instanceof LifecycleError) {
         return json(env, origin, { error: err.message }, err.status);
       }
       if (err instanceof AdminError) {

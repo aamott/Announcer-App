@@ -169,8 +169,9 @@ With auto-merge enabled, a PR then merges only after `validate` is green.
 Migrations are deliberately NOT automated against production Supabase — a broken migration applied automatically on merge is unrecoverable damage. Recommended process:
 
 1. Verify migrations locally first (`npm run db:migrate` against a local/staging project).
-2. After the deploy workflow succeeds on `main`, apply migrations manually: `npm run db:migrate` with production `.env`.
-3. For destructive or large migrations, run them as a separate change window before deploying the code that depends on them.
+2. Apply additive migrations to production BEFORE merging or deploying code that depends on them: `npm run db:migrate` with production `.env`. In particular, additive migration `0009_widget_lifecycle.sql` (`widgets.status`, `deleted_at`, `first_served_at`) must be applied before merging/deploying the lifecycle branch. The widget runtime has a short-lived legacy-read fallback to reduce skew risk, but the API lifecycle/collaboration paths still require the columns and the fallback is not a substitute for correct ordering.
+3. Then merge/deploy the dependent code and verify the deploy workflow succeeds.
+4. For destructive or large migrations, use a separate change window. Prefer expand/migrate/contract: additive schema first, dependent code second, destructive cleanup only after the old and new paths are proven.
 
 ## Recommended first deploy
 

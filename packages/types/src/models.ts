@@ -14,6 +14,24 @@ export type IsoTimestamp = string;
 export type WidgetType = 'announcement';
 // Future: 'blog' | 'changelog' | 'status' | 'newsletter' (Phase 2+).
 
+/**
+ * Customer-facing lifecycle state of a widget.
+ *
+ * - `active` — served by the runtime (subject to billing restricted state).
+ * - `draft` — managed in the dashboard but renders nothing publicly.
+ * - `archived` — user-restorable retirement; renders a generic public
+ *   unavailable state. Never served, never billable.
+ *
+ * Deletion is NOT a status: it is the `deletedAt` soft-delete tombstone,
+ * which preserves usage/billing/audit history and requires operator help to
+ * restore. Browser clients can never write lifecycle columns directly;
+ * transitions go through the API worker and are owner-only.
+ */
+export type WidgetStatus = 'active' | 'draft' | 'archived';
+
+/** Valid customer lifecycle transition actions (API worker contract). */
+export type WidgetLifecycleAction = 'activate' | 'draft' | 'archive' | 'delete';
+
 /** A registered account holder. */
 export interface User {
   readonly id: string;
@@ -57,6 +75,16 @@ export interface Widget {
   readonly type: WidgetType;
   readonly name: string;
   readonly config: WidgetConfig;
+  /** Lifecycle state. Defaults to 'active' for rows predating lifecycle. */
+  readonly status: WidgetStatus;
+  /** Soft-delete tombstone; `null` while the widget is live. */
+  readonly deletedAt: IsoTimestamp | null;
+  /**
+   * First time the runtime served a real active payload to a request appearing
+   * browser/embed-originated; `null` when no such serve is recorded. This is
+   * onboarding evidence only, not proof of installation/rendering on a page.
+   */
+  readonly firstServedAt: IsoTimestamp | null;
   readonly createdAt: IsoTimestamp;
   readonly updatedAt: IsoTimestamp;
 }

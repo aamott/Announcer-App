@@ -10,15 +10,15 @@ Signup → embedded widget is not a complete journey. No onboarding checklist, n
 
 ## Scope
 
-- First-run checklist: create widget → first announcement → copy embed → install → confirmed first render
+- First-run checklist: create widget → first announcement → copy embed → install → confirmed first browser-embed serve
 - Platform guidance: WordPress, Webflow, Squarespace, plain HTML
-- Embed verification state (has the runtime ever served this widget?)
-- ~~Fix broken entry point: `/content?create=1`~~ **done** — ContentPage now honors the param (opens create dialog once, consumes it). Remaining: first-run CTA should go to widget creation when no widget exists
+- Embed verification state (has the runtime served an active payload to a browser-originated embed request?)
+- ~~Fix broken entry point: `/content?create=1`~~ **done** — ContentPage now honors the param (opens create dialog once, consumes it), and Overview uses `+ New Widget` before the first widget exists
 
 ## Acceptance
 
-- New user can follow checklist to a verified live embed without external help
-- Embed status reflects reality (never-served vs serving)
+- New user can follow checklist to a verified browser-embed serve without external help
+- Embed status reflects reality (no verified browser-embed serve vs first verified serve) without claiming proof of installation on a particular page or client-side rendering
 - `/content?create=1` opens the editor (done); first-run CTA fixed
 - Living specs updated: `plans/features/ui-design-core.md` (Overview), `plans/features/ui-design-widgets.md` (embed status)
 - `npm run typecheck && npm run lint && npm run test:run` green

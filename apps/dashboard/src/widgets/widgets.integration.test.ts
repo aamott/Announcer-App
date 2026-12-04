@@ -17,7 +17,6 @@ import {
   cloneWidget,
   countOwnedWidgets,
   createWidget,
-  deleteWidget,
   getWidget,
   listWidgets,
   renameWidget,
@@ -81,8 +80,15 @@ run('Widget CRUD via Supabase (RLS-enforced)', () => {
     const all = await listWidgets(anon);
     expect(all.map((w) => w.id)).toEqual(expect.arrayContaining([created.id, clone.id]));
 
-    await deleteWidget(anon, created.id);
-    await deleteWidget(anon, clone.id);
+    // Browser hard delete is retired (migration 0009): the anon client has no
+    // DELETE privilege and no delete policy, so rows must survive — deletion is
+    // the API worker's soft-delete tombstone, which preserves usage/billing
+    // history. Cleanup therefore uses the service role (operator privileges).
+    await anon.from('widgets').delete().eq('id', created.id);
+    expect(await countOwnedWidgets(anon, userId)).toBe(2);
+
+    await admin.from('widgets').delete().eq('id', created.id);
+    await admin.from('widgets').delete().eq('id', clone.id);
     expect(await countOwnedWidgets(anon, userId)).toBe(0);
   });
 });

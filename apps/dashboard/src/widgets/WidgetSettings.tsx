@@ -8,11 +8,16 @@
  */
 import { useState } from 'react';
 import { cva } from 'class-variance-authority';
-import type { Widget } from '@announceit/types';
-import { cn, Button, Input, StatusMessage, cardVariants } from '@announceit/ui';
+import type { Widget, WidgetLifecycleAction } from '@announceit/types';
+import { cn, Badge, Button, Input, StatusMessage, cardVariants } from '@announceit/ui';
 import { PermissionGate, useCan } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
 import { EmbedCode } from './EmbedCode.js';
+import {
+  deleteWidgetQuestion,
+  lifecycleStatusBadgeTone,
+  lifecycleStatusDescription,
+} from './lifecycleCopy.js';
 
 /** Shared vertical card layout for the settings sections; `danger` marks the destructive zone. */
 const sectionCardVariants = cva(cn(cardVariants(), 'flex flex-col gap-3'), {
@@ -31,15 +36,40 @@ export interface WidgetSettingsProps {
   readonly widget: Widget;
   readonly onRename: (name: string) => void;
   readonly onDelete: () => void;
+  /** Owner-only lifecycle transitions (publish/unpublish/archive/restore). */
+  readonly onLifecycle: (action: WidgetLifecycleAction) => void;
   readonly busy?: boolean;
   readonly error?: string | null;
   readonly notice?: string | null;
+}
+
+/** Lifecycle actions offered per current status, in display order. */
+function lifecycleActions(status: Widget['status']): readonly {
+  action: WidgetLifecycleAction;
+  label: string;
+}[] {
+  switch (status) {
+    case 'active':
+      return [
+        { action: 'draft', label: 'Unpublish to draft' },
+        { action: 'archive', label: 'Archive' },
+      ];
+    case 'draft':
+      return [
+        { action: 'activate', label: 'Publish widget' },
+        { action: 'archive', label: 'Archive' },
+      ];
+    case 'archived':
+    default:
+      return [{ action: 'activate', label: 'Restore to active' }];
+  }
 }
 
 export function WidgetSettings({
   widget,
   onRename,
   onDelete,
+  onLifecycle,
   busy = false,
   error,
   notice,
@@ -89,15 +119,42 @@ export function WidgetSettings({
       </section>
 
       <PermissionGate capability="widget.delete">
+        <section className={sectionCardVariants()} aria-label="Widget lifecycle">
+          <h2 className="text-title">Lifecycle</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={lifecycleStatusBadgeTone(widget.status)} className="capitalize">
+              {widget.status}
+            </Badge>
+            <span className="text-caption text-muted">
+              {lifecycleStatusDescription(widget.status)}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {lifecycleActions(widget.status).map(({ action, label }) => (
+              <Button
+                key={action}
+                variant={action === 'activate' ? 'primary' : 'secondary'}
+                disabled={busy}
+                onClick={() => onLifecycle(action)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      </PermissionGate>
+
+      <PermissionGate capability="widget.delete">
         <section className={sectionCardVariants({ tone: 'danger' })} aria-label="Danger zone">
           <h2 className="text-title">Danger zone</h2>
           <p className="text-caption text-muted">
-            Deleting a widget permanently removes it and all of its announcements. This cannot be
-            undone.
+            Deleting a widget stops it from rendering on embedded sites and hides it from your
+            dashboard. Its content, usage, and billing history are preserved, but restoring a
+            deleted widget requires help from support.
           </p>
           <ConfirmButton
             label="Delete widget"
-            question={`Delete "${widget.name}"? This permanently removes the widget and its announcements.`}
+            question={deleteWidgetQuestion(widget.name)}
             confirmLabel="Delete widget"
             disabled={busy}
             onConfirm={onDelete}

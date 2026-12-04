@@ -15,6 +15,8 @@ export interface WidgetRecord {
   readonly id: string;
   readonly ownerId: string;
   readonly name: string;
+  /** Soft-delete tombstone. Null means the widget is still customer-manageable. */
+  readonly deletedAt: string | null;
 }
 
 /** Minimal user shape needed to render + email collaborators. */
@@ -79,6 +81,7 @@ interface WidgetRow {
   id: string;
   owner_id: string;
   name: string;
+  deleted_at: string | null;
 }
 interface UserRow {
   id: string;
@@ -140,11 +143,13 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
   return {
     async getWidget(widgetId) {
       const rows = await getRows<WidgetRow>(
-        `widgets?id=eq.${widgetId}&select=id,owner_id,name&limit=1`,
+        `widgets?id=eq.${encodeURIComponent(widgetId)}&select=id,owner_id,name,deleted_at&limit=1`,
         'getWidget',
       );
       const row = rows[0];
-      return row ? { id: row.id, ownerId: row.owner_id, name: row.name } : null;
+      return row
+        ? { id: row.id, ownerId: row.owner_id, name: row.name, deletedAt: row.deleted_at }
+        : null;
     },
 
     async getUserByEmail(email) {

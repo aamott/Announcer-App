@@ -10,7 +10,13 @@ import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 import type { Env } from './env.js';
 import { sanitizeCustomCss } from './sanitize-css.js';
-import { fetchPublishedAnnouncements, fetchWidget, insertUsageEvent } from './supabase.js';
+import {
+  fetchPublishedAnnouncements,
+  fetchWidget,
+  insertUsageEvent,
+  markFirstServedAt,
+  type WidgetRow,
+} from './supabase.js';
 
 /**
  * Caps an announcement feed to `maxItems` entries. `null`, non-positive, or
@@ -33,21 +39,35 @@ export function capAnnouncements(
 }
 
 /**
- * Loads a widget's runtime payload (config + published announcements).
+ * Lifecycle-aware result of loading a widget for public serving.
  *
- * @param env - Worker environment (Supabase creds).
- * @param widgetId - Public widget identifier from the request path.
- * @param defaultTtl - Default browser cache TTL in seconds.
- * @returns The payload, or `null` if the widget does not exist.
+ * - `missing` — no such widget (404).
+ * - `unavailable` — draft/archived/soft-deleted. NEVER billable, never counts
+ *   usage, never evaluates billing. `state` is the visitor-facing rendering
+ *   hint only; it never reveals archived-vs-deleted or billing detail.
+ * - `ready` — an active, live widget payload plus the `first_served_at` value
+ *   read with it, so the caller can instrument browser-embed first-served
+ *   evidence exactly once.
  */
-export async function loadWidgetPayload(
+export type WidgetRuntimeState =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unavailable'; readonly state: 'empty' | 'unavailable' }
+  | {
+      readonly kind: 'ready';
+      readonly payload: WidgetRuntimePayload;
+      readonly firstServedAt: string | null;
+    };
+
+/**
+ * Builds the runtime payload (config + published announcements) for a widget
+ * row that is already known to be active and live.
+ */
+async function buildPayload(
   env: Env,
-  widgetId: string,
+  widget: WidgetRow,
   defaultTtl: number,
-): Promise<WidgetRuntimePayload | null> {
-  const widget = await fetchWidget(env, widgetId);
-  if (!widget) return null;
-  const announcements = await fetchPublishedAnnouncements(env, widgetId, widget.config.maxItems);
+): Promise<WidgetRuntimePayload> {
+  const announcements = await fetchPublishedAnnouncements(env, widget.id, widget.config.maxItems);
   const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
   // The worker sanitizes collaborator CSS before giving it to the shared
   // renderer. Announcement fields are escaped inside that renderer, so the
@@ -66,6 +86,69 @@ export async function loadWidgetPayload(
     },
     cacheTtlSeconds: defaultTtl,
   };
+}
+
+/**
+ * Loads a widget's runtime state, applying lifecycle semantics:
+ *
+ * - `draft` renders nothing yet (`empty`).
+ * - `archived` and soft-deleted widgets share one generic unavailable
+ *   contract; neither state is distinguishable to visitors.
+ * - Rows missing lifecycle columns (pre-migration fixtures/rows) are treated
+ *   as active + live, matching the migration backfill.
+ *
+ * @param env - Worker environment (Supabase creds).
+ * @param widgetId - Public widget identifier from the request path.
+ * @param defaultTtl - Default browser cache TTL in seconds.
+ */
+export async function loadWidgetRuntimeState(
+  env: Env,
+  widgetId: string,
+  defaultTtl: number,
+): Promise<WidgetRuntimeState> {
+  const widget = await fetchWidget(env, widgetId);
+  if (!widget) return { kind: 'missing' };
+
+  const status = widget.status ?? 'active';
+  const deletedAt = widget.deleted_at ?? null;
+  if (deletedAt || status === 'archived') {
+    return { kind: 'unavailable', state: 'unavailable' };
+  }
+  if (status === 'draft') {
+    return { kind: 'unavailable', state: 'empty' };
+  }
+
+  const payload = await buildPayload(env, widget, defaultTtl);
+  return { kind: 'ready', payload, firstServedAt: widget.first_served_at ?? null };
+}
+
+/**
+ * Records browser-embed first-served evidence exactly once, out-of-band.
+ *
+ * Only a real active-widget payload (including a restricted active payload)
+ * whose request passed the caller's browser-embed origin check may trigger
+ * this; callers must never invoke it for draft/archived/deleted/404 responses
+ * or direct curl/no-Origin payload hits. The null-only update in
+ * `markFirstServedAt` makes the write idempotent; the already-set fast path
+ * avoids a pointless write per serve. Failure is logged and swallowed:
+ * instrumentation must never break serving.
+ *
+ * @param env - Worker environment (Supabase creds).
+ * @param widgetId - The widget that was served.
+ * @param firstServedAt - The value read with the widget row; non-null means
+ *   first-served was already recorded and no write is needed.
+ */
+export async function recordFirstServed(
+  env: Env,
+  widgetId: string,
+  firstServedAt: string | null,
+): Promise<void> {
+  if (firstServedAt) return;
+  try {
+    await markFirstServedAt(env, widgetId);
+  } catch (error) {
+    console.warn('[AnnounceIt] first-served instrumentation failed', error);
+  }
 }
 
 /**

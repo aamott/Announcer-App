@@ -14,31 +14,63 @@ import { useNavigate } from 'react-router-dom';
 import { Button, EmptyState } from '@announceit/ui';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
+import { useAnnouncements } from '../content/useAnnouncements.js';
 import { usePublishableWidgets } from '../content/usePublishableWidgets.js';
+import { OnboardingChecklist } from '../widgets/OnboardingChecklist.js';
 
 export function OverviewPage() {
   const navigate = useNavigate();
-  const { widgets } = useWidgets();
+  const {
+    widgets,
+    loading: widgetsLoading,
+    error: widgetsError,
+    reload: reloadWidgets,
+  } = useWidgets();
+  const {
+    announcements,
+    loading: announcementsLoading,
+    error: announcementsError,
+  } = useAnnouncements();
   // Fails closed while the batched role map resolves: the create entry points
   // simply stay hidden until publishability is known.
   const { canPublishAnywhere } = usePublishableWidgets(widgets);
+  const hasWidgets = widgets.length > 0;
+
+  const primaryAction = widgetsLoading ? null : !hasWidgets ? (
+    <Button onClick={() => navigate('/widgets')}>+ New Widget</Button>
+  ) : canPublishAnywhere ? (
+    <Button onClick={() => navigate('/content?create=1')}>+ Create Content</Button>
+  ) : null;
 
   return (
     <Page
       title="Overview"
-      subtitle="Publish content and review recent activity."
-      actions={
-        canPublishAnywhere ? (
-          <Button onClick={() => navigate('/content?create=1')}>+ Create Content</Button>
-        ) : null
-      }
+      subtitle="Set up your widget, publish content, and review recent activity."
+      actions={primaryAction}
     >
+      <OnboardingChecklist
+        widgets={widgets}
+        announcements={announcements}
+        loading={widgetsLoading || announcementsLoading}
+        error={widgetsError ?? announcementsError}
+        canPublishAnywhere={canPublishAnywhere}
+        onRefresh={reloadWidgets}
+      />
+
       {/* TODO(WP-08): recent announcement activity; TODO(WP-11): billing warnings. */}
       <EmptyState
         title="No recent activity yet"
-        description="Create your first announcement to see it appear here."
+        description={
+          hasWidgets
+            ? 'Create your first announcement to see it appear here.'
+            : 'Create your first widget, then publish announcements to see activity here.'
+        }
         action={
-          canPublishAnywhere ? (
+          widgetsLoading ? undefined : !hasWidgets ? (
+            <Button variant="secondary" onClick={() => navigate('/widgets')}>
+              Create your first widget
+            </Button>
+          ) : canPublishAnywhere ? (
             <Button variant="secondary" onClick={() => navigate('/content?create=1')}>
               New Announcement
             </Button>

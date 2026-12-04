@@ -5,7 +5,6 @@ import {
   countOwnedWidgets,
   createWidget,
   defaultWidgetConfig,
-  deleteWidget,
   getWidget,
   listWidgets,
   listWidgetRoleAssignments,
@@ -35,7 +34,7 @@ function row(overrides: Partial<WidgetRow> = {}): WidgetRow {
 function fakeClient(result: Record<string, unknown>) {
   const builder: Record<string, unknown> = {};
   const chain = () => builder;
-  for (const m of ['select', 'eq', 'order', 'insert', 'update', 'delete']) {
+  for (const m of ['select', 'eq', 'is', 'order', 'insert', 'update', 'delete']) {
     builder[m] = vi.fn(chain);
   }
   builder['single'] = vi.fn(async () => result);
@@ -56,6 +55,7 @@ function fakeRoleClient(
     const chain = () => builder;
     builder['select'] = vi.fn(chain);
     builder['eq'] = vi.fn(chain);
+    builder['is'] = vi.fn(chain);
     builder['then'] = (resolve: (value: unknown) => unknown) => resolve(result);
     return builder;
   };
@@ -125,11 +125,63 @@ describe('widget data-access', () => {
     expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
   });
 
-  it('deletes a widget', async () => {
-    const { client, builder } = fakeClient({ error: null });
-    await deleteWidget(client, 'w1');
-    expect(builder['delete']).toHaveBeenCalled();
-    expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
+  it('exposes no browser hard-delete path (soft delete is API-worker only)', async () => {
+    // Migration 0009 revoked the browser DELETE privilege: deletion is a
+    // soft-delete tombstone written by the trusted API worker. There must be
+    // no data-access helper that hard-deletes rows (and their cascade of
+    // usage/billing/audit history) directly through PostgREST.
+    const widgetsModule = await import('./widgets.js');
+    expect('deleteWidget' in widgetsModule).toBe(false);
+  });
+
+  it('filters soft-deleted tombstones out of list queries (fail closed)', async () => {
+    const { client, builder } = fakeClient({ data: [row()], error: null });
+    await listWidgets(client);
+    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
+  });
+
+  it('filters soft-deleted tombstones out of detail queries', async () => {
+    const { client, builder } = fakeClient({ data: row(), error: null });
+    await getWidget(client, 'w1');
+    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
+  });
+
+  it('excludes soft-deleted widgets from the owned-widget cap count', async () => {
+    const { client, builder } = fakeClient({ count: 3, error: null });
+    await countOwnedWidgets(client, 'u1');
+    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
+  });
+
+  it('selects the lifecycle columns so status/deletedAt/firstServedAt map', async () => {
+    const { client, builder } = fakeClient({ data: [row()], error: null });
+    await listWidgets(client);
+    const selectArg = (builder['select'] as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    expect(selectArg).toContain('status');
+    expect(selectArg).toContain('deleted_at');
+    expect(selectArg).toContain('first_served_at');
+  });
+
+  it('maps lifecycle columns to camelCase domain fields', async () => {
+    const { client } = fakeClient({
+      data: row({
+        status: 'archived',
+        deleted_at: '2026-03-01T00:00:00Z',
+        first_served_at: '2026-02-01T00:00:00Z',
+      }),
+      error: null,
+    });
+    const widget = await getWidget(client, 'w1');
+    expect(widget?.status).toBe('archived');
+    expect(widget?.deletedAt).toBe('2026-03-01T00:00:00Z');
+    expect(widget?.firstServedAt).toBe('2026-02-01T00:00:00Z');
+  });
+
+  it('defaults missing lifecycle columns to active/live (pre-migration rows)', async () => {
+    const { client } = fakeClient({ data: row(), error: null });
+    const widget = await getWidget(client, 'w1');
+    expect(widget?.status).toBe('active');
+    expect(widget?.deletedAt).toBeNull();
+    expect(widget?.firstServedAt).toBeNull();
   });
 
   it('clones a widget with a "Copy of" name and copied config', async () => {
@@ -179,6 +231,11 @@ describe('widget data-access', () => {
     expect(from).toHaveBeenCalledWith('widget_collaborators');
     expect(ownedBuilder['eq']).toHaveBeenCalledWith('owner_id', 'u1');
     expect(collaboratorBuilder['eq']).toHaveBeenCalledWith('user_id', 'u1');
+    expect(collaboratorBuilder['select']).toHaveBeenCalledWith(
+      expect.stringContaining('widgets!inner(deleted_at)'),
+    );
+    // Tombstone filtering happens in the same bounded query — no per-widget fanout.
+    expect(collaboratorBuilder['is']).toHaveBeenCalledWith('widgets.deleted_at', null);
   });
 
   it('keeps ownership authoritative when a stale collaborator row exists', async () => {

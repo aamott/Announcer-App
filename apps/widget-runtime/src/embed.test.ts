@@ -178,6 +178,53 @@ describe('embed loader execution', () => {
     expect(second.querySelector('[role="status"]')?.textContent).toBe('Back soon.');
   });
 
+  it('renders a generic notice for archived/deleted widgets without internal detail', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'unavailable' });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('unavailable');
+    expect(mount.getAttribute('aria-busy')).toBe('false');
+    const notice = mount.querySelector('[role="status"]');
+    expect(notice?.textContent).toBe('This content is currently unavailable.');
+    // Nothing in the visitor output distinguishes archived from deleted.
+    expect(mount.innerHTML).not.toMatch(/archived|deleted|draft|billing/i);
+  });
+
+  it('renders nothing yet for draft widgets (typed empty, not an error)', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'empty' });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('empty');
+    expect(mount.innerHTML).toBe('');
+    expect(mount.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('does not write lifecycle-unavailable responses into the reusable content cache', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'unavailable' });
+    mountEl();
+    runScript();
+    await flush();
+
+    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+  });
+
+  it('continues to cache normal active content for short-lived first paint', async () => {
+    stubFetchOnce(contentPayload());
+    mountEl();
+    runScript();
+    await flush();
+
+    const cached = localStorage.getItem('announceit:widget-1');
+    expect(cached).not.toBeNull();
+    expect(JSON.parse(cached ?? '{}')).toEqual(
+      expect.objectContaining({ data: expect.objectContaining({ widgetId: 'widget-1' }) }),
+    );
+  });
+
   it('warns diagnostically when the mount element is missing', () => {
     document.body.innerHTML = '<p>No mount here.</p>';
     stubFetchOnce(contentPayload());

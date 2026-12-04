@@ -4,9 +4,10 @@
  * Uses `fetch` only (no SDK) so it runs unchanged in Cloudflare Workers. All
  * calls use the SERVICE ROLE key and therefore bypass RLS — this code is trusted
  * server-side only and must never run in the browser. Reads are scoped explicitly
- * by widget id; writes are limited to usage events.
+ * by widget id; writes are limited to usage events and the idempotent
+ * first-served instrumentation update.
  */
-import type { PublicAnnouncement, WidgetConfig } from '@announceit/types';
+import type { PublicAnnouncement, WidgetConfig, WidgetStatus } from '@announceit/types';
 import type { Env } from './env.js';
 
 interface SupabaseCreds {
@@ -30,17 +31,65 @@ function headers(c: SupabaseCreds, extra: Record<string, string> = {}): Record<s
   };
 }
 
-interface WidgetRow {
+export interface WidgetRow {
   readonly id: string;
   readonly config: WidgetConfig;
+  /** Lifecycle columns. Optional so pre-lifecycle rows/fixtures remain valid. */
+  readonly status?: WidgetStatus;
+  readonly deleted_at?: string | null;
+  readonly first_served_at?: string | null;
 }
 
-/** Loads a widget's config, or `null` if it does not exist. */
+/**
+ * Returns true when PostgREST rejected the lifecycle-column projection because
+ * migration 0009 has not been applied yet. Postgres reports unknown columns as
+ * SQLSTATE 42703 through a 400 response; message matching is a fallback for
+ * PostgREST versions/proxies whose body shape differs slightly.
+ */
+async function isUnknownLifecycleColumnError(res: Response): Promise<boolean> {
+  if (res.status !== 400) return false;
+  try {
+    const body = (await res.json()) as { code?: unknown; message?: unknown };
+    const message = typeof body.message === 'string' ? body.message.toLowerCase() : '';
+    return (
+      body.code === '42703' ||
+      /column\s+\w*\.?(status|deleted_at|first_served_at)\s+does not exist/.test(message) ||
+      (/column/.test(message) &&
+        /does not exist/.test(message) &&
+        /(status|deleted_at|first_served_at)/.test(message))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Loads a widget's config + lifecycle state, or `null` if it does not exist.
+ *
+ * Deploy-order fallback: additive migration 0009 should be applied before this
+ * runtime, but a brief skew must not become a public widget outage. If the
+ * lifecycle projection is rejected because those columns do not exist yet, the
+ * worker retries the pre-migration `id,config` projection. Omitting lifecycle
+ * fields is already the backwards-compatible "active and live" representation
+ * consumed by `loadWidgetRuntimeState`.
+ */
 export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow | null> {
   const c = creds(env);
-  const url = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}&select=id,config&limit=1`;
-  const res = await fetch(url, { headers: headers(c) });
-  if (!res.ok) throw new Error(`fetchWidget failed: ${res.status}`);
+  const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
+  const lifecycleUrl = `${baseQuery}&select=id,config,status,deleted_at,first_served_at&limit=1`;
+  const res = await fetch(lifecycleUrl, { headers: headers(c) });
+
+  if (!res.ok) {
+    if (!(await isUnknownLifecycleColumnError(res))) {
+      throw new Error(`fetchWidget failed: ${res.status}`);
+    }
+    const legacyUrl = `${baseQuery}&select=id,config&limit=1`;
+    const legacyRes = await fetch(legacyUrl, { headers: headers(c) });
+    if (!legacyRes.ok) throw new Error(`fetchWidget legacy fallback failed: ${legacyRes.status}`);
+    const rows = (await legacyRes.json()) as WidgetRow[];
+    return rows[0] ?? null;
+  }
+
   const rows = (await res.json()) as WidgetRow[];
   return rows[0] ?? null;
 }
@@ -86,4 +135,23 @@ export async function insertUsageEvent(env: Env, widgetId: string, viewCount = 1
     body: JSON.stringify({ widget_id: widgetId, view_count: viewCount }),
   });
   if (!res.ok) throw new Error(`insertUsageEvent failed: ${res.status}`);
+}
+
+/**
+ * Sets `widgets.first_served_at` exactly once via an idempotent null-only
+ * update: the `first_served_at=is.null` filter makes concurrent first-serve
+ * writes harmless (losers match zero rows), and the write never touches any
+ * other column.
+ */
+export async function markFirstServedAt(env: Env, widgetId: string): Promise<void> {
+  const c = creds(env);
+  const res = await fetch(
+    `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}&first_served_at=is.null`,
+    {
+      method: 'PATCH',
+      headers: headers(c, { Prefer: 'return=minimal' }),
+      body: JSON.stringify({ first_served_at: new Date().toISOString() }),
+    },
+  );
+  if (!res.ok) throw new Error(`markFirstServedAt failed: ${res.status}`);
 }

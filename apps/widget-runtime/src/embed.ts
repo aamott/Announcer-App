@@ -13,7 +13,7 @@
 /**
  * Builds the embed loader script. Visitor-facing states are machine-readable
  * via `data-announceit-state` on the mount: loading, content, empty, error,
- * restricted. Behavior is unit-tested by executing the generated script in
+ * restricted, unavailable. Behavior is unit-tested by executing the generated script in
  * jsdom (see `embed.test.ts`) rather than by mirroring the decision logic in
  * a parallel implementation that could drift.
  */
@@ -71,6 +71,23 @@ export function embedScript(widgetId: string, origin: string): string {
   // with a visitor-facing error.
   var renderedOnce=false;
   function render(data, mount){
+    // Lifecycle-unavailable widgets (draft/archived/deleted) share one typed
+    // contract. It is deliberate, not an error: draft renders nothing yet
+    // ('empty'); the generic 'unavailable' notice never reveals whether the
+    // widget was archived or deleted, nor any billing/internal detail.
+    if(data && data.unavailable){
+      renderedOnce=true;
+      if(data.state==='unavailable'){
+        status(mount, 'unavailable', 'This content is currently unavailable.', 'status');
+      }else{
+        // Draft render-nothing is semantically empty. This does not expose any
+        // archived-vs-deleted distinction because those states never enter this
+        // branch; they use the generic unavailable branch above.
+        setState(mount, 'empty', false);
+        mount.replaceChildren();
+      }
+      return;
+    }
     if(data && data.restricted){
       renderedOnce=true;
       setState(mount, 'restricted', false);
@@ -115,7 +132,11 @@ export function embedScript(widgetId: string, origin: string): string {
     if(!r.ok){ throw new Error('Widget payload request failed: '+r.status); }
     return r.json();
   }).then(function(data){
-    render(data, mount); toCache(data, (data&&data.cacheTtlSeconds)||30);
+    render(data, mount);
+    // Lifecycle-unavailable responses are transitional and contain no reusable
+    // content. Never write them over a previously useful content cache entry;
+    // normal active content keeps the short first-paint cache behavior.
+    if(!data || !data.unavailable){ toCache(data, (data&&data.cacheTtlSeconds)||30); }
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see

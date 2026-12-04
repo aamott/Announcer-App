@@ -6,15 +6,16 @@
  */
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import type { WidgetLifecycleAction } from '@announceit/types';
 import { Spinner, StatusMessage } from '@announceit/ui';
 import { useWidget } from '../../widgets/useWidgets.js';
-import { deleteWidget, renameWidget } from '../../widgets/widgetsApi.js';
+import { changeWidgetLifecycle, deleteWidget, renameWidget } from '../../widgets/widgetsApi.js';
 import { WidgetSettings } from '../../widgets/WidgetSettings.js';
 
 export function SettingsTab() {
   const { widgetId = '' } = useParams();
   const navigate = useNavigate();
-  const { widget, loading, error, setWidget } = useWidget(widgetId);
+  const { widget, loading, error, reload, setWidget } = useWidget(widgetId);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -50,6 +51,27 @@ export function SettingsTab() {
     }
   }
 
+  async function handleLifecycle(action: WidgetLifecycleAction): Promise<void> {
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await changeWidgetLifecycle(widgetId, action);
+      reload();
+      setNotice(
+        action === 'activate'
+          ? 'Widget is now active and rendering on embedded sites.'
+          : action === 'draft'
+            ? 'Widget unpublished to draft. Embedded sites render nothing yet.'
+            : 'Widget archived. Embedded sites no longer render it.',
+      );
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to update the widget lifecycle.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <WidgetSettings
       widget={widget}
@@ -58,6 +80,7 @@ export function SettingsTab() {
       notice={notice}
       onRename={handleRename}
       onDelete={handleDelete}
+      onLifecycle={handleLifecycle}
     />
   );
 }

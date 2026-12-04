@@ -10,14 +10,19 @@
  * API worker is reserved for Stripe secret operations.
  */
 import { useMemo, useState } from 'react';
-import type { Widget, WidgetType } from '@announceit/types';
+import type { Widget, WidgetLifecycleAction, WidgetType } from '@announceit/types';
 import { TIER_LIMITS } from '@announceit/types';
 import { canCreateWidget } from '@announceit/permissions';
 import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
 import { useSession } from '../auth/SessionContext.js';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
-import { createWidget, cloneWidget, deleteWidget } from '../widgets/widgetsApi.js';
+import {
+  createWidget,
+  cloneWidget,
+  deleteWidget,
+  changeWidgetLifecycle,
+} from '../widgets/widgetsApi.js';
 import { WidgetCard } from '../widgets/WidgetCard.js';
 import { CreateWidgetWizard } from '../widgets/CreateWidgetWizard.js';
 
@@ -30,7 +35,8 @@ export function WidgetsPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const ownerId = user?.id ?? '';
-  // Caps count OWNED widgets only (collaborations don't consume the owner's cap).
+  // Caps count OWNED live widgets only: collaborations don't consume the owner's
+  // cap; drafts and archived widgets do; hidden soft-deleted tombstones do not.
   const ownedCount = useMemo(
     () => widgets.filter((w) => w.ownerId === ownerId).length,
     [widgets, ownerId],
@@ -69,10 +75,32 @@ export function WidgetsPage() {
     setNotice(null);
     try {
       await deleteWidget(widget.id);
-      setNotice(`Deleted “${widget.name}”.`);
+      setNotice(
+        `Deleted “${widget.name}”. It no longer renders on embedded sites; ` +
+          'contact support if you need it restored.',
+      );
       reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Failed to delete widget.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleLifecycle(widget: Widget, action: WidgetLifecycleAction): Promise<void> {
+    setBusyId(widget.id);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await changeWidgetLifecycle(widget.id, action);
+      setNotice(
+        action === 'archive'
+          ? `Archived “${widget.name}”. It no longer renders on embedded sites.`
+          : `Restored “${widget.name}” to active.`,
+      );
+      reload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to update the widget.');
     } finally {
       setBusyId(null);
     }
@@ -120,6 +148,7 @@ export function WidgetsPage() {
               busy={busyId === widget.id}
               onClone={handleClone}
               onDelete={handleDelete}
+              onLifecycle={handleLifecycle}
             />
           ))}
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import { CreateWidgetWizard } from './CreateWidgetWizard.js';
 
@@ -9,6 +10,9 @@ const createdWidget: Widget = {
   type: 'announcement',
   name: 'Product updates',
   config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
+  status: 'active',
+  deletedAt: null,
+  firstServedAt: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
@@ -17,14 +21,16 @@ function setup(overrides: Partial<React.ComponentProps<typeof CreateWidgetWizard
   const onCreate = vi.fn(async () => createdWidget);
   const onClose = vi.fn();
   render(
-    <CreateWidgetWizard
-      isOpen
-      onClose={onClose}
-      onCreate={onCreate}
-      canCreate
-      capMessage="capped"
-      {...overrides}
-    />,
+    <MemoryRouter>
+      <CreateWidgetWizard
+        isOpen
+        onClose={onClose}
+        onCreate={onCreate}
+        canCreate
+        capMessage="capped"
+        {...overrides}
+      />
+    </MemoryRouter>,
   );
   return { onCreate, onClose };
 }
@@ -57,10 +63,23 @@ describe('CreateWidgetWizard', () => {
       }),
     );
 
-    // Step 4: embed code for the new widget.
+    // Step 4: embed code plus factual verification state, install guidance, and next steps.
     expect(await screen.findByText('Embed your widget')).toBeInTheDocument();
     const embed = screen.getByLabelText('Embed code') as HTMLTextAreaElement;
     expect(embed.value).toContain('new-widget-id');
+    expect(screen.getByText('Embed serve not verified yet')).toBeInTheDocument();
+    expect(screen.getByText('WordPress:')).toBeInTheDocument();
+    expect(screen.getByText('Webflow:')).toBeInTheDocument();
+    expect(screen.getByText('Squarespace:')).toBeInTheDocument();
+    expect(screen.getByText('Plain HTML:')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Publish your first announcement' })).toHaveAttribute(
+      'href',
+      '/content?create=1',
+    );
+    expect(screen.getByRole('link', { name: 'Open setup checklist' })).toHaveAttribute(
+      'href',
+      '/overview',
+    );
   });
 
   it('requires a non-empty name before advancing', () => {

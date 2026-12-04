@@ -52,6 +52,10 @@ describe('api router', () => {
       kind: 'widget_membership',
       widgetId: 'w1',
     });
+    expect(resolveRoute('POST', '/widgets/w1/lifecycle')).toEqual({
+      kind: 'widget_lifecycle',
+      widgetId: 'w1',
+    });
   });
 
   it('rejects unknown widget sub-paths and wrong methods', () => {

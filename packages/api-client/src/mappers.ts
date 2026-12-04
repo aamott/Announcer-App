@@ -2,7 +2,7 @@
  * Mapping helpers between snake_case database rows and camelCase domain types.
  * Feature work packages extend this module with typed data-access functions.
  */
-import type { Announcement, Widget, WidgetConfig } from '@announceit/types';
+import type { Announcement, Widget, WidgetConfig, WidgetStatus } from '@announceit/types';
 
 /** Shape of a `widgets` row as returned by Supabase. */
 export interface WidgetRow {
@@ -11,6 +11,14 @@ export interface WidgetRow {
   type: 'announcement';
   name: string;
   config: WidgetConfig;
+  /**
+   * Lifecycle columns. Typed optional so rows/fixtures serialized before the
+   * lifecycle migration still map cleanly: they describe pre-lifecycle
+   * widgets, which the backfill guarantees were 'active' and never deleted.
+   */
+  status?: WidgetStatus;
+  deleted_at?: string | null;
+  first_served_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -22,6 +30,11 @@ export function mapWidget(row: WidgetRow): Widget {
     type: row.type,
     name: row.name,
     config: row.config,
+    // Pre-lifecycle rows are definitionally active + live (the migration
+    // backfills exactly these values), so these defaults are backwards safe.
+    status: row.status ?? 'active',
+    deletedAt: row.deleted_at ?? null,
+    firstServedAt: row.first_served_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

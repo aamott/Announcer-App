@@ -11,6 +11,9 @@ let widgetsState: WidgetsListState;
 vi.mock('../widgets/useWidgets.js', () => ({
   useWidgets: () => widgetsState,
 }));
+vi.mock('../content/useAnnouncements.js', () => ({
+  useAnnouncements: () => ({ announcements: [], loading: false, error: null, reload: vi.fn() }),
+}));
 
 const { OverviewPage } = await import('./OverviewPage.js');
 
@@ -21,6 +24,9 @@ function widget(id: string, name: string): Widget {
     type: 'announcement',
     name,
     config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
+    status: 'active',
+    deletedAt: null,
+    firstServedAt: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
@@ -36,6 +42,7 @@ function renderPage(widgetRoles: Readonly<Record<string, Role>>) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   widgetsState = {
     widgets: [widget('w1', 'Product updates')],
     loading: false,
@@ -68,12 +75,17 @@ describe('OverviewPage', () => {
     expect(screen.queryByRole('button', { name: 'New Announcement' })).not.toBeInTheDocument();
   });
 
-  it('hides content creation when the user has no widgets at all', () => {
+  it('directs users with no widgets to widget creation instead of content creation', () => {
     widgetsState = { ...widgetsState, widgets: [] };
     renderPage({});
+    expect(screen.getByRole('button', { name: '+ New Widget' })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: /Create a widget|Create your first widget/ }).length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: '+ Create Content' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New Announcement' })).not.toBeInTheDocument();
-    // The activity empty state itself still renders.
+    // The first-run checklist and activity empty state both render.
+    expect(screen.getByText('Get your first widget live')).toBeInTheDocument();
     expect(screen.getByText('No recent activity yet')).toBeInTheDocument();
   });
 });

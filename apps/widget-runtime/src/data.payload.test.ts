@@ -16,16 +16,24 @@ vi.mock('./supabase.js', () => ({
     { id: 'announcement-1', title: '<b>Unsafe</b>', content: 'A & B', sortOrder: 0 },
   ]),
   insertUsageEvent: vi.fn(),
+  markFirstServedAt: vi.fn(),
 }));
 
-import { loadWidgetPayload } from './data.js';
+import { loadWidgetRuntimeState } from './data.js';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
 
+/** Loads the ready payload, failing loudly for non-ready lifecycle states. */
+async function readyPayload(widgetId = 'widget-1') {
+  const result = await loadWidgetRuntimeState(env, widgetId, 30);
+  if (result.kind !== 'ready') throw new Error(`expected ready payload, got ${result.kind}`);
+  return result.payload;
+}
+
 describe('widget runtime rendered payload', () => {
   it('ships canonical CSS and escaped feed markup while retaining raw compatibility fields', async () => {
-    const payload = await loadWidgetPayload(env, 'widget-1', 30);
+    const payload = await readyPayload();
 
     expect(payload).not.toBeNull();
     expect(payload?.announcements[0]?.title).toBe('<b>Unsafe</b>');
@@ -38,7 +46,7 @@ describe('widget runtime rendered payload', () => {
   });
 
   it('renders exactly the canonical shared-renderer output the designer preview uses', async () => {
-    const payload = await loadWidgetPayload(env, 'widget-1', 30);
+    const payload = await readyPayload();
 
     // Exact-equality parity contract: the live payload is byte-identical to
     // what the canonical renderer produces for the same config + content, so

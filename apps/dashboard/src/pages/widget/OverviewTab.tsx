@@ -10,9 +10,11 @@
  * into the deeper sections. No future-phase workflows are introduced here.
  */
 import { Link, useParams } from 'react-router-dom';
-import { Button, cardVariants, cn } from '@announceit/ui';
+import { AlertBanner, CopyButton, cardVariants, cn } from '@announceit/ui';
 import { useAnalytics } from '../../analytics/useAnalytics.js';
 import { formatViews } from '../../analytics/metrics.js';
+import { EmbedVerificationStatus } from '../../widgets/EmbedVerificationStatus.js';
+import { buildEmbedSnippet } from '../../widgets/embed.js';
 import { useCopyEmbed } from '../../widgets/useCopyEmbed.js';
 import { useWidgetDetail } from './widgetDetailContext.js';
 
@@ -35,7 +37,7 @@ export function OverviewTab() {
   // useful even if that load failed (the header surfaces the load state).
   const { widget } = useWidgetDetail();
   const analytics = useAnalytics({ widgetId });
-  const { copied, copy } = useCopyEmbed(widgetId);
+  const { copyAction } = useCopyEmbed(widgetId);
 
   const base = `/widgets/${widgetId}`;
 
@@ -71,13 +73,21 @@ export function OverviewTab() {
 
         <section className={sectionCard} aria-label="Embed status">
           <h2 className="text-title">Embed status</h2>
-          <p className="text-muted">
-            Your widget is ready to embed. Paste its snippet where it should appear on your site.
-          </p>
+          {widget ? (
+            <EmbedVerificationStatus firstServedAt={widget.firstServedAt} />
+          ) : (
+            <AlertBanner tone="warning" title="Embed status unavailable">
+              Widget details could not be loaded, so runtime verification cannot be confirmed here.
+            </AlertBanner>
+          )}
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => void copy()}>
-              {copied ? 'Copied!' : 'Copy embed code'}
-            </Button>
+            <CopyButton
+              text={buildEmbedSnippet(widgetId)}
+              copyAction={copyAction}
+              copiedLabel="Copied!"
+            >
+              Copy embed code
+            </CopyButton>
             <Link to={`${base}/settings`} className={cardLink}>
               View full snippet
             </Link>

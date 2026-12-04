@@ -40,4 +40,24 @@ export interface WidgetRestrictedPayload {
   readonly message: string | null;
 }
 
-export type WidgetRuntimeResponse = WidgetRuntimePayload | WidgetRestrictedPayload;
+/**
+ * Served instead of content for lifecycle-unavailable widgets (draft,
+ * archived, soft-deleted). Never billable; never records usage.
+ *
+ * The contract is deliberately generic: it never reveals whether the widget
+ * was archived vs deleted, nor any billing/internal lifecycle detail. The
+ * only distinction is visitor-facing rendering:
+ * - `empty` — draft widgets render nothing yet.
+ * - `unavailable` — archived/deleted widgets render a generic notice.
+ */
+export interface WidgetUnavailablePayload {
+  readonly widgetId: string;
+  readonly unavailable: true;
+  /** Visitor-facing rendering hint; carries no internal lifecycle detail. */
+  readonly state: 'empty' | 'unavailable';
+}
+
+export type WidgetRuntimeResponse =
+  | WidgetRuntimePayload
+  | WidgetRestrictedPayload
+  | WidgetUnavailablePayload;

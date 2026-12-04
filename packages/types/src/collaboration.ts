@@ -10,7 +10,7 @@
  * RLS policies in `supabase/migrations`); these types only describe payloads.
  * Source of truth for the rules: `plans/features/auth.md`.
  */
-import type { IsoTimestamp } from './models.js';
+import type { IsoTimestamp, WidgetLifecycleAction, WidgetStatus } from './models.js';
 import type { Role } from './roles.js';
 
 /**
@@ -99,4 +99,32 @@ export interface MembershipView {
 /** Result of accepting a pending invitation. */
 export interface AcceptInviteResponse {
   readonly accepted: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Widget lifecycle (owner-only, API-worker mediated).
+// ---------------------------------------------------------------------------
+
+/** Request body for `POST /widgets/:id/lifecycle`. */
+export interface WidgetLifecycleRequest {
+  /**
+   * - `activate` — publish/restore to `active` (from `draft` or `archived`).
+   * - `draft` — unpublish to `draft` (renders nothing publicly).
+   * - `archive` — retire to `archived` (user-restorable).
+   * - `delete` — soft-delete tombstone (`archived` + `deletedAt`); hidden,
+   *   history-preserving, operator-restore-only.
+   */
+  readonly action: WidgetLifecycleAction;
+}
+
+/** Response for a lifecycle transition: the widget's resulting lifecycle. */
+export interface WidgetLifecycleResponse {
+  readonly widgetId: string;
+  readonly status: WidgetStatus;
+  readonly deletedAt: IsoTimestamp | null;
+}
+
+/** Narrows an arbitrary value to a {@link WidgetLifecycleAction}. */
+export function isWidgetLifecycleAction(value: unknown): value is WidgetLifecycleAction {
+  return value === 'activate' || value === 'draft' || value === 'archive' || value === 'delete';
 }
