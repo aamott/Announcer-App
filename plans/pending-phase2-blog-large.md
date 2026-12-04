@@ -1,7 +1,6 @@
 # Epic: Phase 2 — Blog
 
-**Status: planning not yet authored.** Do not start implementation stories until
-the items below are done.
+**Status: planning not yet authored.** Do not start implementation stories until the items below are done.
 
 ## Planning tasks
 
@@ -11,8 +10,7 @@ the items below are done.
 
 ## Gate
 
-Blocked by `plan:phase1-hardening` — hardening stories must be
-complete or waived first.
+Blocked by `plan:phase1-hardening` — hardening stories must be complete or waived first.
 
 ## Reserved schema
 
@@ -25,5 +23,4 @@ complete or waived first.
 3. Authoring model: plain text vs Markdown vs rich text; links, images, media
 4. Presentation: list vs detail, pagination, timestamps, authors, tags, excerpts
 5. Embed behavior: no posts, long posts, slow networks, restricted state
-6. Do not carry forward announcement gaps: unspecified ordering, no unsaved-change
-   guard, designer/runtime mismatch, no embed verification
+6. Do not carry forward announcement gaps: unspecified ordering, no unsaved-change guard, designer/runtime mismatch, no embed verification

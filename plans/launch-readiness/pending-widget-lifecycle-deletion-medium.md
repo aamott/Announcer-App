@@ -6,20 +6,13 @@
 
 ## Problem
 
-Deleting a widget cascades away `usage_events` (billing/analytics/audit history —
-`on delete cascade` in migration `0001`) and leaves embedded sites with a silent
-no-op (embed loader swallows fetch errors). Deletion warning copy explains none
-of this. Related to but distinct from the status-field story
-(`plan:widget-lifecycle-status`).
+Deleting a widget cascades away `usage_events` (billing/analytics/audit history — `on delete cascade` in migration `0001`) and leaves embedded sites with a silent no-op (embed loader swallows fetch errors). Deletion warning copy explains none of this. Related to but distinct from the status-field story (`plan:widget-lifecycle-status`).
 
 ## Scope
 
-- Decide retention: tombstone widgets vs decouple usage facts from widget rows
-  (billing-relevant history must survive deletion)
-- Deletion warning copy: what happens on customer sites, billing, analytics,
-  collaborators
-- Embed behavior for deleted widgets: contract for graceful removal (currently
-  silent blank)
+- Decide retention: tombstone widgets vs decouple usage facts from widget rows (billing-relevant history must survive deletion)
+- Deletion warning copy: what happens on customer sites, billing, analytics, collaborators
+- Embed behavior for deleted widgets: contract for graceful removal (currently silent blank)
 
 ## Acceptance
 

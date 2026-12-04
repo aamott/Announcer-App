@@ -2,14 +2,9 @@
 
 > Update your website from your phone without touching your website.
 
-AnnounceIt is a platform for **embeddable content widgets** that add dynamic content to static
-websites. The flagship Phase 1 product is the **Announcement Widget**: embed once, then publish
-announcements from a dashboard — no redeploys.
+AnnounceIt is a platform for **embeddable content widgets** that add dynamic content to static websites. The flagship Phase 1 product is the **Announcement Widget**: embed once, then publish announcements from a dashboard — no redeploys.
 
-This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is complete — it validated
-the architecture for the full multi-widget platform. See **architecture.md** for the system
-blueprint and **plans/** for specifications + status-named work items.
-Agents: start with **AGENTS.md**.
+This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is complete — it validated the architecture for the full multi-widget platform. See **architecture.md** for the system blueprint and **plans/** for specifications + status-named work items. Agents: start with **AGENTS.md**.
 
 ## Layout
 
@@ -33,8 +28,7 @@ plans/              Specifications + status-named work items (see architecture.m
 
 ## Tech stack
 
-React · TypeScript · Vite · Cloudflare Pages/Workers · Supabase (Auth + Postgres) · Stripe ·
-Resend · Sentry · Cloudflare Turnstile.
+React · TypeScript · Vite · Cloudflare Pages/Workers · Supabase (Auth + Postgres) · Stripe · Resend · Sentry · Cloudflare Turnstile.
 
 ## Getting started
 
@@ -53,9 +47,7 @@ npm run test:run            # offline unit/component suite
 
 ### Verifying billing (live, test mode)
 
-The billing pipeline is provable end-to-end against Stripe **test mode** + your hosted
-Supabase. Requires a full `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key,
-and a seeded `TEST_USER_ID`).
+The billing pipeline is provable end-to-end against Stripe **test mode** + your hosted Supabase. Requires a full `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`).
 
 ```bash
 npm run db:migrate          # apply SQL migrations (tracked, idempotent)
@@ -76,14 +68,11 @@ VITE_DEV_USER_ID=<your TEST_USER_ID>
 VITE_API_BASE_URL=http://localhost:8787
 ```
 
-Then `npm run dev:api` + `npm run dev:dashboard` and open `/billing`. The dashboard sends
-`X-Dev-User-Id`; the API treats it as the logged-in user. In production `ALLOW_DEV_AUTH=false`,
-so the header is ignored and a real Supabase access token is required.
+Then `npm run dev:api` + `npm run dev:dashboard` and open `/billing`. The dashboard sends `X-Dev-User-Id`; the API treats it as the logged-in user. In production `ALLOW_DEV_AUTH=false`, so the header is ignored and a real Supabase access token is required.
 
 ## Deploying
 
-Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds),
-all backed by the same hosted Supabase project and Stripe account.
+Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds), all backed by the same hosted Supabase project and Stripe account.
 
 ```bash
 # One-time: authenticate wrangler
@@ -121,10 +110,8 @@ cd ../admin
 npm run build      # outputs dist/
 ```
 
-Do not configure a **Stripe webhook** yet unless a webhook route is added to the API worker.
-Webhook handling is a follow-up work package; threshold-billing logic is already verified.
+Do not configure a **Stripe webhook** yet unless a webhook route is added to the API worker. Webhook handling is a follow-up work package; threshold-billing logic is already verified.
 
 ## Working as multiple agents
 
-Read **AGENTS.md**, then `ls plans/` to find status-named work items.
-for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.
+Read **AGENTS.md**, then `ls plans/` to find status-named work items. for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.

@@ -7,8 +7,7 @@
 
 ## Goal
 
-Give collaborators one place to review pending widget invitations and manage their
-membership.
+Give collaborators one place to review pending widget invitations and manage their membership.
 
 ## Scope
 
@@ -19,7 +18,6 @@ membership.
 ## Acceptance
 
 - Users see only invitations addressed to them; decline never grants access.
-- Acceptance rechecks authorization and tier quotas; leaving removes access and records the
-  required audit event.
+- Acceptance rechecks authorization and tier quotas; leaving removes access and records the required audit event.
 - Empty, expired, and revoked invitation states are clear.
 - Update `plans/features/auth.md` and `plans/features/ui-design-widgets.md` for the behavior.

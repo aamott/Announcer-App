@@ -2,9 +2,7 @@
 
 ## Product
 
-AnnounceIt is a TypeScript monorepo for embeddable content widgets. Phase 1 validates
-the platform with the Announcement Widget: update your website from your phone without
-touching your website.
+AnnounceIt is a TypeScript monorepo for embeddable content widgets. Phase 1 validates the platform with the Announcement Widget: update your website from your phone without touching your website.
 
 ## Read order
 
@@ -14,9 +12,7 @@ touching your website.
 4. The status-named story for your task and only the `plans/features/` specs it touches
 5. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, or production config
 
-This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change
-this file without explicit user direction, except to keep the File Map accurate after
-structural changes.
+This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change this file without explicit user direction, except to keep the File Map accurate after structural changes.
 
 ## File Map
 
@@ -49,29 +45,19 @@ structural changes.
 
 ## Project invariants
 
-- Treat `architecture.md` as the end-goal blueprint: dormant, designed-in behavior is
-  not necessarily a missing feature.
-- `apps/api` owns privileged server-side mutations. Keep browser/PostgREST writes
-  deliberately narrow and enforce authorization server-side through the API worker and RLS.
-- Treat `apps/widget-runtime` as public edge code: validate inputs, minimize trust,
-  protect billable-view recording, and optimize embed performance.
-- Put shared contracts in `packages/types` and reusable logic in packages rather than
-  duplicating it across apps.
-- Stripe is the billing source of truth. Supabase usage data supports reporting,
-  analytics, and auditing; it never overrides Stripe billing state.
-- Preserve the load-bearing multi-widget shell, but avoid speculative generality in new
-  work until a second real consumer exists.
+- Treat `architecture.md` as the end-goal blueprint: dormant, designed-in behavior is not necessarily a missing feature.
+- `apps/api` owns privileged server-side mutations. Keep browser/PostgREST writes deliberately narrow and enforce authorization server-side through the API worker and RLS.
+- Treat `apps/widget-runtime` as public edge code: validate inputs, minimize trust, protect billable-view recording, and optimize embed performance.
+- Put shared contracts in `packages/types` and reusable logic in packages rather than duplicating it across apps.
+- Stripe is the billing source of truth. Supabase usage data supports reporting, analytics, and auditing; it never overrides Stripe billing state.
+- Preserve the load-bearing multi-widget shell, but avoid speculative generality in new work until a second real consumer exists.
 
 ## Engineering standards
 
-- Use strict, fully typed, modular, testable TypeScript. Avoid `any`; use precise types
-  or `unknown` with narrowing.
-- Prefer small, focused modules. Treat files approaching 500 lines as refactor
-  candidates; avoid exceeding 800 lines unless generated or justified.
-- Fail loudly at appropriate boundaries and return typed results rather than silently
-  swallowing errors.
-- Build accessible, mobile-first, reusable UI. Follow the detailed rules in the
-  `ui-development` skill.
+- Use strict, fully typed, modular, testable TypeScript. Avoid `any`; use precise types or `unknown` with narrowing.
+- Prefer small, focused modules. Treat files approaching 500 lines as refactor candidates; avoid exceeding 800 lines unless generated or justified.
+- Fail loudly at appropriate boundaries and return typed results rather than silently swallowing errors.
+- Build accessible, mobile-first, reusable UI. Follow the detailed rules in the `ui-development` skill.
 - Validate inputs and enforce authorization server-side (RLS + API/worker).
 - Search for existing implementations before adding new systems.
 
@@ -87,8 +73,7 @@ npm run dev:worker     # widget runtime worker
 npm run dev:admin      # operator SPA
 ```
 
-Most integration verification requires `.env`, hosted Supabase, and often Stripe test
-mode. Do not commit secrets or use production credentials for local verification.
+Most integration verification requires `.env`, hosted Supabase, and often Stripe test mode. Do not commit secrets or use production credentials for local verification.
 
 Before declaring work complete, run `npm run verify`.
 
@@ -96,8 +81,7 @@ Run relevant integration checks:
 
 - Auth/content: `npm run verify:auth`, `npm run verify:content`
 - Email: `npm run verify:email`
-- Billing: `npm run verify:payg`, `npm run verify:billing-api`,
-  `npm run verify:billing-e2e`
+- Billing: `npm run verify:payg`, `npm run verify:billing-api`, `npm run verify:billing-e2e`
 - Widget runtime: `npm run verify:worker`
 - Browser: `npm run test:e2e`
 
@@ -105,18 +89,13 @@ See `plans/features/testing.md` for prerequisites and critical paths.
 
 ## Plans and documentation
 
-Follow `plans/README.md` and the `plan-management` skill for plan discovery, naming,
-status changes, linking, and completion. Key reminders:
+Follow `plans/README.md` and the `plan-management` skill for plan discovery, naming, status changes, linking, and completion. Key reminders:
 
-- Keep evergreen system behavior in `plans/features/*.md`; updating relevant specs is
-  part of story acceptance.
-- Work items are ephemeral and status-named (`pending`, `active`, `blocked`, `complete`).
-  Rename the file in the same commit as a status change; there is no separate status
-  document.
+- Keep evergreen system behavior in `plans/features/*.md`; updating relevant specs is part of story acceptance.
+- Work items are ephemeral and status-named (`pending`, `active`, `blocked`, `complete`). Rename the file in the same commit as a status change; there is no separate status document.
 - Refer to work items by stable slug (`plan:<work-item-slug>`), never by statusful filename.
 - Keep work items concise and executable; link to specs instead of duplicating them.
-- After review, delete completed items. Add review action items as stories unless
-  immediately fixable.
+- After review, delete completed items. Add review action items as stories unless immediately fixable.
 
 Keep documentation within these limits:
 
@@ -127,16 +106,11 @@ Keep documentation within these limits:
 | `plans/features/*.md` |       100 | Behavior changes                |
 | Plans work items      |       120 | Epics, stories, or tasks change |
 
-`OPEN_ITEMS.md` is for active work detail. Delete resolved entries—the feature specs
-are the durable record. Keep backlog entries to a title, one-line context, and plan
-reference; promote to Active before adding checklists.
+`OPEN_ITEMS.md` is for active work detail. Delete resolved entries—the feature specs are the durable record. Keep backlog entries to a title, one-line context, and plan reference; promote to Active before adding checklists.
 
 ## Key Terminology
 
-- **Billable view:** A payload request that reaches the widget runtime and is served,
-  subject to caching and fraud rules in `plans/features/billing.md`.
-- **Restricted state:** The widget state entered at the spending/view cap. Enforcement
-  is deliberately best-effort and fails open when billing data cannot be loaded.
+- **Billable view:** A payload request that reaches the widget runtime and is served, subject to caching and fraud rules in `plans/features/billing.md`.
+- **Restricted state:** The widget state entered at the spending/view cap. Enforcement is deliberately best-effort and fails open when billing data cannot be loaded.
 - **Operator:** An internal AnnounceIt administrator using the admin app.
-- **Widget instance:** One customer-configured embeddable unit with its own content,
-  collaborators, settings, and usage.
+- **Widget instance:** One customer-configured embeddable unit with its own content, collaborators, settings, and usage.

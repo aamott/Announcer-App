@@ -1,10 +1,6 @@
 # Epic: Release 1.1 — post-launch hardening + PAYG
 
-**Decision (2026-12-02):** PAYG is postponed — launch is flat tiers + hard monthly
-view caps (restricted state already exists and is tested). PAYG returns as the
-first post-launch release ("1.1"). The metering chain (usage_events recording,
-threshold logic in `packages/billing`) stays in place so implementation is a
-small delta, not a rebuild.
+**Decision (2026-12-02):** PAYG is postponed — launch is flat tiers + hard monthly view caps (restricted state already exists and is tested). PAYG returns as the first post-launch release ("1.1"). The metering chain (usage_events recording, threshold logic in `packages/billing`) stays in place so implementation is a small delta, not a rebuild.
 
 ## What launch ships without
 
@@ -20,11 +16,8 @@ small delta, not a rebuild.
 
 ## Stories
 
-See `plans/release-1.1-payg/` — status visible in filenames. Includes the PAYG
-execution loop and the domain allowlist (anti-griefing control deferred from
-launch, decided 2026-12-02).
+See `plans/release-1.1-payg/` — status visible in filenames. Includes the PAYG execution loop and the domain allowlist (anti-griefing control deferred from launch, decided 2026-12-02).
 
 ## Sequencing
 
-After launch, before or alongside Phase 2 planning. Not part of the Phase 2 gate. Complete
-`plan:usage-event-write-amplification` before activating the PAYG reporting loop.
+After launch, before or alongside Phase 2 planning. Not part of the Phase 2 gate. Complete `plan:usage-event-write-amplification` before activating the PAYG reporting loop.

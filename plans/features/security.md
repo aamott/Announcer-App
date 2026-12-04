@@ -6,21 +6,15 @@ Protect against unauthorized access, artificial view inflation, excessive billin
 
 ## Turnstile / bot protection
 
-Signup, login, and password reset run through Supabase Auth directly — bot
-protection for those flows is configured in **Supabase Auth captcha settings**
-(manual console step, required before launch; see `DEPLOYMENT.md`).
+Signup, login, and password reset run through Supabase Auth directly — bot protection for those flows is configured in **Supabase Auth captcha settings** (manual console step, required before launch; see `DEPLOYMENT.md`).
 
-`apps/api/src/turnstile.ts` exists for future genuinely-public API endpoints but
-currently protects nothing. Dashboard component: `TurnstileSlot`.
+`apps/api/src/turnstile.ts` exists for future genuinely-public API endpoints but currently protects nothing. Dashboard component: `TurnstileSlot`.
 
 ## View fraud protection (worker)
 
-Monitor: rapid repeated requests, abnormal spikes, known bot signatures.
-Implementation: `apps/widget-runtime/src/fraud.ts`.
+Monitor: rapid repeated requests, abnormal spikes, known bot signatures. Implementation: `apps/widget-runtime/src/fraud.ts`.
 
-Known limitations (in-memory, per-isolate): distributed floods never trip heuristics.
-The **spending cap is the primary protection**; fraud heuristics are best-effort.
-No embed domain allowlist exists yet — planned for release 1.1: `plan:domain-allowlist`.
+Known limitations (in-memory, per-isolate): distributed floods never trip heuristics. The **spending cap is the primary protection**; fraud heuristics are best-effort. No embed domain allowlist exists yet — planned for release 1.1: `plan:domain-allowlist`.
 
 ## Billing protection (priority order)
 

@@ -6,9 +6,7 @@
 
 ## Problem
 
-Account page is sign-out + status + a TODO. No profile editing, email/password
-change, linked providers, notification preferences, data export, or account
-deletion (with billing/collaboration/widget consequences).
+Account page is sign-out + status + a TODO. No profile editing, email/password change, linked providers, notification preferences, data export, or account deletion (with billing/collaboration/widget consequences).
 
 ## Scope
 

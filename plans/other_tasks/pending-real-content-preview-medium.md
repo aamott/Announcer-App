@@ -6,8 +6,7 @@
 
 ## Goal
 
-Replace the designer's static-only sample with a preview of real announcement content for
-the current widget, using the same rendering contract as the live runtime.
+Replace the designer's static-only sample with a preview of real announcement content for the current widget, using the same rendering contract as the live runtime.
 
 ## Scope
 

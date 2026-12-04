@@ -54,8 +54,7 @@ npm test / cargo test / pytest
 
 After each successfully validated batch, provide a clean, descriptive commit message recommendation:
 
-> **Suggested Commit:**
-> `fix(scope): brief summary of fixed action items`
+> **Suggested Commit:** `fix(scope): brief summary of fixed action items`
 >
 > - Resolved `<slug-1>`
 > - Resolved `<slug-2>`
