@@ -46,9 +46,17 @@ placeholders; live credentials belong only to the `verify:*` integration configs
 
 No release if billing, permission, E2E, or critical-path tests fail.
 
+## Verification output
+
+`npm run verify` runs formatting, lint/docs links, TypeScript, and unit/integration tests
+concurrently. It prints one compact checkpoint line; warnings remain visible. Each check's
+output is buffered and reported separately. Failed checks include their full diagnostics,
+and independent checks still finish so one failure does not hide others.
+
 ## Commands
 
 ```bash
+npm run verify            # checkpoint labels; warnings and failures only
 npm run test:run          # unit + integration (offline)
 npm run test:e2e          # Playwright (requires Supabase + dev servers)
 npm run verify:*          # live integration scripts

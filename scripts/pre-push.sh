@@ -2,8 +2,8 @@
 # Pre-push validation gate (install: cp scripts/pre-push.sh .git/hooks/pre-push)
 #
 # Hard local replacement for GitHub branch protection (unavailable on the free
-# plan for private repos). Runs the same validation as .github/workflows/ci.yml
-# before any push to main. Bypass with --no-verify or SKIP_PREPUSH=1 when needed.
+# plan for private repos). Runs the full npm run verify gate before pushing main.
+# Bypass with --no-verify or SKIP_PREPUSH=1 when needed.
 
 set -euo pipefail
 
@@ -29,11 +29,6 @@ fi
 
 echo "pre-push: validating before push to main (skip with --no-verify)"
 
-export VITE_SUPABASE_URL="${VITE_SUPABASE_URL:-https://placeholder.supabase.co}"
-export VITE_SUPABASE_ANON_KEY="${VITE_SUPABASE_ANON_KEY:-ci-placeholder-anon-key}"
-
-npm run typecheck
-npm run lint
-npm run test:run
+npm run verify
 
 echo "pre-push: validation passed"

@@ -10,7 +10,8 @@ explicitly waived. Promote a story to `active-` when work begins (rename the fil
 
 ## Stories
 
-See `plans/phase1-hardening/` — status is visible in filenames.
+See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also
+includes `plan:email-enumeration` and `plan:tier-quota-enforcement`.
 
 ## Out of scope
 

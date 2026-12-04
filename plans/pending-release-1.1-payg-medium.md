@@ -26,4 +26,5 @@ launch, decided 2026-12-02).
 
 ## Sequencing
 
-After launch, before or alongside Phase 2 planning. Not part of the Phase 2 gate.
+After launch, before or alongside Phase 2 planning. Not part of the Phase 2 gate. Complete
+`plan:usage-event-write-amplification` before activating the PAYG reporting loop.

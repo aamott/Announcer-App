@@ -8,19 +8,19 @@ touching your website.
 
 ## Read order
 
-1. **architecture.md** — end-goal system blueprint, staged activation, invariants
-2. **OPEN_ITEMS.md** — active tasks, blockers, in-flight detail (if any)
-3. **plans/README.md** — spec vs work-item layers, naming rules, plan references
-4. The status-named story for your task + only the `plans/features/` specs it touches
-5. **DEPLOYMENT.md** — when changing deploy units, env vars, secrets, or production config
+1. `architecture.md` — end-goal system blueprint, staged activation, invariants
+2. `OPEN_ITEMS.md` — active tasks, blockers, and in-flight detail
+3. `plans/README.md` — plan layers, naming, workflow, and references
+4. The status-named story for your task and only the `plans/features/` specs it touches
+5. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, or production config
 
-Do not change this file without explicit user direction. Exception: keep the File Map
-accurate when making structural changes. This is the repository's only AGENTS.md;
-do not create scoped copies in subdirectories.
+This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change
+this file without explicit user direction, except to keep the File Map accurate after
+structural changes.
 
 ## File Map
 
-```
+```text
 /
 ├── apps/
 │   ├── admin/            # Internal Operator SPA (key: src/lookup/LookupPanel.tsx)
@@ -40,57 +40,42 @@ do not create scoped copies in subdirectories.
 ├── scripts/              # Automation + validation (db-migrate.mjs, lint-docs-links.mjs)
 ├── e2e/                  # Playwright Specs (*.spec.ts, fixtures/auth.fixture.ts)
 ├── plans/                # Living specs (features/) + status-named work items
-├── AGENTS.md             # This file (agent entry point)
+├── AGENTS.md             # Agent entry point
 ├── architecture.md       # End-goal system blueprint & invariants
 ├── DEPLOYMENT.md         # Deployment configs & env var definitions
 ├── OPEN_ITEMS.md         # Active tasks, blockers, & in-flight details
 └── package.json          # Workspace root dependencies & scripts
 ```
 
-## Core architecture
+## Project invariants
 
-- `architecture.md` describes the end goal with staged activation. A dormant but
-  designed-in subsystem is not the same as an accidental missing feature.
-- `apps/api` owns privileged server-side mutations. Browser/PostgREST writes are
-  deliberately narrow; enforce authorization server-side through the API worker and RLS.
-- `apps/widget-runtime` is public edge code: validate everything, minimize trust,
+- Treat `architecture.md` as the end-goal blueprint: dormant, designed-in behavior is
+  not necessarily a missing feature.
+- `apps/api` owns privileged server-side mutations. Keep browser/PostgREST writes
+  deliberately narrow and enforce authorization server-side through the API worker and RLS.
+- Treat `apps/widget-runtime` as public edge code: validate inputs, minimize trust,
   protect billable-view recording, and optimize embed performance.
-- Shared contracts belong in `packages/types`; reusable logic belongs in packages rather
-  than being copied between apps.
+- Put shared contracts in `packages/types` and reusable logic in packages rather than
+  duplicating it across apps.
 - Stripe is the billing source of truth. Supabase usage data supports reporting,
-  analytics, and auditing, but never overrides Stripe billing state.
-- The multi-widget shell is load-bearing end-state architecture. New work should still
-  avoid speculative generality until a second real consumer exists.
+  analytics, and auditing; it never overrides Stripe billing state.
+- Preserve the load-bearing multi-widget shell, but avoid speculative generality in new
+  work until a second real consumer exists.
 
-## Quality & conventions
+## Engineering standards
 
-- TypeScript strict, fully typed, modular, testable. Avoid `any`; use precise types or
-  `unknown` with narrowing.
-- Compact, maintainable code. Prefer small focused modules; treat files approaching 500
-  lines as refactor candidates and avoid exceeding 800 lines unless generated or justified.
-- Fail loudly at appropriate boundaries; return typed results rather than silently
+- Use strict, fully typed, modular, testable TypeScript. Avoid `any`; use precise types
+  or `unknown` with narrowing.
+- Prefer small, focused modules. Treat files approaching 500 lines as refactor
+  candidates; avoid exceeding 800 lines unless generated or justified.
+- Fail loudly at appropriate boundaries and return typed results rather than silently
   swallowing errors.
-- Accessible, mobile-first, reusable UI. Detailed styling rules are in **UI & styling**.
-- Validate inputs; enforce authorization server-side (RLS + API/worker).
+- Build accessible, mobile-first, reusable UI. Follow the detailed rules in the
+  `ui-development` skill.
+- Validate inputs and enforce authorization server-side (RLS + API/worker).
 - Search for existing implementations before adding new systems.
 
-## UI & styling
-
-- Tailwind utilities are the default for React UI. CSS modules and component-owned
-  handwritten CSS are prohibited; shared foundation CSS lives only in `packages/ui/src/styles/`.
-- Never use `style` props or inline CSS. Use semantic token utilities, component
-  variants, `cn`, and `cva` rather than raw palette utilities or one-off values.
-- The default Tailwind color palette is intentionally disabled. Add semantic tokens in
-  `packages/ui/src/styles/tailwind-theme.css` when a value is a real design-system concept.
-- Treat long, repeated, or variant-heavy class clusters as refactor candidates. Extract
-  meaningful product concepts only; do not create utility-only wrappers.
-- Design changes should filter through tokens/variants and refactor affected patterns,
-  not layer another local approximation on top.
-- Static enforcement comes from `eslint-plugin-better-tailwindcss`: ordering, wrapping,
-  duplicates, conflicts, unknown classes, arbitrary values/variants, and important
-  modifiers are errors.
-
-## Development & verification
+## Development and verification
 
 Common commands (see root `package.json` for the current list):
 
@@ -102,70 +87,56 @@ npm run dev:worker     # widget runtime worker
 npm run dev:admin      # operator SPA
 ```
 
-Most integration verification requires `.env`, hosted Supabase, and often Stripe test mode.
-Do not commit secrets or use production credentials for local verification.
+Most integration verification requires `.env`, hosted Supabase, and often Stripe test
+mode. Do not commit secrets or use production credentials for local verification.
 
-**Always run before declaring done:**
+Before declaring work complete, run `npm run verify`.
 
-```bash
-npm run verify
-```
+Run relevant integration checks:
 
-`npm run verify` checks formatting, ESLint/docs links, TypeScript, and unit tests.
-`npm run lint` includes ESLint and `scripts/lint-docs-links.mjs`, which validates
-markdown links, repo-rooted paths, and stable plan references.
+- Auth/content: `npm run verify:auth`, `npm run verify:content`
+- Email: `npm run verify:email`
+- Billing: `npm run verify:payg`, `npm run verify:billing-api`,
+  `npm run verify:billing-e2e`
+- Widget runtime: `npm run verify:worker`
+- Browser: `npm run test:e2e`
 
-**Integration verify scripts:**
+See `plans/features/testing.md` for prerequisites and critical paths.
 
-| Script                       | When to run                                         |
-| ---------------------------- | --------------------------------------------------- |
-| `npm run verify:auth`        | Auth, widgets, announcements, dashboard integration |
-| `npm run verify:content`     | Announcement CRUD paths                             |
-| `npm run verify:email`       | Email/notification pipeline                         |
-| `npm run verify:payg`        | Billing logic + usage → Stripe charge chain         |
-| `npm run verify:billing-api` | API billing routes + Stripe subscription            |
-| `npm run verify:billing-e2e` | Billing harness critical paths 7–10                 |
-| `npm run verify:worker`      | Widget runtime + billable view recording            |
-| `npm run test:e2e`           | Playwright browser specs (dev servers + Supabase)   |
+## Plans and documentation
 
-See `plans/features/testing.md` for the 10 critical paths.
+Follow `plans/README.md` and the `plan-management` skill for plan discovery, naming,
+status changes, linking, and completion. Key reminders:
 
-## Plans
+- Keep evergreen system behavior in `plans/features/*.md`; updating relevant specs is
+  part of story acceptance.
+- Work items are ephemeral and status-named (`pending`, `active`, `blocked`, `complete`).
+  Rename the file in the same commit as a status change; there is no separate status
+  document.
+- Refer to work items by stable slug (`plan:<work-item-slug>`), never by statusful filename.
+- Keep work items concise and executable; link to specs instead of duplicating them.
+- After review, delete completed items. Add review action items as stories unless
+  immediately fixable.
 
-Full rules: `plans/README.md` and the `plan-management` skill. Summary:
+Keep documentation within these limits:
 
-- **Specs** (`plans/features/*.md`) — evergreen documentation of what the system _is_.
-  Updating them is part of every story's acceptance.
-- **Work items** — ephemeral, status-named (`pending`, `active`, `blocked`, `complete`);
-  filenames are the status. There is no separate status document.
-- Rename the file in the same commit as the status change. Keep filename status and
-  reality in agreement.
-- Refer to work items by stable slug in `plan:<work-item-slug>` form, never by
-  statusful filename.
-- Keep work items concise and executable. Link to authoritative specs instead of
-  duplicating them; avoid long worklogs.
-- Reviewer deletes completed items after review. Add review action items as stories
-  unless immediately fixable.
+| Document              | Max lines | Update when                     |
+| --------------------- | --------: | ------------------------------- |
+| `architecture.md`     |       200 | Architecture changes            |
+| `OPEN_ITEMS.md`       |      ~150 | Active work only; keep lean     |
+| `plans/features/*.md` |       100 | Behavior changes                |
+| Plans work items      |       120 | Epics, stories, or tasks change |
 
-## Documentation duties
+`OPEN_ITEMS.md` is for active work detail. Delete resolved entries—the feature specs
+are the durable record. Keep backlog entries to a title, one-line context, and plan
+reference; promote to Active before adding checklists.
 
-| File              | Max lines | When to update                              |
-| ----------------- | --------- | ------------------------------------------- |
-| architecture.md   | 200       | Architecture changes                        |
-| OPEN_ITEMS.md     | ~150      | Active work only; keep lean                 |
-| plans/features/\* | 100       | Living specs — update when behavior changes |
-| plans work items  | 120       | Epics/stories/tasks (status-named)          |
+## Key Terminology
 
-**OPEN_ITEMS hygiene:** Resolved items are deleted outright — the spec layer
-(`plans/features/`) is the permanent record. Active section → full task detail.
-Backlog → title, one-line context, plan reference — promote to Active before adding checklists.
-
-## Terminology
-
-- **Billable view:** a payload request that reaches the widget runtime and is served,
-  subject to the caching and fraud rules in `plans/features/billing.md`.
-- **Restricted state:** the widget state entered at the spending/view cap; enforcement
+- **Billable view:** A payload request that reaches the widget runtime and is served,
+  subject to caching and fraud rules in `plans/features/billing.md`.
+- **Restricted state:** The widget state entered at the spending/view cap. Enforcement
   is deliberately best-effort and fails open when billing data cannot be loaded.
-- **Operator:** an internal AnnounceIt administrator using the admin app.
-- **Widget instance:** one customer-configured embeddable unit with its own content,
+- **Operator:** An internal AnnounceIt administrator using the admin app.
+- **Widget instance:** One customer-configured embeddable unit with its own content,
   collaborators, settings, and usage.
