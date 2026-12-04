@@ -18,16 +18,29 @@
   --color-danger: var(--ai-color-danger);
   --color-danger-contrast: var(--ai-color-danger-contrast);
   --color-warning: var(--ai-color-warning);
+  --color-warning-contrast: var(--ai-color-warning-contrast);
   --color-success: var(--ai-color-success);
+  --color-success-contrast: var(--ai-color-success-contrast);
+  --color-info: var(--ai-color-info);
+  --color-info-contrast: var(--ai-color-info-contrast);
+  --color-overlay: var(--ai-color-overlay);
 
   --radius-card: var(--ai-radius);
+  --radius-control: var(--ai-radius);
   --shadow-card: var(--ai-shadow-1);
   --font-sans: var(--ai-font-sans);
+  --font-mono: var(--ai-font-mono);
+  --text-micro: var(--ai-font-size-micro);
   --text-caption: var(--ai-font-size-sm);
   --text-body: var(--ai-font-size-base);
   --text-title: var(--ai-font-size-lg);
   --text-heading: var(--ai-font-size-xl);
   --container-copy: 42ch;
+  --container-app: 67.5rem;
+  --container-designer: 75rem;
+  --container-preview-desktop: 60rem;
+  --container-preview-tablet: 40rem;
+  --container-preview-mobile: 22.5rem;
 
   --animate-spinner: ai-spin 0.7s linear infinite;
   --animate-spinner-reduced: ai-spin 2s linear infinite;
@@ -43,4 +56,35 @@
   transition:
     background-color 120ms ease,
     opacity 120ms ease;
+}
+
+@utility progress-primary {
+  appearance: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 999px;
+
+  &::-webkit-progress-bar {
+    border-radius: 999px;
+    background: var(--ai-color-border);
+  }
+
+  &::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--ai-color-primary);
+  }
+
+  &::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--ai-color-primary);
+  }
+}
+
+@utility bg-checkerboard {
+  background: repeating-conic-gradient(var(--ai-color-surface) 0% 25%, var(--ai-color-bg) 0% 50%)
+    0 / 20px 20px;
+}
+
+@utility max-h-modal {
+  max-height: 90vh;
 }

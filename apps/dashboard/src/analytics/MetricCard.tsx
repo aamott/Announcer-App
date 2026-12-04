@@ -2,9 +2,10 @@
  * A single headline metric card (e.g. "Total views"). Presentational only.
  *
  * Shared by both analytics placements so the top-level page and the widget tab
- * render identical metric tiles. No inline CSS — styling lives in the module.
+ * render identical metric tiles. Styled with the shared card variant and
+ * semantic Tailwind tokens.
  */
-import styles from './MetricCard.module.css';
+import { cardVariants, cn } from '@announceit/ui';
 
 export interface MetricCardProps {
   /** Short metric label, e.g. "Total views". */
@@ -17,10 +18,10 @@ export interface MetricCardProps {
 
 export function MetricCard({ label, value, hint }: MetricCardProps) {
   return (
-    <div className={styles.card}>
-      <span className={styles.label}>{label}</span>
-      <span className={styles.value}>{value}</span>
-      {hint ? <span className={styles.hint}>{hint}</span> : null}
+    <div className={cn(cardVariants(), 'flex flex-col gap-1 shadow-card')}>
+      <span className="text-caption text-muted">{label}</span>
+      <span className="text-heading/tight font-bold">{value}</span>
+      {hint ? <span className="text-caption text-muted">{hint}</span> : null}
     </div>
   );
 }

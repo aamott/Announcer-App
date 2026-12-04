@@ -12,10 +12,10 @@ sprawl.
 ## Current architecture
 
 - `apps/dashboard/src/index.css` and `apps/admin/src/index.css` are the app entries.
-  They intentionally omit Tailwind preflight during migration and import
-  `@announceit/ui/app.css`, which composes the shared theme, tokens, utilities, and
-  shared-package source registration. Do not enable preflight until legacy CSS-module
-  surfaces have been audited; that is a separate migration step.
+  They import `@announceit/ui/app.css`, which composes Tailwind preflight, the shared
+  theme, tokens, utilities, and shared-package source registration.
+- Application UI does not use CSS modules or component-owned handwritten CSS. The only
+  ordinary stylesheet ownership is the shared foundation in `packages/ui/src/styles/`.
 - `packages/ui/src/styles/tokens.css` owns runtime `--ai-*` tokens, dark-mode values,
   and minimal global base styles.
 - `packages/ui/src/styles/tailwind-theme.css` bridges those runtime tokens into
@@ -52,8 +52,9 @@ document why in the adjacent code and get explicit approval in review.
   component APIs; expose explicit variants instead.
 - Design changes should consolidate affected patterns in the same branch. Do not layer
   a new approximation over older local implementations and leave both in use.
-- Legacy CSS modules are transitional. Migrate the component you touch when practical,
-  but do not convert unrelated surfaces in a focused bug fix.
+- CSS modules are prohibited for application UI. If a truly exceptional stylesheet edge
+  appears, keep it centralized/documented in the shared foundation rather than creating
+  component-owned CSS.
 
 ## Quality bar
 
@@ -62,6 +63,5 @@ document why in the adjacent code and get explicit approval in review.
 - Test the smallest screen first, then add breakpoints only for needed changes.
 - Keep accessibility semantics visible in markup; styling must not replace correct
   roles, labels, or focus behavior.
-- For UI changes, run `npm run typecheck`, `npm run lint`, relevant tests, and the
-  build for the affected app (`npm run build --workspace @announceit/dashboard` or
-  `@announceit/admin`).
+- For UI changes, run `npm run verify` plus the build for the affected app
+  (`npm run build --workspace @announceit/dashboard` or `@announceit/admin`).

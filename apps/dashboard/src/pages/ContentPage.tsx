@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
-import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
+import { Button, EmptyState, Select, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
@@ -19,7 +19,6 @@ import { useAnnouncements, useAnnouncementActions } from '../content/useAnnounce
 import { AnnouncementList } from '../content/AnnouncementList.js';
 import { AnnouncementEditorDialog } from '../content/AnnouncementEditorDialog.js';
 import type { AnnouncementFormValues } from '../content/AnnouncementEditor.js';
-import styles from './ContentPage.module.css';
 
 /** Published-state filter options. */
 type PublishedFilter = 'all' | 'published' | 'unpublished';
@@ -130,34 +129,29 @@ export function ContentPage() {
       ) : null}
 
       {hasWidgets ? (
-        <div className={styles.filters} role="group" aria-label="Filters">
-          <label className={styles.filter}>
+        <div className="mt-4 flex flex-wrap gap-4" role="group" aria-label="Filters">
+          <label className="flex flex-col gap-2 text-caption text-muted">
             <span>Widget</span>
-            <select
-              className={styles.select}
-              value={widgetFilter}
-              onChange={(e) => setWidgetFilter(e.target.value)}
-            >
+            <Select value={widgetFilter} onChange={(e) => setWidgetFilter(e.target.value)}>
               <option value="all">All widgets</option>
               {widgets.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
-          <label className={styles.filter}>
+          <label className="flex flex-col gap-2 text-caption text-muted">
             <span>Status</span>
-            <select
-              className={styles.select}
+            <Select
               value={publishedFilter}
               onChange={(e) => setPublishedFilter(e.target.value as PublishedFilter)}
             >
               <option value="all">All</option>
               <option value="published">Published</option>
               <option value="unpublished">Unpublished</option>
-            </select>
+            </Select>
           </label>
         </div>
       ) : null}
@@ -171,7 +165,7 @@ export function ContentPage() {
           title="No widgets yet"
           description="Create an announcement widget first, then publish announcements to it."
           action={
-            <Link to="/widgets" className={styles.widgetsLink}>
+            <Link to="/widgets">
               <Button variant="secondary">Go to Widgets</Button>
             </Link>
           }

@@ -20,7 +20,6 @@ import { useWidgets } from '../widgets/useWidgets.js';
 import { createWidget, cloneWidget, deleteWidget } from '../widgets/widgetsApi.js';
 import { WidgetCard } from '../widgets/WidgetCard.js';
 import { CreateWidgetWizard } from '../widgets/CreateWidgetWizard.js';
-import styles from './WidgetsPage.module.css';
 
 export function WidgetsPage() {
   const { user, tier } = useSession();
@@ -112,7 +111,7 @@ export function WidgetsPage() {
           }
         />
       ) : (
-        <div className={styles.grid}>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {widgets.map((widget) => (
             <WidgetCard
               key={widget.id}

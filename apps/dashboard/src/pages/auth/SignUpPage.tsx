@@ -5,11 +5,10 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Input, StatusMessage } from '@announceit/ui';
 import { TurnstileSlot } from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signUpWithPassword } from '../../auth/authApi.js';
-import { AuthLayout } from './AuthLayout.js';
-import styles from './auth.module.css';
+import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
 
 /** Minimum password length enforced client-side (Supabase enforces its own too). */
 const MIN_PASSWORD_LENGTH = 8;
@@ -78,7 +77,7 @@ export function SignUpPage() {
       footer={
         <span>
           Already have an account?{' '}
-          <Link className={styles.link} to="/signin">
+          <Link className={authClasses.link} to="/signin">
             Sign in
           </Link>
         </span>
@@ -86,14 +85,13 @@ export function SignUpPage() {
     >
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="displayName">
-            Name <span className={styles.hint}>(optional)</span>
+      <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="displayName">
+            Name <span className={authClasses.hint}>(optional)</span>
           </label>
-          <input
+          <Input
             id="displayName"
-            className={styles.input}
             type="text"
             autoComplete="name"
             value={displayName}
@@ -101,13 +99,12 @@ export function SignUpPage() {
           />
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="email">
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="email">
             Email
           </label>
-          <input
+          <Input
             id="email"
-            className={styles.input}
             type="email"
             autoComplete="email"
             required
@@ -116,13 +113,12 @@ export function SignUpPage() {
           />
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="password">
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="password">
             Password
           </label>
-          <input
+          <Input
             id="password"
-            className={styles.input}
             type="password"
             autoComplete="new-password"
             required
@@ -130,16 +126,15 @@ export function SignUpPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <span className={styles.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
+          <span className={authClasses.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="confirm">
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="confirm">
             Confirm password
           </label>
-          <input
+          <Input
             id="confirm"
-            className={styles.input}
             type="password"
             autoComplete="new-password"
             required
@@ -147,7 +142,9 @@ export function SignUpPage() {
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
           />
-          {passwordsMismatch ? <span className={styles.hint}>Passwords do not match.</span> : null}
+          {passwordsMismatch ? (
+            <span className={authClasses.hint}>Passwords do not match.</span>
+          ) : null}
         </div>
 
         <TurnstileSlot
@@ -161,7 +158,7 @@ export function SignUpPage() {
         </Button>
       </form>
 
-      <div className={styles.divider}>or</div>
+      <AuthDivider>or</AuthDivider>
 
       <Button variant="secondary" fullWidth onClick={handleGoogle} disabled={busy}>
         Continue with Google

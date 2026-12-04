@@ -44,15 +44,19 @@ Phase 1: announcements only via same shell.
 ## Styling implementation
 
 Styling uses controlled Tailwind utilities. `packages/ui` owns runtime design tokens,
-the shared Tailwind entry, semantic theme bridge, reusable primitives, `cn`, and
-variant patterns.
-Default palette utilities are disabled in favor of semantic colors; arbitrary values
-and important modifiers are lint errors. Existing CSS modules are transitional legacy
-and should be migrated when the owning surface is otherwise being changed.
+the shared Tailwind entry with preflight, semantic theme bridge, reusable primitives,
+`cn`, and variant patterns. Application UI does not use CSS modules or component-owned
+handwritten CSS; the shared foundation in `packages/ui/src/styles/` is the only
+ordinary stylesheet layer.
 
-Extract only meaningful repeated product concepts, not utility-only wrappers. Design
-changes should update tokens/variants and refactor affected patterns rather than adding
-parallel local implementations.
+Default palette utilities are disabled in favor of semantic colors; arbitrary values
+and important modifiers are lint errors. Rare custom utilities are centralized for
+browser pseudo-elements, keyframes, or similarly exceptional styling edges.
+
+Extract only meaningful repeated product concepts, not utility-only wrappers. Local
+layout and spacing may stay as utilities in feature components. Design changes should
+update tokens/variants and refactor affected patterns rather than adding parallel
+local implementations.
 
 ## Permissions
 

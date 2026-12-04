@@ -14,7 +14,28 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import styles from './KebabMenu.module.css';
+import { cva } from 'class-variance-authority';
+import { cn } from '@announceit/ui';
+
+/** Shared appearance for menu items (buttons and links), with a danger tone. */
+const menuItemVariants = cva(
+  `
+    block w-full cursor-pointer rounded-control px-3 py-2 text-left font-semibold
+    transition-feedback
+    hover:bg-surface
+  `,
+  {
+    variants: {
+      tone: {
+        default: 'text-foreground',
+        danger: 'text-danger',
+      },
+    },
+    defaultVariants: {
+      tone: 'default',
+    },
+  },
+);
 
 export interface KebabMenuProps {
   /** Accessible label for the trigger, e.g. `Actions for {widget name}`. */
@@ -52,13 +73,15 @@ export function KebabMenu({ label, children, className }: KebabMenuProps) {
     };
   }, [open]);
 
-  const wrapperClass = className ? `${styles.wrapper} ${className}` : styles.wrapper;
-
   return (
-    <div className={wrapperClass} ref={wrapperRef}>
+    <div className={cn('relative flex-none', className)} ref={wrapperRef}>
       <button
         type="button"
-        className={styles.trigger}
+        className="
+          inline-flex size-9 cursor-pointer items-center justify-center rounded-control border
+          border-border bg-canvas text-title leading-none text-foreground transition-feedback
+          hover:bg-surface
+        "
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -69,7 +92,15 @@ export function KebabMenu({ label, children, className }: KebabMenuProps) {
       </button>
 
       {open ? (
-        <div id={menuId} className={styles.menu} role="menu" aria-label={label}>
+        <div
+          id={menuId}
+          className="
+            absolute top-full right-0 z-20 mt-1 flex min-w-48 flex-col rounded-control border
+            border-border bg-canvas p-1 shadow-card
+          "
+          role="menu"
+          aria-label={label}
+        >
           {children(close)}
         </div>
       ) : null}
@@ -89,9 +120,14 @@ export function MenuItemButton({
   readonly disabled?: boolean;
   readonly children: ReactNode;
 }) {
-  const cls = danger ? `${styles.item} ${styles.itemDanger}` : styles.item;
   return (
-    <button type="button" role="menuitem" className={cls} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      role="menuitem"
+      className={menuItemVariants({ tone: danger ? 'danger' : 'default' })}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
@@ -108,7 +144,7 @@ export function MenuItemLink({
   readonly children: ReactNode;
 }) {
   return (
-    <Link role="menuitem" className={styles.item} to={to} onClick={onSelect}>
+    <Link role="menuitem" className={menuItemVariants()} to={to} onClick={onSelect}>
       {children}
     </Link>
   );
@@ -116,5 +152,5 @@ export function MenuItemLink({
 
 /** A visual separator before destructive actions. */
 export function MenuDivider() {
-  return <div className={styles.divider} role="separator" />;
+  return <div className="my-1 h-px bg-border" role="separator" />;
 }

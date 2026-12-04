@@ -48,9 +48,21 @@ export default tseslint.config(
     plugins: tailwindRecommended.plugins,
     rules: {
       ...tailwindRecommended.rules,
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['*.module.css', '**/*.module.css'],
+              message:
+                'CSS modules are prohibited. Use semantic Tailwind utilities or shared primitives/variants instead.',
+            },
+          ],
+        },
+      ],
       'better-tailwindcss/enforce-consistent-line-wrapping': [
         'error',
-        { printWidth: 100, strictness: 'loose' },
+        { printWidth: 100, preferSingleLine: true, strictness: 'loose' },
       ],
       'better-tailwindcss/no-restricted-classes': [
         'error',

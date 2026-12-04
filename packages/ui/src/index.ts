@@ -1,10 +1,22 @@
 /** Public entry point for `@announceit/ui`. Import the app CSS entry once at the app root. */
+export { Badge } from './components/Badge.js';
+export type { BadgeProps, BadgeTone } from './components/Badge.js';
 export { Button } from './components/Button.js';
 export type { ButtonProps, ButtonVariant } from './components/Button.js';
+export { Dialog } from './components/Dialog.js';
+export type { DialogProps, DialogSize } from './components/Dialog.js';
 export { EmptyState } from './components/EmptyState.js';
 export type { EmptyStateProps } from './components/EmptyState.js';
+export { Input } from './components/Input.js';
+export type { InputProps } from './components/Input.js';
+export { Select } from './components/Select.js';
+export type { SelectProps } from './components/Select.js';
 export { StatusMessage } from './components/StatusMessage.js';
 export type { StatusMessageProps, StatusTone } from './components/StatusMessage.js';
 export { Spinner } from './components/Spinner.js';
 export type { SpinnerProps } from './components/Spinner.js';
+export { Textarea } from './components/Textarea.js';
+export type { TextareaProps } from './components/Textarea.js';
+export { cardVariants } from './variants/card.js';
+export { controlVariants } from './variants/controls.js';
 export { cn } from './utils/cn.js';

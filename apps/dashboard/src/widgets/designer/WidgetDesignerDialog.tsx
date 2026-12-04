@@ -13,14 +13,13 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
-import { StatusMessage } from '@announceit/ui';
+import { Button, Dialog, StatusMessage } from '@announceit/ui';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
 import { CodeEditor } from './CodeEditor.js';
 import { WidgetPreview } from './WidgetPreview.js';
 import { useDesignerState } from './useDesignerState.js';
 import { SAMPLE_ANNOUNCEMENTS, type PreviewViewport } from './preview.js';
-import styles from './WidgetDesignerDialog.module.css';
 
 export interface WidgetDesignerDialogProps {
   readonly widgetId: string;
@@ -166,22 +165,21 @@ export function WidgetDesignerDialog({
   );
 
   return (
-    <div className={styles.overlay}>
-      <div
-        ref={dialogRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={onKeyDown}
-      >
-        <header className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
+    <Dialog size="full" labelledBy={titleId} onKeyDown={onKeyDown}>
+      {/* Inner shell: the focus trap's query scope; keeps the stacked column layout. */}
+      <div ref={dialogRef} className="flex min-h-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+          <h2 id={titleId} className="text-body font-semibold">
             Customize — {widgetName}
           </h2>
           <button
             type="button"
-            className={styles.close}
+            className={`
+              inline-flex size-8 cursor-pointer items-center justify-center rounded-control
+              text-title leading-none text-muted
+              hover:bg-surface hover:text-foreground
+              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+            `}
             aria-label="Close designer"
             onClick={requestClose}
           >
@@ -202,39 +200,45 @@ export function WidgetDesignerDialog({
         />
 
         {error ? (
-          <div className={styles.banner}>
+          <div className="px-4 py-2">
             <StatusMessage tone="error">{error}</StatusMessage>
           </div>
         ) : null}
         {notice && !dirty ? (
-          <div className={styles.banner}>
+          <div className="px-4 py-2">
             <StatusMessage tone="success">{notice}</StatusMessage>
           </div>
         ) : null}
 
         {pending ? (
-          <div className={styles.confirm} role="alertdialog" aria-label="Unsaved changes">
+          <div
+            className="
+              flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface
+              px-4 py-3 text-caption
+            "
+            role="alertdialog"
+            aria-label="Unsaved changes"
+          >
             <span>
               You have unsaved design changes.{' '}
               {pending === 'close' ? 'Close and lose them?' : 'Discard them?'}
             </span>
-            <div className={styles.confirmActions}>
-              <button type="button" className={styles.confirmDanger} onClick={confirmPending}>
+            <div className="flex gap-2">
+              <Button variant="danger" onClick={confirmPending}>
                 {pending === 'close' ? 'Close without saving' : 'Yes, discard'}
-              </button>
-              <button
-                type="button"
-                className={styles.confirmCancel}
-                onClick={() => setPending(null)}
-              >
+              </Button>
+              <Button variant="secondary" onClick={() => setPending(null)}>
                 Keep editing
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}
 
-        {/* Top pane: live preview. */}
-        <section className={styles.preview} aria-label="Live preview">
+        {/* Top pane: live preview; takes the lion's share of vertical space. */}
+        <section
+          className="flex min-h-0 grow basis-11/20 max-sm:basis-9/20"
+          aria-label="Live preview"
+        >
           <WidgetPreview
             config={designer.draft}
             announcements={SAMPLE_ANNOUNCEMENTS}
@@ -242,9 +246,12 @@ export function WidgetDesignerDialog({
           />
         </section>
 
-        {/* Bottom pane: Designer or Code editor. */}
+        {/* Bottom pane: Designer or Code editor; scrollable with a sensible minimum height. */}
         <section
-          className={styles.editorPane}
+          className="
+            flex min-h-55 grow basis-9/20 flex-col border-t border-border bg-canvas
+            max-sm:basis-11/20
+          "
           aria-label={mode === 'code' ? 'Code editor' : 'Design editor'}
         >
           {mode === 'design' ? (
@@ -263,6 +270,6 @@ export function WidgetDesignerDialog({
           )}
         </section>
       </div>
-    </div>
+    </Dialog>
   );
 }

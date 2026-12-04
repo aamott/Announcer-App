@@ -15,9 +15,8 @@
  */
 import { useId, useState } from 'react';
 import type { Widget, WidgetType } from '@announceit/types';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
 import { EmbedCode } from './EmbedCode.js';
-import styles from './CreateWidgetWizard.module.css';
 
 /** Selectable widget types. Phase 1 exposes only `announcement` (others deferred). */
 interface WidgetTypeOption {
@@ -103,116 +102,116 @@ export function CreateWidgetWizard({
   }
 
   return (
-    <div className={styles.overlay} role="presentation" onClick={close}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className={styles.header}>
-          <p className={styles.stepLabel}>Step {step} of 4</p>
-          <h2 id={titleId} className={styles.title}>
-            {STEP_TITLES[step]}
-          </h2>
-        </header>
+    <Dialog labelledBy={titleId} onOverlayClick={close}>
+      <header className="flex flex-col gap-1">
+        <p className="text-caption text-muted">Step {step} of 4</p>
+        <h2 id={titleId} className="text-heading">
+          {STEP_TITLES[step]}
+        </h2>
+      </header>
 
-        {!canCreate && step !== 4 ? (
-          <StatusMessage tone="warning">
-            {capMessage ?? 'You have reached your plan’s widget limit.'}
+      {!canCreate && step !== 4 ? (
+        <StatusMessage tone="warning">
+          {capMessage ?? 'You have reached your plan’s widget limit.'}
+        </StatusMessage>
+      ) : null}
+      {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+
+      <div className="flex flex-col gap-4">
+        {step === 1 ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 font-semibold">Widget type</legend>
+            {WIDGET_TYPE_OPTIONS.map((option) => (
+              <label
+                key={option.type}
+                className="
+                  flex cursor-pointer items-start gap-3 rounded-card border border-border p-3
+                "
+              >
+                <input
+                  type="radio"
+                  name="widget-type"
+                  value={option.type}
+                  checked={type === option.type}
+                  onChange={() => setType(option.type)}
+                  className="mt-1 shrink-0"
+                />
+                <span className="flex flex-col gap-1">
+                  <strong>{option.label}</strong>
+                  <span className="text-caption text-muted">{option.description}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="widget-name">Widget name</label>
+            <Input
+              id="widget-name"
+              type="text"
+              value={name}
+              autoFocus
+              placeholder="e.g. Product updates"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+        ) : null}
+
+        {step === 3 ? (
+          <StatusMessage tone="info">
+            Your widget starts with a clean default theme. After it’s created, open the Design tab
+            to customize the theme, colors, and custom CSS.
           </StatusMessage>
         ) : null}
-        {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-        <div className={styles.body}>
-          {step === 1 ? (
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>Widget type</legend>
-              {WIDGET_TYPE_OPTIONS.map((option) => (
-                <label key={option.type} className={styles.typeOption}>
-                  <input
-                    type="radio"
-                    name="widget-type"
-                    value={option.type}
-                    checked={type === option.type}
-                    onChange={() => setType(option.type)}
-                  />
-                  <strong>{option.label}</strong>
-                  <span className={styles.typeDesc}>{option.description}</span>
-                </label>
-              ))}
-            </fieldset>
-          ) : null}
-
-          {step === 2 ? (
-            <div className={styles.field}>
-              <label htmlFor="widget-name">Widget name</label>
-              <input
-                id="widget-name"
-                type="text"
-                value={name}
-                autoFocus
-                placeholder="e.g. Product updates"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-          ) : null}
-
-          {step === 3 ? (
-            <StatusMessage tone="info">
-              Your widget starts with a clean default theme. After it’s created, open the Design tab
-              to customize the theme, colors, and custom CSS.
+        {step === 4 && created ? (
+          <>
+            <StatusMessage tone="success">
+              “{created.name}” is ready. Copy the embed code below to add it to your site.
             </StatusMessage>
-          ) : null}
-
-          {step === 4 && created ? (
-            <>
-              <StatusMessage tone="success">
-                “{created.name}” is ready. Copy the embed code below to add it to your site.
-              </StatusMessage>
-              <EmbedCode widgetId={created.id} />
-            </>
-          ) : null}
-        </div>
-
-        <footer className={styles.footer}>
-          {step === 1 ? (
-            <>
-              <Button variant="secondary" onClick={close}>
-                Cancel
-              </Button>
-              <Button disabled={!canCreate} onClick={() => setStep(2)}>
-                Next
-              </Button>
-            </>
-          ) : null}
-
-          {step === 2 ? (
-            <>
-              <Button variant="secondary" onClick={() => setStep(1)}>
-                Back
-              </Button>
-              <Button disabled={!canCreate || trimmedName.length === 0} onClick={() => setStep(3)}>
-                Next
-              </Button>
-            </>
-          ) : null}
-
-          {step === 3 ? (
-            <>
-              <Button variant="secondary" onClick={() => setStep(2)} disabled={submitting}>
-                Back
-              </Button>
-              <Button disabled={!canCreate || submitting} onClick={handleCreate}>
-                {submitting ? 'Creating…' : 'Create widget'}
-              </Button>
-            </>
-          ) : null}
-
-          {step === 4 ? <Button onClick={close}>Done</Button> : null}
-        </footer>
+            <EmbedCode widgetId={created.id} />
+          </>
+        ) : null}
       </div>
-    </div>
+
+      <footer className="flex justify-between gap-3">
+        {step === 1 ? (
+          <>
+            <Button variant="secondary" onClick={close}>
+              Cancel
+            </Button>
+            <Button disabled={!canCreate} onClick={() => setStep(2)}>
+              Next
+            </Button>
+          </>
+        ) : null}
+
+        {step === 2 ? (
+          <>
+            <Button variant="secondary" onClick={() => setStep(1)}>
+              Back
+            </Button>
+            <Button disabled={!canCreate || trimmedName.length === 0} onClick={() => setStep(3)}>
+              Next
+            </Button>
+          </>
+        ) : null}
+
+        {step === 3 ? (
+          <>
+            <Button variant="secondary" onClick={() => setStep(2)} disabled={submitting}>
+              Back
+            </Button>
+            <Button disabled={!canCreate || submitting} onClick={handleCreate}>
+              {submitting ? 'Creating…' : 'Create widget'}
+            </Button>
+          </>
+        ) : null}
+
+        {step === 4 ? <Button onClick={close}>Done</Button> : null}
+      </footer>
+    </Dialog>
   );
 }

@@ -11,10 +11,36 @@ import type {
   AdminWidgetLookupResult,
   AdminSubscriptionLookupResult,
 } from '@announceit/types';
-import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  Spinner,
+  StatusMessage,
+  cardVariants,
+  cn,
+  type BadgeTone,
+} from '@announceit/ui';
 import { adminLookup, AdminLookupError } from '../api/adminLookup.js';
 import { useAdminSession } from '../auth/AdminSessionContext.js';
-import styles from './LookupPanel.module.css';
+
+/**
+ * Explicit subscription-status → badge-tone mapping. Mirrors the former
+ * `data-status` CSS rules: healthy statuses read as success, attention-needed
+ * statuses as warning, and terminal cancellation as danger.
+ */
+function subscriptionStatusTone(status: string): BadgeTone {
+  switch (status) {
+    case 'past_due':
+    case 'incomplete':
+      return 'warning';
+    case 'canceled':
+      return 'danger';
+    default:
+      return 'success';
+  }
+}
 
 export function LookupPanel() {
   const { accessToken } = useAdminSession();
@@ -56,11 +82,14 @@ export function LookupPanel() {
     [];
 
   return (
-    <section className={styles.panel} aria-label="Admin lookup">
-      <form className={styles.searchRow} onSubmit={handleSearch}>
-        <input
+    <section className="flex flex-col gap-4" aria-label="Admin lookup">
+      <form
+        className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+        onSubmit={handleSearch}
+      >
+        <Input
           id="admin-lookup-query"
-          className={styles.input}
+          className="flex-1"
           type="text"
           placeholder="Search by email, name, UUID, or Stripe ID…"
           value={query}
@@ -117,50 +146,67 @@ function ResultSection({
   readonly children: React.ReactNode;
 }) {
   return (
-    <div className={styles.section}>
-      <h3 className={styles.sectionTitle}>{title}</h3>
-      <div className={styles.cards}>{children}</div>
+    <div className="flex flex-col gap-2">
+      <h3 className="border-b border-border pb-1 text-title font-semibold">{title}</h3>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+    </div>
+  );
+}
+
+function Card({
+  badges,
+  children,
+}: {
+  readonly badges: React.ReactNode;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <div className={cn(cardVariants(), 'flex flex-col gap-2')}>
+      <div className="flex flex-wrap items-center gap-2">{badges}</div>
+      <div className="flex flex-col gap-1">{children}</div>
     </div>
   );
 }
 
 function UserCard({ user }: { readonly user: AdminUserLookupResult }) {
   return (
-    <div className={styles.card} data-kind="user">
-      <div className={styles.cardHeader}>
-        <span className={styles.badge}>User</span>
-        {user.isAdmin ? <span className={styles.adminBadge}>Admin</span> : null}
-      </div>
-      <div className={styles.cardBody}>
-        <Detail label="Email" value={user.email} />
-        <Detail label="Display name" value={user.displayName ?? '—'} />
-        <Detail label="ID" value={user.id} mono />
-        <Detail label="Email verified" value={user.emailVerified ? 'Yes' : 'No'} />
-        <Detail label="Created" value={formatDate(user.createdAt)} />
-      </div>
-    </div>
+    <Card
+      badges={
+        <>
+          <Badge tone="primary" className="tracking-wider uppercase">
+            User
+          </Badge>
+          {user.isAdmin ? <Badge tone="warning">Admin</Badge> : null}
+        </>
+      }
+    >
+      <Detail label="Email" value={user.email} />
+      <Detail label="Display name" value={user.displayName ?? '—'} />
+      <Detail label="ID" value={user.id} mono />
+      <Detail label="Email verified" value={user.emailVerified ? 'Yes' : 'No'} />
+      <Detail label="Created" value={formatDate(user.createdAt)} />
+    </Card>
   );
 }
 
 function WidgetCard({ widget }: { readonly widget: AdminWidgetLookupResult }) {
   return (
-    <div className={styles.card} data-kind="widget">
-      <div className={styles.cardHeader}>
-        <span className={styles.badge}>Widget</span>
-        <span className={styles.typeBadge}>{widget.type}</span>
-      </div>
-      <div className={styles.cardBody}>
-        <Detail label="Name" value={widget.name} />
-        <Detail label="ID" value={widget.id} mono />
-        <Detail
-          label="Owner"
-          value={widget.ownerEmail ?? widget.ownerId}
-          mono={!widget.ownerEmail}
-        />
-        <Detail label="Created" value={formatDate(widget.createdAt)} />
-        <Detail label="Updated" value={formatDate(widget.updatedAt)} />
-      </div>
-    </div>
+    <Card
+      badges={
+        <>
+          <Badge tone="primary" className="tracking-wider uppercase">
+            Widget
+          </Badge>
+          <Badge tone="info">{widget.type}</Badge>
+        </>
+      }
+    >
+      <Detail label="Name" value={widget.name} />
+      <Detail label="ID" value={widget.id} mono />
+      <Detail label="Owner" value={widget.ownerEmail ?? widget.ownerId} mono={!widget.ownerEmail} />
+      <Detail label="Created" value={formatDate(widget.createdAt)} />
+      <Detail label="Updated" value={formatDate(widget.updatedAt)} />
+    </Card>
   );
 }
 
@@ -170,30 +216,31 @@ function SubscriptionCard({
   readonly subscription: AdminSubscriptionLookupResult;
 }) {
   return (
-    <div className={styles.card} data-kind="subscription">
-      <div className={styles.cardHeader}>
-        <span className={styles.badge}>Subscription</span>
-        <span className={styles.tierBadge}>{subscription.tier}</span>
-        <span className={styles.statusBadge} data-status={subscription.status}>
-          {subscription.status}
-        </span>
-      </div>
-      <div className={styles.cardBody}>
-        <Detail label="ID" value={subscription.id} mono />
-        <Detail
-          label="User"
-          value={subscription.userEmail ?? subscription.userId}
-          mono={!subscription.userEmail}
-        />
-        <Detail label="Stripe Sub" value={subscription.stripeSubscriptionId ?? '—'} mono />
-        <Detail label="Stripe Cust" value={subscription.stripeCustomerId ?? '—'} mono />
-        <Detail label="PAYG" value={subscription.paygEnabled ? 'Enabled' : 'Disabled'} />
-        {subscription.paygEnabled && subscription.spendingCapCents != null ? (
-          <Detail label="Cap" value={`$${(subscription.spendingCapCents / 100).toFixed(2)}`} />
-        ) : null}
-        <Detail label="Period ends" value={formatDate(subscription.currentPeriodEnd)} />
-      </div>
-    </div>
+    <Card
+      badges={
+        <>
+          <Badge tone="primary" className="tracking-wider uppercase">
+            Subscription
+          </Badge>
+          <Badge tone="info">{subscription.tier}</Badge>
+          <Badge tone={subscriptionStatusTone(subscription.status)}>{subscription.status}</Badge>
+        </>
+      }
+    >
+      <Detail label="ID" value={subscription.id} mono />
+      <Detail
+        label="User"
+        value={subscription.userEmail ?? subscription.userId}
+        mono={!subscription.userEmail}
+      />
+      <Detail label="Stripe Sub" value={subscription.stripeSubscriptionId ?? '—'} mono />
+      <Detail label="Stripe Cust" value={subscription.stripeCustomerId ?? '—'} mono />
+      <Detail label="PAYG" value={subscription.paygEnabled ? 'Enabled' : 'Disabled'} />
+      {subscription.paygEnabled && subscription.spendingCapCents != null ? (
+        <Detail label="Cap" value={`$${(subscription.spendingCapCents / 100).toFixed(2)}`} />
+      ) : null}
+      <Detail label="Period ends" value={formatDate(subscription.currentPeriodEnd)} />
+    </Card>
   );
 }
 
@@ -207,9 +254,9 @@ function Detail({
   readonly mono?: boolean;
 }) {
   return (
-    <div className={styles.detail}>
-      <span className={styles.detailLabel}>{label}</span>
-      <span className={mono ? styles.mono : undefined}>{value}</span>
+    <div className="flex gap-2 text-caption">
+      <span className="min-w-20 shrink-0 font-semibold text-muted sm:min-w-24">{label}</span>
+      <span className={mono ? 'font-mono text-micro break-all' : undefined}>{value}</span>
     </div>
   );
 }

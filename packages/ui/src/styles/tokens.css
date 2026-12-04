@@ -14,19 +14,18 @@
   --ai-color-danger: #e03131;
   --ai-color-danger-contrast: #ffffff;
   --ai-color-warning: #f08c00;
+  --ai-color-warning-contrast: #14171c;
   --ai-color-success: #2f9e44;
-
-  /* Spacing */
-  --ai-space-1: 4px;
-  --ai-space-2: 8px;
-  --ai-space-3: 12px;
-  --ai-space-4: 16px;
-  --ai-space-6: 24px;
-  --ai-space-8: 32px;
+  --ai-color-success-contrast: #ffffff;
+  --ai-color-info: #1c7ed6;
+  --ai-color-info-contrast: #ffffff;
+  --ai-color-overlay: rgba(16, 24, 40, 0.48);
 
   /* Radius + typography */
   --ai-radius: 8px;
   --ai-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --ai-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ai-font-size-micro: 12px;
   --ai-font-size-sm: 13px;
   --ai-font-size-base: 15px;
   --ai-font-size-lg: 18px;
@@ -45,19 +44,11 @@
     --ai-color-text-muted: #9aa4b2;
     --ai-color-primary: #5c7cfa;
     --ai-color-primary-contrast: #0b0e12;
+    --ai-color-info: #4dabf7;
   }
 }
 
-* {
-  box-sizing: border-box;
-}
-
-button {
-  font: inherit;
-}
-
 body {
-  margin: 0;
   font-family: var(--ai-font-sans);
   font-size: var(--ai-font-size-base);
   color: var(--ai-color-text);

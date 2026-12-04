@@ -76,8 +76,8 @@ accurate when making structural changes.
 
 ## UI & styling
 
-- Tailwind utilities are the default for new or refactored React UI. Existing CSS
-  modules are transitional; do not add new module styles for ordinary component CSS.
+- Tailwind utilities are the default for React UI. CSS modules and component-owned
+  handwritten CSS are prohibited; shared foundation CSS lives only in `packages/ui/src/styles/`.
 - Never use `style` props or inline CSS. Use semantic token utilities, component
   variants, `cn`, and `cva` rather than raw palette utilities or one-off values.
 - The default Tailwind color palette is intentionally disabled. Add semantic tokens in
@@ -108,9 +108,10 @@ Do not commit secrets or use production credentials for local verification.
 **Always run before declaring done:**
 
 ```bash
-npm run typecheck && npm run lint && npm run test:run
+npm run verify
 ```
 
+`npm run verify` checks formatting, ESLint/docs links, TypeScript, and unit tests.
 `npm run lint` includes ESLint and `scripts/lint-docs-links.mjs`, which validates
 markdown links, repo-rooted paths, and stable plan references.
 

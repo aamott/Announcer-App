@@ -5,11 +5,10 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Input, StatusMessage } from '@announceit/ui';
 import { TurnstileSlot } from '../../auth/TurnstileSlot.js';
 import { requestPasswordReset } from '../../auth/authApi.js';
-import { AuthLayout } from './AuthLayout.js';
-import styles from './auth.module.css';
+import { AuthLayout, authClasses } from './AuthLayout.js';
 
 export function ResetPasswordRequestPage() {
   const [email, setEmail] = useState('');
@@ -37,7 +36,7 @@ export function ResetPasswordRequestPage() {
       title="Reset your password"
       subtitle="We'll email you a link to choose a new password."
       footer={
-        <Link className={styles.link} to="/signin">
+        <Link className={authClasses.link} to="/signin">
           Back to sign in
         </Link>
       }
@@ -49,14 +48,13 @@ export function ResetPasswordRequestPage() {
       ) : (
         <>
           {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
-          <form className={styles.form} onSubmit={handleSubmit} noValidate>
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor="email">
+          <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
+            <div className={authClasses.field}>
+              <label className={authClasses.label} htmlFor="email">
                 Email
               </label>
-              <input
+              <Input
                 id="email"
-                className={styles.input}
                 type="email"
                 autoComplete="email"
                 required

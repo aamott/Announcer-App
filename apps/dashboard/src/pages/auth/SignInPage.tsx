@@ -4,11 +4,10 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Input, StatusMessage } from '@announceit/ui';
 import { TurnstileSlot } from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signInWithPassword } from '../../auth/authApi.js';
-import { AuthLayout } from './AuthLayout.js';
-import styles from './auth.module.css';
+import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
 
 interface LocationState {
   readonly from?: string;
@@ -60,11 +59,11 @@ export function SignInPage() {
         <>
           <span>
             New here?{' '}
-            <Link className={styles.link} to="/signup">
+            <Link className={authClasses.link} to="/signup">
               Create an account
             </Link>
           </span>
-          <Link className={styles.link} to="/reset-password">
+          <Link className={authClasses.link} to="/reset-password">
             Forgot your password?
           </Link>
         </>
@@ -72,14 +71,13 @@ export function SignInPage() {
     >
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="email">
+      <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="email">
             Email
           </label>
-          <input
+          <Input
             id="email"
-            className={styles.input}
             type="email"
             autoComplete="email"
             required
@@ -88,13 +86,12 @@ export function SignInPage() {
           />
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="password">
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="password">
             Password
           </label>
-          <input
+          <Input
             id="password"
-            className={styles.input}
             type="password"
             autoComplete="current-password"
             required
@@ -114,7 +111,7 @@ export function SignInPage() {
         </Button>
       </form>
 
-      <div className={styles.divider}>or</div>
+      <AuthDivider>or</AuthDivider>
 
       <Button variant="secondary" fullWidth onClick={handleGoogle} disabled={busy}>
         Continue with Google

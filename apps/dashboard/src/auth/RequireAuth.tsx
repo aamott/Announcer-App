@@ -13,12 +13,11 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Spinner } from '@announceit/ui';
 import { useSession } from './SessionContext.js';
-import styles from './RequireAuth.module.css';
 
 /** Centered full-viewport loader shown while the session bootstraps. */
 function BootstrapLoader() {
   return (
-    <div className={styles.center}>
+    <div className="flex min-h-screen items-center justify-center p-6">
       <Spinner label="Loading your session" />
     </div>
   );

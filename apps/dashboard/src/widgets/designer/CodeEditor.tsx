@@ -9,7 +9,6 @@
  * (see the dialog test) so the suite stays fast and offline.
  */
 import Editor from '@monaco-editor/react';
-import styles from './CodeEditor.module.css';
 
 export interface CodeEditorProps {
   readonly cssText: string;
@@ -30,8 +29,8 @@ const MONACO_OPTIONS = {
 
 export function CodeEditor({ cssText, onCssChange }: CodeEditorProps) {
   return (
-    <div className={styles.code}>
-      <div className={styles.editorHost}>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
         <Editor
           language="css"
           theme="vs-dark"

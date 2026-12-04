@@ -10,10 +10,11 @@ Shared React component library, runtime CSS design tokens, and the Tailwind them
 
 ## File Map
 
-- `src/index.ts` - Library entrypoint re-exporting primitive React components
-- `src/components/` - UI primitives (`Button`, `Spinner`, `EmptyState`, `StatusMessage`) implemented with Tailwind utilities and `cva` variants
+- `src/index.ts` - Library entrypoint re-exporting primitive React components and shared variants
+- `src/components/` - UI primitives (`Badge`, `Button`, `Dialog`, `EmptyState`, `Input`, `Select`, `Spinner`, `StatusMessage`, `Textarea`) implemented with Tailwind utilities and `cva` variants
+- `src/variants/` - Shared variant-only styling contracts (`cardVariants`, `controlVariants`) where a wrapper component would be unnecessary indirection
 - `src/utils/cn.ts` - Shared class composition helper (`clsx` + `tailwind-merge`)
-- `src/styles/app.css` - Shared Tailwind entry composing theme, tokens, utilities, and shared-package source registration
+- `src/styles/app.css` - Shared Tailwind entry composing preflight, theme, tokens, utilities, and shared-package source registration
 - `src/styles/tokens.css` - Runtime CSS design tokens and minimal global base styles
 - `src/styles/tailwind-theme.css` - Compile-time bridge exposing semantic `--ai-*` tokens as Tailwind utilities plus controlled custom utilities
 

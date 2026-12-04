@@ -7,12 +7,12 @@
  * identical across surfaces. Modal markup mirrors WP-07's `CreateWidgetWizard`.
  */
 import { useId } from 'react';
+import { Dialog } from '@announceit/ui';
 import {
   AnnouncementEditor,
   type AnnouncementEditorProps,
   type AnnouncementFormValues,
 } from './AnnouncementEditor.js';
-import styles from './AnnouncementEditorDialog.module.css';
 
 export interface AnnouncementEditorDialogProps extends Omit<AnnouncementEditorProps, 'onCancel'> {
   readonly isOpen: boolean;
@@ -35,23 +35,15 @@ export function AnnouncementEditorDialog({
   const heading = title ?? (initial ? 'Edit announcement' : 'New announcement');
 
   return (
-    <div className={styles.overlay} role="presentation">
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
-            {heading}
-          </h2>
-        </header>
-        <div className={styles.body}>
-          <AnnouncementEditor initial={initial} onCancel={onClose} {...editorProps} />
-        </div>
+    <Dialog labelledBy={titleId} size="modal">
+      <header className="flex flex-col gap-1">
+        <h2 id={titleId} className="text-heading">
+          {heading}
+        </h2>
+      </header>
+      <div className="flex flex-col gap-4">
+        <AnnouncementEditor initial={initial} onCancel={onClose} {...editorProps} />
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import styles from './Page.module.css';
 
 export interface PageProps {
   readonly title: string;
@@ -13,14 +12,14 @@ export interface PageProps {
 export function Page({ title, subtitle, actions, children }: PageProps) {
   return (
     <section>
-      <div className={styles.header}>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className={styles.title}>{title}</h1>
-          {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+          <h1 className="text-heading">{title}</h1>
+          {subtitle ? <p className="mt-1 text-caption text-muted">{subtitle}</p> : null}
         </div>
         {actions ? <div>{actions}</div> : null}
       </div>
-      <div className={styles.body}>{children}</div>
+      <div className="flex flex-col gap-4">{children}</div>
     </section>
   );
 }
