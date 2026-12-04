@@ -15,7 +15,12 @@ const mockStatus: BillingStatus = {
   baseCents: 900,
   paygCents: 0,
   accruedCents: 900,
-  spending: { state: 'ok', capFraction: null, billableUsageBlocked: false, thresholdBillingDue: false },
+  spending: {
+    state: 'ok',
+    capFraction: null,
+    billableUsageBlocked: false,
+    thresholdBillingDue: false,
+  },
   currentPeriodEnd: '2026-12-31T00:00:00Z',
 };
 
@@ -49,7 +54,12 @@ describe('BillingPage', () => {
   it('shows a capped warning when at the spending cap', async () => {
     mockFetchOnceWith({
       ...mockStatus,
-      spending: { state: 'capped', capFraction: 1, billableUsageBlocked: true, thresholdBillingDue: false },
+      spending: {
+        state: 'capped',
+        capFraction: 1,
+        billableUsageBlocked: true,
+        thresholdBillingDue: false,
+      },
     });
     render(
       <SessionProvider>

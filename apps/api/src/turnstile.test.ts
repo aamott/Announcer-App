@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  requireTurnstile,
-  TURNSTILE_TOKEN_HEADER,
-  verifyTurnstile,
-} from './turnstile.js';
+import { requireTurnstile, TURNSTILE_TOKEN_HEADER, verifyTurnstile } from './turnstile.js';
 import type { Env } from './env.js';
 
 /** Minimal siteverify Response stub. */
@@ -71,7 +67,10 @@ describe('verifyTurnstile', () => {
   });
 
   it('fails closed on a non-200 siteverify response', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => siteverify({ success: false }, false)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => siteverify({ success: false }, false)),
+    );
     const result = await verifyTurnstile('token', 'secret');
     expect(result.success).toBe(false);
     expect(result.errorCodes).toContain('http-500');
@@ -103,14 +102,20 @@ describe('requireTurnstile', () => {
   });
 
   it('rejects with 403 when a token fails verification', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => siteverify({ success: false, 'error-codes': ['x'] })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => siteverify({ success: false, 'error-codes': ['x'] })),
+    );
     const env: Env = { ...baseEnv, TURNSTILE_SECRET_KEY: 'secret' };
     const err = await requireTurnstile(request({ [TURNSTILE_TOKEN_HEADER]: 'bad' }), env);
     expect(err).toEqual({ status: 403, message: 'turnstile_verification_failed' });
   });
 
   it('allows the request when the token verifies', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => siteverify({ success: true })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => siteverify({ success: true })),
+    );
     const env: Env = { ...baseEnv, TURNSTILE_SECRET_KEY: 'secret' };
     const err = await requireTurnstile(request({ [TURNSTILE_TOKEN_HEADER]: 'good' }), env);
     expect(err).toBeNull();

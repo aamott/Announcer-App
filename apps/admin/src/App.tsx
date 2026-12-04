@@ -6,10 +6,7 @@
  * check — non-admin users will get 403 on lookup requests.
  */
 import { StatusMessage, Spinner } from '@announceit/ui';
-import {
-  AdminSessionProvider,
-  useAdminSession,
-} from './auth/AdminSessionContext.js';
+import { AdminSessionProvider, useAdminSession } from './auth/AdminSessionContext.js';
 import { LoginForm } from './auth/LoginForm.js';
 import { LookupPanel } from './lookup/LookupPanel.js';
 import styles from './App.module.css';
@@ -39,14 +36,8 @@ function AdminShell() {
       <header className={styles.header}>
         <h1>AnnounceIt Admin</h1>
         <div className={styles.headerRight}>
-          {userEmail ? (
-            <span className={styles.userEmail}>{userEmail}</span>
-          ) : null}
-          <button
-            type="button"
-            className={styles.signOutButton}
-            onClick={() => void signOut()}
-          >
+          {userEmail ? <span className={styles.userEmail}>{userEmail}</span> : null}
+          <button type="button" className={styles.signOutButton} onClick={() => void signOut()}>
             Sign Out
           </button>
         </div>

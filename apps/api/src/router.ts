@@ -21,7 +21,10 @@ export type ApiRoute =
 
 /** Splits a pathname into non-empty, URL-decoded segments. */
 function segments(pathname: string): string[] {
-  return pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s));
+  return pathname
+    .split('/')
+    .filter(Boolean)
+    .map((s) => decodeURIComponent(s));
 }
 
 /**
@@ -57,7 +60,9 @@ function resolveWidgetRoute(method: string, parts: string[]): ApiRoute {
       if (second === undefined) return { kind: 'not_found' };
       // 'accept' is a reserved action segment; anything else is a user id.
       if (second === 'accept') {
-        return method === 'POST' ? { kind: 'collaborator_accept', widgetId } : { kind: 'not_found' };
+        return method === 'POST'
+          ? { kind: 'collaborator_accept', widgetId }
+          : { kind: 'not_found' };
       }
       if (method === 'PATCH') return { kind: 'collaborator_role', widgetId, userId: second };
       if (method === 'DELETE') return { kind: 'collaborator_remove', widgetId, userId: second };

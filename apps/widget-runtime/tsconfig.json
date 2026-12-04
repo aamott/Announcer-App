@@ -7,9 +7,6 @@
     "types": ["@cloudflare/workers-types"],
     "composite": true
   },
-  "references": [
-    { "path": "../../packages/types" },
-    { "path": "../../packages/billing" }
-  ],
+  "references": [{ "path": "../../packages/types" }, { "path": "../../packages/billing" }],
   "include": ["src/**/*.ts"]
 }

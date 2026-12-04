@@ -35,7 +35,10 @@ export function widgetRuntimeOrigin(): string {
  * @param origin - Runtime origin (defaults to {@link widgetRuntimeOrigin}).
  * @returns An HTML snippet: a mount `<div>` plus the async loader `<script>`.
  */
-export function buildEmbedSnippet(widgetId: string, origin: string = widgetRuntimeOrigin()): string {
+export function buildEmbedSnippet(
+  widgetId: string,
+  origin: string = widgetRuntimeOrigin(),
+): string {
   const base = trimTrailingSlashes(origin);
   return [
     '<!-- AnnounceIt widget -->',

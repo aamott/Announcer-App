@@ -78,7 +78,10 @@ export async function attachTestCard(stripe: Stripe, customerId: string): Promis
  * @param stripe - Stripe client (must be a test key).
  * @param email - Customer email.
  */
-export async function createTestCustomerWithCard(stripe: Stripe, email: string): Promise<Stripe.Customer> {
+export async function createTestCustomerWithCard(
+  stripe: Stripe,
+  email: string,
+): Promise<Stripe.Customer> {
   const customer = await stripe.customers.create({ email });
   await attachTestCard(stripe, customer.id);
   return customer;

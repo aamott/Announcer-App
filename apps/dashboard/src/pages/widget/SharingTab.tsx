@@ -47,21 +47,18 @@ function OwnerSharing({ widgetId }: { readonly widgetId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   /** Runs a mutation, applying the fresh list and showing a success notice. */
-  const run = useCallback(
-    async (action: () => Promise<void>): Promise<void> => {
-      setBusy(true);
-      setActionError(null);
-      setNotice(null);
-      try {
-        await action();
-      } catch (e) {
-        setActionError(messageOf(e, 'Something went wrong.'));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [],
-  );
+  const run = useCallback(async (action: () => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await action();
+    } catch (e) {
+      setActionError(messageOf(e, 'Something went wrong.'));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   if (loading) return <Spinner label="Loading collaborators" />;
   if (error) return <StatusMessage tone="error">{error}</StatusMessage>;

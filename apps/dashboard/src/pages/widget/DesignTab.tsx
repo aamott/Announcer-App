@@ -46,7 +46,9 @@ export function DesignTab() {
     <PermissionGate
       capability="widget.design.edit"
       fallback={
-        <StatusMessage tone="info">You do not have permission to edit this widget&apos;s design.</StatusMessage>
+        <StatusMessage tone="info">
+          You do not have permission to edit this widget&apos;s design.
+        </StatusMessage>
       }
     >
       <div>

@@ -199,7 +199,10 @@ export async function inviteCollaborator(
   }
   const existing = await deps.store.getCollaborator(widgetId, invitee.id);
   if (existing) {
-    throw new CollaborationError('That user is already a collaborator or has a pending invite.', 409);
+    throw new CollaborationError(
+      'That user is already a collaborator or has a pending invite.',
+      409,
+    );
   }
 
   // Collaborator-limit enforcement by tier (owner excluded) — via permissions.

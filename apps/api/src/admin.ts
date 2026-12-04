@@ -65,9 +65,7 @@ async function rest<T>(env: Env, path: string): Promise<T> {
 }
 
 function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function esc(value: string): string {
@@ -186,7 +184,11 @@ export async function requireAdmin(env: Env, userId: string): Promise<void> {
   if (!rows[0]?.is_admin) throw new AdminError('Admin access required.', 403);
 }
 
-export async function lookupAdmin(env: Env, actorId: string, query: string): Promise<AdminLookupResponse> {
+export async function lookupAdmin(
+  env: Env,
+  actorId: string,
+  query: string,
+): Promise<AdminLookupResponse> {
   const trimmed = query.trim();
   if (trimmed.length < 2) throw new AdminError('Enter at least 2 characters to search.', 400);
 

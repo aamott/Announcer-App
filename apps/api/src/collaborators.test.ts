@@ -20,11 +20,7 @@ import {
   transferOwnership,
   type CollaborationDeps,
 } from './collaborators.js';
-import type {
-  CollaboratorStore,
-  InsertAuditLogInput,
-  UserRecord,
-} from './collaboratorsStore.js';
+import type { CollaboratorStore, InsertAuditLogInput, UserRecord } from './collaboratorsStore.js';
 
 const OWNER = 'u-owner';
 const INVITEE = 'u-invitee';
@@ -48,9 +44,7 @@ function setup(options: { tier?: Tier; collaborators?: MutableCollab[] } = {}) {
     [OWNER, { id: OWNER, email: 'owner@example.com', displayName: 'Owner Olive' }],
     [INVITEE, { id: INVITEE, email: 'invitee@example.com', displayName: 'Invitee Ivan' }],
   ]);
-  const usersByEmail = new Map<string, UserRecord>(
-    [...users.values()].map((u) => [u.email, u]),
-  );
+  const usersByEmail = new Map<string, UserRecord>([...users.values()].map((u) => [u.email, u]));
   const collaborators: MutableCollab[] = [...(options.collaborators ?? [])];
   const audits: InsertAuditLogInput[] = [];
   let seq = 0;
@@ -218,7 +212,10 @@ describe('changeCollaboratorRole', () => {
 
     expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
     expect(ctx.audits).toContainEqual(
-      expect.objectContaining({ action: 'role.changed', metadata: expect.objectContaining({ to: 'editor' }) }),
+      expect.objectContaining({
+        action: 'role.changed',
+        metadata: expect.objectContaining({ to: 'editor' }),
+      }),
     );
   });
 

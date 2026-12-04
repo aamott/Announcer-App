@@ -25,7 +25,10 @@ import styles from './ContentPage.module.css';
 type PublishedFilter = 'all' | 'published' | 'unpublished';
 
 /** Open-dialog intent: create a new item or edit an existing one. */
-type DialogState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly announcement: Announcement } | null;
+type DialogState =
+  | { readonly mode: 'create' }
+  | { readonly mode: 'edit'; readonly announcement: Announcement }
+  | null;
 
 export function ContentPage() {
   const { widgets, loading: widgetsLoading } = useWidgets();
@@ -42,11 +45,14 @@ export function ContentPage() {
   useEffect(() => {
     if (searchParams.get('create') === '1') {
       setDialog({ mode: 'create' });
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('create');
-        return next;
-      }, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('create');
+          return next;
+        },
+        { replace: true },
+      );
     }
   }, [searchParams, setSearchParams]);
 
@@ -71,10 +77,7 @@ export function ContentPage() {
   );
 
   const hasWidgets = widgets.length > 0;
-  const widgetOptions = useMemo(
-    () => widgets.map((w) => ({ id: w.id, name: w.name })),
-    [widgets],
-  );
+  const widgetOptions = useMemo(() => widgets.map((w) => ({ id: w.id, name: w.name })), [widgets]);
 
   function openCreate() {
     actions.clear();

@@ -17,12 +17,7 @@ import type { Widget } from '@announceit/types';
 import { Button } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
-import {
-  KebabMenu,
-  MenuItemButton,
-  MenuItemLink,
-  MenuDivider,
-} from '../components/KebabMenu.js';
+import { KebabMenu, MenuItemButton, MenuItemLink, MenuDivider } from '../components/KebabMenu.js';
 import { useCopyEmbed } from './useCopyEmbed.js';
 import styles from './WidgetCard.module.css';
 

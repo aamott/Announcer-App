@@ -30,9 +30,9 @@ import type { Env } from './env.js';
 const userId = process.env.TEST_USER_ID;
 const ready = Boolean(
   process.env.SUPABASE_URL &&
-    process.env.SUPABASE_SERVICE_ROLE_KEY &&
-    process.env.STRIPE_SECRET_KEY?.includes('test') &&
-    userId,
+  process.env.SUPABASE_SERVICE_ROLE_KEY &&
+  process.env.STRIPE_SECRET_KEY?.includes('test') &&
+  userId,
 );
 const run = describe.skipIf(!ready);
 

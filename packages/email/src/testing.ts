@@ -5,11 +5,7 @@
  * {@link RecordingTransport} in their own tests so they never need a live DB or
  * the Resend API. Not for production use.
  */
-import type {
-  CreateNotificationInput,
-  NotificationRecord,
-  NotificationStore,
-} from './store.js';
+import type { CreateNotificationInput, NotificationRecord, NotificationStore } from './store.js';
 import { IDEMPOTENCY_PAYLOAD_KEY } from './store.js';
 import type { EmailTransport } from './transport.js';
 import { EmailSendError } from './types.js';

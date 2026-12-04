@@ -12,10 +12,7 @@ import type { Announcement } from '@announceit/types';
 import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../../auth/PermissionGate.js';
 import { useWidget } from '../../widgets/useWidgets.js';
-import {
-  useAnnouncements,
-  useAnnouncementActions,
-} from '../../content/useAnnouncements.js';
+import { useAnnouncements, useAnnouncementActions } from '../../content/useAnnouncements.js';
 import { AnnouncementList } from '../../content/AnnouncementList.js';
 import { AnnouncementEditorDialog } from '../../content/AnnouncementEditorDialog.js';
 import type { AnnouncementFormValues } from '../../content/AnnouncementEditor.js';

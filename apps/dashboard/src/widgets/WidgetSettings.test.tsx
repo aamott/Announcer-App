@@ -14,15 +14,17 @@ const widget: Widget = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
-function renderSettings(role: Role, handlers: { onRename?: () => void; onDelete?: () => void } = {}) {
+function renderSettings(
+  role: Role,
+  handlers: { onRename?: () => void; onDelete?: () => void } = {},
+) {
   const onRename = vi.fn(handlers.onRename);
   const onDelete = vi.fn(handlers.onDelete);
   render(
     <>
-      {withSession(
-        <WidgetSettings widget={widget} onRename={onRename} onDelete={onDelete} />,
-        { activeRole: role },
-      )}
+      {withSession(<WidgetSettings widget={widget} onRename={onRename} onDelete={onDelete} />, {
+        activeRole: role,
+      })}
     </>,
   );
   return { onRename, onDelete };

@@ -1,7 +1,7 @@
 ---
 name: comprehensive-review
 description: Parallel subagent code review — splits the surface area into groups, dispatches up to 3 subagents per batch, each writes markdown files per action item to docs/reviews/<date>/
-argument-hint: "[base-ref]  (default: HEAD — reviews all uncommitted changes)"
+argument-hint: '[base-ref]  (default: HEAD — reviews all uncommitted changes)'
 allowed-tools:
   - read
   - grep
@@ -23,12 +23,15 @@ Review a code surface area using parallel `small` subagents (max 3 concurrent). 
 ## Workflow
 
 ### 1. Identify Surface Area & Group Files
+
 Run `git status` and `git diff --stat` (against `<base-ref>` if provided) to map changed files. Split files into logical groups for subagents.
 
 ### 2. Dispatch Subagents (Max 3 Concurrent)
-Dispatch up to **3 `small` subagents in parallel** (`is_background: true`). 
+
+Dispatch up to **3 `small` subagents in parallel** (`is_background: true`).
 
 **Instructions to include in every subagent prompt:**
+
 - Do NOT run build or test commands. Use only reading and diffing tools.
 - Follow this exact sequence for assigned files:
   1. Read the file.
@@ -41,6 +44,7 @@ Dispatch up to **3 `small` subagents in parallel** (`is_background: true`).
   8. Repeat the entire process until all assigned files are completed.
 
 ### 3. Monitor & Throttle
+
 - Collect subagent outputs.
 - **Stop dispatching new subagents** if too many findings pile up—especially large-scale refactors—so they can be addressed first.
 - If findings are manageable, dispatch the next batch (max 3 at a time) until the entire review is complete.

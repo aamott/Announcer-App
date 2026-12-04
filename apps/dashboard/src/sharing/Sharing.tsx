@@ -131,7 +131,9 @@ export function Sharing({
         {ownerRow ? (
           <div className={styles.row}>
             <div className={styles.person}>
-              <span className={styles.name}>{displayName(ownerRow.displayName, ownerRow.email)}</span>
+              <span className={styles.name}>
+                {displayName(ownerRow.displayName, ownerRow.email)}
+              </span>
               <span className={styles.email}>{ownerRow.email}</span>
             </div>
             <span className={styles.badge}>Owner</span>

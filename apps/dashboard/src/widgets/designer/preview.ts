@@ -117,10 +117,7 @@ export function buildPreviewDocument(
   const css = buildEffectiveCss(config);
 
   const items = announcements
-    .map(
-      (a) =>
-        `<article><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.content)}</p></article>`,
-    )
+    .map((a) => `<article><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.content)}</p></article>`)
     .join('');
 
   return `<!doctype html>

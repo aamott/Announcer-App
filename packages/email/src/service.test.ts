@@ -18,7 +18,11 @@ describe('createEmailService', () => {
       to: 'a@example.com',
       verificationUrl: 'https://x/verify',
     });
-    await service.sendPasswordReset({ userId: 'u1', to: 'a@example.com', resetUrl: 'https://x/reset' });
+    await service.sendPasswordReset({
+      userId: 'u1',
+      to: 'a@example.com',
+      resetUrl: 'https://x/reset',
+    });
     await service.sendBudgetWarning80({
       userId: 'u1',
       to: 'a@example.com',

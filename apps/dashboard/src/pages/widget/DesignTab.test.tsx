@@ -8,7 +8,9 @@ import type { WidgetState } from '../../widgets/useWidgets.js';
 
 // Monaco is mocked so opening the dialog never loads the real editor.
 vi.mock('@monaco-editor/react', () => ({
-  default: ({ value }: { value: string }) => <textarea aria-label="code editor" value={value} readOnly />,
+  default: ({ value }: { value: string }) => (
+    <textarea aria-label="code editor" value={value} readOnly />
+  ),
 }));
 
 let widgetState: WidgetState;

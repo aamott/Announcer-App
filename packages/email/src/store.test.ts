@@ -49,7 +49,9 @@ function fakeSupabase(): { fetchImpl: FetchLike; calls: Call[] } {
     if (idMatch) result = result.filter((r) => r.id === idMatch);
     if (keyMatch) {
       const key = decodeURIComponent(keyMatch);
-      result = result.filter((r) => (r.payload as Record<string, unknown> | undefined)?.idempotencyKey === key);
+      result = result.filter(
+        (r) => (r.payload as Record<string, unknown> | undefined)?.idempotencyKey === key,
+      );
     }
     return new Response(JSON.stringify(result.slice(0, 1)), { status: 200 });
   };

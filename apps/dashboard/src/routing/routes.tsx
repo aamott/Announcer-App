@@ -33,9 +33,30 @@ import { SettingsTab } from '../pages/widget/SettingsTab.js';
 export const routes: RouteObject[] = [
   // Public auth routes (no shell). Already-authenticated users are redirected away
   // from the sign in/up forms; verify-email and update-password stay reachable.
-  { path: '/signin', element: <RedirectAuthed><SignInPage /></RedirectAuthed> },
-  { path: '/signup', element: <RedirectAuthed><SignUpPage /></RedirectAuthed> },
-  { path: '/reset-password', element: <RedirectAuthed><ResetPasswordRequestPage /></RedirectAuthed> },
+  {
+    path: '/signin',
+    element: (
+      <RedirectAuthed>
+        <SignInPage />
+      </RedirectAuthed>
+    ),
+  },
+  {
+    path: '/signup',
+    element: (
+      <RedirectAuthed>
+        <SignUpPage />
+      </RedirectAuthed>
+    ),
+  },
+  {
+    path: '/reset-password',
+    element: (
+      <RedirectAuthed>
+        <ResetPasswordRequestPage />
+      </RedirectAuthed>
+    ),
+  },
   { path: '/update-password', element: <UpdatePasswordPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
   {

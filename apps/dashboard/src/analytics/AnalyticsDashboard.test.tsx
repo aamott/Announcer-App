@@ -58,8 +58,7 @@ describe('AnalyticsDashboard (shared by both placements)', () => {
 
   it('uses the busiest widget as the bar scale max', () => {
     renderDashboard();
-    const top = screen
-      .getByLabelText('Product updates: 900 views', { selector: 'meter' });
+    const top = screen.getByLabelText('Product updates: 900 views', { selector: 'meter' });
     expect(top).toHaveAttribute('max', '900');
     expect(within(top.closest('li') as HTMLElement).getByText('900')).toBeInTheDocument();
   });

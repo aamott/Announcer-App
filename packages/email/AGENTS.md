@@ -1,12 +1,15 @@
 # Email Package (`packages/email`)
 
 ## Scope / Purpose
+
 Transactional email infrastructure managing Resend API integration, outbox persistence, dispatch queue orchestration, and HTML/text email templates.
 
 ## Commands
+
 - `npm run test`: Run unit test suite (`vitest run`)
 
 ## File Map
+
 - `src/index.ts` - Main package entrypoint
 - `src/orchestrator.ts` - Queue processor and email delivery pipeline
 - `src/service.ts` - Core transactional email service logic

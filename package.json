@@ -12,6 +12,8 @@
     "typecheck": "tsc --build --verbose",
     "lint": "eslint . && node scripts/lint-docs-links.mjs",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && VITE_SUPABASE_URL=https://placeholder.supabase.co VITE_SUPABASE_ANON_KEY=ci-placeholder-anon-key npm run test:run",
     "test": "vitest",
     "test:run": "vitest run",
     "test:e2e": "npx playwright test",

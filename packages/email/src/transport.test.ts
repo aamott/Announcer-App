@@ -16,7 +16,10 @@ const message = {
 };
 
 /** Builds a fake `fetch` returning the given status/body and capturing the call. */
-function fakeFetch(status: number, body: unknown): { fetchImpl: FetchLike; calls: Array<{ url: string; init: RequestInit }> } {
+function fakeFetch(
+  status: number,
+  body: unknown,
+): { fetchImpl: FetchLike; calls: Array<{ url: string; init: RequestInit }> } {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const fetchImpl: FetchLike = async (url, init) => {
     calls.push({ url, init });

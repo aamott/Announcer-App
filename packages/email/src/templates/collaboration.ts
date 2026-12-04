@@ -45,7 +45,16 @@ export function buildInviteSentEmail(input: InviteSentEmailInput): EmailContent 
     cta: { label: 'Accept invitation', url: input.acceptUrl },
   });
 
-  const text = [greetingLine, '', lead, '', note, '', 'Accept your invitation:', input.acceptUrl].join('\n');
+  const text = [
+    greetingLine,
+    '',
+    lead,
+    '',
+    note,
+    '',
+    'Accept your invitation:',
+    input.acceptUrl,
+  ].join('\n');
 
   return { subject, html, text };
 }
@@ -81,7 +90,9 @@ export function buildInviteAcceptedEmail(input: InviteAcceptedEmailInput): Email
  *
  * @param input - Widget + the new/previous owner names and the recipient's role.
  */
-export function buildOwnershipTransferredEmail(input: OwnershipTransferredEmailInput): EmailContent {
+export function buildOwnershipTransferredEmail(
+  input: OwnershipTransferredEmailInput,
+): EmailContent {
   const greetingLine = greeting(input.recipientName);
   const subject = `Ownership of "${input.widgetName}" was transferred`;
 

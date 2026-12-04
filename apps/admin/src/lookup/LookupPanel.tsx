@@ -52,9 +52,8 @@ export function LookupPanel() {
   const widgets =
     result?.results.filter((r): r is AdminWidgetLookupResult => r.kind === 'widget') ?? [];
   const subscriptions =
-    result?.results.filter(
-      (r): r is AdminSubscriptionLookupResult => r.kind === 'subscription',
-    ) ?? [];
+    result?.results.filter((r): r is AdminSubscriptionLookupResult => r.kind === 'subscription') ??
+    [];
 
   return (
     <section className={styles.panel} aria-label="Admin lookup">
@@ -153,7 +152,11 @@ function WidgetCard({ widget }: { readonly widget: AdminWidgetLookupResult }) {
       <div className={styles.cardBody}>
         <Detail label="Name" value={widget.name} />
         <Detail label="ID" value={widget.id} mono />
-        <Detail label="Owner" value={widget.ownerEmail ?? widget.ownerId} mono={!widget.ownerEmail} />
+        <Detail
+          label="Owner"
+          value={widget.ownerEmail ?? widget.ownerId}
+          mono={!widget.ownerEmail}
+        />
         <Detail label="Created" value={formatDate(widget.createdAt)} />
         <Detail label="Updated" value={formatDate(widget.updatedAt)} />
       </div>

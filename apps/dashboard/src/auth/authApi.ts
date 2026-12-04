@@ -88,17 +88,15 @@ export async function fetchTier(client: SupabaseClient, userId: string): Promise
  * — it relies on `ON CONFLICT DO NOTHING` via `ignoreDuplicates`.
  */
 export async function ensureProfile(client: SupabaseClient, user: User): Promise<void> {
-  await client
-    .from('users')
-    .upsert(
-      {
-        id: user.id,
-        email: user.email,
-        display_name: user.displayName,
-        email_verified: user.emailVerified,
-      },
-      { onConflict: 'id', ignoreDuplicates: true },
-    );
+  await client.from('users').upsert(
+    {
+      id: user.id,
+      email: user.email,
+      display_name: user.displayName,
+      email_verified: user.emailVerified,
+    },
+    { onConflict: 'id', ignoreDuplicates: true },
+  );
   await client
     .from('subscriptions')
     .upsert(

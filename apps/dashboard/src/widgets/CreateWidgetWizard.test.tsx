@@ -50,10 +50,12 @@ describe('CreateWidgetWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create widget' }));
 
     // Persisted with the collected input.
-    await waitFor(() => expect(onCreate).toHaveBeenCalledWith({
-      name: 'Product updates',
-      type: 'announcement',
-    }));
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        name: 'Product updates',
+        type: 'announcement',
+      }),
+    );
 
     // Step 4: embed code for the new widget.
     expect(await screen.findByText('Embed your widget')).toBeInTheDocument();

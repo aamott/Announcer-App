@@ -86,7 +86,9 @@ describe('changeSubscription tier mirroring', () => {
     createSubscriptionMock.mockResolvedValue({ id: 'sub_1', status: 'active' });
     const { patches } = stubSupabase(freeRow);
 
-    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'premium' });
+    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', {
+      tier: 'premium',
+    });
 
     expect(patches).toHaveLength(1);
     expect(patches[0]?.body.tier).toBe('premium');
@@ -121,7 +123,11 @@ describe('changeSubscription tier mirroring', () => {
 
   it('mirrors the tier on a tier change that remains active', async () => {
     changeTierMock.mockResolvedValue({ id: 'sub_1', status: 'active' });
-    const { patches } = stubSupabase({ ...freeRow, tier: 'standard', stripe_subscription_id: 'sub_1' });
+    const { patches } = stubSupabase({
+      ...freeRow,
+      tier: 'standard',
+      stripe_subscription_id: 'sub_1',
+    });
 
     await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'premium' });
 

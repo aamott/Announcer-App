@@ -23,11 +23,11 @@ Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Ed
 
 ## Collaboration limits
 
-| Tier | Collaborators (Owner excluded) |
-|------|-------------------------------|
-| Free | 1 |
-| Standard | 5 |
-| Premium | Unlimited |
+| Tier     | Collaborators (Owner excluded) |
+| -------- | ------------------------------ |
+| Free     | 1                              |
+| Standard | 5                              |
+| Premium  | Unlimited                      |
 
 ## Sharing
 

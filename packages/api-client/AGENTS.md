@@ -1,12 +1,15 @@
 # API Client Package (`packages/api-client`)
 
 ## Scope / Purpose
+
 Typed API client SDK and data transformation mappers for frontend applications and worker services.
 
 ## Commands
+
 - `npm run test`: Run unit test suite (`vitest run`)
 
 ## File Map
+
 - `src/index.ts` - Library entrypoint and exports
 - `src/client.ts` - Base HTTP fetch wrapper with authorization header handling
 - `src/announcements.ts` - Announcement API CRUD fetchers

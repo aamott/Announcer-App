@@ -161,8 +161,8 @@ export function CreateWidgetWizard({
 
           {step === 3 ? (
             <StatusMessage tone="info">
-              Your widget starts with a clean default theme. After it’s created, open the Design
-              tab to customize the theme, colors, and custom CSS.
+              Your widget starts with a clean default theme. After it’s created, open the Design tab
+              to customize the theme, colors, and custom CSS.
             </StatusMessage>
           ) : null}
 
@@ -210,9 +210,7 @@ export function CreateWidgetWizard({
             </>
           ) : null}
 
-          {step === 4 ? (
-            <Button onClick={close}>Done</Button>
-          ) : null}
+          {step === 4 ? <Button onClick={close}>Done</Button> : null}
         </footer>
       </div>
     </div>

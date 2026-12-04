@@ -37,9 +37,7 @@ export function AnnouncementCard({
     <article className={styles.card} aria-label={announcement.title}>
       <div className={styles.head}>
         <h3 className={styles.title}>{announcement.title}</h3>
-        <span
-          className={announcement.published ? styles.badgePublished : styles.badgeUnpublished}
-        >
+        <span className={announcement.published ? styles.badgePublished : styles.badgeUnpublished}>
           {announcement.published ? 'Published' : 'Unpublished'}
         </span>
       </div>

@@ -103,7 +103,11 @@ export function SignInPage() {
           />
         </div>
 
-        <TurnstileSlot action="signin" onToken={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+        <TurnstileSlot
+          action="signin"
+          onToken={setCaptchaToken}
+          onExpire={() => setCaptchaToken(undefined)}
+        />
 
         <Button type="submit" fullWidth disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}

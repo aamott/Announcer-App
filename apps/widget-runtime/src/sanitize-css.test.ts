@@ -15,24 +15,29 @@ describe('sanitizeCustomCss', () => {
   });
 
   it('strips @import statements', () => {
-    expect(sanitizeCustomCss('@import url("https://evil.example/x.css"); .a { color: red }'))
-      .toBe('.a { color: red }');
+    expect(sanitizeCustomCss('@import url("https://evil.example/x.css"); .a { color: red }')).toBe(
+      '.a { color: red }',
+    );
     expect(sanitizeCustomCss("@import 'https://evil.example/x.css';")).toBeNull();
     expect(sanitizeCustomCss('@IMPORT url(x.css); .a{color:red}')).toBe('.a{color:red}');
   });
 
   it('neutralizes external http(s) url() references', () => {
-    expect(sanitizeCustomCss('.a { background: url(https://evil.example/x.png) }'))
-      .toBe('.a { background: none }');
-    expect(sanitizeCustomCss('.a { background: url("http://evil.example/x.png") }'))
-      .toBe('.a { background: none }');
-    expect(sanitizeCustomCss('.a { background: URL(//evil.example/x.png) }'))
-      .toBe('.a { background: none }');
+    expect(sanitizeCustomCss('.a { background: url(https://evil.example/x.png) }')).toBe(
+      '.a { background: none }',
+    );
+    expect(sanitizeCustomCss('.a { background: url("http://evil.example/x.png") }')).toBe(
+      '.a { background: none }',
+    );
+    expect(sanitizeCustomCss('.a { background: URL(//evil.example/x.png) }')).toBe(
+      '.a { background: none }',
+    );
   });
 
   it('neutralizes protocol-relative and javascript urls', () => {
-    expect(sanitizeCustomCss('.a{background:url(//evil.example/pixel)}'))
-      .toBe('.a{background:none}');
+    expect(sanitizeCustomCss('.a{background:url(//evil.example/pixel)}')).toBe(
+      '.a{background:none}',
+    );
   });
 
   it('preserves fragment refs and data:image URIs', () => {

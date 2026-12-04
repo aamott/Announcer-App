@@ -70,9 +70,7 @@ export function AnnouncementEditor({
   const [content, setContent] = useState(initial?.content ?? '');
   const [published, setPublished] = useState(initial?.published ?? true);
   const [sortOrder, setSortOrder] = useState(initial?.sortOrder ?? 0);
-  const [widgetId, setWidgetId] = useState(
-    initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
-  );
+  const [widgetId, setWidgetId] = useState(initial?.widgetId ?? widgetOptions?.[0]?.id ?? '');
 
   const showPicker = Boolean(widgetOptions && widgetOptions.length > 0);
   const trimmedTitle = title.trim();

@@ -78,11 +78,7 @@ export async function fetchPublishedAnnouncements(
 }
 
 /** Inserts a usage event (billable view) for analytics + billing reporting. */
-export async function insertUsageEvent(
-  env: Env,
-  widgetId: string,
-  viewCount = 1,
-): Promise<void> {
+export async function insertUsageEvent(env: Env, widgetId: string, viewCount = 1): Promise<void> {
   const c = creds(env);
   const res = await fetch(`${c.url}/rest/v1/usage_events`, {
     method: 'POST',

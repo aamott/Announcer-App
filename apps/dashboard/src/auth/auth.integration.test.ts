@@ -94,11 +94,7 @@ run('Auth signup -> verify -> login (Supabase test project)', () => {
     expect(updated.data.user?.email_confirmed_at).toBeTruthy();
 
     // The on-confirm trigger keeps public.users.email_verified in sync.
-    const profile = await admin
-      .from('users')
-      .select('email_verified')
-      .eq('id', userId)
-      .single();
+    const profile = await admin.from('users').select('email_verified').eq('id', userId).single();
     expect(profile.data?.email_verified).toBe(true);
   });
 

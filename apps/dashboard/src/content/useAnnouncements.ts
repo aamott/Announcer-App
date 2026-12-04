@@ -118,13 +118,21 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
 
   const create = useCallback(
     (input: CreateAnnouncementInput) =>
-      run(() => createAnnouncement(input), 'Announcement created.', 'Failed to create announcement.'),
+      run(
+        () => createAnnouncement(input),
+        'Announcement created.',
+        'Failed to create announcement.',
+      ),
     [run],
   );
 
   const update = useCallback(
     (id: string, patch: UpdateAnnouncementInput) =>
-      run(() => updateAnnouncement(id, patch), 'Announcement saved.', 'Failed to save announcement.'),
+      run(
+        () => updateAnnouncement(id, patch),
+        'Announcement saved.',
+        'Failed to save announcement.',
+      ),
     [run],
   );
 

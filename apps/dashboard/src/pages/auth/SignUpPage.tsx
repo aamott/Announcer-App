@@ -150,7 +150,11 @@ export function SignUpPage() {
           {passwordsMismatch ? <span className={styles.hint}>Passwords do not match.</span> : null}
         </div>
 
-        <TurnstileSlot action="signup" onToken={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+        <TurnstileSlot
+          action="signup"
+          onToken={setCaptchaToken}
+          onExpire={() => setCaptchaToken(undefined)}
+        />
 
         <Button type="submit" fullWidth disabled={busy}>
           {busy ? 'Creating account…' : 'Create account'}

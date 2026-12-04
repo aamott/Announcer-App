@@ -92,9 +92,7 @@ describe('WidgetCard', () => {
     renderCard();
     fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'Copy embed code' }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(navigator.clipboard.writeText).mock.calls[0]?.[0]).toContain(
-      '/embed/w1.js',
-    );
+    expect(vi.mocked(navigator.clipboard.writeText).mock.calls[0]?.[0]).toContain('/embed/w1.js');
   });
 
   it('confirms before deleting and then calls onDelete', () => {

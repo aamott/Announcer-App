@@ -9,11 +9,7 @@
  */
 import { useMemo } from 'react';
 import type { WidgetConfig } from '@announceit/types';
-import {
-  buildPreviewDocument,
-  type PreviewAnnouncement,
-  type PreviewViewport,
-} from './preview.js';
+import { buildPreviewDocument, type PreviewAnnouncement, type PreviewViewport } from './preview.js';
 import styles from './WidgetPreview.module.css';
 
 export interface WidgetPreviewProps {

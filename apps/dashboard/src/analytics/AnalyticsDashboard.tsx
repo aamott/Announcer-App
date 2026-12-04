@@ -55,10 +55,7 @@ export function AnalyticsDashboard({
             <li key={widget.widgetId} className={styles.widgetRow}>
               <span className={styles.widgetName}>
                 {perWidgetLinks ? (
-                  <Link
-                    to={`/widgets/${widget.widgetId}/analytics`}
-                    className={styles.widgetLink}
-                  >
+                  <Link to={`/widgets/${widget.widgetId}/analytics`} className={styles.widgetLink}>
                     {widget.widgetName}
                   </Link>
                 ) : (
@@ -80,8 +77,8 @@ export function AnalyticsDashboard({
       </section>
 
       <p className={styles.footnote}>
-        Informational analytics only. Billable usage is determined by Stripe-verified
-        billing events, not by these dashboard figures.
+        Informational analytics only. Billable usage is determined by Stripe-verified billing
+        events, not by these dashboard figures.
       </p>
     </div>
   );

@@ -12,7 +12,9 @@ const stripe = new Stripe(key);
 try {
   const account = await stripe.accounts.retrieve();
   const isTest = key.startsWith('sk_test_') || key.startsWith('rk_test_');
-  console.log(`stripe.ok account=${account.id} testKey=${isTest} country=${account.country ?? 'n/a'}`);
+  console.log(
+    `stripe.ok account=${account.id} testKey=${isTest} country=${account.country ?? 'n/a'}`,
+  );
 } catch (err) {
   console.error('stripe.error', err?.message ?? err);
   process.exit(1);

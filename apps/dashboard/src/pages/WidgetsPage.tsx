@@ -84,10 +84,7 @@ export function WidgetsPage() {
       title="Widgets"
       subtitle="Create and configure your announcement widgets."
       actions={
-        <PermissionGate
-          capability="widget.clone"
-          fallback={<Button disabled>+ New Widget</Button>}
-        >
+        <PermissionGate capability="widget.clone" fallback={<Button disabled>+ New Widget</Button>}>
           <Button disabled={atCap} onClick={() => setWizardOpen(true)}>
             + New Widget
           </Button>

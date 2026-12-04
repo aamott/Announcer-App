@@ -69,7 +69,9 @@ describe('TurnstileSlot (real challenge path)', () => {
       reset: vi.fn(),
     };
 
-    render(<TurnstileSlot action="signin" onToken={vi.fn()} onError={onError} siteKey="0xSITEKEY" />);
+    render(
+      <TurnstileSlot action="signin" onToken={vi.fn()} onError={onError} siteKey="0xSITEKEY" />,
+    );
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
   });
 });

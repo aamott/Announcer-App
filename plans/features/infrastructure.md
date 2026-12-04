@@ -2,12 +2,12 @@
 
 ## MVP deploy units
 
-| Unit | Host | Technology |
-|------|------|------------|
-| Dashboard | Cloudflare Pages | React + Vite static build |
-| Admin | Cloudflare Pages | React + Vite static build |
-| API | Cloudflare Worker | Billing, collaborators, email |
-| Widget runtime | Cloudflare Worker | Public widget delivery |
+| Unit           | Host              | Technology                    |
+| -------------- | ----------------- | ----------------------------- |
+| Dashboard      | Cloudflare Pages  | React + Vite static build     |
+| Admin          | Cloudflare Pages  | React + Vite static build     |
+| API            | Cloudflare Worker | Billing, collaborators, email |
+| Widget runtime | Cloudflare Worker | Public widget delivery        |
 
 See `DEPLOYMENT.md` for production runbook.
 

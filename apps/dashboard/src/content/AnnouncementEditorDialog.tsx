@@ -14,8 +14,7 @@ import {
 } from './AnnouncementEditor.js';
 import styles from './AnnouncementEditorDialog.module.css';
 
-export interface AnnouncementEditorDialogProps
-  extends Omit<AnnouncementEditorProps, 'onCancel'> {
+export interface AnnouncementEditorDialogProps extends Omit<AnnouncementEditorProps, 'onCancel'> {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   /** Dialog heading; defaults reflect create vs edit. */

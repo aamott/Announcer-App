@@ -44,59 +44,59 @@ export function OverviewTab() {
       ) : null}
 
       <div className={styles.grid}>
-      <section className={styles.card} aria-label="At a glance">
-        <h2 className={styles.cardTitle}>At a glance</h2>
-        <dl className={styles.stats}>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>Total views</dt>
-            <dd className={styles.statValue}>
-              {statValue(analytics.loading, analytics.error, analytics.summary?.totalViews)}
-            </dd>
-          </div>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>This month</dt>
-            <dd className={styles.statValue}>
-              {statValue(analytics.loading, analytics.error, analytics.summary?.monthlyViews)}
-            </dd>
-          </div>
-        </dl>
-        <Link to={`${base}/analytics`} className={styles.cardLink}>
-          View analytics
-        </Link>
-      </section>
+        <section className={styles.card} aria-label="At a glance">
+          <h2 className={styles.cardTitle}>At a glance</h2>
+          <dl className={styles.stats}>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>Total views</dt>
+              <dd className={styles.statValue}>
+                {statValue(analytics.loading, analytics.error, analytics.summary?.totalViews)}
+              </dd>
+            </div>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>This month</dt>
+              <dd className={styles.statValue}>
+                {statValue(analytics.loading, analytics.error, analytics.summary?.monthlyViews)}
+              </dd>
+            </div>
+          </dl>
+          <Link to={`${base}/analytics`} className={styles.cardLink}>
+            View analytics
+          </Link>
+        </section>
 
-      <section className={styles.card} aria-label="Embed status">
-        <h2 className={styles.cardTitle}>Embed status</h2>
-        <p className={styles.muted}>
-          Your widget is ready to embed. Paste its snippet where it should appear on your site.
-        </p>
-        <div className={styles.cardActions}>
-          <Button variant="secondary" onClick={() => void copy()}>
-            {copied ? 'Copied!' : 'Copy embed code'}
-          </Button>
-          <Link to={`${base}/settings`} className={styles.cardLink}>
-            View full snippet
-          </Link>
-        </div>
-      </section>
+        <section className={styles.card} aria-label="Embed status">
+          <h2 className={styles.cardTitle}>Embed status</h2>
+          <p className={styles.muted}>
+            Your widget is ready to embed. Paste its snippet where it should appear on your site.
+          </p>
+          <div className={styles.cardActions}>
+            <Button variant="secondary" onClick={() => void copy()}>
+              {copied ? 'Copied!' : 'Copy embed code'}
+            </Button>
+            <Link to={`${base}/settings`} className={styles.cardLink}>
+              View full snippet
+            </Link>
+          </div>
+        </section>
 
-      <section className={styles.card} aria-label="Jump to">
-        <h2 className={styles.cardTitle}>Jump to</h2>
-        <nav className={styles.links} aria-label="Widget sections">
-          <Link to={`${base}/content`} className={styles.cardLink}>
-            Manage content
-          </Link>
-          <Link to={`${base}/design`} className={styles.cardLink}>
-            Customize design
-          </Link>
-          <Link to={`${base}/sharing`} className={styles.cardLink}>
-            Sharing &amp; collaborators
-          </Link>
-          <Link to={`${base}/settings`} className={styles.cardLink}>
-            Settings
-          </Link>
-        </nav>
-      </section>
+        <section className={styles.card} aria-label="Jump to">
+          <h2 className={styles.cardTitle}>Jump to</h2>
+          <nav className={styles.links} aria-label="Widget sections">
+            <Link to={`${base}/content`} className={styles.cardLink}>
+              Manage content
+            </Link>
+            <Link to={`${base}/design`} className={styles.cardLink}>
+              Customize design
+            </Link>
+            <Link to={`${base}/sharing`} className={styles.cardLink}>
+              Sharing &amp; collaborators
+            </Link>
+            <Link to={`${base}/settings`} className={styles.cardLink}>
+              Settings
+            </Link>
+          </nav>
+        </section>
       </div>
     </div>
   );

@@ -243,7 +243,10 @@ export function WidgetDesignerDialog({
         </section>
 
         {/* Bottom pane: Designer or Code editor. */}
-        <section className={styles.editorPane} aria-label={mode === 'code' ? 'Code editor' : 'Design editor'}>
+        <section
+          className={styles.editorPane}
+          aria-label={mode === 'code' ? 'Code editor' : 'Design editor'}
+        >
           {mode === 'design' ? (
             <DesignerEditor
               config={designer.draft}
@@ -256,10 +259,7 @@ export function WidgetDesignerDialog({
               onSetMaxItems={designer.setMaxItems}
             />
           ) : (
-            <CodeEditor
-              cssText={designer.cssText}
-              onCssChange={designer.setCssText}
-            />
+            <CodeEditor cssText={designer.cssText} onCssChange={designer.setCssText} />
           )}
         </section>
       </div>

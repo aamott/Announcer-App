@@ -195,7 +195,7 @@ export function signalFromRequest(
   const ip = request.headers.get('CF-Connecting-IP') ?? null;
   return {
     widgetId,
-    ip: ip ? ip.split(',')[0]?.trim() ?? null : null,
+    ip: ip ? (ip.split(',')[0]?.trim() ?? null) : null,
     userAgent: request.headers.get('User-Agent'),
     now,
   };

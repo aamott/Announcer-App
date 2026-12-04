@@ -34,16 +34,9 @@ function buildBudgetWarning(input: BudgetWarningEmailInput): EmailContent {
     cta: { label: 'Manage billing', url: input.manageBillingUrl },
   });
 
-  const text = [
-    greetingLine,
-    '',
-    lead,
-    '',
-    guidance,
-    '',
-    action,
-    input.manageBillingUrl,
-  ].join('\n');
+  const text = [greetingLine, '', lead, '', guidance, '', action, input.manageBillingUrl].join(
+    '\n',
+  );
 
   return { subject, html, text };
 }

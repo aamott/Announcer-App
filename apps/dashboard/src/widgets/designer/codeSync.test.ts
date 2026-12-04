@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  TOKENS_END,
-  TOKENS_START,
-  composeCss,
-  decomposeCss,
-  isManagedCssVar,
-} from './codeSync.js';
+import { TOKENS_END, TOKENS_START, composeCss, decomposeCss, isManagedCssVar } from './codeSync.js';
 
 describe('codeSync — config <-> code', () => {
   it('composes a managed token block plus custom CSS', () => {

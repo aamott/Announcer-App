@@ -14,11 +14,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getWidget, listWidgets } from '../widgets/widgetsApi.js';
 import { listUsage } from './analyticsApi.js';
-import {
-  computeAnalyticsSummary,
-  type AnalyticsSummary,
-  type WidgetRef,
-} from './metrics.js';
+import { computeAnalyticsSummary, type AnalyticsSummary, type WidgetRef } from './metrics.js';
 
 /** Options selecting the analytics scope. */
 export interface UseAnalyticsOptions {
