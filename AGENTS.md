@@ -2,7 +2,9 @@
 
 ## Product
 
-AnnounceIt is a TypeScript monorepo for embeddable content widgets. Phase 1 validates the platform with the Announcement Widget: update your website from your phone without touching your website.
+AnnounceIt is a TypeScript monorepo for an embeddable content-widget platform. Phase 1 validates the platform with the Announcement Widget: update your website from your phone without touching your website.
+
+End-state product direction: embed each widget once, then manage its content from the dashboard while AnnounceIt handles data management, hosting, and security. Widgets are locked to approved domains so copied embeds cannot consume the owner's view allowance. The platform is modular across widget types: the Widgets page manages instances by type, the Content page organizes content items across widgets, collaborators receive per-widget role-based permissions, and content items such as announcements and events reuse common fields and components where appropriate.
 
 ## Read order
 

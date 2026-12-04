@@ -2,7 +2,9 @@
 
 > Update your website from your phone without touching your website.
 
-AnnounceIt is a platform for **embeddable content widgets** that add dynamic content to static websites. The flagship Phase 1 product is the **Announcement Widget**: embed once, then publish announcements from a dashboard — no redeploys.
+AnnounceIt is an embeddable content-widget platform for websites. Embed each widget once, and AnnounceIt handles its data management, hosting, and security. After that, owners update content from the dashboard instead of editing their websites. Widgets are locked to approved domains, preventing others from copying an embed onto another site and consuming the owner's view allowance. The Announcement widget is the first widget type; future types such as Events will let owners manage structured content without building backend functionality themselves.
+
+Modularity is essential as more widget types are added. The Widgets page manages every widget instance and can filter by type, while the Content page organizes content items across widgets. Widgets can be shared with collaborators through role-based permissions. Editors can create content items such as announcements and events; these items reuse common fields and components where appropriate.
 
 This repository is a **TypeScript monorepo** (npm workspaces). Phase 1 is complete — it validated the architecture for the full multi-widget platform. See **architecture.md** for the system blueprint and **plans/** for specifications + status-named work items. Agents: start with **AGENTS.md**.
 
