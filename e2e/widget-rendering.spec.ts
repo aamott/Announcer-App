@@ -9,8 +9,7 @@ import { test, expect } from '@playwright/test';
 import { isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
 
 /** Widget runtime URL — defaults to localhost for local dev. */
-const RUNTIME_URL =
-  process.env['VITE_WIDGET_RUNTIME_URL'] ?? 'http://localhost:8788';
+const RUNTIME_URL = process.env['VITE_WIDGET_RUNTIME_URL'] ?? 'http://localhost:8788';
 
 test.describe('Critical Path 4 — Widget Rendering', () => {
   test.skip(!isConfigured, 'Supabase not configured');
@@ -32,9 +31,7 @@ test.describe('Critical Path 4 — Widget Rendering', () => {
   });
 
   test('widget runtime returns 404 for nonexistent widget', async ({ request }) => {
-    const res = await request.get(
-      `${RUNTIME_URL}/widgets/00000000-0000-0000-0000-000000000000`,
-    );
+    const res = await request.get(`${RUNTIME_URL}/widgets/00000000-0000-0000-0000-000000000000`);
     expect([404, 400]).toContain(res.status());
   });
 });

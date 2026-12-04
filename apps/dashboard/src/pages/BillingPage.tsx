@@ -5,15 +5,25 @@
  * actions via the API; it never computes billable charges itself.
  */
 import { useState } from 'react';
+import { cva } from 'class-variance-authority';
 import type { BillingStatus, SpendingState, Tier } from '@announceit/types';
 import { TIER_LIMITS } from '@announceit/types';
-import { cn, Button, Spinner, StatusMessage } from '@announceit/ui';
+import { cn, cardVariants, Button, Input, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { Page } from '../components/Page.js';
 import { changeSubscription, updatePayg, useBillingStatus } from '../api/billing.js';
-import styles from './BillingPage.module.css';
 
 const PLAN_TIERS: Tier[] = ['free', 'standard', 'premium'];
+
+/** Plan tile surface; the current plan is highlighted with a primary border. */
+const planVariants = cva('flex flex-col gap-2 rounded-card border bg-canvas p-3', {
+  variants: {
+    current: {
+      true: 'border-primary',
+      false: 'border-border',
+    },
+  },
+});
 
 function usd(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -61,7 +71,7 @@ function BillingPanel() {
   }
 
   return (
-    <div className={styles.grid}>
+    <div className="grid gap-4">
       {(() => {
         const banner = spendingBanner(status.spending.state);
         return banner ? <StatusMessage tone={banner.tone}>{banner.text}</StatusMessage> : null;
@@ -83,7 +93,7 @@ function BillingPanel() {
         }
       />
 
-      <p className={styles.muted}>
+      <p className="text-caption text-muted">
         Stripe is the source of truth for all charges. Usage shown here is informational.
       </p>
       <div>
@@ -105,23 +115,23 @@ function SubscriptionCard({
   onChange: (tier: Tier) => void;
 }) {
   return (
-    <section className={styles.card} aria-label="Subscription">
-      <h2 className={styles.cardTitle}>Subscription</h2>
-      <div className={styles.row}>
+    <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Subscription">
+      <h2 className="text-title">Subscription</h2>
+      <div className="flex flex-wrap justify-between gap-3">
         <span>
           Current plan: <strong>{status.tier}</strong> ({status.status})
         </span>
-        <span className={styles.muted}>
+        <span className="text-caption text-muted">
           {status.baseCents > 0 ? `${usd(status.baseCents)}/mo` : 'Free'}
         </span>
       </div>
-      <div className={styles.plans}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {PLAN_TIERS.map((tier) => {
           const current = tier === status.tier;
           return (
-            <div key={tier} className={cn(styles.plan, current && styles.planCurrent)}>
+            <div key={tier} className={planVariants({ current })}>
               <strong>{tier}</strong>
-              <span className={styles.muted}>
+              <span className="text-caption text-muted">
                 {TIER_LIMITS[tier].maxWidgets} widgets ·{' '}
                 {TIER_LIMITS[tier].maxCollaborators === null
                   ? 'unlimited'
@@ -147,16 +157,16 @@ function SubscriptionCard({
 
 function UsageCard({ status }: { status: BillingStatus }) {
   return (
-    <section className={styles.card} aria-label="Usage">
-      <h2 className={styles.cardTitle}>Usage this period</h2>
-      <div className={styles.row}>
+    <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Usage">
+      <h2 className="text-title">Usage this period</h2>
+      <div className="flex flex-wrap justify-between gap-3">
         <span>
           {status.viewsThisPeriod.toLocaleString()} / {status.includedViews.toLocaleString()} views
         </span>
-        <span className={styles.muted}>Est. PAYG: {usd(status.paygCents)}</span>
+        <span className="text-caption text-muted">Est. PAYG: {usd(status.paygCents)}</span>
       </div>
       <progress
-        className={styles.meter}
+        className="h-2 w-full progress-primary"
         max={status.includedViews || 1}
         value={Math.min(status.viewsThisPeriod, status.includedViews || 1)}
         aria-label="Included views used"
@@ -181,8 +191,8 @@ function PaygCard({
 
   if (!status.paygAvailable) {
     return (
-      <section className={styles.card} aria-label="Pay as you go">
-        <h2 className={styles.cardTitle}>Pay as you go</h2>
+      <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Pay as you go">
+        <h2 className="text-title">Pay as you go</h2>
         <StatusMessage tone="info">
           PAYG is not available on the {status.tier} plan. Upgrade to enable it.
         </StatusMessage>
@@ -194,9 +204,9 @@ function PaygCard({
   const capInvalid = enabled && (capCents === null || !Number.isFinite(capCents) || capCents <= 0);
 
   return (
-    <section className={styles.card} aria-label="Pay as you go">
-      <h2 className={styles.cardTitle}>Pay as you go</h2>
-      <label className={styles.toggle}>
+    <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Pay as you go">
+      <h2 className="text-title">Pay as you go</h2>
+      <label className="flex items-center gap-2">
         <input
           type="checkbox"
           checked={enabled}
@@ -205,9 +215,9 @@ function PaygCard({
         />
         <span>Enable PAYG for overage views</span>
       </label>
-      <div className={styles.field}>
+      <div className="flex flex-col gap-1">
         <label htmlFor="cap">Monthly spending cap (USD)</label>
-        <input
+        <Input
           id="cap"
           type="number"
           min="0"
@@ -216,7 +226,9 @@ function PaygCard({
           onChange={(e) => setCapDollars(e.target.value)}
           placeholder="e.g. 50.00"
         />
-        <span className={styles.muted}>Covers subscription + PAYG. Required to enable PAYG.</span>
+        <span className="text-caption text-muted">
+          Covers subscription + PAYG. Required to enable PAYG.
+        </span>
       </div>
       <div>
         <Button

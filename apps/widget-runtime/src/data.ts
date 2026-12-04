@@ -46,9 +46,7 @@ export async function loadWidgetPayload(
 ): Promise<WidgetRuntimePayload | null> {
   const widget = await fetchWidget(env, widgetId);
   if (!widget) return null;
-  const announcements = await fetchPublishedAnnouncements(
-    env, widgetId, widget.config.maxItems,
-  );
+  const announcements = await fetchPublishedAnnouncements(env, widgetId, widget.config.maxItems);
   return {
     widgetId: widget.id,
     // Custom CSS is a trusted-collaborator feature, but the highest-risk

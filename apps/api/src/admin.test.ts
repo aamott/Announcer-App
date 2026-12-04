@@ -28,7 +28,8 @@ const NON_ADMIN_USER_ID = '00000000-0000-0000-0000-000000000002';
 
 function mockFetch(handler: (url: string) => unknown) {
   return vi.fn(async (input: string | URL | Request) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const body = handler(url);
     return new Response(JSON.stringify(body), {
       status: 200,
@@ -102,7 +103,10 @@ describe('lookupAdmin', () => {
           return [{ is_admin: true }];
         }
         // User search
-        if (url.includes('users?or=') || (url.includes('users?id=eq.') && url.includes('display_name'))) {
+        if (
+          url.includes('users?or=') ||
+          (url.includes('users?id=eq.') && url.includes('display_name'))
+        ) {
           return [
             {
               id: 'u1',

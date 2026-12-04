@@ -22,9 +22,7 @@ test.describe('Critical Path 6 — Ownership Transfer', () => {
     // The sharing tab should show the current collaborators.
     // The seeded editor should be visible.
     await expect(
-      page
-        .getByText(/editor@example\.com/i)
-        .or(page.getByText(/Demo Editor/i)),
+      page.getByText(/editor@example\.com/i).or(page.getByText(/Demo Editor/i)),
     ).toBeVisible({ timeout: 10_000 });
 
     // Look for a transfer ownership button/link.

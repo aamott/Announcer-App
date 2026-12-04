@@ -44,14 +44,44 @@ export interface TokenDef {
  * preview, and the code view in agreement on which keys are meaningful.
  */
 export const TOKEN_DEFS: readonly TokenDef[] = [
-  { key: 'backgroundColor', label: 'Background', cssVar: '--aw-bg', kind: 'color', group: 'colors' },
+  {
+    key: 'backgroundColor',
+    label: 'Background',
+    cssVar: '--aw-bg',
+    kind: 'color',
+    group: 'colors',
+  },
   { key: 'textColor', label: 'Text', cssVar: '--aw-text', kind: 'color', group: 'colors' },
   { key: 'accentColor', label: 'Accent', cssVar: '--aw-accent', kind: 'color', group: 'colors' },
   { key: 'borderColor', label: 'Border', cssVar: '--aw-border', kind: 'color', group: 'colors' },
-  { key: 'fontFamily', label: 'Font family', cssVar: '--aw-font', kind: 'text', group: 'typography' },
-  { key: 'fontSize', label: 'Base font size', cssVar: '--aw-font-size', kind: 'size', group: 'typography' },
-  { key: 'titleSize', label: 'Title size', cssVar: '--aw-title-size', kind: 'size', group: 'typography' },
-  { key: 'cornerRadius', label: 'Corner radius', cssVar: '--aw-radius', kind: 'size', group: 'layout' },
+  {
+    key: 'fontFamily',
+    label: 'Font family',
+    cssVar: '--aw-font',
+    kind: 'text',
+    group: 'typography',
+  },
+  {
+    key: 'fontSize',
+    label: 'Base font size',
+    cssVar: '--aw-font-size',
+    kind: 'size',
+    group: 'typography',
+  },
+  {
+    key: 'titleSize',
+    label: 'Title size',
+    cssVar: '--aw-title-size',
+    kind: 'size',
+    group: 'typography',
+  },
+  {
+    key: 'cornerRadius',
+    label: 'Corner radius',
+    cssVar: '--aw-radius',
+    kind: 'size',
+    group: 'layout',
+  },
   { key: 'itemSpacing', label: 'Item spacing', cssVar: '--aw-gap', kind: 'size', group: 'layout' },
   { key: 'padding', label: 'Item padding', cssVar: '--aw-padding', kind: 'size', group: 'layout' },
 ] as const;

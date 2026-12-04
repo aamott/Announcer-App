@@ -41,7 +41,12 @@ export {
 
 // Transport layer.
 export type { EmailTransport, FetchLike, ResendTransportConfig, EmailEnv } from './transport.js';
-export { ResendTransport, NoopTransport, transportFromEnv, isEmailConfigured } from './transport.js';
+export {
+  ResendTransport,
+  NoopTransport,
+  transportFromEnv,
+  isEmailConfigured,
+} from './transport.js';
 
 // Notification persistence.
 export type {

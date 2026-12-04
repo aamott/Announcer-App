@@ -83,13 +83,16 @@ describe('widget data-access', () => {
     const { client, builder } = fakeClient({ data: row({ name: 'Renamed' }), error: null });
     const widget = await renameWidget(client, 'w1', 'Renamed');
     expect(widget.name).toBe('Renamed');
-    expect(builder['update']).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Renamed' }),
-    );
+    expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ name: 'Renamed' }));
   });
 
   it('updates a widget config (Design tab)', async () => {
-    const newConfig = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}', maxItems: null };
+    const newConfig = {
+      themeId: 'midnight',
+      tokens: { accentColor: '#fff' },
+      customCss: 'a{}',
+      maxItems: null,
+    };
     const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
     const widget = await updateWidgetConfig(client, 'w1', newConfig);
     expect(widget.config).toEqual(newConfig);

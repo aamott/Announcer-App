@@ -17,7 +17,6 @@ import { Link } from 'react-router-dom';
 import type { AnalyticsSummary } from './metrics.js';
 import { formatViews } from './metrics.js';
 import { MetricCard } from './MetricCard.js';
-import styles from './AnalyticsDashboard.module.css';
 
 export interface AnalyticsDashboardProps {
   readonly summary: AnalyticsSummary;
@@ -36,8 +35,8 @@ export function AnalyticsDashboard({
   const maxViews = summary.perWidget.reduce((max, w) => Math.max(max, w.views), 0);
 
   return (
-    <div className={styles.dashboard}>
-      <div className={styles.metrics}>
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <MetricCard label="Total views" value={formatViews(summary.totalViews)} hint="All time" />
         <MetricCard
           label="Monthly views"
@@ -46,18 +45,18 @@ export function AnalyticsDashboard({
         />
       </div>
 
-      <section className={styles.breakdown} aria-labelledby="analytics-per-widget-title">
-        <h2 id="analytics-per-widget-title" className={styles.breakdownTitle}>
+      <section className="flex flex-col gap-3" aria-labelledby="analytics-per-widget-title">
+        <h2 id="analytics-per-widget-title" className="text-title">
           {perWidgetTitle}
         </h2>
-        <ul className={styles.widgetList}>
+        <ul className="flex flex-col gap-2">
           {summary.perWidget.map((widget) => (
-            <li key={widget.widgetId} className={styles.widgetRow}>
-              <span className={styles.widgetName}>
+            <li key={widget.widgetId} className="flex flex-wrap items-center gap-3">
+              <span className="min-w-32 flex-1 text-caption wrap-anywhere">
                 {perWidgetLinks ? (
                   <Link
                     to={`/widgets/${widget.widgetId}/analytics`}
-                    className={styles.widgetLink}
+                    className="text-foreground no-underline hover:text-primary"
                   >
                     {widget.widgetName}
                   </Link>
@@ -65,23 +64,29 @@ export function AnalyticsDashboard({
                   widget.widgetName
                 )}
               </span>
-              {/* Native progress bar: accessible and dependency-free. */}
+              {/* Native progress bar: accessible and dependency-free. On small
+                  screens it wraps onto its own full-width row. */}
               <meter
-                className={styles.bar}
+                className="
+                  order-3 h-3 w-full progress-primary
+                  sm:order-2 sm:w-auto sm:min-w-0 sm:flex-2
+                "
                 min={0}
                 max={maxViews || 1}
                 value={widget.views}
                 aria-label={`${widget.widgetName}: ${formatViews(widget.views)} views`}
               />
-              <span className={styles.widgetViews}>{formatViews(widget.views)}</span>
+              <span className="order-2 text-right font-semibold tabular-nums sm:order-3">
+                {formatViews(widget.views)}
+              </span>
             </li>
           ))}
         </ul>
       </section>
 
-      <p className={styles.footnote}>
-        Informational analytics only. Billable usage is determined by Stripe-verified
-        billing events, not by these dashboard figures.
+      <p className="text-caption text-muted">
+        Informational analytics only. Billable usage is determined by Stripe-verified billing
+        events, not by these dashboard figures.
       </p>
     </div>
   );

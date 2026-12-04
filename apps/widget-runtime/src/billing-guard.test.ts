@@ -92,7 +92,12 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         }
         if (input.includes('/subscriptions?')) {
           return jsonResponse([
-            { tier: 'standard', payg_enabled: true, spending_cap_cents: null, current_period_start: '2026-01-01T00:00:00Z' },
+            {
+              tier: 'standard',
+              payg_enabled: true,
+              spending_cap_cents: null,
+              current_period_start: '2026-01-01T00:00:00Z',
+            },
           ]);
         }
         return jsonResponse([]);

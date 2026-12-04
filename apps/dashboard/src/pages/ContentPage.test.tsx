@@ -5,10 +5,7 @@ import type { Announcement, Role, Widget } from '@announceit/types';
 import type { ReactNode } from 'react';
 import { withSession } from '../test/session.js';
 import type { WidgetsListState } from '../widgets/useWidgets.js';
-import type {
-  AnnouncementActions,
-  AnnouncementsListState,
-} from '../content/useAnnouncements.js';
+import type { AnnouncementActions, AnnouncementsListState } from '../content/useAnnouncements.js';
 
 // Controlled hook state, swapped per test.
 let widgetsState: WidgetsListState;
@@ -60,7 +57,12 @@ function renderPage(role: Role = 'owner') {
 }
 
 beforeEach(() => {
-  widgetsState = { widgets: [widget('w1', 'Product updates')], loading: false, error: null, reload: vi.fn() };
+  widgetsState = {
+    widgets: [widget('w1', 'Product updates')],
+    loading: false,
+    error: null,
+    reload: vi.fn(),
+  };
   listState = { announcements: [], loading: false, error: null, reload: vi.fn() };
   actions = {
     busy: false,
@@ -143,7 +145,9 @@ describe('ContentPage (Content hub)', () => {
     expect(dialog).toBeInTheDocument();
     // The hub create flow renders the widget picker inside the dialog.
     expect(within(dialog).getByLabelText('Widget')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Publish announcement' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Publish announcement' }),
+    ).toBeInTheDocument();
   });
 
   it('hides the create action from a viewer (role gating)', () => {

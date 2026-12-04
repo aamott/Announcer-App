@@ -5,7 +5,9 @@ import { buildVerificationEmail } from './templates/index.js';
 
 const content = buildVerificationEmail({ verificationUrl: 'https://app.example.com/verify?t=1' });
 
-function deps(transport: RecordingTransport): NotificationDeps & { store: InMemoryNotificationStore } {
+function deps(
+  transport: RecordingTransport,
+): NotificationDeps & { store: InMemoryNotificationStore } {
   const store = new InMemoryNotificationStore();
   return { store, transport };
 }

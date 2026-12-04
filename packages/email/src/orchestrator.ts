@@ -86,7 +86,9 @@ function buildPayload(params: SendNotificationParams): Record<string, unknown> {
 }
 
 /** Extracts the persisted outbound email from a notification record. */
-function emailFromRecord(record: NotificationRecord): { to: string; subject: string; html: string; text: string } | null {
+function emailFromRecord(
+  record: NotificationRecord,
+): { to: string; subject: string; html: string; text: string } | null {
   const email = record.payload.email;
   if (
     email &&
@@ -123,7 +125,13 @@ async function attemptDelivery(
     const error = 'notification payload is missing a valid email body';
     await deps.store.markFailed(record, error);
     logger.error('email.send.invalid_payload', { notificationId: record.id });
-    return { notificationId: record.id, status: 'failed', deduplicated: false, providerMessageId: null, error };
+    return {
+      notificationId: record.id,
+      status: 'failed',
+      deduplicated: false,
+      providerMessageId: null,
+      error,
+    };
   }
 
   try {
@@ -134,13 +142,24 @@ async function attemptDelivery(
       kind: sent.kind,
       provider: result.provider,
     });
-    return { notificationId: sent.id, status: 'sent', deduplicated: false, providerMessageId: result.id };
+    return {
+      notificationId: sent.id,
+      status: 'sent',
+      deduplicated: false,
+      providerMessageId: result.id,
+    };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     const failed = await deps.store.markFailed(record, error);
     logger.error('email.send.failed', { notificationId: failed.id, kind: failed.kind, error });
     // Do not rethrow: the failed row persists so the send is retryable.
-    return { notificationId: failed.id, status: 'failed', deduplicated: false, providerMessageId: null, error };
+    return {
+      notificationId: failed.id,
+      status: 'failed',
+      deduplicated: false,
+      providerMessageId: null,
+      error,
+    };
   }
 }
 
@@ -164,7 +183,12 @@ export async function sendNotification(
           typeof existing.payload.providerMessageId === 'string'
             ? existing.payload.providerMessageId
             : null;
-        return { notificationId: existing.id, status: 'sent', deduplicated: true, providerMessageId };
+        return {
+          notificationId: existing.id,
+          status: 'sent',
+          deduplicated: true,
+          providerMessageId,
+        };
       }
       // A pending/failed row exists for this key: retry it rather than duplicate.
       return attemptDelivery(deps, existing);
@@ -197,7 +221,9 @@ export async function retryNotification(
   if (!record) throw new Error(`notification ${notificationId} not found`);
   if (record.status === 'sent') {
     const providerMessageId =
-      typeof record.payload.providerMessageId === 'string' ? record.payload.providerMessageId : null;
+      typeof record.payload.providerMessageId === 'string'
+        ? record.payload.providerMessageId
+        : null;
     return { notificationId: record.id, status: 'sent', deduplicated: true, providerMessageId };
   }
   return attemptDelivery(deps, record);

@@ -1,16 +1,14 @@
 # Epic: Phase 1 Hardening
 
-Post-MVP fixes gated before Phase 2 (Blog) starts. Not new features — they close
-gaps intentionally deferred during Phase 1.
+Post-MVP fixes gated before Phase 2 (Blog) starts. Not new features — they close gaps intentionally deferred during Phase 1.
 
 ## Gate intent
 
-Phase 2 must not start until all stories in `phase1-hardening/` are complete or
-explicitly waived. Promote a story to `active-` when work begins (rename the file).
+Phase 2 must not start until all stories in `phase1-hardening/` are complete or explicitly waived. Promote a story to `active-` when work begins (rename the file).
 
 ## Stories
 
-See `plans/phase1-hardening/` — status is visible in filenames.
+See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also includes `plan:email-enumeration` and `plan:tier-quota-enforcement`.
 
 ## Out of scope
 

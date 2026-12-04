@@ -93,10 +93,10 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
 
   const toPersisted = useCallback(() => normalizeConfig(draft), [draft]);
 
-  const dirty = useMemo(() => !configsEqual(normalizeConfig(draft), normalizeConfig(saved)), [
-    draft,
-    saved,
-  ]);
+  const dirty = useMemo(
+    () => !configsEqual(normalizeConfig(draft), normalizeConfig(saved)),
+    [draft, saved],
+  );
 
   return {
     draft,

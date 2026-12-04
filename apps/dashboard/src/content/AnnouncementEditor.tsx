@@ -18,8 +18,10 @@
  *     read-only context with no picker.
  */
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { Button, StatusMessage } from '@announceit/ui';
-import styles from './AnnouncementEditor.module.css';
+import { Button, Input, Select, StatusMessage, Textarea } from '@announceit/ui';
+
+/** Shared field stack + label spacing inside the editor form. */
+const fieldClass = 'flex flex-col gap-2';
 
 /** Values produced by the editor on submit. */
 export interface AnnouncementFormValues {
@@ -70,9 +72,7 @@ export function AnnouncementEditor({
   const [content, setContent] = useState(initial?.content ?? '');
   const [published, setPublished] = useState(initial?.published ?? true);
   const [sortOrder, setSortOrder] = useState(initial?.sortOrder ?? 0);
-  const [widgetId, setWidgetId] = useState(
-    initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
-  );
+  const [widgetId, setWidgetId] = useState(initial?.widgetId ?? widgetOptions?.[0]?.id ?? '');
 
   const showPicker = Boolean(widgetOptions && widgetOptions.length > 0);
   const trimmedTitle = title.trim();
@@ -97,15 +97,14 @@ export function AnnouncementEditor({
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit} aria-label="Announcement editor">
+    <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Announcement editor">
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
       {showPicker ? (
-        <div className={styles.field}>
+        <div className={fieldClass}>
           <label htmlFor={fieldId('widget')}>Widget</label>
-          <select
+          <Select
             id={fieldId('widget')}
-            className={styles.input}
             value={widgetId}
             disabled={busy}
             onChange={(e) => setWidgetId(e.target.value)}
@@ -115,19 +114,18 @@ export function AnnouncementEditor({
                 {option.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       ) : widgetLabel ? (
-        <p className={styles.context}>
+        <p className="text-caption text-muted">
           Widget: <strong>{widgetLabel}</strong>
         </p>
       ) : null}
 
-      <div className={styles.field}>
+      <div className={fieldClass}>
         <label htmlFor={fieldId('title')}>Title</label>
-        <input
+        <Input
           id={fieldId('title')}
-          className={styles.input}
           type="text"
           value={title}
           required
@@ -137,11 +135,11 @@ export function AnnouncementEditor({
         />
       </div>
 
-      <div className={styles.field}>
+      <div className={fieldClass}>
         <label htmlFor={fieldId('content')}>Content</label>
-        <textarea
+        <Textarea
           id={fieldId('content')}
-          className={styles.textarea}
+          className="min-h-30 resize-y"
           value={content}
           required
           rows={6}
@@ -151,8 +149,9 @@ export function AnnouncementEditor({
         />
       </div>
 
-      <div className={styles.row}>
-        <label className={styles.checkbox} htmlFor={fieldId('published')}>
+      {/* Side-by-side publish toggle + sort order on wider screens (mobile-first). */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <label className="flex items-center gap-2 text-caption" htmlFor={fieldId('published')}>
           <input
             id={fieldId('published')}
             type="checkbox"
@@ -163,11 +162,11 @@ export function AnnouncementEditor({
           <span>Published (visible in the embedded widget)</span>
         </label>
 
-        <div className={styles.field}>
+        <div className={fieldClass}>
           <label htmlFor={fieldId('sort')}>Sort order</label>
-          <input
+          <Input
             id={fieldId('sort')}
-            className={styles.sortInput}
+            className="w-24"
             type="number"
             value={sortOrder}
             disabled={busy}
@@ -176,7 +175,7 @@ export function AnnouncementEditor({
         </div>
       </div>
 
-      <div className={styles.actions}>
+      <div className="flex justify-end gap-3">
         {onCancel ? (
           <Button variant="secondary" type="button" disabled={busy} onClick={onCancel}>
             Cancel

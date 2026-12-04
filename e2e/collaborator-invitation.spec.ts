@@ -10,9 +10,7 @@ import { navigateToWidgetTab, uniqueEmail } from './helpers/utils.js';
 test.describe('Critical Path 5 — Collaborator Invitation', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('invites a collaborator and sees them in the sharing list', async ({
-    authedPage: page,
-  }) => {
+  test('invites a collaborator and sees them in the sharing list', async ({ authedPage: page }) => {
     const inviteEmail = uniqueEmail('collab');
 
     // Navigate to the seeded widget's sharing tab.
@@ -35,10 +33,8 @@ test.describe('Critical Path 5 — Collaborator Invitation', () => {
     await page.getByRole('button', { name: /invite|send/i }).click();
 
     // Verify the invitation appears (may show as pending or invited).
-    await expect(
-      page
-        .getByText(inviteEmail)
-        .or(page.getByText(/invited|pending/i)),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(inviteEmail).or(page.getByText(/invited|pending/i))).toBeVisible({
+      timeout: 10_000,
+    });
   });
 });

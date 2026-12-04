@@ -9,10 +9,9 @@
  */
 import { Link } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
-import { Button } from '@announceit/ui';
+import { Badge, Button, cardVariants, cn } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
-import styles from './AnnouncementCard.module.css';
 
 export interface AnnouncementCardProps {
   readonly announcement: Announcement;
@@ -34,32 +33,31 @@ export function AnnouncementCard({
   busy = false,
 }: AnnouncementCardProps) {
   return (
-    <article className={styles.card} aria-label={announcement.title}>
-      <div className={styles.head}>
-        <h3 className={styles.title}>{announcement.title}</h3>
-        <span
-          className={announcement.published ? styles.badgePublished : styles.badgeUnpublished}
-        >
+    <article className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label={announcement.title}>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-title">{announcement.title}</h3>
+        <Badge tone={announcement.published ? 'success' : 'neutral'} className="shrink-0">
           {announcement.published ? 'Published' : 'Unpublished'}
-        </span>
+        </Badge>
       </div>
 
-      <p className={styles.content}>{announcement.content}</p>
+      {/* Clamp long bodies so the management list stays scannable. */}
+      <p className="line-clamp-3 whitespace-pre-wrap text-foreground">{announcement.content}</p>
 
-      <div className={styles.meta}>
+      <div className="flex flex-wrap items-center gap-3 text-caption text-muted">
         {widgetName ? (
           widgetHref ? (
-            <Link to={widgetHref} className={styles.widgetLink}>
+            <Link to={widgetHref} className="text-primary hover:underline">
               {widgetName}
             </Link>
           ) : (
-            <span className={styles.widgetName}>{widgetName}</span>
+            <span>{widgetName}</span>
           )
         ) : null}
-        <span className={styles.order}>Order: {announcement.sortOrder}</span>
+        <span>Order: {announcement.sortOrder}</span>
       </div>
 
-      <div className={styles.actions}>
+      <div className="flex flex-wrap gap-3">
         <PermissionGate capability="announcement.edit">
           <Button variant="secondary" disabled={busy} onClick={() => onEdit(announcement)}>
             Edit

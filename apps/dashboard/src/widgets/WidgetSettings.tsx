@@ -7,12 +7,25 @@
  * is trivially testable.
  */
 import { useState } from 'react';
+import { cva } from 'class-variance-authority';
 import type { Widget } from '@announceit/types';
-import { cn, Button, StatusMessage } from '@announceit/ui';
+import { cn, Button, Input, StatusMessage, cardVariants } from '@announceit/ui';
 import { PermissionGate, useCan } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
 import { EmbedCode } from './EmbedCode.js';
-import styles from './WidgetSettings.module.css';
+
+/** Shared vertical card layout for the settings sections; `danger` marks the destructive zone. */
+const sectionCardVariants = cva(cn(cardVariants(), 'flex flex-col gap-3'), {
+  variants: {
+    tone: {
+      default: '',
+      danger: 'border-danger',
+    },
+  },
+  defaultVariants: {
+    tone: 'default',
+  },
+});
 
 export interface WidgetSettingsProps {
   readonly widget: Widget;
@@ -37,15 +50,15 @@ export function WidgetSettings({
   const unchanged = trimmed === widget.name;
 
   return (
-    <div className={styles.grid}>
+    <div className="grid gap-4">
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <section className={styles.card} aria-label="Widget name">
-        <h2 className={styles.cardTitle}>Widget name</h2>
-        <div className={styles.field}>
+      <section className={sectionCardVariants()} aria-label="Widget name">
+        <h2 className="text-title">Widget name</h2>
+        <div className="flex flex-col gap-2">
           <label htmlFor="settings-name">Name</label>
-          <input
+          <Input
             id="settings-name"
             type="text"
             value={name}
@@ -53,7 +66,9 @@ export function WidgetSettings({
             onChange={(e) => setName(e.target.value)}
           />
           {!canEdit ? (
-            <span className={styles.muted}>Your role can view but not rename this widget.</span>
+            <span className="text-caption text-muted">
+              Your role can view but not rename this widget.
+            </span>
           ) : null}
         </div>
         <PermissionGate capability="widget.config.edit">
@@ -68,15 +83,15 @@ export function WidgetSettings({
         </PermissionGate>
       </section>
 
-      <section className={styles.card} aria-label="Widget embed code">
-        <h2 className={styles.cardTitle}>Embed code</h2>
+      <section className={sectionCardVariants()} aria-label="Widget embed code">
+        <h2 className="text-title">Embed code</h2>
         <EmbedCode widgetId={widget.id} />
       </section>
 
       <PermissionGate capability="widget.delete">
-        <section className={cn(styles.card, styles.danger)} aria-label="Danger zone">
-          <h2 className={styles.cardTitle}>Danger zone</h2>
-          <p className={styles.muted}>
+        <section className={sectionCardVariants({ tone: 'danger' })} aria-label="Danger zone">
+          <h2 className="text-title">Danger zone</h2>
+          <p className="text-caption text-muted">
             Deleting a widget permanently removes it and all of its announcements. This cannot be
             undone.
           </p>

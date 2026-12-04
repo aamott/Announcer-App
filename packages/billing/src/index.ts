@@ -10,7 +10,11 @@
  * dashboard analytics; usage events originate from the widget runtime.
  */
 import type { SpendingEvaluation, SpendingState, Tier, UsageSnapshot } from '@announceit/types';
-import { SPENDING_WARNING_THRESHOLDS, THRESHOLD_BILLING_CENTS, TIER_LIMITS } from '@announceit/types';
+import {
+  SPENDING_WARNING_THRESHOLDS,
+  THRESHOLD_BILLING_CENTS,
+  TIER_LIMITS,
+} from '@announceit/types';
 
 /** Returns the monthly included-view allowance for a tier. */
 export function includedViews(tier: Tier): number {

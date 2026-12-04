@@ -15,7 +15,8 @@ import { greeting, paragraph, renderHtmlLayout } from './shared.js';
 export function buildVerificationEmail(input: VerificationEmailInput): EmailContent {
   const greetingLine = greeting(input.displayName);
   const subject = 'Verify your AnnounceIt email address';
-  const lead = 'Thanks for signing up for AnnounceIt. Please confirm your email address to activate your account.';
+  const lead =
+    'Thanks for signing up for AnnounceIt. Please confirm your email address to activate your account.';
   const fallback = 'If the button does not work, copy and paste this link into your browser:';
 
   const html = renderHtmlLayout({
@@ -52,7 +53,8 @@ export function buildPasswordResetEmail(input: PasswordResetEmailInput): EmailCo
     input.expiresInMinutes !== undefined
       ? `This link expires in ${input.expiresInMinutes} minutes.`
       : 'This link will expire soon for your security.';
-  const lead = 'We received a request to reset your AnnounceIt password. Click the button below to choose a new one.';
+  const lead =
+    'We received a request to reset your AnnounceIt password. Click the button below to choose a new one.';
   const ignore = 'If you did not request a password reset, you can safely ignore this email.';
 
   const html = renderHtmlLayout({

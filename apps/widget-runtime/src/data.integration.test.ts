@@ -47,17 +47,14 @@ async function fetchAnnouncementRows(id: string): Promise<AnnouncementRow[]> {
 
 /** Counts usage_events for a widget via PostgREST exact count. */
 async function countUsageEvents(id: string): Promise<number> {
-  const res = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/usage_events?widget_id=eq.${id}&select=id`,
-    {
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-        Prefer: 'count=exact',
-        Range: '0-0',
-      },
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/usage_events?widget_id=eq.${id}&select=id`, {
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      Prefer: 'count=exact',
+      Range: '0-0',
     },
-  );
+  });
   const range = res.headers.get('content-range') ?? '*/0';
   return Number.parseInt(range.split('/')[1] ?? '0', 10);
 }

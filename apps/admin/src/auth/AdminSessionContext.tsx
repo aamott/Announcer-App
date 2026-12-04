@@ -88,9 +88,7 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     [status, accessToken, userEmail, signOut],
   );
 
-  return (
-    <AdminSessionContext.Provider value={value}>{children}</AdminSessionContext.Provider>
-  );
+  return <AdminSessionContext.Provider value={value}>{children}</AdminSessionContext.Provider>;
 }
 
 /** Access the admin session. Throws if used outside the provider. */

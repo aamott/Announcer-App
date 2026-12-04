@@ -2,8 +2,7 @@
 
 ## Authentication
 
-Supported: email/password, Google SSO. Email verification intended but **not yet
-enforced server-side** — enforcement point unspecified (gap).
+Supported: email/password, Google SSO. Email verification intended but **not yet enforced server-side** — enforcement point unspecified (gap).
 
 Provider: Supabase Auth. Turnstile on signup/login/reset (`features/security.md`).
 
@@ -23,11 +22,11 @@ Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Ed
 
 ## Collaboration limits
 
-| Tier | Collaborators (Owner excluded) |
-|------|-------------------------------|
-| Free | 1 |
-| Standard | 5 |
-| Premium | Unlimited |
+| Tier     | Collaborators (Owner excluded) |
+| -------- | ------------------------------ |
+| Free     | 1                              |
+| Standard | 5                              |
+| Premium  | Unlimited                      |
 
 ## Sharing
 
@@ -35,8 +34,7 @@ Permissions via invitation; accepted before active.
 
 ## Audit log (immutable)
 
-Record: collaborator added/removed, ownership transferred, role changed, widget
-shared, billing actions, widget changes (full list: `features/database.md`).
+Record: collaborator added/removed, ownership transferred, role changed, widget shared, billing actions, widget changes (full list: `features/database.md`).
 
 Implementation: `packages/permissions`, RLS policies, dashboard PermissionGate.
 

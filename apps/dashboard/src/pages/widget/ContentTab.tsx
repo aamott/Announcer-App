@@ -12,14 +12,10 @@ import type { Announcement } from '@announceit/types';
 import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
 import { PermissionGate } from '../../auth/PermissionGate.js';
 import { useWidget } from '../../widgets/useWidgets.js';
-import {
-  useAnnouncements,
-  useAnnouncementActions,
-} from '../../content/useAnnouncements.js';
+import { useAnnouncements, useAnnouncementActions } from '../../content/useAnnouncements.js';
 import { AnnouncementList } from '../../content/AnnouncementList.js';
 import { AnnouncementEditorDialog } from '../../content/AnnouncementEditorDialog.js';
 import type { AnnouncementFormValues } from '../../content/AnnouncementEditor.js';
-import styles from './ContentTab.module.css';
 
 type DialogState =
   | { readonly mode: 'create' }
@@ -65,8 +61,8 @@ export function ContentTab() {
   const editing = dialog?.mode === 'edit' ? dialog.announcement : null;
 
   return (
-    <div className={styles.wrap}>
-      <div className={styles.toolbar}>
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
         <PermissionGate capability="announcement.create">
           <Button onClick={openCreate}>+ New Announcement</Button>
         </PermissionGate>

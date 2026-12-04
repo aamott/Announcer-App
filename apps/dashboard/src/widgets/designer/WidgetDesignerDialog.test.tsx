@@ -147,7 +147,9 @@ describe('WidgetDesignerDialog', () => {
 
     expect((screen.getByRole('radio', { name: /Default/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: 'Basics' }));
-    expect((screen.getByLabelText('Widget name') as HTMLInputElement).value).toBe('Product updates');
+    expect((screen.getByLabelText('Widget name') as HTMLInputElement).value).toBe(
+      'Product updates',
+    );
     expect(screen.getByRole('button', { name: 'Save design' })).toBeDisabled();
   });
 

@@ -60,11 +60,14 @@ export function sanitizeCustomCss(css: string | null | undefined): string | null
 
   // Neutralize external url(...) references. Keep fragment refs (#id) and
   // data:image/ URIs; replace anything else with `none`.
-  out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s][^)]*?))?\s*\)/gi, (match, dq, sq, bare) => {
-    const raw = (dq ?? sq ?? bare ?? '').trim().toLowerCase();
-    if (raw.startsWith('#') || raw.startsWith('data:image/')) return match;
-    return 'none';
-  });
+  out = out.replace(
+    /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s][^)]*?))?\s*\)/gi,
+    (match, dq, sq, bare) => {
+      const raw = (dq ?? sq ?? bare ?? '').trim().toLowerCase();
+      if (raw.startsWith('#') || raw.startsWith('data:image/')) return match;
+      return 'none';
+    },
+  );
 
   // Neutralize legacy script-binding vectors. Replacements must not contain
   // the original tokens, or the strip would be a no-op.

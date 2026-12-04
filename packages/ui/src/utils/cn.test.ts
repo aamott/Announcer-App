@@ -18,7 +18,7 @@ describe('cn', () => {
     expect(cn('px-2 text-muted', 'px-4')).toBe('text-muted px-4');
   });
 
-  it('preserves non-Tailwind class names used by legacy CSS modules', () => {
-    expect(composeDynamic('legacy-card', 'legacy-active')).toBe('legacy-card legacy-active');
+  it('preserves unrecognized non-Tailwind class names', () => {
+    expect(composeDynamic('embed-frame', 'embed-active')).toBe('embed-frame embed-active');
   });
 });

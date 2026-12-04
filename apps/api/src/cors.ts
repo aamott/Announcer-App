@@ -2,7 +2,9 @@
 import type { Env } from './env.js';
 
 function allowOrigin(env: Env, requestOrigin: string | null): string | null {
-  const allowed = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+  const allowed = env.ALLOWED_ORIGINS.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   if (requestOrigin && allowed.includes(requestOrigin)) return requestOrigin;
   return allowed[0] ?? null;
 }

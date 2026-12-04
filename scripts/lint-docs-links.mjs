@@ -38,6 +38,13 @@ const EXCLUDED_DIRS = new Set([
   'playwright-report',
 ]);
 
+// Externally managed skill bundles are dependencies; their upstream docs use
+// upstream-relative paths that are not valid references into this repository.
+const EXCLUDED_FILE_PREFIXES = [
+  '.agents/skills/supabase/',
+  '.agents/skills/supabase-postgres-best-practices/',
+];
+
 const ROOT_PREFIXES = ['apps/', 'packages/', 'plans/', 'supabase/', 'scripts/', 'e2e/', '.github/'];
 const ROOT_FILES = new Set([
   'AGENTS.md',
@@ -191,7 +198,9 @@ function checkFile(file) {
   return problems;
 }
 
-const files = collectMarkdownFiles(ROOT);
+const files = collectMarkdownFiles(ROOT).filter(
+  (file) => !EXCLUDED_FILE_PREFIXES.some((prefix) => relative(ROOT, file).startsWith(prefix)),
+);
 const duplicateProblems = [...PLAN_REFERENCES.entries()]
   .filter(([, filesForSlug]) => filesForSlug.length > 1)
   .map(

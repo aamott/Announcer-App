@@ -20,7 +20,7 @@ export async function adminLookup(
     },
   });
   if (!res.ok) {
-    const body = await res.json().catch(() => ({})) as { error?: string };
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new AdminLookupError(body.error ?? `Lookup failed (${res.status})`, res.status);
   }
   return (await res.json()) as AdminLookupResponse;

@@ -6,16 +6,11 @@
 
 ## Problem
 
-`activeRole` in SessionContext initializes to `'owner'` and is never resolved
-from actual membership in production (only the dev-only RoleSwitcher changes it).
-PermissionGate therefore shows owner UI to every collaborator — editors/managers/
-viewers see actions that then fail server-side. Contradicts the spec that UI
-gating mirrors server rules.
+`activeRole` in SessionContext initializes to `'owner'` and is never resolved from actual membership in production (only the dev-only RoleSwitcher changes it). PermissionGate therefore shows owner UI to every collaborator — editors/managers/ viewers see actions that then fail server-side. Contradicts the spec that UI gating mirrors server rules.
 
 ## Scope
 
-- Resolve actual per-widget role for the current user (from
-  widget_collaborators membership)
+- Resolve actual per-widget role for the current user (from widget_collaborators membership)
 - PermissionGate becomes widget-scoped, not global
 - Hide/disable actions per real role
 

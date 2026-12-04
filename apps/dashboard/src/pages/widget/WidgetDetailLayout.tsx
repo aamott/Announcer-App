@@ -12,11 +12,24 @@
  * Feature WPs fill the individual tab bodies; they must not change the tab set.
  */
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
-import { Button } from '@announceit/ui';
+import { cva } from 'class-variance-authority';
+import { Badge, Button } from '@announceit/ui';
 import { WIDGET_TABS } from '../../routing/navigation.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import { useCopyEmbed } from '../../widgets/useCopyEmbed.js';
-import styles from './WidgetDetailLayout.module.css';
+
+/** Tab link treatment; the active tab is primary-colored with a visible underline border. */
+const tabVariants = cva('border-b-2 px-3 py-2 font-semibold whitespace-nowrap', {
+  variants: {
+    active: {
+      true: 'border-primary text-primary',
+      false: `border-transparent text-muted hover:text-foreground`,
+    },
+  },
+  defaultVariants: {
+    active: false,
+  },
+});
 
 export function WidgetDetailLayout() {
   const { widgetId = '' } = useParams();
@@ -29,16 +42,16 @@ export function WidgetDetailLayout() {
 
   return (
     <section>
-      <header className={styles.header}>
-        <div className={styles.identity}>
-          <h1 className={styles.name}>{heading}</h1>
-          {widget ? <span className={styles.type}>{widget.type}</span> : null}
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-baseline gap-x-3 gap-y-2">
+          <h1 className="text-heading wrap-anywhere">{heading}</h1>
+          {widget ? <Badge className="shrink-0 capitalize">{widget.type}</Badge> : null}
         </div>
-        <div className={styles.actions}>
-          <Link to={`${base}/content`} className={styles.actionLink}>
+        <div className="flex flex-none flex-wrap items-center gap-2">
+          <Link to={`${base}/content`}>
             <Button>Publish</Button>
           </Link>
-          <Link to={`${base}/design`} className={styles.actionLink}>
+          <Link to={`${base}/design`}>
             <Button variant="secondary">Design</Button>
           </Link>
           <Button variant="secondary" onClick={() => void copy()}>
@@ -47,14 +60,15 @@ export function WidgetDetailLayout() {
         </div>
       </header>
 
-      <nav className={styles.tabs} aria-label="Widget sections">
+      <nav
+        className="mb-6 flex gap-1 overflow-x-auto border-b border-border"
+        aria-label="Widget sections"
+      >
         {WIDGET_TABS.map((tab) => (
           <NavLink
             key={tab.segment}
             to={`${base}/${tab.segment}`}
-            className={({ isActive }) =>
-              isActive ? `${styles.tab} ${styles.tabActive}` : styles.tab
-            }
+            className={({ isActive }) => tabVariants({ active: isActive })}
           >
             {tab.label}
           </NavLink>

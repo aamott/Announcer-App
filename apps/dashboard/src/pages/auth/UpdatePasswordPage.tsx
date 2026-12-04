@@ -4,10 +4,9 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Input, StatusMessage } from '@announceit/ui';
 import { updatePassword } from '../../auth/authApi.js';
-import { AuthLayout } from './AuthLayout.js';
-import styles from './auth.module.css';
+import { AuthLayout, authClasses } from './AuthLayout.js';
 
 /** Minimum password length enforced client-side (Supabase enforces its own too). */
 const MIN_PASSWORD_LENGTH = 8;
@@ -57,7 +56,7 @@ export function UpdatePasswordPage() {
     <AuthLayout
       title="Choose a new password"
       footer={
-        <Link className={styles.link} to="/signin">
+        <Link className={authClasses.link} to="/signin">
           Back to sign in
         </Link>
       }
@@ -69,14 +68,13 @@ export function UpdatePasswordPage() {
       ) : (
         <>
           {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
-          <form className={styles.form} onSubmit={handleSubmit} noValidate>
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor="password">
+          <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
+            <div className={authClasses.field}>
+              <label className={authClasses.label} htmlFor="password">
                 New password
               </label>
-              <input
+              <Input
                 id="password"
-                className={styles.input}
                 type="password"
                 autoComplete="new-password"
                 required
@@ -84,16 +82,15 @@ export function UpdatePasswordPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-              <span className={styles.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
+              <span className={authClasses.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
             </div>
 
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor="confirm">
+            <div className={authClasses.field}>
+              <label className={authClasses.label} htmlFor="confirm">
                 Confirm new password
               </label>
-              <input
+              <Input
                 id="confirm"
-                className={styles.input}
                 type="password"
                 autoComplete="new-password"
                 required
@@ -102,7 +99,7 @@ export function UpdatePasswordPage() {
                 onChange={(e) => setConfirm(e.target.value)}
               />
               {passwordsMismatch ? (
-                <span className={styles.hint}>Passwords do not match.</span>
+                <span className={authClasses.hint}>Passwords do not match.</span>
               ) : null}
             </div>
 

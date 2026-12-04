@@ -23,9 +23,9 @@ describe('configsEqual', () => {
   });
 
   it('detects an added token key', () => {
-    expect(configsEqual(base, { ...base, tokens: { accentColor: '#3b5bdb', textColor: '#111' } })).toBe(
-      false,
-    );
+    expect(
+      configsEqual(base, { ...base, tokens: { accentColor: '#3b5bdb', textColor: '#111' } }),
+    ).toBe(false);
   });
 
   it('detects changed custom CSS', () => {

@@ -7,11 +7,8 @@ description: Create, discover, update, and complete this project's epic and stor
 
 Two layers, two lifecycles:
 
-- **Specs** (`plans/features/*.md`) — evergreen documentation of what the
-  system _is_. Never carry status; never deleted.
-- **Work items** (epics, stories, tasks) — ephemeral units of work with
-  status-visible filenames. Renamed on status change; deleted after review
-  once complete.
+- **Specs** (`plans/features/*.md`) — evergreen documentation of what the system _is_. Never carry status; never deleted.
+- **Work items** (epics, stories, tasks) — ephemeral units of work with status-visible filenames. Renamed on status change; deleted after review once complete.
 
 ## Layout
 
@@ -25,10 +22,7 @@ plans/
     └── status-task-difficulty[-urgency].md
 ```
 
-Use `pending`, `active`, `blocked`, or `complete` as the status prefix. Epic
-and story filenames carry difficulty (`small`, `medium`, or `large`). Non-epic
-tasks in `other_tasks/` may append urgency (`low`, `med`, or `high`); omit
-urgency for the default `med`. Stories inherit urgency from their epic.
+Use `pending`, `active`, `blocked`, or `complete` as the status prefix. Epic and story filenames carry difficulty (`small`, `medium`, or `large`). Non-epic tasks in `other_tasks/` may append urgency (`low`, `med`, or `high`); omit urgency for the default `med`. Stories inherit urgency from their epic.
 
 ## Discover work
 
@@ -50,9 +44,6 @@ urgency for the default `med`. Stories inherit urgency from their epic.
 
 A story is not complete until:
 
-1. Its acceptance criteria pass, **including updating the living specs** in
-   `plans/features/` so they describe the new reality — durable knowledge
-   moves from the ephemeral story into the evergreen spec.
+1. Its acceptance criteria pass, **including updating the living specs** in `plans/features/` so they describe the new reality — durable knowledge moves from the ephemeral story into the evergreen spec.
 2. The story file is renamed `complete-<story>-<difficulty>.md`.
-3. After review, the reviewer **deletes** the story file — the spec layer is
-   now the permanent record.
+3. After review, the reviewer **deletes** the story file — the spec layer is now the permanent record.

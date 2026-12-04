@@ -3,9 +3,8 @@
  * Shared by the creation wizard's final step and the widget Settings tab.
  */
 import { useCallback, useState } from 'react';
-import { Button } from '@announceit/ui';
+import { Button, Textarea } from '@announceit/ui';
 import { buildEmbedSnippet } from './embed.js';
-import styles from './EmbedCode.module.css';
 
 export interface EmbedCodeProps {
   readonly widgetId: string;
@@ -28,24 +27,26 @@ export function EmbedCode({ widgetId }: EmbedCodeProps) {
   }, [snippet]);
 
   return (
-    <div className={styles.embed}>
-      <label className={styles.label} htmlFor={`embed-${widgetId}`}>
+    <div className="flex flex-col gap-2">
+      <label className="text-caption font-semibold" htmlFor={`embed-${widgetId}`}>
         Embed code
       </label>
-      <textarea
+      <Textarea
         id={`embed-${widgetId}`}
-        className={styles.code}
+        className="resize-y font-mono text-caption"
         value={snippet}
         readOnly
         rows={3}
         spellCheck={false}
         onFocus={(e) => e.currentTarget.select()}
       />
-      <div className={styles.row}>
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={copy}>
           {copied ? 'Copied!' : 'Copy embed code'}
         </Button>
-        <span className={styles.hint}>Paste this where the widget should appear on your site.</span>
+        <span className="text-caption text-muted">
+          Paste this where the widget should appear on your site.
+        </span>
       </div>
     </div>
   );

@@ -20,12 +20,8 @@ vi.mock('./supabaseClient.js', () => ({
 }));
 
 // Imported after the mock so the module binds to the fake client.
-const {
-  mapSupabaseUser,
-  signUpWithPassword,
-  signInWithPassword,
-  requestPasswordReset,
-} = await import('./authApi.js');
+const { mapSupabaseUser, signUpWithPassword, signInWithPassword, requestPasswordReset } =
+  await import('./authApi.js');
 
 afterEach(() => vi.clearAllMocks());
 
@@ -95,9 +91,9 @@ describe('signInWithPassword', () => {
       data: {},
       error: new Error('Email not confirmed'),
     });
-    await expect(
-      signInWithPassword({ email: 'a@b.com', password: 'nope' }),
-    ).rejects.toThrow('Email not confirmed');
+    await expect(signInWithPassword({ email: 'a@b.com', password: 'nope' })).rejects.toThrow(
+      'Email not confirmed',
+    );
   });
 });
 

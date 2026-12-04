@@ -15,10 +15,10 @@
  *     halves consistent. NEVER hard-crash when the key is absent.
  *
  * Accessibility: the slot is a labelled group; the bypass note is announced via a
- * polite live region. Styling is via CSS modules (no inline CSS), mobile-first.
+ * polite live region. Styling is via Tailwind utilities (no inline CSS), mobile-first.
  */
 import { useEffect, useRef, type ReactElement } from 'react';
-import styles from './TurnstileSlot.module.css';
+import { cn } from '@announceit/ui';
 
 /**
  * Turnstile action names used by Phase 1 auth + public forms. These mirror the
@@ -169,12 +169,19 @@ export function TurnstileSlot(props: TurnstileSlotProps): ReactElement {
     };
   }, [bypass, effectiveKey, action]);
 
-  const wrapperClass = className ? `${styles.wrapper} ${className}` : styles.wrapper;
+  // min-height reserves space so the form doesn't jump when the widget loads.
+  const wrapperClass = cn('flex min-h-16 flex-col gap-2', className);
 
   if (bypass) {
     return (
       <div className={wrapperClass} role="group" aria-label="Security challenge">
-        <p className={styles.bypass} role="status">
+        <p
+          className="
+            rounded-control border border-dashed border-border bg-surface px-3 py-2 text-caption
+            text-muted
+          "
+          role="status"
+        >
           Security challenge skipped in development.
         </p>
       </div>
@@ -183,7 +190,11 @@ export function TurnstileSlot(props: TurnstileSlotProps): ReactElement {
 
   return (
     <div className={wrapperClass} role="group" aria-label="Security challenge">
-      <div ref={containerRef} className={styles.widget} data-testid="turnstile-widget" />
+      <div
+        ref={containerRef}
+        className="flex w-full justify-start"
+        data-testid="turnstile-widget"
+      />
     </div>
   );
 }

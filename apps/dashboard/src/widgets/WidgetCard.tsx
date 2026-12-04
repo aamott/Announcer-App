@@ -14,17 +14,11 @@
  */
 import { Link } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
-import { Button } from '@announceit/ui';
+import { Badge, Button, cardVariants, cn } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
-import {
-  KebabMenu,
-  MenuItemButton,
-  MenuItemLink,
-  MenuDivider,
-} from '../components/KebabMenu.js';
+import { KebabMenu, MenuItemButton, MenuItemLink, MenuDivider } from '../components/KebabMenu.js';
 import { useCopyEmbed } from './useCopyEmbed.js';
-import styles from './WidgetCard.module.css';
 
 export interface WidgetCardProps {
   readonly widget: Widget;
@@ -38,25 +32,28 @@ export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCa
   const { copied, copy } = useCopyEmbed(widget.id);
 
   return (
-    <article className={styles.card} aria-label={widget.name}>
-      <div className={styles.head}>
-        <h2 className={styles.name}>
-          <Link to={base} className={styles.nameLink}>
+    <article
+      className={cn(cardVariants(), 'flex flex-col gap-3 shadow-card')}
+      aria-label={widget.name}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-title wrap-anywhere">
+          <Link to={base} className="text-foreground hover:text-primary">
             {widget.name}
           </Link>
         </h2>
-        <span className={styles.type}>{widget.type}</span>
+        <Badge className="shrink-0 capitalize">{widget.type}</Badge>
       </div>
 
-      <div className={styles.actions}>
-        <Link to={`${base}/content`} className={styles.actionLink}>
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-2">
+        <Link to={`${base}/content`}>
           <Button>Publish</Button>
         </Link>
-        <Link to={`${base}/design`} className={styles.actionLink}>
+        <Link to={`${base}/design`}>
           <Button variant="secondary">Design</Button>
         </Link>
 
-        <KebabMenu label={`Actions for ${widget.name}`} className={styles.kebab}>
+        <KebabMenu label={`Actions for ${widget.name}`} className="ml-auto">
           {(close) => (
             <>
               <PermissionGate capability="widget.clone">

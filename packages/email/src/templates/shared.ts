@@ -73,7 +73,9 @@ export interface LayoutSection {
  * @returns A complete, self-contained HTML document string.
  */
 export function renderHtmlLayout(section: LayoutSection): string {
-  const cta = section.cta ? `<p style="margin:24px 0">${button(section.cta.label, section.cta.url)}</p>` : '';
+  const cta = section.cta
+    ? `<p style="margin:24px 0">${button(section.cta.label, section.cta.url)}</p>`
+    : '';
   return [
     '<!doctype html>',
     '<html lang="en">',

@@ -6,9 +6,8 @@
  * `requireAdmin()` is the authoritative check; this form just authenticates.
  */
 import { useState, type FormEvent } from 'react';
-import { Button, StatusMessage, Spinner } from '@announceit/ui';
+import { Button, Input, StatusMessage, Spinner } from '@announceit/ui';
 import { signIn } from './supabaseClient.js';
-import styles from './LoginForm.module.css';
 
 export function LoginForm() {
   const [email, setEmail] = useState('');
@@ -29,20 +28,23 @@ export function LoginForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit} aria-label="Admin sign in">
-      <h2 className={styles.heading}>Admin Sign In</h2>
-      <p className={styles.subheading}>
+    <form
+      className="mx-auto my-8 flex w-full max-w-sm flex-col gap-3"
+      onSubmit={handleSubmit}
+      aria-label="Admin sign in"
+    >
+      <h2 className="text-center text-heading font-semibold">Admin Sign In</h2>
+      <p className="text-center text-caption text-muted">
         Admin access only. Contact your administrator for credentials.
       </p>
 
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <label className={styles.label} htmlFor="admin-email">
+      <label className="text-caption font-semibold" htmlFor="admin-email">
         Email
       </label>
-      <input
+      <Input
         id="admin-email"
-        className={styles.input}
         type="email"
         required
         autoComplete="email"
@@ -51,12 +53,11 @@ export function LoginForm() {
         disabled={loading}
       />
 
-      <label className={styles.label} htmlFor="admin-password">
+      <label className="text-caption font-semibold" htmlFor="admin-password">
         Password
       </label>
-      <input
+      <Input
         id="admin-password"
-        className={styles.input}
         type="password"
         required
         autoComplete="current-password"

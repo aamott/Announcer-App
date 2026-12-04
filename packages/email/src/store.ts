@@ -44,7 +44,10 @@ export interface NotificationStore {
   /** Inserts a new notification with status `pending` and returns it. */
   create(input: CreateNotificationInput): Promise<NotificationRecord>;
   /** Marks a notification `sent`, recording `sentAt` and the provider message id. */
-  markSent(record: NotificationRecord, providerMessageId: string | null): Promise<NotificationRecord>;
+  markSent(
+    record: NotificationRecord,
+    providerMessageId: string | null,
+  ): Promise<NotificationRecord>;
   /** Marks a notification `failed`, recording the error for later retry. */
   markFailed(record: NotificationRecord, error: string): Promise<NotificationRecord>;
   /** Finds an existing notification by its idempotency key, or `null`. */

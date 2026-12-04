@@ -227,7 +227,12 @@ export async function evaluateWidgetSpending(
     // No cap configured ⇒ nothing to enforce; let the caller serve normally.
     if (owner.spendingCapCents === null || owner.spendingCapCents <= 0) return null;
 
-    const viewsThisPeriod = await fetchViewsThisPeriod(url, headers, owner.ownerId, owner.periodStart);
+    const viewsThisPeriod = await fetchViewsThisPeriod(
+      url,
+      headers,
+      owner.ownerId,
+      owner.periodStart,
+    );
     return decideServing({
       // Enforce entitlement at serve time: a canceled/incomplete subscription
       // keeps no paid-tier allowance even if the mirror still carries one.

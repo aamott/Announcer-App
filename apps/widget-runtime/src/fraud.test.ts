@@ -37,9 +37,9 @@ describe('isBotUserAgent', () => {
   });
 
   it('does not flag ordinary browsers', () => {
-    expect(
-      isBotUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1'),
-    ).toBe(false);
+    expect(isBotUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1')).toBe(
+      false,
+    );
     expect(isBotUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile/15E148')).toBe(false);
   });
 });
@@ -66,7 +66,10 @@ describe('classifyView', () => {
 
   it('allows a repeat once the rapid-repeat gap has elapsed', () => {
     const now = 1_000_000;
-    const decision = classifyView([now - DEFAULT_FRAUD_CONFIG.rapidRepeatMs - 1], baseSignal({ now }));
+    const decision = classifyView(
+      [now - DEFAULT_FRAUD_CONFIG.rapidRepeatMs - 1],
+      baseSignal({ now }),
+    );
     expect(decision.billable).toBe(true);
   });
 
@@ -74,7 +77,10 @@ describe('classifyView', () => {
     const now = 1_000_000;
     // spikeMaxInWindow prior timestamps, all inside the window, spaced beyond the
     // rapid-repeat gap so only the spike reason fires.
-    const prior = Array.from({ length: DEFAULT_FRAUD_CONFIG.spikeMaxInWindow }, (_, i) => now - 3_000 - i * 10);
+    const prior = Array.from(
+      { length: DEFAULT_FRAUD_CONFIG.spikeMaxInWindow },
+      (_, i) => now - 3_000 - i * 10,
+    );
     const decision = classifyView(prior, baseSignal({ now }));
     expect(decision.reasons).toContain('spike');
     expect(decision.reasons).not.toContain('rapid_repeat');
@@ -104,7 +110,11 @@ describe('FraudGuard', () => {
   });
 
   it('trips the spike guard under sustained flooding from one client', () => {
-    const guard = new FraudGuard({ ...DEFAULT_FRAUD_CONFIG, spikeMaxInWindow: 5, rapidRepeatMs: 0 });
+    const guard = new FraudGuard({
+      ...DEFAULT_FRAUD_CONFIG,
+      spikeMaxInWindow: 5,
+      rapidRepeatMs: 0,
+    });
     const reasonsSeen = new Set<string>();
     for (let i = 0; i < 20; i += 1) {
       // 1s apart to avoid rapid_repeat (rapidRepeatMs=0 disables it anyway).

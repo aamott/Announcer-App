@@ -28,7 +28,9 @@ test.describe('Critical Path 2 — Widget Creation', () => {
     await page.getByRole('button', { name: /next/i }).click();
 
     // Step 2 — Name the widget.
-    const nameInput = page.getByRole('textbox', { name: /name/i }).or(page.locator('input[type="text"]').first());
+    const nameInput = page
+      .getByRole('textbox', { name: /name/i })
+      .or(page.locator('input[type="text"]').first());
     await nameInput.fill(widgetName);
     await page.getByRole('button', { name: /next/i }).click();
 
@@ -39,8 +41,8 @@ test.describe('Critical Path 2 — Widget Creation', () => {
     await page.getByRole('button', { name: /create/i }).click();
 
     // Should redirect to the new widget's detail page or show the embed code.
-    await expect(
-      page.getByText(widgetName).or(page.getByText(/embed|created/i)),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(widgetName).or(page.getByText(/embed|created/i))).toBeVisible({
+      timeout: 10_000,
+    });
   });
 });

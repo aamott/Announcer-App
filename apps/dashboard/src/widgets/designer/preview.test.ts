@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WidgetConfig } from '@announceit/types';
-import {
-  SAMPLE_ANNOUNCEMENTS,
-  buildEffectiveCss,
-  buildPreviewDocument,
-} from './preview.js';
+import { SAMPLE_ANNOUNCEMENTS, buildEffectiveCss, buildPreviewDocument } from './preview.js';
 
 function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   return {

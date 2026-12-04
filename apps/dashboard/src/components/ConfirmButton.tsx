@@ -7,7 +7,6 @@
  */
 import { useState } from 'react';
 import { Button, type ButtonVariant } from '@announceit/ui';
-import styles from './ConfirmButton.module.css';
 
 export interface ConfirmButtonProps {
   /** Label for the initial trigger button. */
@@ -41,9 +40,13 @@ export function ConfirmButton({
   }
 
   return (
-    <div className={styles.confirm} role="group" aria-label={label}>
-      <span className={styles.question}>{question}</span>
-      <div className={styles.actions}>
+    <div
+      className="flex flex-col gap-2 rounded-control border border-danger bg-surface p-3"
+      role="group"
+      aria-label={label}
+    >
+      <span className="text-caption text-foreground">{question}</span>
+      <div className="flex flex-wrap gap-2">
         <Button
           variant={variant}
           disabled={disabled}

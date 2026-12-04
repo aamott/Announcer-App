@@ -8,14 +8,22 @@
  * here is UX; the API worker re-enforces ownership server-side, and RLS is the
  * final guard.
  *
- * No inline CSS; mobile-first layout via CSS modules.
+ * Mobile-first layout with semantic Tailwind tokens and shared UI primitives.
  */
 import { useState } from 'react';
 import type { AssignableCollaboratorRole, CollaboratorsResponse, Role } from '@announceit/types';
 import { ASSIGNABLE_COLLABORATOR_ROLES } from '@announceit/types';
-import { Button, EmptyState, StatusMessage } from '@announceit/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  Select,
+  StatusMessage,
+  cardVariants,
+  cn,
+} from '@announceit/ui';
 import { ConfirmButton } from '../components/ConfirmButton.js';
-import styles from './Sharing.module.css';
 
 export interface SharingProps {
   readonly data: CollaboratorsResponse;
@@ -46,6 +54,10 @@ function roleLabel(role: Role): string {
 function displayName(name: string | null, email: string): string {
   return name ?? email;
 }
+
+/** Shared classes for collaborator/owner rows: stacked on mobile, split row on sm+. */
+const rowClasses =
+  'flex flex-col gap-3 border-t border-border py-3 sm:flex-row sm:items-center sm:justify-between';
 
 export function Sharing({
   data,
@@ -78,17 +90,23 @@ export function Sharing({
   }
 
   return (
-    <div className={styles.grid}>
+    <div className="grid gap-4">
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <section className={styles.card} aria-label="Invite a collaborator">
-        <h2 className={styles.cardTitle}>Invite a collaborator</h2>
-        <p className={styles.muted}>{limitText}</p>
-        <form className={styles.inviteForm} onSubmit={submitInvite}>
-          <div className={styles.field}>
+      <section
+        className={cn(cardVariants(), 'flex flex-col gap-3')}
+        aria-label="Invite a collaborator"
+      >
+        <h2 className="text-title">Invite a collaborator</h2>
+        <p className="text-caption text-muted">{limitText}</p>
+        <form
+          className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+          onSubmit={submitInvite}
+        >
+          <div className="flex flex-col gap-2 sm:flex-1">
             <label htmlFor="invite-email">Email address</label>
-            <input
+            <Input
               id="invite-email"
               type="email"
               autoComplete="off"
@@ -98,9 +116,9 @@ export function Sharing({
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          <div className={styles.field}>
+          <div className="flex flex-col gap-2 sm:flex-1">
             <label htmlFor="invite-role">Role</label>
-            <select
+            <Select
               id="invite-role"
               value={role}
               disabled={busy || !data.canInvite}
@@ -111,7 +129,7 @@ export function Sharing({
                   {roleLabel(r)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <Button type="submit" disabled={busy || !data.canInvite || trimmedEmail.length === 0}>
             {busy ? 'Sending…' : 'Send invite'}
@@ -125,16 +143,18 @@ export function Sharing({
         ) : null}
       </section>
 
-      <section className={styles.card} aria-label="Collaborators">
-        <h2 className={styles.cardTitle}>People with access</h2>
+      <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Collaborators">
+        <h2 className="text-title">People with access</h2>
 
         {ownerRow ? (
-          <div className={styles.row}>
-            <div className={styles.person}>
-              <span className={styles.name}>{displayName(ownerRow.displayName, ownerRow.email)}</span>
-              <span className={styles.email}>{ownerRow.email}</span>
+          <div className={rowClasses}>
+            <div className="flex flex-col gap-0.5">
+              <span className="font-semibold">
+                {displayName(ownerRow.displayName, ownerRow.email)}
+              </span>
+              <span className="text-caption text-muted">{ownerRow.email}</span>
             </div>
-            <span className={styles.badge}>Owner</span>
+            <Badge>Owner</Badge>
           </div>
         ) : null}
 
@@ -144,21 +164,22 @@ export function Sharing({
             description="Invite teammates above and assign roles. Invitations are active once accepted."
           />
         ) : (
-          <ul className={styles.list}>
+          <ul className="flex flex-col gap-2">
             {collaborators.map((c) => (
-              <li key={c.userId} className={styles.row}>
-                <div className={styles.person}>
-                  <span className={styles.name}>{displayName(c.displayName, c.email)}</span>
-                  <span className={styles.email}>{c.email}</span>
-                  {!c.accepted ? <span className={styles.pending}>Pending invite</span> : null}
+              <li key={c.userId} className={cn(rowClasses, 'first:border-t-0')}>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-semibold">{displayName(c.displayName, c.email)}</span>
+                  <span className="text-caption text-muted">{c.email}</span>
+                  {!c.accepted ? <Badge className="mt-2">Pending invite</Badge> : null}
                 </div>
 
-                <div className={styles.controls}>
-                  <label className={styles.srOnly} htmlFor={`role-${c.userId}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="sr-only" htmlFor={`role-${c.userId}`}>
                     Role for {displayName(c.displayName, c.email)}
                   </label>
-                  <select
+                  <Select
                     id={`role-${c.userId}`}
+                    className="w-auto"
                     value={c.role}
                     disabled={busy}
                     onChange={(e) =>
@@ -170,7 +191,7 @@ export function Sharing({
                         {roleLabel(r)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
 
                   <ConfirmButton
                     label="Make owner"

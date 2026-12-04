@@ -5,11 +5,10 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { Button, StatusMessage } from '@announceit/ui';
+import { Button, Input, StatusMessage } from '@announceit/ui';
 import { resendVerification } from '../../auth/authApi.js';
 import { useSession } from '../../auth/SessionContext.js';
-import { AuthLayout } from './AuthLayout.js';
-import styles from './auth.module.css';
+import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
 
 interface LocationState {
   readonly email?: string;
@@ -53,7 +52,7 @@ export function VerifyEmailPage() {
           : 'We sent you a verification link.'
       }
       footer={
-        <Link className={styles.link} to="/signin">
+        <Link className={authClasses.link} to="/signin">
           Back to sign in
         </Link>
       }
@@ -69,16 +68,15 @@ export function VerifyEmailPage() {
         I&apos;ve verified — continue
       </Button>
 
-      <div className={styles.divider}>didn&apos;t get it?</div>
+      <AuthDivider>didn&apos;t get it?</AuthDivider>
 
-      <form className={styles.form} onSubmit={handleResend} noValidate>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="email">
+      <form className={authClasses.form} onSubmit={handleResend} noValidate>
+        <div className={authClasses.field}>
+          <label className={authClasses.label} htmlFor="email">
             Email
           </label>
-          <input
+          <Input
             id="email"
-            className={styles.input}
             type="email"
             autoComplete="email"
             required

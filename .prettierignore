@@ -1,0 +1,17 @@
+# Generated/build output
+node_modules/
+dist/
+build/
+.wrangler/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/
+
+# Externally managed skill bundles; upstream owns their formatting.
+.agents/skills/supabase/
+.agents/skills/supabase-postgres-best-practices/
+
+# Local operator machine config; not part of the portable repo formatting contract.
+supabase/config.jsonc

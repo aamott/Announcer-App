@@ -37,7 +37,9 @@ import { createApiEmailService } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
 
 function isError(value: BillingStatus | HandlerError): value is HandlerError {
-  return (value as HandlerError).status !== undefined && (value as HandlerError).message !== undefined;
+  return (
+    (value as HandlerError).status !== undefined && (value as HandlerError).message !== undefined
+  );
 }
 
 /** Builds the collaboration handler dependencies from the worker env. */
@@ -94,7 +96,11 @@ export default {
           return json(env, origin, result);
         }
         case 'collaborators_list': {
-          return json(env, origin, await listCollaborators(collabDeps(env), user.id, route.widgetId));
+          return json(
+            env,
+            origin,
+            await listCollaborators(collabDeps(env), user.id, route.widgetId),
+          );
         }
         case 'widget_membership': {
           return json(env, origin, await getMembership(collabDeps(env), user.id, route.widgetId));

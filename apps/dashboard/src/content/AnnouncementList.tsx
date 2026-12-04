@@ -7,7 +7,6 @@
  */
 import type { Announcement } from '@announceit/types';
 import { AnnouncementCard } from './AnnouncementCard.js';
-import styles from './AnnouncementList.module.css';
 
 export interface AnnouncementListProps {
   readonly announcements: readonly Announcement[];
@@ -26,11 +25,11 @@ export function AnnouncementList({
   widgetInfo,
 }: AnnouncementListProps) {
   return (
-    <ul className={styles.list}>
+    <ul className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {announcements.map((announcement) => {
         const info = widgetInfo?.(announcement.widgetId);
         return (
-          <li key={announcement.id} className={styles.item}>
+          <li key={announcement.id}>
             <AnnouncementCard
               announcement={announcement}
               widgetName={info?.name}

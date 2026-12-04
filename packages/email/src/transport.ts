@@ -55,7 +55,8 @@ export class ResendTransport implements EmailTransport {
 
   constructor(config: ResendTransportConfig) {
     if (!config.apiKey) throw new EmailConfigError('ResendTransport requires a non-empty apiKey.');
-    if (!config.from) throw new EmailConfigError('ResendTransport requires a non-empty from address.');
+    if (!config.from)
+      throw new EmailConfigError('ResendTransport requires a non-empty from address.');
     this.apiKey = config.apiKey;
     this.from = config.from;
     this.endpoint = config.endpoint ?? RESEND_ENDPOINT;
