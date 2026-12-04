@@ -8,7 +8,7 @@ Phase 2 must not start until all stories in `phase1-hardening/` are complete or 
 
 ## Stories
 
-See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also includes `plan:email-enumeration` and `plan:tier-quota-enforcement`.
+See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also includes `plan:email-enumeration`, `plan:tier-quota-enforcement`, and `plan:revoke-users-delete-privilege`.
 
 ## Out of scope
 
