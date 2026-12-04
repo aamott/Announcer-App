@@ -7,6 +7,7 @@ const base: WidgetConfig = {
   tokens: { accentColor: '#3b5bdb' },
   customCss: null,
   maxItems: null,
+  restrictedMessage: null,
 };
 
 describe('configsEqual', () => {
@@ -30,6 +31,12 @@ describe('configsEqual', () => {
 
   it('detects changed custom CSS', () => {
     expect(configsEqual(base, { ...base, customCss: 'a{}' })).toBe(false);
+  });
+
+  it('detects a changed restricted-state message', () => {
+    expect(configsEqual(base, { ...base, restrictedMessage: 'Temporarily unavailable.' })).toBe(
+      false,
+    );
   });
 
   it('treats equal maxItems as equal', () => {
@@ -57,6 +64,13 @@ describe('normalizeConfig', () => {
   it('trims and keeps non-empty custom CSS', () => {
     const result = normalizeConfig({ ...base, customCss: '  .a{}  ' });
     expect(result.customCss).toBe('.a{}');
+  });
+
+  it('normalizes blank restricted copy to the invisible default', () => {
+    expect(normalizeConfig({ ...base, restrictedMessage: '   ' }).restrictedMessage).toBeNull();
+    expect(
+      normalizeConfig({ ...base, restrictedMessage: ' Please try later. ' }).restrictedMessage,
+    ).toBe('Please try later.');
   });
 
   it('copies tokens into a fresh object (no aliasing)', () => {

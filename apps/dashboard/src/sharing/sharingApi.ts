@@ -14,10 +14,10 @@ import type {
   ChangeCollaboratorRoleRequest,
   CollaboratorsResponse,
   InviteCollaboratorRequest,
-  MembershipView,
   TransferOwnershipRequest,
 } from '@announceit/types';
 import { api } from '../api/client.js';
+import { fetchWidgetMembership } from '../auth/widgetMembershipApi.js';
 
 const base = (widgetId: string) => `/widgets/${encodeURIComponent(widgetId)}`;
 
@@ -27,9 +27,7 @@ export function fetchCollaborators(widgetId: string): Promise<CollaboratorsRespo
 }
 
 /** Returns the current user's membership status for a widget. */
-export function fetchMembership(widgetId: string): Promise<MembershipView> {
-  return api.get<MembershipView>(`${base(widgetId)}/membership`);
-}
+export const fetchMembership = fetchWidgetMembership;
 
 /** Invites a collaborator by email with a role (pending until accepted). */
 export function inviteCollaborator(

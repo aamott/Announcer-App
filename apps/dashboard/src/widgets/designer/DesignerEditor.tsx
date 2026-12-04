@@ -29,6 +29,8 @@ export interface DesignerEditorProps {
   readonly widgetId: string;
   /** Sets the per-widget feed cap (`null` = unbounded). Basics tab. */
   readonly onSetMaxItems: (value: number | null) => void;
+  /** Sets owner-approved public copy for the spending-cap state. */
+  readonly onSetRestrictedMessage: (value: string | null) => void;
 }
 
 type EditorTab = 'basics' | 'theme' | TokenGroup;
@@ -100,6 +102,7 @@ export function DesignerEditor({
   widgetType,
   widgetId,
   onSetMaxItems,
+  onSetRestrictedMessage,
 }: DesignerEditorProps) {
   const [tab, setTab] = useState<EditorTab>('basics');
   const baseId = useId();
@@ -191,6 +194,21 @@ export function DesignerEditor({
                 }}
               />
               <span className="text-caption text-muted">Leave blank for no limit.</span>
+            </div>
+
+            <div className="grid gap-1">
+              <label htmlFor={`${baseId}-restrictedMessage`} className={labelClasses}>
+                Restricted-state message
+              </label>
+              <Input
+                id={`${baseId}-restrictedMessage`}
+                type="text"
+                value={config.restrictedMessage ?? ''}
+                onChange={(e) => onSetRestrictedMessage(e.target.value || null)}
+              />
+              <span className="text-caption text-muted">
+                Leave blank to hide the widget when spending is restricted.
+              </span>
             </div>
           </div>
         ) : tab === 'theme' ? (

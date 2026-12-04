@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import { Badge, Button, cardVariants, cn } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
+import { WidgetRoleProvider } from '../auth/WidgetRoleContext.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
 import { KebabMenu, MenuItemButton, MenuItemLink, MenuDivider } from '../components/KebabMenu.js';
 import { useCopyEmbed } from './useCopyEmbed.js';
@@ -32,73 +33,79 @@ export function WidgetCard({ widget, onClone, onDelete, busy = false }: WidgetCa
   const { copied, copy } = useCopyEmbed(widget.id);
 
   return (
-    <article
-      className={cn(cardVariants(), 'flex flex-col gap-3 shadow-card')}
-      aria-label={widget.name}
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-title wrap-anywhere">
-          <Link to={base} className="text-foreground hover:text-primary">
-            {widget.name}
-          </Link>
-        </h2>
-        <Badge className="shrink-0 capitalize">{widget.type}</Badge>
-      </div>
+    <WidgetRoleProvider widgetId={widget.id}>
+      <article
+        className={cn(cardVariants(), 'flex flex-col gap-3 shadow-card')}
+        aria-label={widget.name}
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-title wrap-anywhere">
+            <Link to={base} className="text-foreground hover:text-primary">
+              {widget.name}
+            </Link>
+          </h2>
+          <Badge className="shrink-0 capitalize">{widget.type}</Badge>
+        </div>
 
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-2">
-        <Link to={`${base}/content`}>
-          <Button>Publish</Button>
-        </Link>
-        <Link to={`${base}/design`}>
-          <Button variant="secondary">Design</Button>
-        </Link>
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-2">
+          <PermissionGate capability="announcement.create">
+            <Link to={`${base}/content`}>
+              <Button>Publish</Button>
+            </Link>
+          </PermissionGate>
+          <PermissionGate capability="widget.design.edit">
+            <Link to={`${base}/design`}>
+              <Button variant="secondary">Design</Button>
+            </Link>
+          </PermissionGate>
 
-        <KebabMenu label={`Actions for ${widget.name}`} className="ml-auto">
-          {(close) => (
-            <>
-              <PermissionGate capability="widget.clone">
+          <KebabMenu label={`Actions for ${widget.name}`} className="ml-auto">
+            {(close) => (
+              <>
+                <PermissionGate capability="widget.clone">
+                  <MenuItemButton
+                    disabled={busy}
+                    onClick={() => {
+                      close();
+                      onClone(widget);
+                    }}
+                  >
+                    Clone
+                  </MenuItemButton>
+                </PermissionGate>
+
                 <MenuItemButton
-                  disabled={busy}
                   onClick={() => {
+                    void copy();
                     close();
-                    onClone(widget);
                   }}
                 >
-                  Clone
+                  {copied ? 'Copied!' : 'Copy embed code'}
                 </MenuItemButton>
-              </PermissionGate>
 
-              <MenuItemButton
-                onClick={() => {
-                  void copy();
-                  close();
-                }}
-              >
-                {copied ? 'Copied!' : 'Copy embed code'}
-              </MenuItemButton>
+                <MenuItemLink to={`${base}/sharing`} onSelect={close}>
+                  Sharing
+                </MenuItemLink>
 
-              <MenuItemLink to={`${base}/sharing`} onSelect={close}>
-                Sharing
-              </MenuItemLink>
+                <MenuItemLink to={`${base}/settings`} onSelect={close}>
+                  Settings
+                </MenuItemLink>
 
-              <MenuItemLink to={`${base}/settings`} onSelect={close}>
-                Settings
-              </MenuItemLink>
-
-              <PermissionGate capability="widget.delete">
-                <MenuDivider />
-                <ConfirmButton
-                  label="Delete"
-                  question={`Delete "${widget.name}"? This permanently removes the widget and its announcements.`}
-                  confirmLabel="Delete widget"
-                  disabled={busy}
-                  onConfirm={() => onDelete(widget)}
-                />
-              </PermissionGate>
-            </>
-          )}
-        </KebabMenu>
-      </div>
-    </article>
+                <PermissionGate capability="widget.delete">
+                  <MenuDivider />
+                  <ConfirmButton
+                    label="Delete"
+                    question={`Delete "${widget.name}"? This permanently removes the widget and its announcements.`}
+                    confirmLabel="Delete widget"
+                    disabled={busy}
+                    onConfirm={() => onDelete(widget)}
+                  />
+                </PermissionGate>
+              </>
+            )}
+          </KebabMenu>
+        </div>
+      </article>
+    </WidgetRoleProvider>
   );
 }

@@ -24,6 +24,7 @@ export function configsEqual(a: WidgetConfig, b: WidgetConfig): boolean {
     a.themeId === b.themeId &&
     a.customCss === b.customCss &&
     a.maxItems === b.maxItems &&
+    (a.restrictedMessage ?? null) === (b.restrictedMessage ?? null) &&
     tokensEqual(a.tokens, b.tokens)
   );
 }
@@ -54,5 +55,6 @@ export function normalizeConfig(config: WidgetConfig): WidgetConfig {
     tokens: { ...config.tokens },
     customCss: customCss.length > 0 ? customCss : null,
     maxItems: normalizeMaxItems(config.maxItems),
+    restrictedMessage: (config.restrictedMessage ?? '').trim() || null,
   };
 }

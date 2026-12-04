@@ -39,11 +39,17 @@ export function jsonResponse(body: WidgetRuntimeResponse, browserTtlSeconds: num
 }
 
 /** Restricted-state payload served when an account is at its spending cap. */
-export function restrictedPayload(widgetId: string): WidgetRestrictedPayload {
+export function restrictedPayload(
+  widgetId: string,
+  restrictedMessage: string | null | undefined,
+): WidgetRestrictedPayload {
+  // A blank value is deliberately indistinguishable from an absent value:
+  // restricted widgets disappear unless the owner explicitly opts into copy.
+  const message = restrictedMessage?.trim() || null;
   return {
     widgetId,
     restricted: true,
-    message: 'Announcements temporarily unavailable.',
+    message,
   };
 }
 

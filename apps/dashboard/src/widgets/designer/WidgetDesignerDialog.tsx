@@ -264,6 +264,7 @@ export function WidgetDesignerDialog({
               widgetType={widgetType}
               widgetId={widgetId}
               onSetMaxItems={designer.setMaxItems}
+              onSetRestrictedMessage={designer.setRestrictedMessage}
             />
           ) : (
             <CodeEditor cssText={designer.cssText} onCssChange={designer.setCssText} />

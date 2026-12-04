@@ -37,6 +37,13 @@ export interface WidgetConfig {
   /** Raw custom CSS applied by the runtime. */
   readonly customCss: string | null;
   /**
+   * Optional owner-authored copy for the public spending-cap state.
+   *
+   * Missing values are treated as `null` so widgets saved before this field was
+   * introduced continue to disappear when restricted.
+   */
+  readonly restrictedMessage?: string | null;
+  /**
    * Maximum number of announcements rendered in the feed.
    * `null` = unbounded (backward compat for widgets without the field).
    * Positive integer caps the feed; runtime honors via query limit + defensive slice.

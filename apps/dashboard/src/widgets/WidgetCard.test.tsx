@@ -108,12 +108,32 @@ describe('WidgetCard', () => {
 
   it('hides mutating actions for a viewer (role gating)', () => {
     renderCard({ role: 'viewer' });
+    expect(screen.queryByRole('link', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Design' })).not.toBeInTheDocument();
     const menu = openMenu();
     expect(within(menu).queryByRole('menuitem', { name: 'Clone' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     // Non-mutating actions remain available.
     expect(within(menu).getByRole('menuitem', { name: 'Copy embed code' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('shows publishing, but not design or owner actions, to an announcement manager', () => {
+    renderCard({ role: 'announcement_manager' });
+    expect(screen.getByRole('link', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Design' })).not.toBeInTheDocument();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('menuitem', { name: 'Clone' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('shows publishing and design, but not owner actions, to an editor', () => {
+    renderCard({ role: 'editor' });
+    expect(screen.getByRole('link', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Design' })).toBeInTheDocument();
+    const menu = openMenu();
+    expect(within(menu).getByRole('menuitem', { name: 'Clone' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
   it('stays usable with a very long widget name', () => {

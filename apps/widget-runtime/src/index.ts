@@ -38,7 +38,10 @@ export default {
         // Fails open (serves content) when billing data is unavailable.
         const spending = await evaluateWidgetSpending(env, route.widgetId);
         if (spending && !spending.canServe) {
-          return jsonResponse(restrictedPayload(route.widgetId), payload.cacheTtlSeconds);
+          return jsonResponse(
+            restrictedPayload(route.widgetId, payload.config.restrictedMessage),
+            payload.cacheTtlSeconds,
+          );
         }
 
         // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)

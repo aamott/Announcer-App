@@ -20,3 +20,7 @@ See `plans/phase1-hardening/` — status is visible in filenames. The proposed g
 - `plans/features/billing-payg.md`, `plans/features/billing.md`
 - `plans/features/database.md`, `plans/features/ui-design-widgets.md`
 - `DEPLOYMENT.md`
+
+## Active slice
+
+`plan:widget-lifecycle-status` is active as part of the renderer-first launch batch because lifecycle state affects runtime serving, dashboard badges, and deletion semantics. The remaining hardening stories stay pending and retain their existing dependencies.

@@ -9,6 +9,7 @@ import {
   type SessionContextValue,
   type SessionStatus,
 } from '../auth/SessionContext.js';
+import { StaticWidgetRoleProvider } from '../auth/WidgetRoleContext.js';
 
 const TEST_USER: User = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -40,5 +41,10 @@ export function withSession(
   ui: ReactNode,
   overrides: Partial<SessionContextValue> = {},
 ): ReactNode {
-  return <StaticSessionProvider value={makeSession(overrides)}>{ui}</StaticSessionProvider>;
+  const session = makeSession(overrides);
+  return (
+    <StaticSessionProvider value={session}>
+      <StaticWidgetRoleProvider role={session.activeRole}>{ui}</StaticWidgetRoleProvider>
+    </StaticSessionProvider>
+  );
 }

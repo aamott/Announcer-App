@@ -7,6 +7,7 @@
  * serving vs. the restricted state in `index.ts`.
  */
 import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
+import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 import type { Env } from './env.js';
 import { sanitizeCustomCss } from './sanitize-css.js';
 import { fetchPublishedAnnouncements, fetchWidget, insertUsageEvent } from './supabase.js';
@@ -47,14 +48,22 @@ export async function loadWidgetPayload(
   const widget = await fetchWidget(env, widgetId);
   if (!widget) return null;
   const announcements = await fetchPublishedAnnouncements(env, widgetId, widget.config.maxItems);
+  const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
+  // The worker sanitizes collaborator CSS before giving it to the shared
+  // renderer. Announcement fields are escaped inside that renderer, so the
+  // embed loader receives one trusted rendering contract rather than rebuilding
+  // user content in the browser.
+  const config = { ...widget.config, customCss: sanitizeCustomCss(widget.config.customCss) };
   return {
     widgetId: widget.id,
-    // Custom CSS is a trusted-collaborator feature, but the highest-risk
-    // constructs (@import, external url(), script-binding vectors) are
-    // stripped here as defense-in-depth. See `sanitize-css.ts` for the
-    // documented trust model and residual risk.
-    config: { ...widget.config, customCss: sanitizeCustomCss(widget.config.customCss) },
-    announcements: capAnnouncements(announcements, widget.config.maxItems),
+    config,
+    announcements: cappedAnnouncements,
+    rendered: {
+      css: buildEffectiveCss(config),
+      markup: buildAnnouncementFeedMarkup(config, cappedAnnouncements),
+      state: cappedAnnouncements.length === 0 ? 'empty' : 'content',
+      feedLabel: 'Announcements',
+    },
     cacheTtlSeconds: defaultTtl,
   };
 }

@@ -2,14 +2,12 @@
  * Session + role context for the dashboard shell.
  *
  * WP-06 replaces the original mock with a REAL Supabase-backed session while
- * preserving the context shape consumed by `PermissionGate` and the pages
- * (`user`, `tier`, `activeRole`, `isAuthenticated`, `setActiveRole`). New fields
- * (`status`, `emailVerified`, `signOut`, `refresh`) are additive.
+ * preserving the session shape consumed by the shell and pages. Widget roles
+ * are resolved separately by `WidgetRoleProvider`, because a user has a
+ * different role on each widget.
  *
- * The client role is for UI gating ONLY — the server (RLS) is the authoritative
- * authority (see `plans/phase-1-ui-nav.md`). The
- * dev-only role switcher remains so role-gated UI stays previewable; it never
- * grants real privileges.
+ * The dev-only role preview remains for isolated component testing. It is never
+ * consumed by production permission gates and cannot grant real privileges.
  */
 import {
   createContext,
@@ -31,7 +29,7 @@ export type SessionStatus = 'loading' | 'authenticated' | 'unverified' | 'unauth
 export interface SessionState {
   readonly user: User | null;
   readonly tier: Tier;
-  /** Role on the currently active widget context (defaults when none selected). */
+  /** Dev-only role preview; never used for production authorization UI. */
   readonly activeRole: Role;
   /** True only for a fully authenticated AND email-verified session. */
   readonly isAuthenticated: boolean;
@@ -40,7 +38,7 @@ export interface SessionState {
 }
 
 export interface SessionContextValue extends SessionState {
-  /** Dev-only helper to preview role-gated UI. Does not affect server authz. */
+  /** Dev-only helper for isolated preview/test rendering. */
   readonly setActiveRole: (role: Role) => void;
   /** Signs the user out and clears the session. */
   readonly signOut: () => Promise<void>;

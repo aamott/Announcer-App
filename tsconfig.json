@@ -7,6 +7,7 @@
     { "path": "./packages/email" },
     { "path": "./packages/api-client" },
     { "path": "./packages/ui" },
+    { "path": "./packages/widget-renderer" },
     { "path": "./apps/dashboard" },
     { "path": "./apps/admin" },
     { "path": "./apps/widget-runtime" },

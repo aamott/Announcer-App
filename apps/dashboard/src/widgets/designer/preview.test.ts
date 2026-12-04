@@ -45,6 +45,15 @@ describe('preview renderer', () => {
     expect(doc).toContain('.banner{color:red}');
   });
 
+  it('cannot let custom CSS terminate the preview style element', () => {
+    const doc = buildPreviewDocument(
+      makeConfig({ customCss: '</style><script>bad()</script>' }),
+      [],
+    );
+    expect(doc).toContain('<\\/style><script>bad()</script>');
+    expect(doc).not.toContain('</style><script>bad()</script>');
+  });
+
   it('escapes announcement content to prevent markup injection', () => {
     const doc = buildPreviewDocument(makeConfig(), [
       { title: '<script>x</script>', content: 'a & b' },

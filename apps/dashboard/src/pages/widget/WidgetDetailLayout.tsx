@@ -15,6 +15,8 @@ import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { cva } from 'class-variance-authority';
 import { Badge, Button } from '@announceit/ui';
 import { WIDGET_TABS } from '../../routing/navigation.js';
+import { PermissionGate } from '../../auth/PermissionGate.js';
+import { WidgetRoleProvider } from '../../auth/WidgetRoleContext.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import { useCopyEmbed } from '../../widgets/useCopyEmbed.js';
 
@@ -41,41 +43,47 @@ export function WidgetDetailLayout() {
   const heading = widget?.name ?? (loading ? 'Loading widget…' : 'Widget');
 
   return (
-    <section>
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-baseline gap-x-3 gap-y-2">
-          <h1 className="text-heading wrap-anywhere">{heading}</h1>
-          {widget ? <Badge className="shrink-0 capitalize">{widget.type}</Badge> : null}
-        </div>
-        <div className="flex flex-none flex-wrap items-center gap-2">
-          <Link to={`${base}/content`}>
-            <Button>Publish</Button>
-          </Link>
-          <Link to={`${base}/design`}>
-            <Button variant="secondary">Design</Button>
-          </Link>
-          <Button variant="secondary" onClick={() => void copy()}>
-            {copied ? 'Copied!' : 'Copy embed'}
-          </Button>
-        </div>
-      </header>
+    <WidgetRoleProvider widgetId={widgetId}>
+      <section>
+        <header className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-baseline gap-x-3 gap-y-2">
+            <h1 className="text-heading wrap-anywhere">{heading}</h1>
+            {widget ? <Badge className="shrink-0 capitalize">{widget.type}</Badge> : null}
+          </div>
+          <div className="flex flex-none flex-wrap items-center gap-2">
+            <PermissionGate capability="announcement.create">
+              <Link to={`${base}/content`}>
+                <Button>Publish</Button>
+              </Link>
+            </PermissionGate>
+            <PermissionGate capability="widget.design.edit">
+              <Link to={`${base}/design`}>
+                <Button variant="secondary">Design</Button>
+              </Link>
+            </PermissionGate>
+            <Button variant="secondary" onClick={() => void copy()}>
+              {copied ? 'Copied!' : 'Copy embed'}
+            </Button>
+          </div>
+        </header>
 
-      <nav
-        className="mb-6 flex gap-1 overflow-x-auto border-b border-border"
-        aria-label="Widget sections"
-      >
-        {WIDGET_TABS.map((tab) => (
-          <NavLink
-            key={tab.segment}
-            to={`${base}/${tab.segment}`}
-            className={({ isActive }) => tabVariants({ active: isActive })}
-          >
-            {tab.label}
-          </NavLink>
-        ))}
-      </nav>
+        <nav
+          className="mb-6 flex gap-1 overflow-x-auto border-b border-border"
+          aria-label="Widget sections"
+        >
+          {WIDGET_TABS.map((tab) => (
+            <NavLink
+              key={tab.segment}
+              to={`${base}/${tab.segment}`}
+              className={({ isActive }) => tabVariants({ active: isActive })}
+            >
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
 
-      <Outlet context={state} />
-    </section>
+        <Outlet context={state} />
+      </section>
+    </WidgetRoleProvider>
   );
 }

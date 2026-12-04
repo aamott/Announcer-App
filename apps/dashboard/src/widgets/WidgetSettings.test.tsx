@@ -70,4 +70,11 @@ describe('WidgetSettings', () => {
     expect(screen.getByRole('button', { name: 'Save name' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete widget' })).not.toBeInTheDocument();
   });
+
+  it('hides owner and editor settings actions from an announcement manager', () => {
+    renderSettings('announcement_manager');
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save name' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete widget' })).not.toBeInTheDocument();
+  });
 });

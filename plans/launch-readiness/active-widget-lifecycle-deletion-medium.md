@@ -8,6 +8,10 @@
 
 Deleting a widget cascades away `usage_events` (billing/analytics/audit history — `on delete cascade` in migration `0001`) and leaves embedded sites with a silent no-op (embed loader swallows fetch errors). Deletion warning copy explains none of this. Related to but distinct from the status-field story (`plan:widget-lifecycle-status`).
 
+## Decision (2026-12-03)
+
+Use a **soft-archive tombstone** for deletion. The delete action archives/hides the widget, embedded sites stop rendering, and billing/usage/audit history is preserved. Do not hard-delete the widget row in this launch slice.
+
 ## Scope
 
 - Decide retention: tombstone widgets vs decouple usage facts from widget rows (billing-relevant history must survive deletion)

@@ -17,6 +17,17 @@ export interface WidgetRuntimePayload {
   readonly widgetId: string;
   readonly config: WidgetConfig;
   readonly announcements: readonly PublicAnnouncement[];
+  /**
+   * Trusted, server-rendered output for the embed loader. The raw fields above
+   * remain during the transition for consumers that have not adopted this
+   * contract; new loaders must prefer this escaped output.
+   */
+  readonly rendered: {
+    readonly css: string;
+    readonly markup: string;
+    readonly state: 'content' | 'empty';
+    readonly feedLabel: string;
+  };
   /** Browser cache TTL in seconds (default 30; premium may customize). */
   readonly cacheTtlSeconds: number;
 }
@@ -25,7 +36,8 @@ export interface WidgetRuntimePayload {
 export interface WidgetRestrictedPayload {
   readonly widgetId: string;
   readonly restricted: true;
-  readonly message: 'Announcements temporarily unavailable.';
+  /** `null` means disappear; a non-empty value is owner-approved public copy. */
+  readonly message: string | null;
 }
 
 export type WidgetRuntimeResponse = WidgetRuntimePayload | WidgetRestrictedPayload;
