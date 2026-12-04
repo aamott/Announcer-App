@@ -29,6 +29,7 @@
     "dev:dashboard": "npm run dev --workspace @announceit/dashboard",
     "dev:admin": "npm run dev --workspace @announceit/admin",
     "dev:worker": "npm run dev --workspace @announceit/widget-runtime",
+    "dev:tunnel": "bash scripts/dev-tunnel.sh",
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
     "build": "npm run build --workspaces --if-present",
     "lint:docs": "node scripts/lint-docs-links.mjs",
