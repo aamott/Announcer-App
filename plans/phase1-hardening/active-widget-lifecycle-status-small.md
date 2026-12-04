@@ -19,6 +19,13 @@ UI polish, but the data model change is cheaper to land before Phase 2 introduce
 - Dashboard header UI reflects status
 - Widget runtime behavior per status
 
+## Decisions (2026-12-03)
+
+- Lifecycle changes are owner-only and go through the trusted API worker; the browser does not write lifecycle columns directly.
+- `draft`, `archived`, and soft-deleted tombstones are not billable because no content value is served.
+- `draft` renders nothing. Archived/deleted embeds use the generic unavailable contract rather than exposing owner billing or internal state.
+- Manual archive is user-restorable. Delete is a stronger hidden soft-delete tombstone (`deleted_at`) that preserves billing history and requires operator help to restore.
+
 ## Pinned semantics (was underspecified)
 
 - **Allowed values:** `active` (default, backfill existing rows), `draft`, `archived`

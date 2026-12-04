@@ -20,6 +20,7 @@ import {
   type CreateWidgetInput,
 } from '@announceit/api-client';
 import { getDashboardSupabase } from '../auth/supabaseClient.js';
+import { invalidateWidgetRoles } from '../auth/widgetMembershipApi.js';
 
 /** Error thrown when the dashboard has no configured Supabase client. */
 export class WidgetsUnavailableError extends Error {
@@ -48,8 +49,10 @@ export function countOwnedWidgets(ownerId: string): Promise<number> {
   return countOwnedWidgetRows(requireClient(), ownerId);
 }
 
-export function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Widget> {
-  return createWidgetRow(requireClient(), input);
+export async function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Widget> {
+  const widget = await createWidgetRow(requireClient(), input);
+  invalidateWidgetRoles(input.ownerId);
+  return widget;
 }
 
 export function renameWidget(id: string, name: string): Promise<Widget> {
@@ -61,10 +64,13 @@ export function updateWidgetConfig(id: string, config: WidgetConfig): Promise<Wi
   return updateWidgetConfigRow(requireClient(), id, config);
 }
 
-export function deleteWidget(id: string): Promise<void> {
-  return deleteWidgetRow(requireClient(), id);
+export async function deleteWidget(id: string): Promise<void> {
+  await deleteWidgetRow(requireClient(), id);
+  invalidateWidgetRoles();
 }
 
-export function cloneWidget(sourceId: string, ownerId: string): Promise<Widget> {
-  return cloneWidgetRow(requireClient(), sourceId, ownerId);
+export async function cloneWidget(sourceId: string, ownerId: string): Promise<Widget> {
+  const widget = await cloneWidgetRow(requireClient(), sourceId, ownerId);
+  invalidateWidgetRoles(ownerId);
+  return widget;
 }

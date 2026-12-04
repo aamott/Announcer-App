@@ -8,7 +8,7 @@
  *     preserving the user's custom CSS.
  *   - Editing the CSS text re-parses it into tokens + custom CSS (Code -> Design)
  *     without rewriting the text the user is typing (no cursor jumps).
- *   - Both feed the live preview from the same draft (no server calls).
+ *   - Both feed the live preview from the same draft.
  *
  * The sync transforms themselves live in the pure {@link composeCss} /
  * {@link decomposeCss} functions; this hook only wires them to React state.

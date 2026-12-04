@@ -10,7 +10,13 @@
  * which keeps them framework-agnostic and unit-testable with a fake client.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Widget, WidgetConfig, WidgetType } from '@announceit/types';
+import {
+  ROLES,
+  type Role,
+  type Widget,
+  type WidgetConfig,
+  type WidgetType,
+} from '@announceit/types';
 import { mapWidget, type WidgetRow } from './mappers.js';
 
 /** Table + column list reused by every query so the row shape stays in sync. */
@@ -66,6 +72,54 @@ export async function listWidgets(client: SupabaseClient): Promise<Widget[]> {
     .order('created_at', { ascending: false });
   assertNoError(error, 'load widgets');
   return ((data ?? []) as WidgetRow[]).map(mapWidget);
+}
+
+/** A widget id paired with the current user's effective, accepted role on it. */
+export interface WidgetRoleAssignment {
+  readonly widgetId: string;
+  readonly role: Role;
+}
+
+interface OwnedWidgetIdRow {
+  readonly id: string;
+}
+
+interface CollaboratorRoleRow {
+  readonly widget_id: string;
+  readonly role: string;
+  readonly accepted: boolean;
+}
+
+/**
+ * Resolves all widget roles for one account in two bounded queries rather than
+ * one membership request per widget.
+ *
+ * Ownership comes from `widgets.owner_id`; collaborator access comes only from
+ * accepted `widget_collaborators` rows. Both queries run as the caller, so RLS
+ * remains authoritative. Owners are applied last in the unlikely event that a
+ * stale collaborator row also exists for the same widget.
+ */
+export async function listWidgetRoleAssignments(
+  client: SupabaseClient,
+  userId: string,
+): Promise<WidgetRoleAssignment[]> {
+  const [owned, collaborating] = await Promise.all([
+    client.from(WIDGETS_TABLE).select('id').eq('owner_id', userId),
+    client.from('widget_collaborators').select('widget_id, role, accepted').eq('user_id', userId),
+  ]);
+  assertNoError(owned.error, 'load owned widget roles');
+  assertNoError(collaborating.error, 'load collaborator widget roles');
+
+  const roles = new Map<string, Role>();
+  for (const row of (collaborating.data ?? []) as CollaboratorRoleRow[]) {
+    if (row.accepted && (ROLES as readonly string[]).includes(row.role)) {
+      roles.set(row.widget_id, row.role as Role);
+    }
+  }
+  for (const row of (owned.data ?? []) as OwnedWidgetIdRow[]) {
+    roles.set(row.id, 'owner');
+  }
+  return [...roles.entries()].map(([widgetId, role]) => ({ widgetId, role }));
 }
 
 /** Fetches a single widget by id, or `null` when not found / not permitted. */

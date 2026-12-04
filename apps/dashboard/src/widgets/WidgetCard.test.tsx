@@ -37,7 +37,15 @@ function renderCard(
       <WidgetCard widget={widget} onClone={onClone} onDelete={onDelete} />
     </MemoryRouter>
   );
-  render(<>{withSession(ui, { activeRole: overrides.role ?? 'owner' })}</>);
+  const role = overrides.role ?? 'owner';
+  render(
+    <>
+      {withSession(ui, {
+        activeRole: role,
+        widgetRoles: { [widget.id]: role },
+      })}
+    </>,
+  );
   return { widget, onClone, onDelete };
 }
 

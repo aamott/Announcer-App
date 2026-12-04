@@ -19,6 +19,7 @@ vi.mock('./supabase.js', () => ({
 }));
 
 import { loadWidgetPayload } from './data.js';
+import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
 
@@ -34,5 +35,17 @@ describe('widget runtime rendered payload', () => {
     expect(payload?.rendered.markup).toContain('A &amp; B');
     expect(payload?.rendered.markup).not.toContain('<b>Unsafe</b>');
     expect(payload?.rendered.state).toBe('content');
+  });
+
+  it('renders exactly the canonical shared-renderer output the designer preview uses', async () => {
+    const payload = await loadWidgetPayload(env, 'widget-1', 30);
+
+    // Exact-equality parity contract: the live payload is byte-identical to
+    // what the canonical renderer produces for the same config + content, so
+    // the designer preview (which embeds the same builders) cannot drift.
+    expect(payload?.rendered.css).toBe(buildEffectiveCss(payload!.config));
+    expect(payload?.rendered.markup).toBe(
+      buildAnnouncementFeedMarkup(payload!.config, payload!.announcements),
+    );
   });
 });

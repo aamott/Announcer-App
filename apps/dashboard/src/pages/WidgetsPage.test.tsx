@@ -32,7 +32,15 @@ function renderPage(role: Role = 'owner', tier: 'free' | 'standard' | 'premium' 
       <WidgetsPage />
     </MemoryRouter>
   );
-  return render(<>{withSession(ui, { activeRole: role, tier })}</>);
+  return render(
+    <>
+      {withSession(ui, {
+        activeRole: role,
+        tier,
+        widgetRoles: { w1: role, w2: role },
+      })}
+    </>,
+  );
 }
 
 beforeEach(() => {
@@ -76,9 +84,11 @@ describe('WidgetsPage', () => {
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
 
-  it('disables widget creation for a viewer (role gating)', () => {
+  it('allows widget creation for a viewer-only collaborator (account-level action)', () => {
+    // Creating your own widget is not a widget-scoped action: being a viewer on
+    // somebody else's widget must not strip the ability to create your own.
     renderPage('viewer');
-    expect(screen.getByRole('button', { name: '+ New Widget' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '+ New Widget' })).toBeEnabled();
   });
 
   it('blocks creation and explains when at the tier widget cap', () => {

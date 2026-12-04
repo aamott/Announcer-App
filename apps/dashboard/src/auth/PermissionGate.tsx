@@ -20,21 +20,19 @@ export interface PermissionGateProps {
 }
 
 export function PermissionGate({ capability, children, fallback = null }: PermissionGateProps) {
-  const widgetRole = useWidgetRole();
-  const { activeRole } = useSession();
-  // Widget actions fail closed when membership is missing/loading/error. Billing
-  // is account-scoped (not widget-scoped), so it remains the one intentional
-  // session-level exception.
-  const allowed = widgetRole?.role
-    ? can(widgetRole.role, capability)
-    : capability === 'billing.manage' && can(activeRole, capability);
-  return <>{allowed ? children : fallback}</>;
+  return <>{useCan(capability) ? children : fallback}</>;
 }
 
 /** Hook form for imperative checks (e.g. disabling a button). */
 export function useCan(capability: Capability): boolean {
   const widgetRole = useWidgetRole();
-  const { activeRole } = useSession();
-  if (widgetRole?.role) return can(widgetRole.role, capability);
-  return capability === 'billing.manage' && can(activeRole, capability);
+  const { isAuthenticated } = useSession();
+  // Billing belongs to the signed-in account rather than to whichever widget is
+  // being viewed. Every dashboard account owner can inspect/manage their own
+  // billing even when they are only a viewer on somebody else's widget.
+  if (capability === 'billing.manage') return isAuthenticated;
+  // Widget actions fail closed when membership is absent, loading, or errored.
+  return widgetRole?.status === 'ready' && widgetRole.role
+    ? can(widgetRole.role, capability)
+    : false;
 }

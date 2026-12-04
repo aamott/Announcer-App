@@ -8,8 +8,9 @@
  *
  * Phase 1 scope (see `plans/phase-1-ui-pages.md`): Title + Content
  * are required; Published and Sort order are optional controls backed by columns
- * the schema already has. There is intentionally NO draft, scheduling, or
- * revision UI.
+ * the schema already has. There is intentionally NO server-side draft,
+ * scheduling, or revision UI — but in-progress values ARE persisted locally
+ * (see `announcementDrafts.ts`) so an accidental close never loses them.
  *
  * Widget selection is editor-optional:
  *   - Pass `widgetOptions` (hub "create") to render a required widget picker;
@@ -17,8 +18,17 @@
  *   - Pass `widgetLabel` (widget tab, or any edit) to show the fixed widget as
  *     read-only context with no picker.
  */
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Button, Input, Select, StatusMessage, Textarea } from '@announceit/ui';
+import {
+  DRAFT_KEY_PREFIX,
+  clearDraft,
+  hashString,
+  loadDraft,
+  saveDraft,
+  snapshotsEqual,
+  type AnnouncementDraftSnapshot,
+} from './announcementDrafts.js';
 
 /** Shared field stack + label spacing inside the editor form. */
 const fieldClass = 'flex flex-col gap-2';
@@ -68,11 +78,86 @@ export function AnnouncementEditor({
   const ids = useId();
   const fieldId = (name: string) => `${ids}-${name}`;
 
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [content, setContent] = useState(initial?.content ?? '');
-  const [published, setPublished] = useState(initial?.published ?? true);
-  const [sortOrder, setSortOrder] = useState(initial?.sortOrder ?? 0);
-  const [widgetId, setWidgetId] = useState(initial?.widgetId ?? widgetOptions?.[0]?.id ?? '');
+  // --- Local draft persistence (mobile quick-publish safety) ---------------
+  // The baseline is what the form opened with: initial values for an edit, or
+  // empty/picker-default values for a create. A draft is only persisted while
+  // the fields differ from it, and a stored draft that matches the baseline is
+  // discarded silently — which is exactly what happens when reopening an edit
+  // after a successful save, since the saved values become the new baseline.
+  const [baseline] = useState<AnnouncementDraftSnapshot>(() => ({
+    title: initial?.title ?? '',
+    content: initial?.content ?? '',
+    published: initial?.published ?? true,
+    sortOrder: initial?.sortOrder ?? 0,
+    widgetId: initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+  }));
+
+  // The draft key never changes for the lifetime of one editor mount: edit
+  // drafts are scoped per widget + per announcement (hashed initial values,
+  // since the editor intentionally never learns the announcement id); create
+  // drafts are scoped per widget context so they cannot leak across widgets.
+  const [draftKey] = useState(() => {
+    if (initial) {
+      const identity = hashString(
+        `${initial.title ?? ''}|${initial.content ?? ''}|${initial.sortOrder ?? 0}`,
+      );
+      return `${DRAFT_KEY_PREFIX}:edit:${initial.widgetId ?? 'unknown'}:${identity}`;
+    }
+    const scope = widgetOptions && widgetOptions.length > 0 ? 'picker' : (widgetLabel ?? 'unknown');
+    return `${DRAFT_KEY_PREFIX}:create:${scope}`;
+  });
+
+  // Synchronous one-shot restore on mount: hydrate only when the stored draft
+  // actually differs from the baseline (otherwise it is stale — drop it).
+  const [restoredDraft] = useState<AnnouncementDraftSnapshot | null>(() => {
+    const stored = loadDraft(draftKey);
+    if (!stored) return null;
+    if (snapshotsEqual(stored, baseline)) {
+      clearDraft(draftKey);
+      return null;
+    }
+    return stored;
+  });
+  const [draftRestored, setDraftRestored] = useState(restoredDraft !== null);
+
+  const [title, setTitle] = useState(restoredDraft?.title ?? initial?.title ?? '');
+  const [content, setContent] = useState(restoredDraft?.content ?? initial?.content ?? '');
+  const [published, setPublished] = useState(
+    restoredDraft?.published ?? initial?.published ?? true,
+  );
+  const [sortOrder, setSortOrder] = useState(restoredDraft?.sortOrder ?? initial?.sortOrder ?? 0);
+  const [widgetId, setWidgetId] = useState(
+    restoredDraft?.widgetId ?? initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+  );
+
+  const currentSnapshot: AnnouncementDraftSnapshot = useMemo(
+    () => ({ title, content, published, sortOrder, widgetId }),
+    [title, content, published, sortOrder, widgetId],
+  );
+  const dirty = !snapshotsEqual(currentSnapshot, baseline);
+
+  // Persist continuously while dirty; revert-to-baseline clears the draft.
+  useEffect(() => {
+    if (dirty) saveDraft(draftKey, currentSnapshot);
+    else clearDraft(draftKey);
+  }, [dirty, draftKey, currentSnapshot]);
+
+  // A failed save keeps the dialog open: the optimistic submit-time clear must
+  // be undone so the unsaved work survives a later accidental close.
+  useEffect(() => {
+    if (error && !busy && dirty) saveDraft(draftKey, currentSnapshot);
+  }, [error, busy, dirty, draftKey, currentSnapshot]);
+
+  /** Explicit draft discard: clear storage and reset the fields to baseline. */
+  function handleDiscardDraft() {
+    clearDraft(draftKey);
+    setDraftRestored(false);
+    setTitle(baseline.title);
+    setContent(baseline.content);
+    setPublished(baseline.published);
+    setSortOrder(baseline.sortOrder);
+    setWidgetId(baseline.widgetId);
+  }
 
   const showPicker = Boolean(widgetOptions && widgetOptions.length > 0);
   const trimmedTitle = title.trim();
@@ -87,6 +172,10 @@ export function AnnouncementEditor({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!valid || busy) return;
+    // Optimistically clear the draft: on success the editor unmounts with no
+    // further chance to clean up. If the save fails, the error effect above
+    // re-persists the still-visible values so nothing is lost.
+    clearDraft(draftKey);
     onSubmit({
       title: trimmedTitle,
       content: trimmedContent,
@@ -99,6 +188,20 @@ export function AnnouncementEditor({
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Announcement editor">
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+
+      {draftRestored ? (
+        <StatusMessage tone="info">
+          <span className="flex-1">Unsaved draft restored.</span>
+          <button
+            type="button"
+            className="shrink-0 cursor-pointer font-semibold underline"
+            disabled={busy}
+            onClick={handleDiscardDraft}
+          >
+            Discard draft
+          </button>
+        </StatusMessage>
+      ) : null}
 
       {showPicker ? (
         <div className={fieldClass}>

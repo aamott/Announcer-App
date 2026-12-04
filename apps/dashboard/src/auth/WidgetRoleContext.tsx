@@ -1,28 +1,21 @@
 /**
- * Authoritative, widget-scoped role state for dashboard permission checks.
+ * Widget-scoped role state for dashboard permission checks.
  *
  * A dashboard session has no single role: a user can own one widget and be a
- * viewer or editor on another. This provider resolves each active widget from
- * the authenticated API worker's membership endpoint and deliberately fails
- * closed while that request is pending or unavailable. The API worker and RLS
- * remain the authorization boundary; this state only keeps the UI aligned.
+ * viewer or editor on another. Each scope reads from the shared account-level
+ * role loader in `widgetMembershipApi`, so a grid of cards costs a bounded
+ * account query rather than one request per card. Roles deliberately fail
+ * closed while loading, missing, or unavailable. RLS and the API worker remain
+ * the authorization boundary; this state only keeps the UI aligned.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { MembershipView, Role } from '@announceit/types';
+import type { Role } from '@announceit/types';
 import { useSession } from './SessionContext.js';
-import { fetchWidgetMembership } from './widgetMembershipApi.js';
-
-/**
- * Derives an effective role from the worker response.
- *
- * Pending invitations and responses with no role intentionally resolve to
- * `null`: neither may unlock an action before the server marks membership as
- * accepted. Owners are derived from the server's explicit `isOwner` flag.
- */
-export function roleFromMembership(membership: MembershipView): Role | null {
-  if (membership.isOwner) return 'owner';
-  return membership.accepted ? membership.role : null;
-}
+import {
+  fetchAccountWidgetRoles,
+  fetchWidgetRole,
+  subscribeToWidgetRoleInvalidations,
+} from './widgetMembershipApi.js';
 
 export type WidgetRoleStatus = 'loading' | 'ready' | 'error';
 
@@ -34,6 +27,7 @@ export interface WidgetRoleState {
 }
 
 const WidgetRoleContext = createContext<WidgetRoleState | null>(null);
+const WidgetRoleOverridesContext = createContext<ReadonlyMap<string, Role> | null>(null);
 
 export interface WidgetRoleProviderProps {
   readonly widgetId: string;
@@ -47,82 +41,209 @@ export interface WidgetRoleProviderProps {
  * response for a previous widget cannot unlock controls on the next widget.
  */
 export function WidgetRoleProvider({ widgetId, children }: WidgetRoleProviderProps) {
-  const inheritedRole = useContext(WidgetRoleContext);
-  // StaticWidgetRoleProvider is a test seam. Let it flow through nested widget
-  // components so ordinary component tests never make API-worker requests.
-  if (inheritedRole?.widgetId === '__test__') return <>{children}</>;
+  const overrides = useContext(WidgetRoleOverridesContext);
+  const overrideValue = useMemo<WidgetRoleState | null>(
+    () =>
+      overrides
+        ? { widgetId, role: overrides.get(widgetId) ?? null, status: 'ready', error: null }
+        : null,
+    [overrides, widgetId],
+  );
+  if (overrideValue) {
+    return (
+      <WidgetRoleContext.Provider value={overrideValue}>{children}</WidgetRoleContext.Provider>
+    );
+  }
   return <ResolvedWidgetRoleProvider widgetId={widgetId}>{children}</ResolvedWidgetRoleProvider>;
+}
+
+interface InternalWidgetRoleState extends WidgetRoleState {
+  readonly userId: string | null;
+  readonly version: number;
+}
+
+function loadingState(
+  widgetId: string,
+  userId: string | null,
+  version: number,
+): InternalWidgetRoleState {
+  return { widgetId, userId, version, role: null, status: 'loading', error: null };
 }
 
 /** Production implementation for {@link WidgetRoleProvider}. */
 function ResolvedWidgetRoleProvider({ widgetId, children }: WidgetRoleProviderProps) {
-  const { isAuthenticated } = useSession();
-  const [state, setState] = useState<WidgetRoleState>({
-    widgetId,
-    role: null,
-    status: 'loading',
-    error: null,
-  });
+  const { isAuthenticated, user } = useSession();
+  const userId = user?.id ?? null;
+  const [invalidationVersion, setInvalidationVersion] = useState(0);
+  const [state, setState] = useState<InternalWidgetRoleState>(() =>
+    loadingState(widgetId, userId, 0),
+  );
+
+  useEffect(
+    () => subscribeToWidgetRoleInvalidations(() => setInvalidationVersion((v) => v + 1)),
+    [],
+  );
 
   useEffect(() => {
     let current = true;
 
-    if (!isAuthenticated || !widgetId) {
-      setState({ widgetId, role: null, status: 'ready', error: null });
+    if (!isAuthenticated || !userId || !widgetId) {
+      setState({
+        widgetId,
+        userId,
+        version: invalidationVersion,
+        role: null,
+        status: 'ready',
+        error: null,
+      });
       return () => {
         current = false;
       };
     }
 
-    // Reset before each request so controls never retain a prior widget's role.
-    setState({ widgetId, role: null, status: 'loading', error: null });
-    void fetchWidgetMembership(widgetId)
-      .then((membership) => {
+    // Reset before each resolution so controls never retain a prior widget's role.
+    setState(loadingState(widgetId, userId, invalidationVersion));
+    void fetchWidgetRole(widgetId, userId)
+      .then((role) => {
         if (!current) return;
-        if (membership.widgetId !== widgetId) {
-          throw new Error('Membership response did not match the requested widget.');
-        }
-        setState({ widgetId, role: roleFromMembership(membership), status: 'ready', error: null });
+        setState({
+          widgetId,
+          userId,
+          version: invalidationVersion,
+          role,
+          status: 'ready',
+          error: null,
+        });
       })
       .catch((error: unknown) => {
         if (!current) return;
         const resolvedError =
           error instanceof Error ? error : new Error('Failed to resolve widget membership.');
-        setState({ widgetId, role: null, status: 'error', error: resolvedError });
+        setState({
+          widgetId,
+          userId,
+          version: invalidationVersion,
+          role: null,
+          status: 'error',
+          error: resolvedError,
+        });
       });
 
     return () => {
       current = false;
     };
-  }, [isAuthenticated, widgetId]);
+  }, [isAuthenticated, userId, widgetId, invalidationVersion]);
 
-  const value = useMemo(() => state, [state]);
+  // Even before the effect cleanup/reset runs, never expose a role captured for
+  // another widget, user, or invalidation generation. This closes the transient
+  // render window that would otherwise flash owner controls after navigation.
+  const value = useMemo<WidgetRoleState>(() => {
+    const current =
+      state.widgetId === widgetId &&
+      state.userId === userId &&
+      state.version === invalidationVersion;
+    return current ? state : loadingState(widgetId, userId, invalidationVersion);
+  }, [state, widgetId, userId, invalidationVersion]);
   return <WidgetRoleContext.Provider value={value}>{children}</WidgetRoleContext.Provider>;
 }
 
 /**
- * Test-only static role seam. Production code must use
- * {@link WidgetRoleProvider} so roles always originate at the API worker.
+ * Test-only account role-map seam for components that mount their own
+ * {@link WidgetRoleProvider} (notably widget cards). Roles are explicit per
+ * widget id; unlike the former sentinel implementation there is no wildcard and
+ * no production branch that treats one static role as applicable to every widget.
  */
-export function StaticWidgetRoleProvider({
-  role,
+export function StaticWidgetRolesProvider({
+  roles,
   children,
 }: {
-  readonly role: Role | null;
+  readonly roles: Readonly<Record<string, Role>>;
   readonly children: ReactNode;
 }) {
-  const value = useMemo<WidgetRoleState>(
-    () => ({ widgetId: '__test__', role, status: 'ready', error: null }),
-    [role],
+  const map = useMemo(() => new Map(Object.entries(roles)), [roles]);
+  return (
+    <WidgetRoleOverridesContext.Provider value={map}>
+      {children}
+    </WidgetRoleOverridesContext.Provider>
   );
-  return <WidgetRoleContext.Provider value={value}>{children}</WidgetRoleContext.Provider>;
 }
 
 /**
- * Returns the current widget's authoritative role state, or `null` when a
- * widget-scoped provider was not mounted. Consumers must treat no context as
- * denied rather than falling back to a session/global role.
+ * Returns the current widget's role state, or `null` when a widget-scoped
+ * provider was not mounted. Consumers must treat no context as denied rather
+ * than falling back to a session/global role.
  */
 export function useWidgetRole(): WidgetRoleState | null {
   return useContext(WidgetRoleContext);
+}
+
+export interface AccountWidgetRolesState {
+  /** Complete widget-id -> role map for the account; `null` while unresolved. */
+  readonly roles: ReadonlyMap<string, Role> | null;
+  readonly status: WidgetRoleStatus;
+  readonly error: Error | null;
+}
+
+/**
+ * Resolves the account-level widget-id -> role map for cross-widget surfaces
+ * (Content hub, Overview) where no single widget scope exists.
+ *
+ * This is the same batched loader the per-widget providers use, so mounting it
+ * alongside a grid of cards still costs one bounded account query — there is no
+ * per-row fanout. Like widget-scoped resolution it fails closed: consumers must
+ * treat `loading`/`error`/missing entries as denied. Server-side RLS remains
+ * the authorization boundary.
+ */
+export function useAccountWidgetRoles(): AccountWidgetRolesState {
+  const overrides = useContext(WidgetRoleOverridesContext);
+  const { isAuthenticated, user } = useSession();
+  const userId = user?.id ?? null;
+  const [invalidationVersion, setInvalidationVersion] = useState(0);
+  const [state, setState] = useState<AccountWidgetRolesState>({
+    roles: null,
+    status: 'loading',
+    error: null,
+  });
+
+  useEffect(
+    () => subscribeToWidgetRoleInvalidations(() => setInvalidationVersion((v) => v + 1)),
+    [],
+  );
+
+  useEffect(() => {
+    if (overrides) return; // Test seam: the explicit map below is authoritative.
+    let current = true;
+
+    if (!isAuthenticated || !userId) {
+      setState({ roles: new Map(), status: 'ready', error: null });
+      return () => {
+        current = false;
+      };
+    }
+
+    setState({ roles: null, status: 'loading', error: null });
+    void fetchAccountWidgetRoles(userId)
+      .then((roles) => {
+        if (!current) return;
+        setState({ roles, status: 'ready', error: null });
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        setState({
+          roles: null,
+          status: 'error',
+          error:
+            error instanceof Error ? error : new Error('Failed to resolve widget memberships.'),
+        });
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [overrides, isAuthenticated, userId, invalidationVersion]);
+
+  return useMemo<AccountWidgetRolesState>(() => {
+    if (overrides) return { roles: overrides, status: 'ready', error: null };
+    return state;
+  }, [overrides, state]);
 }

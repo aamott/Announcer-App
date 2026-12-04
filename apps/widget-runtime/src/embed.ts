@@ -10,25 +10,13 @@
  * is sanitized server-side before serving; see `sanitize-css.ts` for the
  * trusted-collaborator threat model.
  */
-export type EmbedMountState = 'loading' | 'content' | 'empty' | 'error' | 'restricted';
-
-/** Narrow unknown JSON before deciding which visitor state to display. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 /**
- * Maps a runtime response to the machine-readable mount state. Kept outside
- * the generated script so each response edge case is unit-testable.
+ * Builds the embed loader script. Visitor-facing states are machine-readable
+ * via `data-announceit-state` on the mount: loading, content, empty, error,
+ * restricted. Behavior is unit-tested by executing the generated script in
+ * jsdom (see `embed.test.ts`) rather than by mirroring the decision logic in
+ * a parallel implementation that could drift.
  */
-export function resolveEmbedMountState(response: unknown): EmbedMountState {
-  if (!isObject(response)) return 'error';
-  if (response.restricted === true) return 'restricted';
-  if (!isObject(response.rendered)) return 'error';
-  if (response.rendered.state === 'empty') return 'empty';
-  return response.rendered.state === 'content' ? 'content' : 'error';
-}
-
 export function embedScript(widgetId: string, origin: string): string {
   return `(function(){
   var WIDGET_ID=${JSON.stringify(widgetId)};
@@ -74,11 +62,17 @@ export function embedScript(widgetId: string, origin: string): string {
       var p=document.createElement('p'); p.textContent=String(a.content||'');
       item.appendChild(h); item.appendChild(p); list.appendChild(item);
     });
+    renderedOnce=true;
     setState(mount, data.announcements.length ? 'content' : 'empty', false);
     mount.replaceChildren(list);
   }
+  // Tracks whether any payload has been rendered so a later fetch failure
+  // never replaces visible content (or a deliberate restricted-disappear)
+  // with a visitor-facing error.
+  var renderedOnce=false;
   function render(data, mount){
     if(data && data.restricted){
+      renderedOnce=true;
       setState(mount, 'restricted', false);
       // Restricted widgets are intentionally invisible unless their owner has
       // explicitly configured visitor-facing copy.
@@ -96,6 +90,7 @@ export function embedScript(widgetId: string, origin: string): string {
     style.textContent=data.rendered.css;
     var container=document.createElement('div');
     container.innerHTML=data.rendered.markup;
+    renderedOnce=true;
     setState(mount, data.rendered.state, false);
     mount.replaceChildren(style);
     while(container.firstChild){ mount.appendChild(container.firstChild); }
@@ -113,7 +108,6 @@ export function embedScript(widgetId: string, origin: string): string {
     console.warn('[AnnounceIt] Mount not found for widget '+WIDGET_ID+'. Add data-announceit="'+WIDGET_ID+'" to an element.');
     return;
   }
-  setState(mount, 'loading', true);
   status(mount, 'loading', 'Loading announcements…', 'status', true);
   var cached=fromCache();
   if(cached){ render(cached, mount); }
@@ -124,7 +118,9 @@ export function embedScript(widgetId: string, origin: string): string {
     render(data, mount); toCache(data, (data&&data.cacheTtlSeconds)||30);
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
-    status(mount, 'error', 'Unable to load announcements.', 'alert');
+    // A transient failure must not clobber content a visitor can already see
+    // (cache-rendered within its TTL); the error state is only for first loads.
+    if(!renderedOnce){ status(mount, 'error', 'Unable to load announcements.', 'alert'); }
   });
 })();`;
 }

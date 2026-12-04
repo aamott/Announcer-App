@@ -37,7 +37,7 @@ export function configsEqual(a: WidgetConfig, b: WidgetConfig): boolean {
  * collapses to `null`. Flooring happens BEFORE the positivity check so that
  * fractional values `0 < value < 1` floor to `0` and are treated as unbounded.
  */
-function normalizeMaxItems(value: number | null): number | null {
+export function normalizeMaxItems(value: number | null): number | null {
   if (value === null || !Number.isFinite(value)) return null;
   const n = Math.floor(Math.min(value, Number.MAX_SAFE_INTEGER));
   return n > 0 ? n : null;

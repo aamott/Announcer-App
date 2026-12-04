@@ -17,7 +17,7 @@ import type {
   TransferOwnershipRequest,
 } from '@announceit/types';
 import { api } from '../api/client.js';
-import { fetchWidgetMembership } from '../auth/widgetMembershipApi.js';
+import { fetchWidgetMembership, invalidateWidgetRoles } from '../auth/widgetMembershipApi.js';
 
 const base = (widgetId: string) => `/widgets/${encodeURIComponent(widgetId)}`;
 
@@ -63,17 +63,21 @@ export function removeCollaborator(
 }
 
 /** Accepts the current user's pending invitation. */
-export function acceptInvite(widgetId: string): Promise<AcceptInviteResponse> {
-  return api.post<AcceptInviteResponse>(`${base(widgetId)}/collaborators/accept`);
+export async function acceptInvite(widgetId: string): Promise<AcceptInviteResponse> {
+  const result = await api.post<AcceptInviteResponse>(`${base(widgetId)}/collaborators/accept`);
+  invalidateWidgetRoles();
+  return result;
 }
 
 /** Transfers ownership to an existing collaborator (confirmation required). */
-export function transferOwnership(
+export async function transferOwnership(
   widgetId: string,
   newOwnerUserId: string,
 ): Promise<CollaboratorsResponse> {
   const body: TransferOwnershipRequest = { newOwnerUserId, confirmed: true };
-  return api.post<CollaboratorsResponse>(`${base(widgetId)}/ownership`, body);
+  const result = await api.post<CollaboratorsResponse>(`${base(widgetId)}/ownership`, body);
+  invalidateWidgetRoles();
+  return result;
 }
 
 export interface CollaboratorsState {

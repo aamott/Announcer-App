@@ -1,12 +1,13 @@
 /**
  * Thin fetch client for the AnnounceIt API worker.
  *
- * Base URL comes from `VITE_API_BASE_URL`. Auth: in production the caller's
- * Supabase access token is sent as a Bearer token (wired by WP-06). In dev, a
- * `X-Dev-User-Id` header (from `VITE_DEV_USER_ID`) lets the Billing UI work
- * against the API before real auth exists; the API only honours it when
- * ALLOW_DEV_AUTH is enabled there.
+ * Base URL comes from `VITE_API_BASE_URL`. Auth uses the current Supabase
+ * session as a Bearer token. In dev only, `X-Dev-User-Id` (from
+ * `VITE_DEV_USER_ID`) is a fallback when no usable session exists; the API only
+ * honours it when ALLOW_DEV_AUTH is enabled there.
  */
+import { getDashboardSupabase } from '../auth/supabaseClient.js';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787';
 
 export class ApiError extends Error {
@@ -19,19 +20,45 @@ export class ApiError extends Error {
   }
 }
 
-function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
-  // TODO(WP-06): attach `Authorization: Bearer <supabase access token>` from session.
-  if (import.meta.env.DEV && import.meta.env.VITE_DEV_USER_ID) {
-    headers['X-Dev-User-Id'] = import.meta.env.VITE_DEV_USER_ID;
+/**
+ * Resolves request authentication without persisting tokens locally.
+ *
+ * `supabase.auth.getSession()` owns loading and refreshing the persisted session.
+ * A real Bearer token always wins over the development identity fallback; this
+ * matters because the API worker accepts the dev header before Bearer auth when
+ * its dev bypass is enabled.
+ */
+async function authHeaders(): Promise<Record<string, string>> {
+  const supabase = getDashboardSupabase();
+  let sessionError: string | null = null;
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      const accessToken = error ? null : data.session?.access_token;
+      if (accessToken) return { Authorization: `Bearer ${accessToken}` };
+      if (error) sessionError = error.message;
+    } catch (error: unknown) {
+      sessionError = error instanceof Error ? error.message : 'Unknown session error';
+    }
   }
-  return headers;
+
+  // This bypass is deliberately compile-time gated to non-production builds.
+  if (import.meta.env.DEV && import.meta.env.VITE_DEV_USER_ID) {
+    return { 'X-Dev-User-Id': import.meta.env.VITE_DEV_USER_ID };
+  }
+
+  const detail = sessionError ? ` Session refresh failed: ${sessionError}.` : '';
+  throw new ApiError(
+    `Authentication is required to use the AnnounceIt API. Sign in and try again.${detail}`,
+    401,
+  );
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   if (!res.ok) {

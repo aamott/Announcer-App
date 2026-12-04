@@ -1,8 +1,32 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BillingStatus } from '@announceit/types';
-import { SessionProvider } from '../auth/SessionContext.js';
+import { StaticSessionProvider } from '../auth/SessionContext.js';
+import { makeSession } from '../test/session.js';
 import { BillingPage } from './BillingPage.js';
+
+// Hoisted so the module mock is installed before the API client imports the
+// Supabase accessor. The API client requires a Bearer token, so tests must
+// resolve a fake session for the mocked fetch responses to be reached.
+const mocks = vi.hoisted(() => ({
+  getDashboardSupabase: vi.fn(),
+  getSession: vi.fn(),
+}));
+
+vi.mock('../auth/supabaseClient.js', () => ({
+  getDashboardSupabase: mocks.getDashboardSupabase,
+}));
+
+function mockSupabaseSession(): void {
+  mocks.getSession.mockResolvedValue({
+    data: { session: { access_token: 'test-access-token' } },
+    error: null,
+  });
+  mocks.getDashboardSupabase.mockReturnValue({
+    auth: { getSession: mocks.getSession },
+  } as unknown as SupabaseClient);
+}
 
 const mockStatus: BillingStatus = {
   tier: 'standard',
@@ -32,14 +56,17 @@ function mockFetchOnceWith(body: BillingStatus) {
 }
 
 describe('BillingPage', () => {
-  beforeEach(() => mockFetchOnceWith(mockStatus));
+  beforeEach(() => {
+    mockSupabaseSession();
+    mockFetchOnceWith(mockStatus);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('renders subscription, usage, and PAYG for an owner', async () => {
     render(
-      <SessionProvider>
+      <StaticSessionProvider value={makeSession()}>
         <BillingPage />
-      </SessionProvider>,
+      </StaticSessionProvider>,
     );
 
     // Owner sees the panel (default mock session role is owner).
@@ -62,9 +89,9 @@ describe('BillingPage', () => {
       },
     });
     render(
-      <SessionProvider>
+      <StaticSessionProvider value={makeSession()}>
         <BillingPage />
-      </SessionProvider>,
+      </StaticSessionProvider>,
     );
     expect(await screen.findByText(/Spending cap reached/)).toBeInTheDocument();
   });

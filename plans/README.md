@@ -33,6 +33,7 @@ Statuses: `pending`, `active`, `blocked`, `complete`. Difficulty values: `small`
 | features/billing-payg.md      | PAYG, caps, thresholds, Stripe events          |
 | features/database.md          | Tables, RLS, migrations                        |
 | features/email.md             | Resend, notification types                     |
+| features/embed-ux.md          | Public embed states, accessibility, rendering  |
 | features/security.md          | Turnstile, fraud guards                        |
 | features/infrastructure.md    | Cloudflare, caching, deploy units              |
 | features/testing.md           | Critical paths, harness                        |

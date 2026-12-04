@@ -10,7 +10,7 @@ Deleting a widget cascades away `usage_events` (billing/analytics/audit history 
 
 ## Decision (2026-12-03)
 
-Use a **soft-archive tombstone** for deletion. The delete action archives/hides the widget, embedded sites stop rendering, and billing/usage/audit history is preserved. Do not hard-delete the widget row in this launch slice.
+Use a **soft-delete tombstone** for deletion. The delete action marks the widget archived and sets `deleted_at`, hides it from customer dashboards, stops embedded rendering, and preserves billing/usage/audit history. Manual archive remains separately restorable; deleted widgets require operator help to restore. Do not hard-delete the widget row in this launch slice.
 
 ## Scope
 

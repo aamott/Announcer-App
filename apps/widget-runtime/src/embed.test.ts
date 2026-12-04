@@ -1,23 +1,231 @@
-import { describe, expect, it } from 'vitest';
-import { embedScript, resolveEmbedMountState } from './embed.js';
+// @vitest-environment jsdom
+// The project targets the WebWorker lib, but this test executes the embed
+// loader against a jsdom host page — exactly the DOM environment the script
+// ships into. TypeScript libs are program-wide, so this reference is what
+// types `document`/`HTMLElement` below (and nothing in the worker runtime
+// itself relies on DOM APIs regardless).
+/// <reference lib="dom" />
+/**
+ * Behavioral contract tests for the embed loader: the generated script is
+ * executed against a jsdom host page with a stubbed fetch, so these tests
+ * cover the exact code that ships to customer sites rather than a parallel
+ * reimplementation of its decision logic.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WidgetConfig } from '@announceit/types';
+import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import { embedScript } from './embed.js';
 
-describe('embed mount-state decisions', () => {
-  it('selects the state represented by the public response', () => {
-    expect(resolveEmbedMountState(null)).toBe('error');
-    expect(resolveEmbedMountState({ restricted: true, message: null })).toBe('restricted');
-    expect(resolveEmbedMountState({ rendered: { state: 'empty' } })).toBe('empty');
-    expect(resolveEmbedMountState({ rendered: { state: 'content' } })).toBe('content');
-    expect(resolveEmbedMountState({ rendered: { state: 'unexpected' } })).toBe('error');
+const config: WidgetConfig = {
+  themeId: 'default',
+  tokens: {},
+  customCss: null,
+  maxItems: null,
+  restrictedMessage: null,
+};
+
+const ANNOUNCEMENTS = [
+  { id: 'a1', title: 'Hello', content: 'First <post>', sortOrder: 0 },
+  { id: 'a2', title: 'Second', content: 'More & more', sortOrder: 1 },
+];
+
+function contentPayload(announcements = ANNOUNCEMENTS) {
+  return {
+    widgetId: 'widget-1',
+    config,
+    announcements,
+    rendered: {
+      css: buildEffectiveCss(config),
+      markup: buildAnnouncementFeedMarkup(config, announcements),
+      state: announcements.length === 0 ? 'empty' : 'content',
+      feedLabel: 'Announcements',
+    },
+    cacheTtlSeconds: 30,
+  };
+}
+
+function mountEl(): HTMLElement {
+  document.body.innerHTML = '<div data-announceit="widget-1"></div>';
+  return document.querySelector('[data-announceit="widget-1"]') as HTMLElement;
+}
+
+function runScript(): void {
+  new Function(embedScript('widget-1', 'https://widgets.test'))();
+}
+
+function stubFetchOnce(response: unknown, ok = true): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => response })),
+  );
+}
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('embed loader execution', () => {
+  it('announces a busy loading state and reserves space before fetch resolves', async () => {
+    let resolveFetch!: (value: unknown) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    const mount = mountEl();
+    runScript();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('loading');
+    expect(mount.getAttribute('aria-busy')).toBe('true');
+    expect(mount.style.minHeight).toBe('3rem');
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Loading announcements');
+
+    resolveFetch({ ok: true, json: async () => contentPayload() });
+    await flush();
+    // Reserved space is released once real content arrives (CLS contract).
+    expect(mount.style.minHeight).toBe('');
+    expect(mount.hasAttribute('data-announceit-original-min-height')).toBe(false);
+    expect(mount.getAttribute('aria-busy')).toBe('false');
   });
 
-  it('ships explicit loading, error, missing-mount, and accessibility behavior', () => {
-    const script = embedScript('widget-1', 'https://widgets.example.test');
-    expect(script).toContain('data-announceit-state');
-    expect(script).toContain('Loading announcements…');
-    expect(script).toContain('Unable to load announcements.');
-    expect(script).toContain('[AnnounceIt] Mount not found');
-    expect(script).toContain("setAttribute('aria-busy'");
-    expect(script).toContain("mount.style.minHeight='3rem'");
-    expect(script).toContain('data.restricted');
+  it('mounts the server-rendered CSS + markup contract verbatim', async () => {
+    stubFetchOnce(contentPayload());
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('content');
+    const style = mount.querySelector('style');
+    expect(style?.textContent).toBe(buildEffectiveCss(config));
+    const section = mount.querySelector('section.announceit-widget');
+    expect(section?.outerHTML).toBe(buildAnnouncementFeedMarkup(config, ANNOUNCEMENTS));
+    expect(section?.getAttribute('aria-busy')).toBe('false');
+    expect(mount.querySelectorAll('article').length).toBe(2);
+    // Server-escaped content stays escaped through host-page insertion.
+    expect(section?.innerHTML).toContain('First &lt;post&gt;');
+    expect(mount.querySelector('script')).toBeNull();
+  });
+
+  it('renders the accessible empty state', async () => {
+    stubFetchOnce(contentPayload([]));
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('empty');
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('No announcements yet.');
+  });
+
+  it('shows a role=alert error when the first load fails', async () => {
+    stubFetchOnce(null, false);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('error');
+    expect(mount.getAttribute('aria-busy')).toBe('false');
+    expect(mount.querySelector('[role="alert"]')?.textContent).toBe(
+      'Unable to load announcements.',
+    );
+  });
+
+  it('keeps cached content visible when a later fetch fails', async () => {
+    localStorage.setItem(
+      'announceit:widget-1',
+      JSON.stringify({ exp: Date.now() + 30_000, data: contentPayload() }),
+    );
+    stubFetchOnce(null, false);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('content');
+    expect(mount.querySelector('[role="alert"]')).toBeNull();
+    expect(mount.querySelectorAll('article').length).toBe(2);
+  });
+
+  it('disappears by default when restricted and honors opt-in owner copy', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', restricted: true, message: null });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('restricted');
+    expect(mount.innerHTML).toBe('');
+
+    localStorage.clear();
+    stubFetchOnce({ widgetId: 'widget-1', restricted: true, message: 'Back soon.' });
+    document.body.innerHTML = '<div data-announceit="widget-1"></div>';
+    const second = document.querySelector('[data-announceit="widget-1"]') as HTMLElement;
+    runScript();
+    await flush();
+
+    expect(second.getAttribute('data-announceit-state')).toBe('restricted');
+    expect(second.querySelector('[role="status"]')?.textContent).toBe('Back soon.');
+  });
+
+  it('warns diagnostically when the mount element is missing', () => {
+    document.body.innerHTML = '<p>No mount here.</p>';
+    stubFetchOnce(contentPayload());
+    runScript();
+
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[AnnounceIt] Mount not found for widget widget-1'),
+    );
+  });
+
+  it('cannot break out of the style element even with a literal </style> in custom CSS', async () => {
+    const evil = contentPayload();
+    evil.rendered = {
+      ...evil.rendered,
+      css: `${buildEffectiveCss({ ...config, customCss: '</style><script>window.__owned=1</script>' })}`,
+    };
+    stubFetchOnce(evil);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.querySelector('script')).toBeNull();
+    expect((window as unknown as { __owned?: number }).__owned).toBeUndefined();
+  });
+
+  it('falls back to legacy announcements arrays without executing user HTML', async () => {
+    stubFetchOnce({
+      widgetId: 'widget-1',
+      config: { themeId: 'default' },
+      announcements: [{ title: '<img src=x onerror=alert(1)>', content: 'body' }],
+      cacheTtlSeconds: 30,
+    });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('content');
+    expect(mount.querySelector('img')).toBeNull();
+    expect(mount.querySelector('h3')?.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('treats malformed payloads as errors rather than silent no-ops', async () => {
+    stubFetchOnce({ widgetId: 'widget-1' });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('error');
+    expect(mount.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

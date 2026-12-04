@@ -8,6 +8,7 @@ import {
   deleteWidget,
   getWidget,
   listWidgets,
+  listWidgetRoleAssignments,
   renameWidget,
   updateWidgetConfig,
 } from './widgets.js';
@@ -43,6 +44,30 @@ function fakeClient(result: Record<string, unknown>) {
   builder['then'] = (resolve: (v: unknown) => unknown) => resolve(result);
   const from = vi.fn(() => builder);
   return { client: { from } as unknown as SupabaseClient, from, builder };
+}
+
+/** Fake client with independent thenable builders for the two role-resolution tables. */
+function fakeRoleClient(
+  ownedResult: Record<string, unknown>,
+  collaboratorResult: Record<string, unknown>,
+) {
+  const makeBuilder = (result: Record<string, unknown>) => {
+    const builder: Record<string, unknown> = {};
+    const chain = () => builder;
+    builder['select'] = vi.fn(chain);
+    builder['eq'] = vi.fn(chain);
+    builder['then'] = (resolve: (value: unknown) => unknown) => resolve(result);
+    return builder;
+  };
+  const ownedBuilder = makeBuilder(ownedResult);
+  const collaboratorBuilder = makeBuilder(collaboratorResult);
+  const from = vi.fn((table: string) => (table === 'widgets' ? ownedBuilder : collaboratorBuilder));
+  return {
+    client: { from } as unknown as SupabaseClient,
+    from,
+    ownedBuilder,
+    collaboratorBuilder,
+  };
 }
 
 describe('widget data-access', () => {
@@ -125,5 +150,48 @@ describe('widget data-access', () => {
   it('throws a descriptive error when Supabase reports one', async () => {
     const { client } = fakeClient({ data: null, error: { message: 'permission denied' } });
     await expect(listWidgets(client)).rejects.toThrow(/permission denied/);
+  });
+
+  it('batch-resolves owner and accepted collaborator roles without pending invitations', async () => {
+    const { client, from, ownedBuilder, collaboratorBuilder } = fakeRoleClient(
+      { data: [{ id: 'w-owned' }], error: null },
+      {
+        data: [
+          { widget_id: 'w-editor', role: 'editor', accepted: true },
+          { widget_id: 'w-viewer', role: 'viewer', accepted: true },
+          { widget_id: 'w-pending', role: 'announcement_manager', accepted: false },
+        ],
+        error: null,
+      },
+    );
+
+    const resolved = await listWidgetRoleAssignments(client, 'u1');
+    expect(resolved).toEqual(
+      expect.arrayContaining([
+        { widgetId: 'w-owned', role: 'owner' },
+        { widgetId: 'w-editor', role: 'editor' },
+        { widgetId: 'w-viewer', role: 'viewer' },
+      ]),
+    );
+    expect(resolved).toHaveLength(3);
+    expect(resolved.find((r) => r.widgetId === 'w-pending')).toBeUndefined();
+    expect(from).toHaveBeenCalledWith('widgets');
+    expect(from).toHaveBeenCalledWith('widget_collaborators');
+    expect(ownedBuilder['eq']).toHaveBeenCalledWith('owner_id', 'u1');
+    expect(collaboratorBuilder['eq']).toHaveBeenCalledWith('user_id', 'u1');
+  });
+
+  it('keeps ownership authoritative when a stale collaborator row exists', async () => {
+    const { client } = fakeRoleClient(
+      { data: [{ id: 'w1' }], error: null },
+      {
+        data: [{ widget_id: 'w1', role: 'viewer', accepted: true }],
+        error: null,
+      },
+    );
+
+    await expect(listWidgetRoleAssignments(client, 'u1')).resolves.toEqual([
+      { widgetId: 'w1', role: 'owner' },
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '../utils/cn.js';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
@@ -33,6 +33,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
   readonly fullWidth?: boolean;
   readonly children: ReactNode;
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
 }
 
 /** Shared button with token-driven, accessible variants. */
@@ -42,10 +43,16 @@ export function Button({
   className,
   children,
   type = 'button',
+  ref,
   ...rest
 }: ButtonProps) {
   return (
-    <button type={type} className={cn(buttonVariants({ variant, fullWidth }), className)} {...rest}>
+    <button
+      ref={ref}
+      type={type}
+      className={cn(buttonVariants({ variant, fullWidth }), className)}
+      {...rest}
+    >
       {children}
     </button>
   );

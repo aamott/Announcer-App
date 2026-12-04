@@ -6,15 +6,45 @@
  * centralizes create/update/delete so both the Content hub and the widget-detail
  * Content tab share one mutation path (busy/error/success feedback included).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Announcement } from '@announceit/types';
 import type { CreateAnnouncementInput, UpdateAnnouncementInput } from '@announceit/api-client';
+import { widgetRuntimeOrigin } from '../widgets/embed.js';
 import {
   createAnnouncement,
   deleteAnnouncement,
   listAnnouncements,
   updateAnnouncement,
 } from './announcementsApi.js';
+
+/**
+ * Builds the success confirmation for a create/update: the message plus a
+ * "View live" link to the widget's public runtime payload, opening in a new
+ * tab. Rendered inside the pages' existing success `StatusMessage` — the
+ * notice is a node (not a bare string) so no page changes are needed.
+ *
+ * @param message - The base confirmation message.
+ * @param widgetId - The owning widget; when absent the plain message is used.
+ */
+function publishNotice(message: string, widgetId: string | undefined): ReactNode {
+  if (!widgetId) return message;
+  const href = `${widgetRuntimeOrigin()}/widget/${widgetId}`;
+  return createElement(
+    'span',
+    null,
+    `${message} `,
+    createElement(
+      'a',
+      {
+        href,
+        target: '_blank',
+        rel: 'noreferrer',
+        className: 'font-semibold underline',
+      },
+      'View live',
+    ),
+  );
+}
 
 function messageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -61,7 +91,8 @@ export interface AnnouncementActions {
   /** True while any create/update/delete is in flight. */
   readonly busy: boolean;
   readonly error: string | null;
-  readonly notice: string | null;
+  /** Success feedback; a node so confirmations can include a live-view link. */
+  readonly notice: ReactNode;
   /** Clears the transient error/notice feedback. */
   readonly clear: () => void;
   /** Creates an announcement; resolves `true` on success, `false` on failure. */
@@ -82,7 +113,7 @@ export interface AnnouncementActions {
 export function useAnnouncementActions(onChange: () => void): AnnouncementActions {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
 
   const clear = useCallback(() => {
     setError(null);
@@ -93,17 +124,21 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
    * Runs a mutation with unified feedback handling.
    *
    * @param op - The async mutation to execute.
-   * @param success - Success message shown on completion.
+   * @param success - Builds the success notice from the mutation result.
    * @param fallback - Error message used when the thrown error has no message.
    */
   const run = useCallback(
-    async (op: () => Promise<unknown>, success: string, fallback: string): Promise<boolean> => {
+    async <T>(
+      op: () => Promise<T>,
+      success: (result: T) => ReactNode,
+      fallback: string,
+    ): Promise<boolean> => {
       setBusy(true);
       setError(null);
       setNotice(null);
       try {
-        await op();
-        setNotice(success);
+        const result = await op();
+        setNotice(success(result));
         onChange();
         return true;
       } catch (e) {
@@ -120,7 +155,7 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
     (input: CreateAnnouncementInput) =>
       run(
         () => createAnnouncement(input),
-        'Announcement created.',
+        (created) => publishNotice('Announcement published.', created.widgetId),
         'Failed to create announcement.',
       ),
     [run],
@@ -130,7 +165,7 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
     (id: string, patch: UpdateAnnouncementInput) =>
       run(
         () => updateAnnouncement(id, patch),
-        'Announcement saved.',
+        (saved) => publishNotice('Announcement saved.', saved.widgetId),
         'Failed to save announcement.',
       ),
     [run],
@@ -140,7 +175,7 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
     (announcement: Announcement) =>
       run(
         () => deleteAnnouncement(announcement.id),
-        `Deleted “${announcement.title}”.`,
+        () => `Deleted “${announcement.title}”.`,
         'Failed to delete announcement.',
       ),
     [run],

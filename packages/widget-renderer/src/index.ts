@@ -195,7 +195,10 @@ export function escapeHtml(value: string): string {
  * deliberately powerful and is sanitised by the worker before reaching here.
  */
 export const BASE_LAYOUT_CSS = `
-*, *::before, *::after { box-sizing: border-box; }
+.announceit-widget,
+.announceit-widget *,
+.announceit-widget *::before,
+.announceit-widget *::after { box-sizing: border-box; }
 .announceit-widget {
   background: var(--aw-bg);
   color: var(--aw-text);
@@ -262,10 +265,13 @@ export function buildAnnouncementFeedMarkup(
 ): string {
   const themeId = themeById(config.themeId).id;
   const feedLabel = escapeHtml(options.feedLabel ?? 'Announcements');
+  // `role="feed"` articles carry their position so assistive technology can
+  // announce "2 of 5" while moving through the list.
   const items = announcements
     .map(
-      (announcement) =>
-        `<article><h3>${escapeHtml(announcement.title)}</h3><p>${escapeHtml(announcement.content)}</p></article>`,
+      (announcement, index) =>
+        `<article aria-posinset="${index + 1}" aria-setsize="${announcements.length}">` +
+        `<h3>${escapeHtml(announcement.title)}</h3><p>${escapeHtml(announcement.content)}</p></article>`,
     )
     .join('');
   const state: WidgetRenderState = announcements.length === 0 ? 'empty' : 'content';

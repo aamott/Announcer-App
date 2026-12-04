@@ -3,13 +3,13 @@
  * the real Supabase bootstrap via {@link StaticSessionProvider}.
  */
 import type { ReactNode } from 'react';
-import type { User } from '@announceit/types';
+import type { Role, User } from '@announceit/types';
 import {
   StaticSessionProvider,
   type SessionContextValue,
   type SessionStatus,
 } from '../auth/SessionContext.js';
-import { StaticWidgetRoleProvider } from '../auth/WidgetRoleContext.js';
+import { StaticWidgetRolesProvider, WidgetRoleProvider } from '../auth/WidgetRoleContext.js';
 
 const TEST_USER: User = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -36,15 +36,24 @@ export function makeSession(overrides: Partial<SessionContextValue> = {}): Sessi
   };
 }
 
-/** Wraps `ui` in a static session provider for tests. */
-export function withSession(
-  ui: ReactNode,
-  overrides: Partial<SessionContextValue> = {},
-): ReactNode {
-  const session = makeSession(overrides);
+type SessionTestOverrides = Partial<SessionContextValue> & {
+  /** Explicit per-widget roles for components that resolve their own widget scope. */
+  readonly widgetRoles?: Readonly<Record<string, Role>>;
+};
+
+/** Wraps `ui` in static session and scoped-role providers for tests. */
+export function withSession(ui: ReactNode, overrides: SessionTestOverrides = {}): ReactNode {
+  const { widgetRoles, ...sessionOverrides } = overrides;
+  const session = makeSession(sessionOverrides);
+  // Most leaf-component tests exercise widget `w1`. Scoping through the real
+  // provider keeps the test harness aligned with production while the explicit
+  // override map prevents any data fetch or cross-widget wildcard role.
+  const roles = widgetRoles ?? { w1: session.activeRole };
   return (
     <StaticSessionProvider value={session}>
-      <StaticWidgetRoleProvider role={session.activeRole}>{ui}</StaticWidgetRoleProvider>
+      <StaticWidgetRolesProvider roles={roles}>
+        <WidgetRoleProvider widgetId="w1">{ui}</WidgetRoleProvider>
+      </StaticWidgetRolesProvider>
     </StaticSessionProvider>
   );
 }
