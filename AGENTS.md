@@ -9,14 +9,14 @@ touching your website.
 ## Read order
 
 1. **architecture.md** — end-goal system blueprint, staged activation, invariants
-2. **Nearest scoped AGENTS.md** — required when working inside an app/package that has one
-3. **OPEN_ITEMS.md** — active tasks, blockers, in-flight detail (if any)
-4. **plans/README.md** — spec vs work-item layers, naming rules, plan references
-5. The status-named story for your task + only the `plans/features/` specs it touches
-6. **DEPLOYMENT.md** — when changing deploy units, env vars, secrets, or production config
+2. **OPEN_ITEMS.md** — active tasks, blockers, in-flight detail (if any)
+3. **plans/README.md** — spec vs work-item layers, naming rules, plan references
+4. The status-named story for your task + only the `plans/features/` specs it touches
+5. **DEPLOYMENT.md** — when changing deploy units, env vars, secrets, or production config
 
 Do not change this file without explicit user direction. Exception: keep the File Map
-accurate when making structural changes.
+accurate when making structural changes. This is the repository's only AGENTS.md;
+do not create scoped copies in subdirectories.
 
 ## File Map
 
@@ -149,13 +149,12 @@ Full rules: `plans/README.md` and the `plan-management` skill. Summary:
 
 ## Documentation duties
 
-| File                   | Max lines | When to update                                         |
-| ---------------------- | --------- | ------------------------------------------------------ |
-| architecture.md        | 200       | Architecture changes                                   |
-| OPEN_ITEMS.md          | ~150      | Active work only; keep lean                            |
-| plans/features/\*      | 100       | Living specs — update when behavior changes            |
-| plans work items       | 120       | Epics/stories/tasks (status-named)                     |
-| scoped AGENTS.md files | ~100      | Commands, scope, or file map changes in that directory |
+| File              | Max lines | When to update                              |
+| ----------------- | --------- | ------------------------------------------- |
+| architecture.md   | 200       | Architecture changes                        |
+| OPEN_ITEMS.md     | ~150      | Active work only; keep lean                 |
+| plans/features/\* | 100       | Living specs — update when behavior changes |
+| plans work items  | 120       | Epics/stories/tasks (status-named)          |
 
 **OPEN_ITEMS hygiene:** Resolved items are deleted outright — the spec layer
 (`plans/features/`) is the permanent record. Active section → full task detail.
