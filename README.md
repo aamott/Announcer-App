@@ -114,4 +114,4 @@ Do not configure a **Stripe webhook** yet unless a webhook route is added to the
 
 ## Working as multiple agents
 
-Read **AGENTS.md**, then `ls plans/` to find status-named work items. for work-package structure and hand-off instructions. Active work detail lives in **OPEN_ITEMS.md**.
+Read **AGENTS.md**, then `ls plans/` to find status-named work items. Work-package structure, active detail, and hand-off instructions live in those files.

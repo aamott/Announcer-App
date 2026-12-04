@@ -7,10 +7,9 @@ AnnounceIt is a TypeScript monorepo for embeddable content widgets. Phase 1 vali
 ## Read order
 
 1. `architecture.md` — end-goal system blueprint, staged activation, invariants
-2. `OPEN_ITEMS.md` — active tasks, blockers, and in-flight detail
-3. `plans/README.md` — plan layers, naming, workflow, and references
-4. The status-named story for your task and only the `plans/features/` specs it touches
-5. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, or production config
+2. `plans/README.md` — plan layers, naming, workflow, and references
+3. The status-named story for your task and only the `plans/features/` specs it touches
+4. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, or production config
 
 This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change this file without explicit user direction, except to keep the File Map accurate after structural changes.
 
@@ -39,7 +38,6 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 ├── AGENTS.md             # Agent entry point
 ├── architecture.md       # End-goal system blueprint & invariants
 ├── DEPLOYMENT.md         # Deployment configs & env var definitions
-├── OPEN_ITEMS.md         # Active tasks, blockers, & in-flight details
 └── package.json          # Workspace root dependencies & scripts
 ```
 
@@ -102,11 +100,10 @@ Keep documentation within these limits:
 | Document              | Max lines | Update when                     |
 | --------------------- | --------: | ------------------------------- |
 | `architecture.md`     |       200 | Architecture changes            |
-| `OPEN_ITEMS.md`       |      ~150 | Active work only; keep lean     |
 | `plans/features/*.md` |       100 | Behavior changes                |
 | Plans work items      |       120 | Epics, stories, or tasks change |
 
-`OPEN_ITEMS.md` is for active work detail. Delete resolved entries—the feature specs are the durable record. Keep backlog entries to a title, one-line context, and plan reference; promote to Active before adding checklists.
+Active-work detail, blockers, and acceptance state live directly in the status-named work item file. Delete resolved items after review—the feature specs are the durable record.
 
 ## Key Terminology
 
