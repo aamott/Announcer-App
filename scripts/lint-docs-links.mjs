@@ -142,7 +142,9 @@ function checkFile(file) {
     const loc = `${relFile}:${i + 1}`;
 
     // 1. Markdown links: [text](target) — skip external + pure anchors
-    for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    // Link text excludes both brackets ([^\][]) so the negated class can
+    // never overlap the opening delimiter — keeps matching linear (S8786).
+    for (const m of line.matchAll(/\[[^\][]*\]\(([^)\s]+)\)/g)) {
       const raw = m[1];
       if (/^(https?:|mailto:|#)/.test(raw)) continue;
       const target = normalizeTarget(decodeURIComponent(raw));
