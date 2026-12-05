@@ -26,6 +26,7 @@ import type {
 } from '@announceit/types';
 import { isWidgetLifecycleAction } from '@announceit/types';
 import type { LifecycleStore } from './lifecycleStore.js';
+import { assertNotTombstoned } from './tombstone.js';
 
 /** A lifecycle handler failure carrying the HTTP status the worker returns. */
 export class LifecycleError extends Error {
@@ -61,8 +62,9 @@ const TARGET_STATUS: Record<Exclude<WidgetLifecycleAction, 'delete'>, WidgetStat
  * subset, and the remaining moves (e.g. draft→archived) are equally coherent.
  * Re-applying the current state is an idempotent no-op (no audit noise).
  *
- * @throws {LifecycleError} 400 invalid action, 404 missing widget, 403
- *   non-owner, 409 already deleted (tombstones are immutable to customers).
+ * @throws {LifecycleError} 400 invalid action, 404 missing widget, 403 non-owner.
+ * @throws {TombstoneConflictError} 409 already deleted (tombstones are immutable
+ *   to customers).
  */
 export async function transitionWidgetLifecycle(
   deps: LifecycleDeps,
@@ -82,12 +84,7 @@ export async function transitionWidgetLifecycle(
   if (widget.ownerId !== actorId) {
     throw new LifecycleError('Only the owner can change the widget lifecycle.', 403);
   }
-  if (widget.deletedAt) {
-    throw new LifecycleError(
-      'This widget has been deleted and can no longer be modified. Contact support for restoration.',
-      409,
-    );
-  }
+  assertNotTombstoned(widget);
 
   const now = (deps.now ?? (() => new Date()))().toISOString();
 

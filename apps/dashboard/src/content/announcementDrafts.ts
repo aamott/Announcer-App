@@ -35,21 +35,6 @@ export interface StoredAnnouncementDraft extends AnnouncementDraftSnapshot {
 /** Key prefix for every announcement-editor draft. */
 export const DRAFT_KEY_PREFIX = 'announceit:announcement-draft:v1';
 
-/**
- * Small stable string hash (djb2) used to distinguish edit targets when the
- * editor only knows an announcement by its initial values, not its id.
- *
- * @param input - The string to hash.
- * @returns A short base-36 hash string.
- */
-export function hashString(input: string): string {
-  let hash = 5381;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = ((hash << 5) + hash + input.charCodeAt(i)) | 0;
-  }
-  return (hash >>> 0).toString(36);
-}
-
 /** True when two snapshots carry identical field values. */
 export function snapshotsEqual(
   a: AnnouncementDraftSnapshot,

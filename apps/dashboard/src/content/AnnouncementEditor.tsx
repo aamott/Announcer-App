@@ -23,7 +23,6 @@ import { Button, Input, Select, StatusMessage, Textarea } from '@announceit/ui';
 import {
   DRAFT_KEY_PREFIX,
   clearDraft,
-  hashString,
   loadDraft,
   saveDraft,
   snapshotsEqual,
@@ -52,6 +51,13 @@ export interface AnnouncementWidgetOption {
 export interface AnnouncementEditorProps {
   /** Existing values for edit mode; omit/null for a fresh create form. */
   readonly initial?: Partial<AnnouncementFormValues> | null | undefined;
+  /**
+   * Stable id of the announcement being edited. Edit drafts are keyed by this
+   * id so two announcements with identical content never share a draft and a
+   * successful save never orphans the stored entry. Always pass it in edit
+   * mode; it is optional only so isolated create-mode tests can omit it.
+   */
+  readonly announcementId?: string | undefined;
   /** When provided, renders a required widget picker (cross-widget create). */
   readonly widgetOptions?: readonly AnnouncementWidgetOption[] | undefined;
   /** Fixed widget name shown read-only when no picker is rendered. */
@@ -67,6 +73,7 @@ export interface AnnouncementEditorProps {
 
 export function AnnouncementEditor({
   initial,
+  announcementId,
   widgetOptions,
   widgetLabel,
   submitLabel = 'Save announcement',
@@ -93,15 +100,13 @@ export function AnnouncementEditor({
   }));
 
   // The draft key never changes for the lifetime of one editor mount: edit
-  // drafts are scoped per widget + per announcement (hashed initial values,
-  // since the editor intentionally never learns the announcement id); create
-  // drafts are scoped per widget context so they cannot leak across widgets.
+  // drafts are scoped per widget + per announcement id, so identical content
+  // on two announcements cannot collide and a successful save (which changes
+  // the initial values) never strands the stored draft; create drafts are
+  // scoped per widget context so they cannot leak across widgets.
   const [draftKey] = useState(() => {
     if (initial) {
-      const identity = hashString(
-        `${initial.title ?? ''}|${initial.content ?? ''}|${initial.sortOrder ?? 0}`,
-      );
-      return `${DRAFT_KEY_PREFIX}:edit:${initial.widgetId ?? 'unknown'}:${identity}`;
+      return `${DRAFT_KEY_PREFIX}:edit:${initial.widgetId ?? 'unknown'}:${announcementId ?? 'unknown'}`;
     }
     const scope = widgetOptions && widgetOptions.length > 0 ? 'picker' : (widgetLabel ?? 'unknown');
     return `${DRAFT_KEY_PREFIX}:create:${scope}`;

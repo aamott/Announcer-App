@@ -26,7 +26,6 @@ export interface WidgetRuntimePayload {
     readonly css: string;
     readonly markup: string;
     readonly state: 'content' | 'empty';
-    readonly feedLabel: string;
   };
   /** Browser cache TTL in seconds (default 30; premium may customize). */
   readonly cacheTtlSeconds: number;

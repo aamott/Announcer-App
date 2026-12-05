@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AnnouncementEditor } from './AnnouncementEditor.js';
-import { DRAFT_KEY_PREFIX, hashString } from './announcementDrafts.js';
+import { DRAFT_KEY_PREFIX } from './announcementDrafts.js';
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.clearAllMocks());
@@ -188,7 +188,7 @@ describe('AnnouncementEditor', () => {
       // Seed the exact key the editor will derive for this edit target with a
       // draft identical to the initial values (e.g. left behind by a save the
       // optimistic clear never saw). It must be discarded, not "restored".
-      const key = `${DRAFT_KEY_PREFIX}:edit:w1:${hashString('Saved|Body|0')}`;
+      const key = `${DRAFT_KEY_PREFIX}:edit:w1:a1`;
       window.localStorage.setItem(
         key,
         JSON.stringify({
@@ -204,11 +204,34 @@ describe('AnnouncementEditor', () => {
       render(
         <AnnouncementEditor
           onSubmit={vi.fn()}
+          announcementId="a1"
           initial={{ title: 'Saved', content: 'Body', widgetId: 'w1' }}
         />,
       );
       expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
       expect(draftKeys()).toHaveLength(0);
+    });
+
+    it('keys edit drafts by announcement id, not initial content', () => {
+      // Two announcements with IDENTICAL initial values on one widget must not
+      // share a draft: editing one must never bleed into the other.
+      const shared = { title: 'Same', content: 'Same body', widgetId: 'w1' };
+      const first = render(
+        <AnnouncementEditor onSubmit={vi.fn()} announcementId="a1" initial={shared} />,
+      );
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Edited' } });
+      first.unmount();
+
+      render(<AnnouncementEditor onSubmit={vi.fn()} announcementId="a2" initial={shared} />);
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Same');
+      expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
+
+      // …while reopening the SAME announcement does restore its draft.
+      render(<AnnouncementEditor onSubmit={vi.fn()} announcementId="a1" initial={shared} />);
+      const restored = screen
+        .getAllByLabelText('Title')
+        .map((input) => (input as HTMLInputElement).value);
+      expect(restored).toContain('Edited');
     });
 
     it('scopes create drafts per widget context', () => {

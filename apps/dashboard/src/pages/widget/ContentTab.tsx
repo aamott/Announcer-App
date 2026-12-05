@@ -104,6 +104,7 @@ export function ContentTab() {
         error={actions.error}
         submitLabel={editing ? 'Save changes' : 'Publish announcement'}
         widgetLabel={widget?.name}
+        announcementId={editing?.id}
         initial={
           editing
             ? {

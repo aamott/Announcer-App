@@ -235,6 +235,7 @@ export function ContentPage() {
         // Create renders a picker; edit shows the (fixed) owning widget as context.
         widgetOptions={editing ? undefined : widgetOptions}
         widgetLabel={editing ? widgetMap.get(editing.widgetId)?.name : undefined}
+        announcementId={editing?.id}
       />
     </Page>
   );

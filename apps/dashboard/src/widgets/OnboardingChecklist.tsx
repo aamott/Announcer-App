@@ -22,7 +22,7 @@ import { EmbedCode } from './EmbedCode.js';
 import { EmbedInstallGuide } from './EmbedInstallGuide.js';
 import { EmbedVerificationStatus } from './EmbedVerificationStatus.js';
 import { deriveOnboardingProgress, type OnboardingStepId } from './onboardingProgress.js';
-import { useEmbedProgress } from './useEmbedProgress.js';
+import { markEmbedInstalled, useEmbedProgress } from './useEmbedProgress.js';
 
 export interface OnboardingChecklistProps {
   readonly widgets: readonly Widget[];
@@ -54,7 +54,7 @@ export function OnboardingChecklist({
   canPublishAnywhere,
   onRefresh,
 }: OnboardingChecklistProps) {
-  const { copiedWidgetIds, installedWidgetIds, markCopied, markInstalled } = useEmbedProgress();
+  const { copiedWidgetIds, installedWidgetIds } = useEmbedProgress();
   const progress = deriveOnboardingProgress({
     widgets,
     announcements,
@@ -102,7 +102,7 @@ export function OnboardingChecklist({
       case 'copy-embed':
         return targetWidgetId ? (
           <div className="mt-2 flex flex-col gap-2">
-            <EmbedCode widgetId={targetWidgetId} onCopied={() => markCopied(targetWidgetId)} />
+            <EmbedCode widgetId={targetWidgetId} />
             <p className="text-caption text-muted">
               Copy progress is remembered on this device only; verification below uses real runtime
               data.
@@ -114,7 +114,7 @@ export function OnboardingChecklist({
           <div className="mt-2 flex flex-col gap-3">
             <EmbedInstallGuide />
             <StepActions>
-              <Button variant="secondary" onClick={() => markInstalled(targetWidgetId)}>
+              <Button variant="secondary" onClick={() => markEmbedInstalled(targetWidgetId)}>
                 Mark as installed
               </Button>
             </StepActions>

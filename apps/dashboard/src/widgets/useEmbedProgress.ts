@@ -4,10 +4,20 @@
  * There is intentionally no backend schema for these clicks. Persistence is a
  * convenience on the current device only; serve verification still comes from
  * `Widget.firstServedAt` in the checklist derivation.
+ *
+ * The write path is a plain read-modify-write storage function — most surfaces
+ * only record progress and never read it, so they must not pay for React state.
+ * Writes dispatch a window event so the one reading consumer
+ * (`useEmbedProgress`, used by the onboarding checklist) can re-read storage
+ * and re-render. `storage` events do not fire within the document that wrote,
+ * hence the custom event.
  */
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'announceit:onboarding-embed-progress:v1';
+
+/** Window event dispatched after every progress write so readers can refresh. */
+const PROGRESS_CHANGED_EVENT = 'announceit:embed-progress-changed';
 
 export interface EmbedProgress {
   readonly copiedWidgetIds: readonly string[];
@@ -46,8 +56,7 @@ function persist(progress: EmbedProgress): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
   } catch (error) {
-    // The in-memory state still works for this session; storage may be unavailable
-    // in private or embedded browsing contexts.
+    // Storage may be unavailable in private or embedded browsing contexts.
     console.warn('Unable to save onboarding embed progress.', error);
   }
 }
@@ -56,23 +65,38 @@ function addId(ids: readonly string[], id: string): readonly string[] {
   return ids.includes(id) ? ids : [...ids, id];
 }
 
-/** Exposes browser-local copied/installed marks with small idempotent update actions. */
-export function useEmbedProgress() {
+/** Idempotently records `widgetId` under `field` in stored progress (no React state). */
+function markProgress(field: keyof EmbedProgress, widgetId: string): void {
+  const current = readEmbedProgress();
+  const nextIds = addId(current[field], widgetId);
+  if (nextIds === current[field]) return;
+  persist({ ...current, [field]: nextIds });
+  window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT));
+}
+
+/** Records that the embed snippet for `widgetId` was copied on this device. */
+export function markEmbedCopied(widgetId: string): void {
+  markProgress('copiedWidgetIds', widgetId);
+}
+
+/** Records that the embed for `widgetId` was self-reported as installed on this device. */
+export function markEmbedInstalled(widgetId: string): void {
+  markProgress('installedWidgetIds', widgetId);
+}
+
+/**
+ * Reactive read access to browser-local embed progress. Only for consumers that
+ * actually render the values (the onboarding checklist); writers should use the
+ * plain {@link markEmbedCopied} / {@link markEmbedInstalled} functions instead.
+ */
+export function useEmbedProgress(): EmbedProgress {
   const [progress, setProgress] = useState<EmbedProgress>(() => readEmbedProgress());
 
-  const mark = useCallback((field: keyof EmbedProgress, widgetId: string) => {
-    setProgress((current) => {
-      const next = { ...current, [field]: addId(current[field], widgetId) };
-      if (next[field] !== current[field]) persist(next);
-      return next;
-    });
+  useEffect(() => {
+    const refresh = () => setProgress(readEmbedProgress());
+    window.addEventListener(PROGRESS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(PROGRESS_CHANGED_EVENT, refresh);
   }, []);
 
-  const markCopied = useCallback((widgetId: string) => mark('copiedWidgetIds', widgetId), [mark]);
-  const markInstalled = useCallback(
-    (widgetId: string) => mark('installedWidgetIds', widgetId),
-    [mark],
-  );
-
-  return { ...progress, markCopied, markInstalled };
+  return progress;
 }

@@ -38,7 +38,6 @@ function contentPayload(announcements = ANNOUNCEMENTS) {
       css: buildEffectiveCss(config),
       markup: buildAnnouncementFeedMarkup(config, announcements),
       state: announcements.length === 0 ? 'empty' : 'content',
-      feedLabel: 'Announcements',
     },
     cacheTtlSeconds: 30,
   };

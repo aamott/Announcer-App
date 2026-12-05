@@ -2,11 +2,27 @@ import { describe, expect, it } from 'vitest';
 import type { WidgetConfig } from '@announceit/types';
 import { buildAnnouncementFeedMarkup } from '@announceit/widget-renderer';
 import {
-  SAMPLE_ANNOUNCEMENTS,
   buildEffectiveCss,
   buildPreviewDocument,
   selectPreviewAnnouncements,
+  type PreviewAnnouncement,
 } from './preview.js';
+
+/** Static sample announcements used as a fixture for preview rendering tests. */
+const SAMPLE_ANNOUNCEMENTS: readonly PreviewAnnouncement[] = [
+  {
+    title: 'New: scheduled exports',
+    content: 'You can now export your analytics as CSV on a recurring schedule.',
+  },
+  {
+    title: 'Improved load times',
+    content: 'The embedded widget now renders up to 40% faster on first paint.',
+  },
+  {
+    title: 'Welcome to AnnounceIt',
+    content: 'This is a live preview. Edit the design on the right to see changes instantly.',
+  },
+];
 
 function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   return {

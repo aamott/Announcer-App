@@ -1,28 +1,22 @@
 /**
  * Read-only embed-snippet display with a copy-to-clipboard action (WP-07).
  * Shared by the creation wizard's final step, onboarding, and the widget Settings tab.
+ *
+ * Copying goes through the single shared copy path (`useCopyEmbed`), so every
+ * copy action records browser-local onboarding progress consistently — no
+ * per-surface `onCopied` threading is needed.
  */
-import { useCallback } from 'react';
 import { CopyButton, Textarea } from '@announceit/ui';
-import { writeTextToClipboard } from './clipboard.js';
 import { buildEmbedSnippet } from './embed.js';
+import { useCopyEmbed } from './useCopyEmbed.js';
 
 export interface EmbedCodeProps {
   readonly widgetId: string;
-  /** Called only after the snippet has actually been written to the clipboard. */
-  readonly onCopied?: () => void;
 }
 
-export function EmbedCode({ widgetId, onCopied }: EmbedCodeProps) {
+export function EmbedCode({ widgetId }: EmbedCodeProps) {
   const snippet = buildEmbedSnippet(widgetId);
-
-  const copy = useCallback(
-    async (text: string) => {
-      await writeTextToClipboard(text);
-      onCopied?.();
-    },
-    [onCopied],
-  );
+  const { copyAction } = useCopyEmbed(widgetId);
 
   return (
     <div className="flex flex-col gap-2">
@@ -39,7 +33,7 @@ export function EmbedCode({ widgetId, onCopied }: EmbedCodeProps) {
         onFocus={(e) => e.currentTarget.select()}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <CopyButton text={snippet} copyAction={copy} copiedLabel="Copied!">
+        <CopyButton text={snippet} copyAction={copyAction} copiedLabel="Copied!">
           Copy embed code
         </CopyButton>
         <span className="text-caption text-muted">

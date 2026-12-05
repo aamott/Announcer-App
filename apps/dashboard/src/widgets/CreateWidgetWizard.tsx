@@ -20,7 +20,6 @@ import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
 import { EmbedCode } from './EmbedCode.js';
 import { EmbedInstallGuide } from './EmbedInstallGuide.js';
 import { EmbedVerificationStatus } from './EmbedVerificationStatus.js';
-import { useEmbedProgress } from './useEmbedProgress.js';
 
 /** Selectable widget types. Phase 1 exposes only `announcement` (others deferred). */
 interface WidgetTypeOption {
@@ -74,7 +73,6 @@ export function CreateWidgetWizard({
   const [created, setCreated] = useState<Widget | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { markCopied } = useEmbedProgress();
 
   if (!isOpen) return null;
 
@@ -178,7 +176,7 @@ export function CreateWidgetWizard({
               site.
             </StatusMessage>
             <EmbedVerificationStatus firstServedAt={created.firstServedAt} />
-            <EmbedCode widgetId={created.id} onCopied={() => markCopied(created.id)} />
+            <EmbedCode widgetId={created.id} />
             <EmbedInstallGuide />
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               <h3 className="font-semibold">Next steps</h3>

@@ -13,7 +13,6 @@ import type { Role } from '@announceit/types';
 import { useSession } from './SessionContext.js';
 import {
   fetchAccountWidgetRoles,
-  fetchWidgetRole,
   subscribeToWidgetRoleInvalidations,
 } from './widgetMembershipApi.js';
 
@@ -37,113 +36,20 @@ export interface WidgetRoleProviderProps {
 /**
  * Resolves the authenticated user's actual role for one widget.
  *
- * The request is cancelled logically when the route/card changes so a late
- * response for a previous widget cannot unlock controls on the next widget.
+ * This is a thin synchronous selector over the shared account-level role map
+ * ({@link useAccountWidgetRoles}): because the role is derived — never captured
+ * into per-widget async state — a widget switch can never expose a role
+ * resolved for a different widget. Resolution fails closed: while the account
+ * map is loading or errored, or when the widget has no entry, the role is null.
  */
 export function WidgetRoleProvider({ widgetId, children }: WidgetRoleProviderProps) {
-  const overrides = useContext(WidgetRoleOverridesContext);
-  const overrideValue = useMemo<WidgetRoleState | null>(
-    () =>
-      overrides
-        ? { widgetId, role: overrides.get(widgetId) ?? null, status: 'ready', error: null }
-        : null,
-    [overrides, widgetId],
-  );
-  if (overrideValue) {
-    return (
-      <WidgetRoleContext.Provider value={overrideValue}>{children}</WidgetRoleContext.Provider>
-    );
-  }
-  return <ResolvedWidgetRoleProvider widgetId={widgetId}>{children}</ResolvedWidgetRoleProvider>;
-}
-
-interface InternalWidgetRoleState extends WidgetRoleState {
-  readonly userId: string | null;
-  readonly version: number;
-}
-
-function loadingState(
-  widgetId: string,
-  userId: string | null,
-  version: number,
-): InternalWidgetRoleState {
-  return { widgetId, userId, version, role: null, status: 'loading', error: null };
-}
-
-/** Production implementation for {@link WidgetRoleProvider}. */
-function ResolvedWidgetRoleProvider({ widgetId, children }: WidgetRoleProviderProps) {
-  const { isAuthenticated, user } = useSession();
-  const userId = user?.id ?? null;
-  const [invalidationVersion, setInvalidationVersion] = useState(0);
-  const [state, setState] = useState<InternalWidgetRoleState>(() =>
-    loadingState(widgetId, userId, 0),
-  );
-
-  useEffect(
-    () => subscribeToWidgetRoleInvalidations(() => setInvalidationVersion((v) => v + 1)),
-    [],
-  );
-
-  useEffect(() => {
-    let current = true;
-
-    if (!isAuthenticated || !userId || !widgetId) {
-      setState({
-        widgetId,
-        userId,
-        version: invalidationVersion,
-        role: null,
-        status: 'ready',
-        error: null,
-      });
-      return () => {
-        current = false;
-      };
-    }
-
-    // Reset before each resolution so controls never retain a prior widget's role.
-    setState(loadingState(widgetId, userId, invalidationVersion));
-    void fetchWidgetRole(widgetId, userId)
-      .then((role) => {
-        if (!current) return;
-        setState({
-          widgetId,
-          userId,
-          version: invalidationVersion,
-          role,
-          status: 'ready',
-          error: null,
-        });
-      })
-      .catch((error: unknown) => {
-        if (!current) return;
-        const resolvedError =
-          error instanceof Error ? error : new Error('Failed to resolve widget membership.');
-        setState({
-          widgetId,
-          userId,
-          version: invalidationVersion,
-          role: null,
-          status: 'error',
-          error: resolvedError,
-        });
-      });
-
-    return () => {
-      current = false;
-    };
-  }, [isAuthenticated, userId, widgetId, invalidationVersion]);
-
-  // Even before the effect cleanup/reset runs, never expose a role captured for
-  // another widget, user, or invalidation generation. This closes the transient
-  // render window that would otherwise flash owner controls after navigation.
+  const account = useAccountWidgetRoles();
   const value = useMemo<WidgetRoleState>(() => {
-    const current =
-      state.widgetId === widgetId &&
-      state.userId === userId &&
-      state.version === invalidationVersion;
-    return current ? state : loadingState(widgetId, userId, invalidationVersion);
-  }, [state, widgetId, userId, invalidationVersion]);
+    if (account.status !== 'ready' || !account.roles) {
+      return { widgetId, role: null, status: account.status, error: account.error };
+    }
+    return { widgetId, role: account.roles.get(widgetId) ?? null, status: 'ready', error: null };
+  }, [account, widgetId]);
   return <WidgetRoleContext.Provider value={value}>{children}</WidgetRoleContext.Provider>;
 }
 

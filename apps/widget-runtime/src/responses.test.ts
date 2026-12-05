@@ -11,7 +11,6 @@ describe('jsonResponse cache semantics', () => {
       css: '.announceit-widget {}',
       markup: '<section class="announceit-widget"></section>',
       state: 'empty',
-      feedLabel: 'Announcements',
     },
     cacheTtlSeconds: 30,
   };

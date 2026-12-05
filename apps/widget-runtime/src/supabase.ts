@@ -9,6 +9,7 @@
  */
 import type { PublicAnnouncement, WidgetConfig, WidgetStatus } from '@announceit/types';
 import type { Env } from './env.js';
+import { normalizeMaxItemsLimit } from './maxItems.js';
 
 interface SupabaseCreds {
   readonly url: string;
@@ -104,11 +105,9 @@ export async function fetchPublishedAnnouncements(
   let url =
     `${c.url}/rest/v1/announcements?widget_id=eq.${encodeURIComponent(widgetId)}` +
     `&published=eq.true&select=id,title,content,sort_order&order=sort_order.asc,created_at.desc`;
-  if (maxItems !== null && Number.isFinite(maxItems)) {
-    const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
-    if (n > 0) {
-      url += `&limit=${n}`;
-    }
+  const limit = normalizeMaxItemsLimit(maxItems);
+  if (limit !== null) {
+    url += `&limit=${limit}`;
   }
   const res = await fetch(url, { headers: headers(c) });
   if (!res.ok) throw new Error(`fetchPublishedAnnouncements failed: ${res.status}`);

@@ -69,7 +69,7 @@ function readyState(firstServedAt: string | null = null) {
       widgetId: 'w1',
       config: CONFIG,
       announcements: [],
-      rendered: { css: '', markup: '', state: 'empty' as const, feedLabel: 'Announcements' },
+      rendered: { css: '', markup: '', state: 'empty' as const },
       cacheTtlSeconds: 30,
     },
   };

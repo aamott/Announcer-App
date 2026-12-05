@@ -11,7 +11,7 @@
 import { useCallback, useState } from 'react';
 import { writeTextToClipboard } from './clipboard.js';
 import { buildEmbedSnippet } from './embed.js';
-import { useEmbedProgress } from './useEmbedProgress.js';
+import { markEmbedCopied } from './useEmbedProgress.js';
 
 export interface CopyEmbedState {
   /** True for a short window after a successful copy (drives "Copied!"). */
@@ -32,14 +32,13 @@ export interface CopyEmbedState {
  */
 export function useCopyEmbed(widgetId: string): CopyEmbedState {
   const [copied, setCopied] = useState(false);
-  const { markCopied } = useEmbedProgress();
 
   const copyAction = useCallback(async () => {
     await writeTextToClipboard(buildEmbedSnippet(widgetId));
-    markCopied(widgetId);
+    markEmbedCopied(widgetId);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
-  }, [markCopied, widgetId]);
+  }, [widgetId]);
 
   const copy = useCallback(async () => {
     try {

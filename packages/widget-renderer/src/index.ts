@@ -180,7 +180,7 @@ export function resolveTokens(config: WidgetConfig): Record<string, string> {
 }
 
 /** Escapes text for both HTML text and attribute contexts. */
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -244,9 +244,6 @@ export function buildEffectiveCss(config: WidgetConfig): string {
     .join('\n\n');
 }
 
-/** Render states recognized by the server payload and the small embed loader. */
-export type WidgetRenderState = 'content' | 'empty' | 'loading' | 'error' | 'restricted';
-
 /** Options for trusted announcement feed markup. */
 export interface FeedMarkupOptions {
   readonly feedLabel?: string;
@@ -274,7 +271,7 @@ export function buildAnnouncementFeedMarkup(
         `<h3>${escapeHtml(announcement.title)}</h3><p>${escapeHtml(announcement.content)}</p></article>`,
     )
     .join('');
-  const state: WidgetRenderState = announcements.length === 0 ? 'empty' : 'content';
+  const state = announcements.length === 0 ? 'empty' : 'content';
   const contents =
     state === 'empty'
       ? `<p class="announceit-message" role="status">${escapeHtml(options.emptyMessage ?? 'No announcements yet.')}</p>`

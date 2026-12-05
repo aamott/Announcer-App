@@ -29,6 +29,7 @@ import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
 import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
 import type { EmailService } from '@announceit/email';
 import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
+import { assertNotTombstoned } from './tombstone.js';
 
 /** A handler failure carrying the HTTP status the worker should return. */
 export class CollaborationError extends Error {
@@ -72,12 +73,7 @@ function nameOf(user: { displayName: string | null; email: string }): string {
 async function requireWidget(deps: CollaborationDeps, widgetId: string): Promise<WidgetRecord> {
   const widget = await deps.store.getWidget(widgetId);
   if (!widget) throw new CollaborationError('Widget not found.', 404);
-  if (widget.deletedAt) {
-    throw new CollaborationError(
-      'This widget has been deleted and its collaborators can no longer be changed. Contact support for restoration.',
-      409,
-    );
-  }
+  assertNotTombstoned(widget);
   return widget;
 }
 

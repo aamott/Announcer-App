@@ -134,6 +134,9 @@ export function TabList({ className, onKeyDown, children, ...rest }: TabListProp
   return (
     <div
       role="tablist"
+      // Focusable (but not tabbable) so the interactive tablist role is
+      // keyboard-accessible per WAI-ARIA; tabs inside use roving tabindex.
+      tabIndex={-1}
       className={cn('flex overflow-x-auto border-b border-border', className)}
       onKeyDown={handleKeyDown}
       {...rest}

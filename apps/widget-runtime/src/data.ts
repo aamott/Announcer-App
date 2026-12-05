@@ -17,6 +17,7 @@ import {
   markFirstServedAt,
   type WidgetRow,
 } from './supabase.js';
+import { normalizeMaxItemsLimit } from './maxItems.js';
 
 /**
  * Caps an announcement feed to `maxItems` entries. `null`, non-positive, or
@@ -31,11 +32,8 @@ export function capAnnouncements(
   announcements: readonly PublicAnnouncement[],
   maxItems: number | null,
 ): PublicAnnouncement[] {
-  if (maxItems === null || !Number.isFinite(maxItems)) {
-    return [...announcements];
-  }
-  const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
-  return n > 0 ? announcements.slice(0, n) : [...announcements];
+  const limit = normalizeMaxItemsLimit(maxItems);
+  return limit === null ? [...announcements] : announcements.slice(0, limit);
 }
 
 /**
@@ -82,7 +80,6 @@ async function buildPayload(
       css: buildEffectiveCss(config),
       markup: buildAnnouncementFeedMarkup(config, cappedAnnouncements),
       state: cappedAnnouncements.length === 0 ? 'empty' : 'content',
-      feedLabel: 'Announcements',
     },
     cacheTtlSeconds: defaultTtl,
   };

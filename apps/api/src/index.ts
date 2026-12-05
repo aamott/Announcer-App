@@ -38,6 +38,7 @@ import { LifecycleError, transitionWidgetLifecycle } from './lifecycle.js';
 import { createSupabaseLifecycleStore } from './lifecycleStore.js';
 import { createApiEmailService } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
+import { TombstoneConflictError } from './tombstone.js';
 
 function isError(value: BillingStatus | HandlerError): value is HandlerError {
   return (
@@ -174,6 +175,9 @@ export default {
         return json(env, origin, { error: err.message }, err.status);
       }
       if (err instanceof LifecycleError) {
+        return json(env, origin, { error: err.message }, err.status);
+      }
+      if (err instanceof TombstoneConflictError) {
         return json(env, origin, { error: err.message }, err.status);
       }
       if (err instanceof AdminError) {

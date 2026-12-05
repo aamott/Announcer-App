@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './Button.js';
 import { Dialog } from './Dialog.js';
 import { Spinner } from './Spinner.js';
@@ -59,60 +59,75 @@ export function ConfirmDialog({
     initialTarget?.focus();
   }, [loading, open]);
 
+  // Escape-to-cancel and the focus trap listen at the document level because the
+  // dialog is modal: focus is trapped inside while open, so key events reaching
+  // the document originate from the dialog content. This keeps the container a
+  // non-interactive element instead of attaching keyboard handlers to a div.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!loading) {
+          onCancel();
+        }
+        return;
+      }
+
+      if (event.key !== 'Tab') {
+        return;
+      }
+
+      const content = contentRef.current;
+      if (!content) {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        content.querySelectorAll<HTMLElement>(
+          `
+            a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled),
+            textarea:not(:disabled), [tabindex]:not([tabindex="-1"])
+          `,
+        ),
+      );
+
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        content.focus();
+        return;
+      }
+
+      const firstFocusable = focusableElements[0];
+      const lastFocusable = focusableElements[focusableElements.length - 1];
+      if (!firstFocusable || !lastFocusable) {
+        return;
+      }
+
+      if (document.activeElement === content) {
+        event.preventDefault();
+        (event.shiftKey ? lastFocusable : firstFocusable).focus();
+      } else if (event.shiftKey && document.activeElement === firstFocusable) {
+        event.preventDefault();
+        lastFocusable.focus();
+      } else if (!event.shiftKey && document.activeElement === lastFocusable) {
+        event.preventDefault();
+        firstFocusable.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [loading, onCancel, open]);
+
   if (!open) {
     return null;
   }
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      if (!loading) {
-        onCancel();
-      }
-      return;
-    }
-
-    if (event.key !== 'Tab') {
-      return;
-    }
-
-    const content = contentRef.current;
-    if (!content) {
-      return;
-    }
-
-    const focusableElements = Array.from(
-      content.querySelectorAll<HTMLElement>(
-        `
-          a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled),
-          textarea:not(:disabled), [tabindex]:not([tabindex="-1"])
-        `,
-      ),
-    );
-
-    if (focusableElements.length === 0) {
-      event.preventDefault();
-      content.focus();
-      return;
-    }
-
-    const firstFocusable = focusableElements[0];
-    const lastFocusable = focusableElements[focusableElements.length - 1];
-    if (!firstFocusable || !lastFocusable) {
-      return;
-    }
-
-    if (document.activeElement === content) {
-      event.preventDefault();
-      (event.shiftKey ? lastFocusable : firstFocusable).focus();
-    } else if (event.shiftKey && document.activeElement === firstFocusable) {
-      event.preventDefault();
-      lastFocusable.focus();
-    } else if (!event.shiftKey && document.activeElement === lastFocusable) {
-      event.preventDefault();
-      firstFocusable.focus();
-    }
-  };
 
   return (
     <Dialog
@@ -132,7 +147,6 @@ export function ConfirmDialog({
           flex flex-col gap-4
           focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
         "
-        onKeyDown={handleKeyDown}
       >
         <div className="flex flex-col gap-2">
           <h2 id={titleId} className="m-0 text-title font-semibold text-foreground">

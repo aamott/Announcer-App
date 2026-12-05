@@ -20,7 +20,9 @@ import {
   transferOwnership,
   type CollaborationDeps,
 } from './collaborators.js';
-import type { CollaboratorStore, InsertAuditLogInput, UserRecord } from './collaboratorsStore.js';
+import type { CollaboratorStore, UserRecord } from './collaboratorsStore.js';
+import type { InsertAuditLogInput } from './postgrest.js';
+import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = 'u-owner';
 const INVITEE = 'u-invitee';
@@ -338,6 +340,7 @@ describe('soft-deleted widget collaboration guard', () => {
     const ctx = setup({ deletedAt });
     await expect(listCollaborators(ctx.deps, OWNER, WIDGET)).rejects.toMatchObject({
       status: 409,
+      message: TOMBSTONE_CONFLICT_MESSAGE,
     });
   });
 

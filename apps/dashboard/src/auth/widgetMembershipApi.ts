@@ -13,7 +13,6 @@ import { api } from '../api/client.js';
 import { getDashboardSupabase } from './supabaseClient.js';
 
 interface RoleRequest {
-  readonly generation: number;
   readonly createdAt: number;
   readonly promise: Promise<ReadonlyMap<string, Role>>;
 }
@@ -26,7 +25,6 @@ const ROLE_CACHE_TTL_MS = 30_000;
 
 const requests = new Map<string, RoleRequest>();
 const listeners = new Set<() => void>();
-let generation = 0;
 
 function requireClient() {
   const client = getDashboardSupabase();
@@ -38,8 +36,9 @@ function requireClient() {
   return client;
 }
 
+// Invalidation evicts entries outright, so freshness is purely a TTL concern.
 function isFresh(request: RoleRequest): boolean {
-  return request.generation === generation && Date.now() - request.createdAt < ROLE_CACHE_TTL_MS;
+  return Date.now() - request.createdAt < ROLE_CACHE_TTL_MS;
 }
 
 /**
@@ -53,7 +52,6 @@ export function fetchAccountWidgetRoles(userId: string): Promise<ReadonlyMap<str
   const cached = requests.get(userId);
   if (cached && isFresh(cached)) return cached.promise;
 
-  const requestGeneration = generation;
   const promise = listWidgetRoleAssignments(requireClient(), userId)
     .then((assignments) => new Map(assignments.map(({ widgetId, role }) => [widgetId, role])))
     .catch((error: unknown) => {
@@ -63,17 +61,10 @@ export function fetchAccountWidgetRoles(userId: string): Promise<ReadonlyMap<str
     });
 
   requests.set(userId, {
-    generation: requestGeneration,
     createdAt: Date.now(),
     promise,
   });
   return promise;
-}
-
-/** Resolves one widget role from the shared account-level result. */
-export async function fetchWidgetRole(widgetId: string, userId: string): Promise<Role | null> {
-  const roles = await fetchAccountWidgetRoles(userId);
-  return roles.get(widgetId) ?? null;
 }
 
 /**
@@ -82,7 +73,6 @@ export async function fetchWidgetRole(widgetId: string, userId: string): Promise
  * the notification is what prevents a stale owner role from remaining visible.
  */
 export function invalidateWidgetRoles(userId?: string): void {
-  generation += 1;
   if (userId) requests.delete(userId);
   else requests.clear();
   for (const listener of listeners) listener();

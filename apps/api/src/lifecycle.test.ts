@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import type { WidgetLifecycleAction, WidgetStatus } from '@announceit/types';
 import { LifecycleError, transitionWidgetLifecycle, type LifecycleDeps } from './lifecycle.js';
 import type { LifecycleStore, SetWidgetLifecycleInput } from './lifecycleStore.js';
-import type { InsertAuditLogInput } from './collaboratorsStore.js';
+import type { InsertAuditLogInput } from './postgrest.js';
+import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = 'u-owner';
 const EDITOR = 'u-editor';
@@ -162,7 +163,10 @@ describe('transitionWidgetLifecycle soft delete', () => {
   it('rejects every further mutation once deleted', async () => {
     const { deps } = setup({ status: 'archived', deletedAt: NOW.toISOString() });
     for (const action of ['activate', 'draft', 'archive', 'delete'] as const) {
-      await expect(act(deps, action)).rejects.toMatchObject({ status: 409 });
+      await expect(act(deps, action)).rejects.toMatchObject({
+        status: 409,
+        message: TOMBSTONE_CONFLICT_MESSAGE,
+      });
     }
   });
 });

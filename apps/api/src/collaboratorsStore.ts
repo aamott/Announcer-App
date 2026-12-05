@@ -7,8 +7,9 @@
  * ownership-transfer rules) before calling these primitives. The audit-log
  * inserts are immutable: there is no update/delete path here or in RLS.
  */
-import type { AuditAction, Role, Tier } from '@announceit/types';
+import type { Role, Tier } from '@announceit/types';
 import type { Env } from './env.js';
+import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
 
 /** Minimal widget shape needed for collaboration decisions. */
 export interface WidgetRecord {
@@ -45,14 +46,6 @@ export interface InsertCollaboratorInput {
   readonly accepted: boolean;
   /** Set when inserting an already-active membership (e.g. demoted prior owner). */
   readonly acceptedAt: string | null;
-}
-
-/** Fields for an immutable audit-log insert. */
-export interface InsertAuditLogInput {
-  readonly widgetId: string;
-  readonly actorUserId: string;
-  readonly action: AuditAction;
-  readonly metadata: Record<string, unknown>;
 }
 
 /**
@@ -114,6 +107,17 @@ function mapUser(row: UserRow): UserRecord {
   return { id: row.id, email: row.email, displayName: row.display_name };
 }
 
+/** Parses the single representation row returned by a collaborator mutation. */
+async function collaboratorRepresentation(
+  res: Response,
+  action: string,
+): Promise<CollaboratorRecord> {
+  const rows = (await res.json()) as CollaboratorRow[];
+  const row = rows[0];
+  if (!row) throw new Error(`${action} returned no row`);
+  return mapCollaborator(row);
+}
+
 /**
  * Builds the production {@link CollaboratorStore} backed by Supabase PostgREST
  * with the service-role key.
@@ -121,28 +125,11 @@ function mapUser(row: UserRow): UserRecord {
  * @param env - Worker env exposing the Supabase URL + service-role key.
  */
 export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
-  const base = env.SUPABASE_URL.replace(/\/$/, '');
-
-  /** Builds the service-role auth headers (optionally with extras). */
-  function headers(extra: Record<string, string> = {}): Record<string, string> {
-    return {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-      ...extra,
-    };
-  }
-
-  /** GETs rows from a PostgREST query path, throwing on a non-OK response. */
-  async function getRows<T>(query: string, action: string): Promise<T[]> {
-    const res = await fetch(`${base}/rest/v1/${query}`, { headers: headers() });
-    if (!res.ok) throw new Error(`${action} failed: ${res.status}`);
-    return (await res.json()) as T[];
-  }
+  const postgrest = createPostgrestClient(env);
 
   return {
     async getWidget(widgetId) {
-      const rows = await getRows<WidgetRow>(
+      const rows = await postgrest.getRows<WidgetRow>(
         `widgets?id=eq.${encodeURIComponent(widgetId)}&select=id,owner_id,name,deleted_at&limit=1`,
         'getWidget',
       );
@@ -153,7 +140,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async getUserByEmail(email) {
-      const rows = await getRows<UserRow>(
+      const rows = await postgrest.getRows<UserRow>(
         `users?email=eq.${encodeURIComponent(email)}&select=id,email,display_name&limit=1`,
         'getUserByEmail',
       );
@@ -162,7 +149,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async getUserById(userId) {
-      const rows = await getRows<UserRow>(
+      const rows = await postgrest.getRows<UserRow>(
         `users?id=eq.${userId}&select=id,email,display_name&limit=1`,
         'getUserById',
       );
@@ -171,7 +158,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async getOwnerTier(ownerId) {
-      const rows = await getRows<{ tier: Tier }>(
+      const rows = await postgrest.getRows<{ tier: Tier }>(
         `subscriptions?user_id=eq.${ownerId}&select=tier&limit=1`,
         'getOwnerTier',
       );
@@ -179,7 +166,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async listCollaborators(widgetId) {
-      const rows = await getRows<CollaboratorRow>(
+      const rows = await postgrest.getRows<CollaboratorRow>(
         `widget_collaborators?widget_id=eq.${widgetId}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&order=invited_at.asc`,
         'listCollaborators',
@@ -188,7 +175,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async getCollaborator(widgetId, userId) {
-      const rows = await getRows<CollaboratorRow>(
+      const rows = await postgrest.getRows<CollaboratorRow>(
         `widget_collaborators?widget_id=eq.${widgetId}&user_id=eq.${userId}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&limit=1`,
         'getCollaborator',
@@ -198,79 +185,63 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async insertCollaborator(input) {
-      const res = await fetch(`${base}/rest/v1/widget_collaborators`, {
-        method: 'POST',
-        headers: headers({ Prefer: 'return=representation' }),
-        body: JSON.stringify({
-          widget_id: input.widgetId,
-          user_id: input.userId,
-          role: input.role,
-          accepted: input.accepted,
-          accepted_at: input.acceptedAt,
-        }),
-      });
-      if (!res.ok) throw new Error(`insertCollaborator failed: ${res.status}`);
-      const rows = (await res.json()) as CollaboratorRow[];
-      const row = rows[0];
-      if (!row) throw new Error('insertCollaborator returned no row');
-      return mapCollaborator(row);
+      const res = await postgrest.request(
+        'widget_collaborators',
+        'insertCollaborator',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            widget_id: input.widgetId,
+            user_id: input.userId,
+            role: input.role,
+            accepted: input.accepted,
+            accepted_at: input.acceptedAt,
+          }),
+        },
+        { Prefer: 'return=representation' },
+      );
+      return collaboratorRepresentation(res, 'insertCollaborator');
     },
 
     async updateCollaboratorRole(id, role) {
-      const res = await fetch(`${base}/rest/v1/widget_collaborators?id=eq.${id}`, {
-        method: 'PATCH',
-        headers: headers({ Prefer: 'return=representation' }),
-        body: JSON.stringify({ role }),
-      });
-      if (!res.ok) throw new Error(`updateCollaboratorRole failed: ${res.status}`);
-      const rows = (await res.json()) as CollaboratorRow[];
-      const row = rows[0];
-      if (!row) throw new Error('updateCollaboratorRole returned no row');
-      return mapCollaborator(row);
+      const res = await postgrest.request(
+        `widget_collaborators?id=eq.${id}`,
+        'updateCollaboratorRole',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ role }),
+        },
+        { Prefer: 'return=representation' },
+      );
+      return collaboratorRepresentation(res, 'updateCollaboratorRole');
     },
 
     async acceptCollaborator(id, acceptedAt) {
-      const res = await fetch(`${base}/rest/v1/widget_collaborators?id=eq.${id}`, {
-        method: 'PATCH',
-        headers: headers({ Prefer: 'return=representation' }),
-        body: JSON.stringify({ accepted: true, accepted_at: acceptedAt }),
-      });
-      if (!res.ok) throw new Error(`acceptCollaborator failed: ${res.status}`);
-      const rows = (await res.json()) as CollaboratorRow[];
-      const row = rows[0];
-      if (!row) throw new Error('acceptCollaborator returned no row');
-      return mapCollaborator(row);
+      const res = await postgrest.request(
+        `widget_collaborators?id=eq.${id}`,
+        'acceptCollaborator',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ accepted: true, accepted_at: acceptedAt }),
+        },
+        { Prefer: 'return=representation' },
+      );
+      return collaboratorRepresentation(res, 'acceptCollaborator');
     },
 
     async deleteCollaborator(id) {
-      const res = await fetch(`${base}/rest/v1/widget_collaborators?id=eq.${id}`, {
+      await postgrest.request(`widget_collaborators?id=eq.${id}`, 'deleteCollaborator', {
         method: 'DELETE',
-        headers: headers(),
       });
-      if (!res.ok) throw new Error(`deleteCollaborator failed: ${res.status}`);
     },
 
     async setWidgetOwner(widgetId, newOwnerId) {
-      const res = await fetch(`${base}/rest/v1/widgets?id=eq.${widgetId}`, {
+      await postgrest.request(`widgets?id=eq.${widgetId}`, 'setWidgetOwner', {
         method: 'PATCH',
-        headers: headers(),
         body: JSON.stringify({ owner_id: newOwnerId, updated_at: new Date().toISOString() }),
       });
-      if (!res.ok) throw new Error(`setWidgetOwner failed: ${res.status}`);
     },
 
-    async insertAuditLog(input) {
-      const res = await fetch(`${base}/rest/v1/audit_logs`, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify({
-          widget_id: input.widgetId,
-          actor_user_id: input.actorUserId,
-          action: input.action,
-          metadata: input.metadata,
-        }),
-      });
-      if (!res.ok) throw new Error(`insertAuditLog failed: ${res.status}`);
-    },
+    insertAuditLog: (input) => postgrest.insertAuditLog(input),
   };
 }

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
-import { fetchWidget, markFirstServedAt } from './supabase.js';
+import { fetchPublishedAnnouncements, fetchWidget, markFirstServedAt } from './supabase.js';
 
 const env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
@@ -81,6 +81,23 @@ describe('fetchWidget', () => {
     await expect(fetchWidget(env, 'w1')).rejects.toThrow(/fetchWidget failed: 400/);
     expect(calls).toHaveLength(1);
   });
+});
+
+describe('fetchPublishedAnnouncements maxItems', () => {
+  it('uses the shared normalized positive integer as the PostgREST limit', async () => {
+    const calls = stubFetch({ ok: true, body: [] });
+    await fetchPublishedAnnouncements(env, 'w1', 3.9);
+    expect(calls[0]?.url).toContain('&limit=3');
+  });
+
+  it.each([null, 0, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'omits the PostgREST limit for unbounded value %s',
+    async (maxItems) => {
+      const calls = stubFetch({ ok: true, body: [] });
+      await fetchPublishedAnnouncements(env, 'w1', maxItems);
+      expect(calls[0]?.url).not.toContain('&limit=');
+    },
+  );
 });
 
 describe('markFirstServedAt', () => {

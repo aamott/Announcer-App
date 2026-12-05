@@ -28,15 +28,8 @@ export interface PreviewAnnouncement {
   readonly content: string;
 }
 
-/** Supported preview viewports; widths drive the iframe container. */
+/** Supported preview viewports; widths drive the iframe container (Tailwind tokens). */
 export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
-
-/** Pixel width used to frame each viewport in the preview pane. */
-export const VIEWPORT_WIDTH: Readonly<Record<PreviewViewport, number>> = {
-  desktop: 960,
-  tablet: 640,
-  mobile: 360,
-};
 
 export { buildEffectiveCss } from '@announceit/widget-renderer';
 
@@ -101,24 +94,3 @@ ${markup}
 </body>
 </html>`;
 }
-
-/**
- * Static sample announcements retained as a fallback fixture for contexts that
- * cannot meaningfully load real content (for example a hypothetical unsaved
- * widget). The normal designer passes real, published widget content instead;
- * these samples must not become the primary preview experience.
- */
-export const SAMPLE_ANNOUNCEMENTS: readonly PreviewAnnouncement[] = [
-  {
-    title: 'New: scheduled exports',
-    content: 'You can now export your analytics as CSV on a recurring schedule.',
-  },
-  {
-    title: 'Improved load times',
-    content: 'The embedded widget now renders up to 40% faster on first paint.',
-  },
-  {
-    title: 'Welcome to AnnounceIt',
-    content: 'This is a live preview. Edit the design on the right to see changes instantly.',
-  },
-];
