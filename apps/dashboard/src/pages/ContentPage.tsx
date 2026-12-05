@@ -12,10 +12,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
 import { Button, EmptyState, Select, Spinner, StatusMessage } from '@announceit/ui';
-import { PermissionGate } from '../auth/PermissionGate.js';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
 import { useAnnouncements, useAnnouncementActions } from '../content/useAnnouncements.js';
+import { usePublishableWidgets } from '../content/usePublishableWidgets.js';
 import { AnnouncementList } from '../content/AnnouncementList.js';
 import { AnnouncementEditorDialog } from '../content/AnnouncementEditorDialog.js';
 import type { AnnouncementFormValues } from '../content/AnnouncementEditor.js';
@@ -33,6 +33,10 @@ export function ContentPage() {
   const { widgets, loading: widgetsLoading } = useWidgets();
   const { announcements, loading, error, reload } = useAnnouncements();
   const actions = useAnnouncementActions(reload);
+  // Cross-widget publishability: which of the user's widgets grant
+  // `announcement.create` under their per-widget role. Fails closed while the
+  // batched account role map is loading or errored.
+  const { publishable, canPublishAnywhere, rolesStatus } = usePublishableWidgets(widgets);
 
   const [widgetFilter, setWidgetFilter] = useState('all');
   const [publishedFilter, setPublishedFilter] = useState<PublishedFilter>('all');
@@ -41,19 +45,22 @@ export function ContentPage() {
 
   // Deep-link support: /content?create=1 opens the create dialog once, then
   // consumes the param so closing the dialog doesn't reopen it on re-renders.
+  // Resolution waits for the role map: opening early could offer widgets the
+  // user cannot publish to, and a viewer-only deep link must silently no-op.
   useEffect(() => {
-    if (searchParams.get('create') === '1') {
+    if (searchParams.get('create') !== '1' || rolesStatus !== 'ready') return;
+    if (canPublishAnywhere) {
       setDialog({ mode: 'create' });
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete('create');
-          return next;
-        },
-        { replace: true },
-      );
     }
-  }, [searchParams, setSearchParams]);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('create');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, setSearchParams, rolesStatus, canPublishAnywhere]);
 
   // widgetId -> display name + link into the owning widget's Content tab.
   const widgetMap = useMemo(() => {
@@ -76,7 +83,15 @@ export function ContentPage() {
   );
 
   const hasWidgets = widgets.length > 0;
-  const widgetOptions = useMemo(() => widgets.map((w) => ({ id: w.id, name: w.name })), [widgets]);
+  // The create dialog's picker offers only widgets the user can actually
+  // publish to — offering a viewer-only widget would produce an RLS failure.
+  const widgetOptions = useMemo(
+    () => publishable.map((w) => ({ id: w.id, name: w.name })),
+    [publishable],
+  );
+  // Roles resolved, widgets exist, but none are publishable: the user is a
+  // viewer (or unassigned) everywhere. Entry points hide and guidance explains.
+  const viewerOnly = rolesStatus === 'ready' && hasWidgets && !canPublishAnywhere;
 
   function openCreate() {
     actions.clear();
@@ -115,13 +130,18 @@ export function ContentPage() {
       title="Content"
       subtitle="Manage announcements across all of your widgets."
       actions={
-        <PermissionGate capability="announcement.create">
-          <Button disabled={!hasWidgets} onClick={openCreate}>
-            + Create Content
-          </Button>
-        </PermissionGate>
+        // Cross-widget create is available only when at least one widget grants
+        // `announcement.create` under the user's role on THAT widget. There is
+        // no global role to check here; hidden while roles resolve (fail closed).
+        canPublishAnywhere ? <Button onClick={openCreate}>+ Create Content</Button> : null
       }
     >
+      {viewerOnly ? (
+        <StatusMessage tone="info">
+          You have view-only access to your widgets. To publish content, ask a widget owner for an
+          announcement manager or editor role — or create your own widget from the Widgets page.
+        </StatusMessage>
+      ) : null}
       {actions.notice ? <StatusMessage tone="success">{actions.notice}</StatusMessage> : null}
       {/* Mutation errors not tied to the dialog (e.g. a failed delete). */}
       {!dialog && actions.error ? (
@@ -173,11 +193,15 @@ export function ContentPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           title="No announcements yet"
-          description="Select a widget and publish your first announcement."
+          description={
+            canPublishAnywhere
+              ? 'Select a widget and publish your first announcement.'
+              : 'There is nothing to publish to yet — content you can access will appear here.'
+          }
           action={
-            <PermissionGate capability="announcement.create">
+            canPublishAnywhere ? (
               <Button onClick={openCreate}>Create your first announcement</Button>
-            </PermissionGate>
+            ) : undefined
           }
         />
       ) : (
@@ -211,6 +235,7 @@ export function ContentPage() {
         // Create renders a picker; edit shows the (fixed) owning widget as context.
         widgetOptions={editing ? undefined : widgetOptions}
         widgetLabel={editing ? widgetMap.get(editing.widgetId)?.name : undefined}
+        announcementId={editing?.id}
       />
     </Page>
   );

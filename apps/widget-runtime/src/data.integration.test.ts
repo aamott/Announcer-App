@@ -9,7 +9,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Env } from './env.js';
-import { loadWidgetPayload, recordBillableView } from './data.js';
+import { loadWidgetRuntimeState, recordBillableView } from './data.js';
+
+/** Loads the ready payload for the live fixture widget (fails loudly otherwise). */
+async function loadReadyPayload(env: Parameters<typeof loadWidgetRuntimeState>[0], id: string) {
+  const result = await loadWidgetRuntimeState(env, id, 30);
+  if (result.kind !== 'ready') {
+    throw new Error(`expected ready payload for ${id}, got ${result.kind}`);
+  }
+  return result.payload;
+}
 
 const env: Env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
@@ -64,7 +73,7 @@ run('widget runtime data pipeline (live Supabase)', () => {
     const rows = await fetchAnnouncementRows(widgetId as string);
     const publishedRows = rows.filter((row) => row.published);
     const draftIds = new Set(rows.filter((row) => !row.published).map((row) => row.id));
-    const payload = await loadWidgetPayload(env, widgetId as string, 30);
+    const payload = await loadReadyPayload(env, widgetId as string);
     expect(payload).not.toBeNull();
     expect(payload?.config.themeId).toBeTruthy();
     // The live database can accumulate content; drafts must not be served.

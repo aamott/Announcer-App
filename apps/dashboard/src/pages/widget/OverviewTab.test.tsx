@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import type { AnalyticsState } from '../../analytics/useAnalytics.js';
@@ -7,25 +7,24 @@ import type { WidgetState } from '../../widgets/useWidgets.js';
 
 // Controlled hook state, swapped per test.
 let analytics: AnalyticsState;
-const copy = vi.fn();
-let copied = false;
+const writeText = vi.fn(async (_text: string) => undefined);
 
 vi.mock('../../analytics/useAnalytics.js', () => ({
   useAnalytics: () => analytics,
 }));
-vi.mock('../../widgets/useCopyEmbed.js', () => ({
-  useCopyEmbed: () => ({ copied, copy }),
-}));
 
 const { OverviewTab } = await import('./OverviewTab.js');
 
-function makeWidget(): Widget {
+function makeWidget(firstServedAt: string | null = null): Widget {
   return {
     id: 'w1',
     ownerId: '00000000-0000-0000-0000-000000000001',
     type: 'announcement',
     name: 'Product updates',
     config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
+    status: 'active',
+    deletedAt: null,
+    firstServedAt,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-02-15T00:00:00Z',
   };
@@ -62,7 +61,11 @@ const withViews: AnalyticsState = {
 
 beforeEach(() => {
   analytics = { summary: null, loading: false, error: null, reload: vi.fn() };
-  copied = false;
+  writeText.mockClear();
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -97,10 +100,24 @@ describe('OverviewTab', () => {
     );
   });
 
-  it('copies the embed code from the embed card', () => {
+  it('copies the embed code from the embed card', async () => {
     renderOverview(makeWidget());
     fireEvent.click(screen.getByRole('button', { name: 'Copy embed code' }));
-    expect(copy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toContain('w1');
+  });
+
+  it('reports a never-served embed as not verified instead of ready', () => {
+    renderOverview(makeWidget(null));
+    expect(screen.getByText('Embed serve not verified yet')).toBeInTheDocument();
+    expect(screen.getByText(/browser-originated embed request yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/ready to embed/)).not.toBeInTheDocument();
+  });
+
+  it('reports a served embed as verified with an accessible first-serve time', () => {
+    const { container } = renderOverview(makeWidget('2026-02-01T12:30:00Z'));
+    expect(screen.getByText('Embed serve verified')).toBeInTheDocument();
+    expect(container.querySelector('time')).toHaveAttribute('dateTime', '2026-02-01T12:30:00Z');
   });
 
   it('degrades stats and hides the recap when the widget failed to load', () => {

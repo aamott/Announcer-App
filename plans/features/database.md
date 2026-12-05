@@ -10,9 +10,15 @@ users, widgets, widget_collaborators, announcements, subscriptions, usage_events
 
 Each widget: one Owner, many collaborators, many announcements.
 
+### Lifecycle and serving facts
+
+`widgets.status` is `active` (default/backfill), `draft`, or `archived`. Deletion is separate: `deleted_at` is a soft-delete tombstone written together with `archived`. The row is never hard-deleted in the customer flow, so announcements, usage, billing reporting, and audit history survive deletion. Tombstones disappear from customer widget lists/details and widget-derived access because `widget_role_of` returns null; existing self visibility clauses may still expose a user's own collaborator/audit rows without restoring widget access. The service role retains access so operator support can inspect or restore out of band.
+
+`first_served_at` is set once by the widget runtime when a real active payload (including a restricted active payload) is first served to a request that appears browser/embed-originated (cross-site `Origin`/`Referer`, with consistent fetch metadata when present). `NULL` means no verified browser-embed serve. The signal is spoofable and therefore factual onboarding evidence only, not proof that a particular host page installed or rendered the embed and not a security boundary.
+
 ## Collaborators
 
-Roles: owner, editor, announcement_manager, viewer
+Roles: owner, editor, announcement_manager, viewer. Customer collaboration and ownership endpoints reject soft-deleted widgets with 409 before listing, inviting, role changes, removals, invite acceptance, or ownership transfer can mutate or notify. Dashboard account role resolution filters stale collaborator roles for tombstoned widgets in the same bounded collaborator query (embedded widget tombstone filter), avoiding per-widget fanout while preserving fail-closed behavior.
 
 ## Usage events
 
@@ -20,7 +26,7 @@ Store: widget ID, timestamp, view count, billing status. Used for analytics, bil
 
 ## Browser write surface (invariant)
 
-Direct browser/PostgREST writes are limited to `users.display_name` and `widgets.{name, config, updated_at}`. **All other mutations go through the API worker with the service role.** Enforced by column-level grants, not just RLS — see migration `0007`. Any new table/column must decide its write surface explicitly; default to service-role-only.
+Direct browser/PostgREST writes stay narrow: widget creation (`INSERT` owner/type/name/config), announcement CRUD for members with content roles, `users.display_name`, and `widgets.{name, config, updated_at}`. Browser widget hard-delete is retired. **Privileged mutations — including `status`, `deleted_at`, `first_served_at`, collaborators, billing, and audit writes — go through trusted workers with the service role.** Customer lifecycle transitions use the API worker, which re-checks ownership in application code. Enforced by column-level grants/privileges plus RLS — see migrations `0007` and `0009`. Any new table/column must decide its write surface explicitly; default to service-role-only.
 
 ## Audit logs
 

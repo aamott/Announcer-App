@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { WidgetConfig } from '@announceit/types';
-import { SAMPLE_ANNOUNCEMENTS, buildEffectiveCss, buildPreviewDocument } from './preview.js';
+import { buildAnnouncementFeedMarkup } from '@announceit/widget-renderer';
+import {
+  buildEffectiveCss,
+  buildPreviewDocument,
+  selectPreviewAnnouncements,
+  type PreviewAnnouncement,
+} from './preview.js';
+
+/** Static sample announcements used as a fixture for preview rendering tests. */
+const SAMPLE_ANNOUNCEMENTS: readonly PreviewAnnouncement[] = [
+  {
+    title: 'New: scheduled exports',
+    content: 'You can now export your analytics as CSV on a recurring schedule.',
+  },
+  {
+    title: 'Improved load times',
+    content: 'The embedded widget now renders up to 40% faster on first paint.',
+  },
+  {
+    title: 'Welcome to AnnounceIt',
+    content: 'This is a live preview. Edit the design on the right to see changes instantly.',
+  },
+];
 
 function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   return {
@@ -34,7 +56,7 @@ describe('preview renderer', () => {
     expect(doc).toContain('announceit-theme-card');
     expect(doc).toContain('announceit-feed');
     expect(doc).toContain(SAMPLE_ANNOUNCEMENTS[0]!.title);
-    expect(doc).toContain('<article>');
+    expect(doc).toContain('<article aria-posinset="1" aria-setsize="3">');
   });
 
   it('injects custom CSS into the document', () => {
@@ -43,6 +65,15 @@ describe('preview renderer', () => {
       SAMPLE_ANNOUNCEMENTS,
     );
     expect(doc).toContain('.banner{color:red}');
+  });
+
+  it('cannot let custom CSS terminate the preview style element', () => {
+    const doc = buildPreviewDocument(
+      makeConfig({ customCss: '</style><script>bad()</script>' }),
+      [],
+    );
+    expect(doc).toContain('<\\/style><script>bad()</script>');
+    expect(doc).not.toContain('</style><script>bad()</script>');
   });
 
   it('escapes announcement content to prevent markup injection', () => {
@@ -57,5 +88,62 @@ describe('preview renderer', () => {
   it('falls back to the default theme for an unknown themeId', () => {
     const css = buildEffectiveCss(makeConfig({ themeId: 'does-not-exist' }));
     expect(css).toContain('--aw-bg: #ffffff;');
+  });
+
+  it('embeds exactly the canonical runtime CSS + markup for the same config/content', () => {
+    // Parity contract with the live runtime: the payload served by the worker
+    // is `buildEffectiveCss(config)` + `buildAnnouncementFeedMarkup(config, ...)`
+    // for the same inputs. The only permitted preview delta is the documented
+    // `</style` escaping required to embed the CSS inside a srcdoc document.
+    const config = makeConfig({
+      themeId: 'card',
+      tokens: { accentColor: '#123abc' },
+      customCss: '.owner-rule{color:red}',
+    });
+    const doc = buildPreviewDocument(config, SAMPLE_ANNOUNCEMENTS);
+
+    expect(doc).toContain(buildEffectiveCss(config).replace(/<\/style/gi, '<\\/style'));
+    expect(doc).toContain(
+      buildAnnouncementFeedMarkup(config, SAMPLE_ANNOUNCEMENTS, {
+        feedLabel: 'Preview announcements',
+        emptyMessage: 'No published announcements yet.',
+      }),
+    );
+  });
+
+  it('renders a machine-readable empty state when there is no published content', () => {
+    const doc = buildPreviewDocument(makeConfig(), []);
+    expect(doc).toContain('data-announceit-state="empty"');
+    expect(doc).toContain('No published announcements yet.');
+  });
+});
+
+describe('selectPreviewAnnouncements', () => {
+  const ordered = [
+    { title: 'First', content: 'one', published: true },
+    { title: 'Draft', content: 'not live', published: false },
+    { title: 'Second', content: 'two', published: true },
+    { title: 'Third', content: 'three', published: true },
+  ];
+
+  it('keeps the data-access runtime order and filters unpublished rows', () => {
+    expect(selectPreviewAnnouncements(ordered, null)).toEqual([
+      { title: 'First', content: 'one' },
+      { title: 'Second', content: 'two' },
+      { title: 'Third', content: 'three' },
+    ]);
+  });
+
+  it('applies the edited maxItems cap after filtering', () => {
+    expect(selectPreviewAnnouncements(ordered, 2)).toEqual([
+      { title: 'First', content: 'one' },
+      { title: 'Second', content: 'two' },
+    ]);
+  });
+
+  it('treats missing, non-finite, non-positive, and sub-integer caps as unbounded', () => {
+    for (const cap of [undefined, null, Number.POSITIVE_INFINITY, Number.NaN, 0, -2, 0.5]) {
+      expect(selectPreviewAnnouncements(ordered, cap)).toHaveLength(3);
+    }
   });
 });

@@ -14,9 +14,12 @@
  * blocked with an explanation.
  */
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Widget, WidgetType } from '@announceit/types';
 import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
 import { EmbedCode } from './EmbedCode.js';
+import { EmbedInstallGuide } from './EmbedInstallGuide.js';
+import { EmbedVerificationStatus } from './EmbedVerificationStatus.js';
 
 /** Selectable widget types. Phase 1 exposes only `announcement` (others deferred). */
 interface WidgetTypeOption {
@@ -169,9 +172,23 @@ export function CreateWidgetWizard({
         {step === 4 && created ? (
           <>
             <StatusMessage tone="success">
-              “{created.name}” is ready. Copy the embed code below to add it to your site.
+              “{created.name}” was created. Publish an announcement, then install the embed on your
+              site.
             </StatusMessage>
+            <EmbedVerificationStatus firstServedAt={created.firstServedAt} />
             <EmbedCode widgetId={created.id} />
+            <EmbedInstallGuide />
+            <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <h3 className="font-semibold">Next steps</h3>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/content?create=1">
+                  <Button variant="secondary">Publish your first announcement</Button>
+                </Link>
+                <Link to="/overview">
+                  <Button variant="secondary">Open setup checklist</Button>
+                </Link>
+              </div>
+            </div>
           </>
         ) : null}
       </div>

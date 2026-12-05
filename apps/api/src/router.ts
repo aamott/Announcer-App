@@ -14,6 +14,8 @@ export type ApiRoute =
   | { readonly kind: 'collaborator_remove'; readonly widgetId: string; readonly userId: string }
   | { readonly kind: 'ownership_transfer'; readonly widgetId: string }
   | { readonly kind: 'widget_membership'; readonly widgetId: string }
+  // Widget lifecycle (owner-only): activate/draft/archive/delete transitions.
+  | { readonly kind: 'widget_lifecycle'; readonly widgetId: string }
   // Admin lookup (WP-13). Query is passed via `?q=`.
   | { readonly kind: 'admin_lookup' }
   | { readonly kind: 'health' }
@@ -47,6 +49,10 @@ function resolveWidgetRoute(method: string, parts: string[]): ApiRoute {
   // /widgets/:id/ownership
   if (rest.length === 1 && rest[0] === 'ownership' && method === 'POST') {
     return { kind: 'ownership_transfer', widgetId };
+  }
+  // /widgets/:id/lifecycle
+  if (rest.length === 1 && rest[0] === 'lifecycle' && method === 'POST') {
+    return { kind: 'widget_lifecycle', widgetId };
   }
   // /widgets/:id/collaborators[...]
   if (rest[0] === 'collaborators') {

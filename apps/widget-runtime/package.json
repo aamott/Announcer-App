@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "@announceit/billing": "*",
-    "@announceit/types": "*"
+    "@announceit/types": "*",
+    "@announceit/widget-renderer": "*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241218.0",
+    "jsdom": "^25.0.1",
     "vitest": "^2.1.8",
     "wrangler": "^4.166.0"
   }

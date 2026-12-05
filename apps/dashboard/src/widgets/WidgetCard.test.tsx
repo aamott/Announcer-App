@@ -13,6 +13,9 @@ function makeWidget(name: string): Widget {
     type: 'announcement',
     name,
     config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
+    status: 'active',
+    deletedAt: null,
+    firstServedAt: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
@@ -27,17 +30,27 @@ function renderCard(
     role?: Role;
     onClone?: (w: Widget) => void;
     onDelete?: (w: Widget) => void;
+    onLifecycle?: (w: Widget, action: 'activate' | 'draft' | 'archive' | 'delete') => void;
   } = {},
 ) {
   const widget = overrides.widget ?? makeWidget('Product updates');
   const onClone = overrides.onClone ?? vi.fn();
   const onDelete = overrides.onDelete ?? vi.fn();
+  const onLifecycle = overrides.onLifecycle ?? vi.fn();
   const ui: ReactNode = (
     <MemoryRouter>
-      <WidgetCard widget={widget} onClone={onClone} onDelete={onDelete} />
+      <WidgetCard widget={widget} onClone={onClone} onDelete={onDelete} onLifecycle={onLifecycle} />
     </MemoryRouter>
   );
-  render(<>{withSession(ui, { activeRole: overrides.role ?? 'owner' })}</>);
+  const role = overrides.role ?? 'owner';
+  render(
+    <>
+      {withSession(ui, {
+        activeRole: role,
+        widgetRoles: { [widget.id]: role },
+      })}
+    </>,
+  );
   return { widget, onClone, onDelete };
 }
 
@@ -106,14 +119,58 @@ describe('WidgetCard', () => {
     expect(onDelete).toHaveBeenCalledWith(widget);
   });
 
+  it('offers archive for active widgets and restore for archived ones', () => {
+    const onLifecycle = vi.fn();
+    const { widget } = renderCard({ onLifecycle });
+    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'Archive' }));
+    expect(onLifecycle).toHaveBeenCalledWith(widget, 'archive');
+  });
+
+  it('restores an archived widget from the kebab menu and badges its status', () => {
+    const onLifecycle = vi.fn();
+    const archived = { ...makeWidget('Product updates'), status: 'archived' as const };
+    renderCard({ onLifecycle, widget: archived });
+    expect(screen.getByText('archived')).toBeInTheDocument();
+    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'Restore' }));
+    expect(onLifecycle).toHaveBeenCalledWith(archived, 'activate');
+  });
+
+  it('uses accurate soft-delete copy in the delete confirmation', () => {
+    renderCard();
+    const menu = openMenu();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Delete' }));
+    expect(within(menu).getByText(/stop rendering this widget/i)).toBeInTheDocument();
+    expect(within(menu).queryByText(/permanently removes/i)).not.toBeInTheDocument();
+  });
+
   it('hides mutating actions for a viewer (role gating)', () => {
     renderCard({ role: 'viewer' });
+    expect(screen.queryByRole('link', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Design' })).not.toBeInTheDocument();
     const menu = openMenu();
     expect(within(menu).queryByRole('menuitem', { name: 'Clone' })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     // Non-mutating actions remain available.
     expect(within(menu).getByRole('menuitem', { name: 'Copy embed code' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('shows publishing, but not design or owner actions, to an announcement manager', () => {
+    renderCard({ role: 'announcement_manager' });
+    expect(screen.getByRole('link', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Design' })).not.toBeInTheDocument();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('menuitem', { name: 'Clone' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('shows publishing and design, but not owner actions, to an editor', () => {
+    renderCard({ role: 'editor' });
+    expect(screen.getByRole('link', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Design' })).toBeInTheDocument();
+    const menu = openMenu();
+    expect(within(menu).getByRole('menuitem', { name: 'Clone' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
   it('stays usable with a very long widget name', () => {

@@ -4,15 +4,15 @@
  * Thin wrapper that resolves the browser Supabase client and delegates to the
  * typed data-access helpers in `@announceit/api-client`. CRUD runs with the
  * caller's anon session; RLS is the authoritative authorization layer. The API
- * worker is reserved for Stripe secret operations and is intentionally NOT used
- * for widget CRUD.
+ * worker is used only where the server must be trusted: Stripe secret
+ * operations and owner-only lifecycle transitions (status/deleted_at are
+ * never browser-writable).
  */
-import type { Widget, WidgetConfig } from '@announceit/types';
+import type { Widget, WidgetConfig, WidgetLifecycleAction } from '@announceit/types';
 import {
   cloneWidget as cloneWidgetRow,
   createWidget as createWidgetRow,
   countOwnedWidgets as countOwnedWidgetRows,
-  deleteWidget as deleteWidgetRow,
   getWidget as getWidgetRow,
   listWidgets as listWidgetRows,
   renameWidget as renameWidgetRow,
@@ -20,6 +20,8 @@ import {
   type CreateWidgetInput,
 } from '@announceit/api-client';
 import { getDashboardSupabase } from '../auth/supabaseClient.js';
+import { invalidateWidgetRoles } from '../auth/widgetMembershipApi.js';
+import { transitionWidgetLifecycle } from '../api/lifecycle.js';
 
 /** Error thrown when the dashboard has no configured Supabase client. */
 export class WidgetsUnavailableError extends Error {
@@ -48,8 +50,10 @@ export function countOwnedWidgets(ownerId: string): Promise<number> {
   return countOwnedWidgetRows(requireClient(), ownerId);
 }
 
-export function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Widget> {
-  return createWidgetRow(requireClient(), input);
+export async function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Widget> {
+  const widget = await createWidgetRow(requireClient(), input);
+  invalidateWidgetRoles(input.ownerId);
+  return widget;
 }
 
 export function renameWidget(id: string, name: string): Promise<Widget> {
@@ -61,10 +65,30 @@ export function updateWidgetConfig(id: string, config: WidgetConfig): Promise<Wi
   return updateWidgetConfigRow(requireClient(), id, config);
 }
 
-export function deleteWidget(id: string): Promise<void> {
-  return deleteWidgetRow(requireClient(), id);
+/**
+ * Applies an owner-only lifecycle transition through the API worker.
+ *
+ * There is deliberately no browser hard-delete path: deletion is a soft-delete
+ * tombstone (`archived` + `deletedAt`) written by the trusted worker, so
+ * embedded sites stop rendering, the widget disappears from customer lists,
+ * and usage/billing/audit history is preserved. Restoration of a deleted
+ * widget requires operator/support help.
+ */
+export async function changeWidgetLifecycle(
+  id: string,
+  action: WidgetLifecycleAction,
+): Promise<void> {
+  await transitionWidgetLifecycle(id, action);
+  invalidateWidgetRoles();
 }
 
-export function cloneWidget(sourceId: string, ownerId: string): Promise<Widget> {
-  return cloneWidgetRow(requireClient(), sourceId, ownerId);
+/** Soft-deletes a widget (hidden tombstone; see {@link changeWidgetLifecycle}). */
+export function deleteWidget(id: string): Promise<void> {
+  return changeWidgetLifecycle(id, 'delete');
+}
+
+export async function cloneWidget(sourceId: string, ownerId: string): Promise<Widget> {
+  const widget = await cloneWidgetRow(requireClient(), sourceId, ownerId);
+  invalidateWidgetRoles(ownerId);
+  return widget;
 }

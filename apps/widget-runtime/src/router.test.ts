@@ -25,9 +25,12 @@ describe('runtime router', () => {
 });
 
 describe('restricted payload', () => {
-  it('uses the exact spec message', () => {
-    const p = restrictedPayload('w1');
+  it('disappears by default and preserves owner-approved public copy', () => {
+    const p = restrictedPayload('w1', null);
     expect(p.restricted).toBe(true);
-    expect(p.message).toBe('Announcements temporarily unavailable.');
+    expect(p.message).toBeNull();
+    expect(restrictedPayload('w1', '  Please try again later.  ').message).toBe(
+      'Please try again later.',
+    );
   });
 });

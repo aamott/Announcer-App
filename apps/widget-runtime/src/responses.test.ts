@@ -7,6 +7,11 @@ describe('jsonResponse cache semantics', () => {
     widgetId: 'w1',
     config: { themeId: 'default', tokens: {}, customCss: null, maxItems: null },
     announcements: [],
+    rendered: {
+      css: '.announceit-widget {}',
+      markup: '<section class="announceit-widget"></section>',
+      state: 'empty',
+    },
     cacheTtlSeconds: 30,
   };
 

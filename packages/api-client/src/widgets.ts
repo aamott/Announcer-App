@@ -10,12 +10,19 @@
  * which keeps them framework-agnostic and unit-testable with a fake client.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Widget, WidgetConfig, WidgetType } from '@announceit/types';
+import {
+  ROLES,
+  type Role,
+  type Widget,
+  type WidgetConfig,
+  type WidgetType,
+} from '@announceit/types';
 import { mapWidget, type WidgetRow } from './mappers.js';
 
 /** Table + column list reused by every query so the row shape stays in sync. */
 const WIDGETS_TABLE = 'widgets';
-const WIDGET_COLUMNS = 'id, owner_id, type, name, config, created_at, updated_at';
+const WIDGET_COLUMNS =
+  'id, owner_id, type, name, config, status, deleted_at, first_served_at, created_at, updated_at';
 
 /**
  * Returns the default {@link WidgetConfig} persisted for a brand-new widget.
@@ -24,7 +31,14 @@ const WIDGET_COLUMNS = 'id, owner_id, type, name, config, created_at, updated_at
  * by the runtime and the Widget Designer (WP-16); see plans/suggestions/widget-designer.md.
  */
 export function defaultWidgetConfig(): WidgetConfig {
-  return { themeId: 'default', tokens: {}, customCss: null, maxItems: null };
+  return {
+    themeId: 'default',
+    tokens: {},
+    customCss: null,
+    maxItems: null,
+    // Restricted widgets disappear unless their owner deliberately adds copy.
+    restrictedMessage: null,
+  };
 }
 
 /** Input required to create a widget. `type`/`config` fall back to sensible defaults. */
@@ -56,9 +70,67 @@ export async function listWidgets(client: SupabaseClient): Promise<Widget[]> {
   const { data, error } = await client
     .from(WIDGETS_TABLE)
     .select(WIDGET_COLUMNS)
+    // RLS already hides tombstones; this filter is fail-closed defense in depth.
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
   assertNoError(error, 'load widgets');
   return ((data ?? []) as WidgetRow[]).map(mapWidget);
+}
+
+/** A widget id paired with the current user's effective, accepted role on it. */
+export interface WidgetRoleAssignment {
+  readonly widgetId: string;
+  readonly role: Role;
+}
+
+interface OwnedWidgetIdRow {
+  readonly id: string;
+}
+
+interface CollaboratorRoleRow {
+  readonly widget_id: string;
+  readonly role: string;
+  readonly accepted: boolean;
+}
+
+/**
+ * Resolves all widget roles for one account in two bounded queries rather than
+ * one membership request per widget.
+ *
+ * Ownership comes from `widgets.owner_id`; collaborator access comes only from
+ * accepted `widget_collaborators` rows. Both queries run as the caller, so RLS
+ * remains authoritative. Owners are applied last in the unlikely event that a
+ * stale collaborator row also exists for the same widget.
+ */
+export async function listWidgetRoleAssignments(
+  client: SupabaseClient,
+  userId: string,
+): Promise<WidgetRoleAssignment[]> {
+  const [owned, collaborating] = await Promise.all([
+    client.from(WIDGETS_TABLE).select('id').eq('owner_id', userId).is('deleted_at', null),
+    client
+      .from('widget_collaborators')
+      // Join once rather than fanning out per widget. The inner join + tombstone
+      // filter suppresses stale collaborator roles for soft-deleted widgets while
+      // preserving the accepted-row authorization checks below. RLS remains
+      // authoritative and fail-closed.
+      .select('widget_id, role, accepted, widgets!inner(deleted_at)')
+      .eq('user_id', userId)
+      .is('widgets.deleted_at', null),
+  ]);
+  assertNoError(owned.error, 'load owned widget roles');
+  assertNoError(collaborating.error, 'load collaborator widget roles');
+
+  const roles = new Map<string, Role>();
+  for (const row of (collaborating.data ?? []) as CollaboratorRoleRow[]) {
+    if (row.accepted && (ROLES as readonly string[]).includes(row.role)) {
+      roles.set(row.widget_id, row.role as Role);
+    }
+  }
+  for (const row of (owned.data ?? []) as OwnedWidgetIdRow[]) {
+    roles.set(row.id, 'owner');
+  }
+  return [...roles.entries()].map(([widgetId, role]) => ({ widgetId, role }));
 }
 
 /** Fetches a single widget by id, or `null` when not found / not permitted. */
@@ -67,6 +139,7 @@ export async function getWidget(client: SupabaseClient, id: string): Promise<Wid
     .from(WIDGETS_TABLE)
     .select(WIDGET_COLUMNS)
     .eq('id', id)
+    .is('deleted_at', null)
     .maybeSingle();
   assertNoError(error, 'load widget');
   return data ? mapWidget(data as WidgetRow) : null;
@@ -80,7 +153,8 @@ export async function countOwnedWidgets(client: SupabaseClient, ownerId: string)
   const { count, error } = await client
     .from(WIDGETS_TABLE)
     .select('id', { count: 'exact', head: true })
-    .eq('owner_id', ownerId);
+    .eq('owner_id', ownerId)
+    .is('deleted_at', null);
   assertNoError(error, 'count widgets');
   return count ?? 0;
 }
@@ -147,12 +221,6 @@ export async function renameWidget(
     .single();
   assertNoError(error, 'rename widget');
   return mapWidget(data as WidgetRow);
-}
-
-/** Permanently deletes a widget (cascades to its announcements via FK). */
-export async function deleteWidget(client: SupabaseClient, id: string): Promise<void> {
-  const { error } = await client.from(WIDGETS_TABLE).delete().eq('id', id);
-  assertNoError(error, 'delete widget');
 }
 
 /**

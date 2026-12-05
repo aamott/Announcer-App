@@ -6,6 +6,7 @@
  * + link); the widget tab omits it because the widget context is already known.
  */
 import type { Announcement } from '@announceit/types';
+import { WidgetRoleProvider } from '../auth/WidgetRoleContext.js';
 import { AnnouncementCard } from './AnnouncementCard.js';
 
 export interface AnnouncementListProps {
@@ -30,14 +31,25 @@ export function AnnouncementList({
         const info = widgetInfo?.(announcement.widgetId);
         return (
           <li key={announcement.id}>
-            <AnnouncementCard
-              announcement={announcement}
-              widgetName={info?.name}
-              widgetHref={info?.href}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              busy={busy}
-            />
+            {/*
+             * Every row is scoped to its OWN widget's role. In the cross-widget
+             * hub this is what keeps an owner row's Edit/Delete controls from
+             * leaking onto a viewer-only row (or vice versa). The providers all
+             * share the batched account-level role loader, so a full list still
+             * costs one bounded account query — no per-row fanout. Inside the
+             * widget detail tab this re-resolves the same widget id, preserving
+             * fail-closed behavior.
+             */}
+            <WidgetRoleProvider widgetId={announcement.widgetId}>
+              <AnnouncementCard
+                announcement={announcement}
+                widgetName={info?.name}
+                widgetHref={info?.href}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                busy={busy}
+              />
+            </WidgetRoleProvider>
           </li>
         );
       })}

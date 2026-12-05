@@ -1,5 +1,9 @@
 /** Response helpers: JSON shaping, CORS, and billing-aware cache headers. */
-import type { WidgetRestrictedPayload, WidgetRuntimeResponse } from '@announceit/types';
+import type {
+  WidgetRestrictedPayload,
+  WidgetRuntimeResponse,
+  WidgetUnavailablePayload,
+} from '@announceit/types';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -27,24 +31,49 @@ const CORS_HEADERS: Record<string, string> = {
  * @param body - The runtime response (payload or restricted state).
  * @param browserTtlSeconds - Browser cache TTL.
  */
-export function jsonResponse(body: WidgetRuntimeResponse, browserTtlSeconds: number): Response {
+export function jsonResponse(
+  body: WidgetRuntimeResponse,
+  browserTtlSeconds: number,
+  cacheControl?: string,
+): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `private, max-age=${browserTtlSeconds}`,
+      'Cache-Control': cacheControl ?? `private, max-age=${browserTtlSeconds}`,
       ...CORS_HEADERS,
     },
   });
 }
 
 /** Restricted-state payload served when an account is at its spending cap. */
-export function restrictedPayload(widgetId: string): WidgetRestrictedPayload {
+export function restrictedPayload(
+  widgetId: string,
+  restrictedMessage: string | null | undefined,
+): WidgetRestrictedPayload {
+  // A blank value is deliberately indistinguishable from an absent value:
+  // restricted widgets disappear unless the owner explicitly opts into copy.
+  const message = restrictedMessage?.trim() || null;
   return {
     widgetId,
     restricted: true,
-    message: 'Announcements temporarily unavailable.',
+    message,
   };
+}
+
+/**
+ * Lifecycle-unavailable payload for draft/archived/soft-deleted widgets.
+ *
+ * The contract is deliberately generic: `state` is only a visitor-facing
+ * rendering hint ('empty' renders nothing; 'unavailable' renders a generic
+ * notice) and never reveals whether the widget was archived vs deleted, nor
+ * any billing/internal lifecycle detail.
+ */
+export function unavailablePayload(
+  widgetId: string,
+  state: 'empty' | 'unavailable',
+): WidgetUnavailablePayload {
+  return { widgetId, unavailable: true, state };
 }
 
 export function notFound(): Response {

@@ -12,7 +12,6 @@ import { cva } from 'class-variance-authority';
 import { Button } from '@announceit/ui';
 import { NAV_ITEMS } from '../routing/navigation.js';
 import { useSession } from '../auth/SessionContext.js';
-import { RoleSwitcher } from './RoleSwitcher.js';
 
 /** Rail/bottom-nav destination link with an explicit active state. */
 const navLinkVariants = cva(
@@ -78,7 +77,6 @@ export function AppShell() {
             AnnounceIt
           </NavLink>
           <div className="flex items-center gap-2 text-caption text-muted">
-            {import.meta.env.DEV ? <RoleSwitcher /> : null}
             {user ? <span className="hidden max-w-40 truncate sm:inline">{user.email}</span> : null}
             <Button variant="secondary" onClick={() => void signOut()}>
               Sign out

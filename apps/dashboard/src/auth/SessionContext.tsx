@@ -2,14 +2,11 @@
  * Session + role context for the dashboard shell.
  *
  * WP-06 replaces the original mock with a REAL Supabase-backed session while
- * preserving the context shape consumed by `PermissionGate` and the pages
- * (`user`, `tier`, `activeRole`, `isAuthenticated`, `setActiveRole`). New fields
- * (`status`, `emailVerified`, `signOut`, `refresh`) are additive.
- *
- * The client role is for UI gating ONLY — the server (RLS) is the authoritative
- * authority (see `plans/phase-1-ui-nav.md`). The
- * dev-only role switcher remains so role-gated UI stays previewable; it never
- * grants real privileges.
+ * preserving the session shape consumed by the shell and pages. Widget roles
+ * are resolved separately by `WidgetRoleProvider`, because a user has a
+ * different role on each widget. There is no session-level role: permission
+ * gating is always per-widget, so the former dev role-preview affordance was
+ * removed rather than kept as a misleading shell control.
  */
 import {
   createContext,
@@ -21,7 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { Role, Tier, User } from '@announceit/types';
+import type { Tier, User } from '@announceit/types';
 import { getDashboardSupabase } from './supabaseClient.js';
 import { resolveSession, signOut as signOutApi } from './authApi.js';
 
@@ -31,8 +28,6 @@ export type SessionStatus = 'loading' | 'authenticated' | 'unverified' | 'unauth
 export interface SessionState {
   readonly user: User | null;
   readonly tier: Tier;
-  /** Role on the currently active widget context (defaults when none selected). */
-  readonly activeRole: Role;
   /** True only for a fully authenticated AND email-verified session. */
   readonly isAuthenticated: boolean;
   readonly status: SessionStatus;
@@ -40,8 +35,6 @@ export interface SessionState {
 }
 
 export interface SessionContextValue extends SessionState {
-  /** Dev-only helper to preview role-gated UI. Does not affect server authz. */
-  readonly setActiveRole: (role: Role) => void;
   /** Signs the user out and clears the session. */
   readonly signOut: () => Promise<void>;
   /** Re-reads the current Supabase session (e.g. after verification). */
@@ -50,7 +43,7 @@ export interface SessionContextValue extends SessionState {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-/** Internal bootstrap state (everything except the role + actions). */
+/** Internal bootstrap state (everything except the actions). */
 interface BootstrapState {
   readonly status: SessionStatus;
   readonly user: User | null;
@@ -70,7 +63,6 @@ const SIGNED_OUT: BootstrapState = {
  * subscribes to auth state changes (sign-in/out, token refresh, verification).
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [activeRole, setActiveRole] = useState<Role>('owner');
   const [boot, setBoot] = useState<BootstrapState>({ ...SIGNED_OUT, status: 'loading' });
 
   const applySession = useCallback(async (session: Session | null): Promise<void> => {
@@ -127,15 +119,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       user: boot.user,
       tier: boot.tier,
-      activeRole,
       isAuthenticated: boot.status === 'authenticated',
       status: boot.status,
       emailVerified: boot.emailVerified,
-      setActiveRole,
       signOut,
       refresh,
     }),
-    [boot, activeRole, signOut, refresh],
+    [boot, signOut, refresh],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

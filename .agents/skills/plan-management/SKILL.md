@@ -29,7 +29,7 @@ Use `pending`, `active`, `blocked`, or `complete` as the status prefix. Epic and
 1. List `plans/` before opening plans; status-prefixed epic files reveal the portfolio state.
 2. List the chosen epic folder to find its status-prefixed stories; read only the story being worked and its epic summary.
 3. Read only the `features/` specs the story touches — specs are reference, not work items.
-4. Use `OPEN_ITEMS.md` for active-work detail. There is no separate status document — filenames are the status.
+4. Keep active-work detail in the status-named work item file. There is no separate status document — filenames are the status.
 
 ## Name and update work
 
@@ -38,7 +38,7 @@ Use `pending`, `active`, `blocked`, or `complete` as the status prefix. Epic and
 - Non-epic tasks (bugs, chores): `<status>-<task>-<difficulty>[-<urgency>].md` inside `plans/other_tasks/`.
 - On a status change, rename the file; do not copy it or leave a stale status in its filename. Update the epic summary in the same change.
 - Refer to work items in prose by stable slug (`plan:<work-item-slug>`), not by statusful filename. Keep slugs unique across epics, stories, and tasks; `npm run lint:docs` validates these references.
-- Keep plans concise and executable in one branch/work item. Record deferred gaps in `OPEN_ITEMS.md` backlog, not by silently expanding a story.
+- Keep plans concise and executable in one branch/work item. Record deferred gaps as pending work items, not by silently expanding a story.
 
 ## Complete work
 

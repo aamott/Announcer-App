@@ -10,17 +10,19 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 | Standard | 5       | 5             | Yes  |
 | Premium  | 10      | Unlimited     | Yes  |
 
+Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change.
+
 ## Included usage
 
 Each tier includes a monthly view allowance (configurable constants in `packages/types`).
 
 ## Billable view
 
-Counts when: a payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served payload = billable" is the honest definition.
+Counts when: an active widget content payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served active payload = billable" is the honest definition. Draft, archived, and soft-deleted widgets serve only lifecycle-unavailable responses and are never billable; fraud-filtered and spending-cap-restricted responses are also unbillable.
 
 ## Restricted widget state
 
-At spending cap: do not serve additional billable content. **Target behavior (decided 2026-12-02): the widget disappears by default** — renders nothing so visitors never see billing problems; owners can opt into a public unavailable message. Current implementation still renders "temporarily unavailable" publicly; the change is part of `plan:embed-ux-contract`. Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open when billing data cannot be loaded (availability tradeoff — see `architecture.md`). Product copy must not promise a hard cap.
+At spending cap: do not serve additional billable content and do not count the view. The widget disappears by default so visitors never see billing problems; owners can opt into public `restrictedMessage` copy. Billing state is never exposed otherwise. A restricted active response may still record browser-embed first-serve evidence when the request passes the embed-origin check, but never usage. Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open when billing data cannot be loaded (availability tradeoff — see `architecture.md`). Product copy must not promise a hard cap.
 
 ## Implementation
 

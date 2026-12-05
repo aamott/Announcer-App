@@ -33,6 +33,7 @@ Statuses: `pending`, `active`, `blocked`, `complete`. Difficulty values: `small`
 | features/billing-payg.md      | PAYG, caps, thresholds, Stripe events          |
 | features/database.md          | Tables, RLS, migrations                        |
 | features/email.md             | Resend, notification types                     |
+| features/embed-ux.md          | Public embed states, accessibility, rendering  |
 | features/security.md          | Turnstile, fraud guards                        |
 | features/infrastructure.md    | Cloudflare, caching, deploy units              |
 | features/testing.md           | Critical paths, harness                        |
@@ -48,11 +49,12 @@ Specs describe current reality, not history. When a story changes behavior, upda
 
 ## Agent workflow
 
-1. Read `architecture.md` + `OPEN_ITEMS.md`
+1. Read `architecture.md` + this file
 2. `ls plans/` — pick work by status-prefixed filename (filenames ARE the status; there is no separate status document)
 3. Read the story + its epic summary + only the specs the story touches
-4. On completion: update specs, rename story to `complete-`
-5. If plans conflict, stop and report — do not pick silently
+4. Keep active-work detail, blockers, and acceptance state in the active story/task file
+5. On completion: update specs, rename story to `complete-`
+6. If plans conflict, stop and report — do not pick silently
 
 ## Linking between plans
 

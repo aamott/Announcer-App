@@ -29,6 +29,7 @@ import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
 import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
 import type { EmailService } from '@announceit/email';
 import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
+import { assertNotTombstoned } from './tombstone.js';
 
 /** A handler failure carrying the HTTP status the worker should return. */
 export class CollaborationError extends Error {
@@ -61,10 +62,18 @@ function nameOf(user: { displayName: string | null; email: string }): string {
   return user.displayName ?? user.email;
 }
 
-/** Loads a widget or throws a 404. */
+/**
+ * Loads a live widget or rejects the operation.
+ *
+ * Soft-deleted tombstones are immutable to customer collaboration/ownership
+ * endpoints. They intentionally use the same 409 conflict style as lifecycle
+ * mutations: the resource exists, but its tombstoned state forbids the
+ * requested change (and prevents invite emails/audit writes after deletion).
+ */
 async function requireWidget(deps: CollaborationDeps, widgetId: string): Promise<WidgetRecord> {
   const widget = await deps.store.getWidget(widgetId);
   if (!widget) throw new CollaborationError('Widget not found.', 404);
+  assertNotTombstoned(widget);
   return widget;
 }
 

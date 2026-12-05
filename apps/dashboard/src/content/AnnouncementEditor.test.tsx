@@ -1,8 +1,26 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AnnouncementEditor } from './AnnouncementEditor.js';
+import { DRAFT_KEY_PREFIX } from './announcementDrafts.js';
 
+beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.clearAllMocks());
+
+/** Reads every stored announcement-draft key currently in localStorage. */
+function draftKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const key = window.localStorage.key(i);
+    if (key?.startsWith(DRAFT_KEY_PREFIX)) keys.push(key);
+  }
+  return keys;
+}
+
+function storedDraft(): { title: string; content: string } | null {
+  const keys = draftKeys();
+  if (keys.length === 0) return null;
+  return JSON.parse(window.localStorage.getItem(keys[0] as string) as string);
+}
 
 describe('AnnouncementEditor', () => {
   it('requires both title and content before submitting', () => {
@@ -86,5 +104,146 @@ describe('AnnouncementEditor', () => {
     render(<AnnouncementEditor onSubmit={vi.fn()} onCancel={onCancel} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  describe('local draft persistence', () => {
+    it('persists field values to localStorage while typing', () => {
+      render(<AnnouncementEditor onSubmit={vi.fn()} />);
+      expect(draftKeys()).toHaveLength(0); // pristine form stores nothing
+
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+
+      const draft = storedDraft();
+      expect(draft?.title).toBe('Draft title');
+      expect(draft?.content).toBe('Draft body');
+    });
+
+    it('restores a stored draft on remount and announces it', () => {
+      const first = render(<AnnouncementEditor onSubmit={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+      first.unmount(); // accidental close — no submit, no cancel
+
+      render(<AnnouncementEditor onSubmit={vi.fn()} />);
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Draft title');
+      expect((screen.getByLabelText('Content') as HTMLTextAreaElement).value).toBe('Draft body');
+      expect(screen.getByText('Unsaved draft restored.')).toBeInTheDocument();
+    });
+
+    it('discards a restored draft explicitly', () => {
+      const first = render(<AnnouncementEditor onSubmit={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+      first.unmount();
+
+      render(<AnnouncementEditor onSubmit={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('');
+      expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
+      expect(draftKeys()).toHaveLength(0);
+    });
+
+    it('clears the draft on submit (successful save unmounts the editor)', () => {
+      render(<AnnouncementEditor onSubmit={vi.fn()} submitLabel="Publish" />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'T' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'C' } });
+      expect(draftKeys()).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(draftKeys()).toHaveLength(0);
+    });
+
+    it('re-persists the draft when the save fails', () => {
+      const { rerender } = render(<AnnouncementEditor onSubmit={vi.fn()} submitLabel="Publish" />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'T' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'C' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(draftKeys()).toHaveLength(0); // optimistic clear
+
+      // The mutation failed: the dialog stays open with an error, and the
+      // still-visible values must not be lost to a later accidental close.
+      rerender(
+        <AnnouncementEditor onSubmit={vi.fn()} submitLabel="Publish" error="Network down" />,
+      );
+      expect(storedDraft()?.title).toBe('T');
+    });
+
+    it('clears the draft when the user manually reverts to the initial values', () => {
+      render(
+        <AnnouncementEditor
+          onSubmit={vi.fn()}
+          initial={{ title: 'Saved', content: 'Body', widgetId: 'w1' }}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Saved v2' } });
+      expect(draftKeys()).toHaveLength(1);
+
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Saved' } });
+      expect(draftKeys()).toHaveLength(0);
+    });
+
+    it('drops a stored draft that matches the initial values instead of restoring it', () => {
+      // Seed the exact key the editor will derive for this edit target with a
+      // draft identical to the initial values (e.g. left behind by a save the
+      // optimistic clear never saw). It must be discarded, not "restored".
+      const key = `${DRAFT_KEY_PREFIX}:edit:w1:a1`;
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({
+          title: 'Saved',
+          content: 'Body',
+          published: true,
+          sortOrder: 0,
+          widgetId: 'w1',
+          savedAt: Date.now(),
+        }),
+      );
+
+      render(
+        <AnnouncementEditor
+          onSubmit={vi.fn()}
+          announcementId="a1"
+          initial={{ title: 'Saved', content: 'Body', widgetId: 'w1' }}
+        />,
+      );
+      expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
+      expect(draftKeys()).toHaveLength(0);
+    });
+
+    it('keys edit drafts by announcement id, not initial content', () => {
+      // Two announcements with IDENTICAL initial values on one widget must not
+      // share a draft: editing one must never bleed into the other.
+      const shared = { title: 'Same', content: 'Same body', widgetId: 'w1' };
+      const first = render(
+        <AnnouncementEditor onSubmit={vi.fn()} announcementId="a1" initial={shared} />,
+      );
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Edited' } });
+      first.unmount();
+
+      render(<AnnouncementEditor onSubmit={vi.fn()} announcementId="a2" initial={shared} />);
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Same');
+      expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
+
+      // …while reopening the SAME announcement does restore its draft.
+      render(<AnnouncementEditor onSubmit={vi.fn()} announcementId="a1" initial={shared} />);
+      const restored = screen
+        .getAllByLabelText('Title')
+        .map((input) => (input as HTMLInputElement).value);
+      expect(restored).toContain('Edited');
+    });
+
+    it('scopes create drafts per widget context', () => {
+      const first = render(<AnnouncementEditor onSubmit={vi.fn()} widgetLabel="Widget A" />);
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'For A' } });
+      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Body' } });
+      first.unmount();
+
+      // A different widget's create form must not pick up Widget A's draft.
+      render(<AnnouncementEditor onSubmit={vi.fn()} widgetLabel="Widget B" />);
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('');
+      expect(screen.queryByText('Unsaved draft restored.')).not.toBeInTheDocument();
+    });
   });
 });

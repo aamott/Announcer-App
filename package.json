@@ -8,6 +8,9 @@
     "packages/*",
     "apps/*"
   ],
+  "overrides": {
+    "dompurify": "3.5.0"
+  },
   "scripts": {
     "typecheck": "tsc --build --verbose",
     "lint": "eslint . && node scripts/lint-docs-links.mjs",

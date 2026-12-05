@@ -8,7 +8,7 @@
  *     preserving the user's custom CSS.
  *   - Editing the CSS text re-parses it into tokens + custom CSS (Code -> Design)
  *     without rewriting the text the user is typing (no cursor jumps).
- *   - Both feed the live preview from the same draft (no server calls).
+ *   - Both feed the live preview from the same draft.
  *
  * The sync transforms themselves live in the pure {@link composeCss} /
  * {@link decomposeCss} functions; this hook only wires them to React state.
@@ -32,6 +32,8 @@ export interface DesignerState {
   readonly setThemeId: (themeId: string) => void;
   /** Sets the per-widget feed cap (`null` = unbounded). */
   readonly setMaxItems: (value: number | null) => void;
+  /** Sets the optional public message shown only in restricted state. */
+  readonly setRestrictedMessage: (value: string | null) => void;
   /** Sets a single token override and regenerates the CSS text. */
   readonly setToken: (key: string, value: string) => void;
   /** Replaces the CSS text and re-derives tokens + custom CSS from it. */
@@ -62,6 +64,10 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
 
   const setMaxItems = useCallback((value: number | null) => {
     setDraft((prev) => ({ ...prev, maxItems: value }));
+  }, []);
+
+  const setRestrictedMessage = useCallback((value: string | null) => {
+    setDraft((prev) => ({ ...prev, restrictedMessage: value }));
   }, []);
 
   const setToken = useCallback((key: string, value: string) => {
@@ -105,6 +111,7 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     dirty,
     setThemeId,
     setMaxItems,
+    setRestrictedMessage,
     setToken,
     setCssText,
     reset,

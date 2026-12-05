@@ -22,6 +22,14 @@ Known limitations (in-memory, per-isolate): distributed floods never trip heuris
 2. Stripe limits (secondary)
 3. Supabase project spend caps (tertiary)
 
+## Widget lifecycle trust boundary
+
+Lifecycle columns are never browser-writable and browser hard-delete is retired. Customer lifecycle mutations go only through the authenticated API worker, which re-checks widget ownership before using the service role; collaborators below owner are denied. Delete is a hidden soft-delete tombstone, preserving usage/billing/audit history and preventing customer-side restoration.
+
+Public lifecycle responses are deliberately generic: draft renders nothing, while archived/deleted widgets share one unavailable contract that does not disclose which internal state applies. Lifecycle-unavailable responses never record usage or first-served evidence and are served without meaningful caching.
+
+First-served browser classification uses cross-site `Origin`/`Referer` plus consistent browser fetch metadata when present. Those headers are spoofable; the timestamp is onboarding evidence only and must never become an authorization, fraud, or billing boundary.
+
 ## Widget abuse detection
 
 Flag: excessive traffic, automated traffic, invalid requests.

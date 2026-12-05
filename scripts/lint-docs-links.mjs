@@ -7,7 +7,7 @@
  *   2. Backtick repo paths: `plans/features/auth.md` — target must exist.
  *      Only flagged when the path starts with a known root (apps/, packages/,
  *      plans/, supabase/, scripts/, e2e/, .github/) or is a root-level file
- *      (AGENTS.md, OPEN_ITEMS.md, ...). Trailing `/` = directory reference.
+ *      (AGENTS.md, architecture.md, ...). Trailing `/` = directory reference.
  *   3. Stable work-item references: `plan:phase1-hardening` — slug must resolve
  *      to exactly one status-named plan file, regardless of its current status.
  *
@@ -49,7 +49,6 @@ const ROOT_PREFIXES = ['apps/', 'packages/', 'plans/', 'supabase/', 'scripts/', 
 const ROOT_FILES = new Set([
   'AGENTS.md',
   'STATUS.md',
-  'OPEN_ITEMS.md',
   'architecture.md',
   'DEPLOYMENT.md',
   'README.md',
@@ -143,7 +142,9 @@ function checkFile(file) {
     const loc = `${relFile}:${i + 1}`;
 
     // 1. Markdown links: [text](target) — skip external + pure anchors
-    for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    // Link text excludes both brackets ([^\][]) so the negated class can
+    // never overlap the opening delimiter — keeps matching linear (S8786).
+    for (const m of line.matchAll(/\[[^\][]*\]\(([^)\s]+)\)/g)) {
       const raw = m[1];
       if (/^(https?:|mailto:|#)/.test(raw)) continue;
       const target = normalizeTarget(decodeURIComponent(raw));

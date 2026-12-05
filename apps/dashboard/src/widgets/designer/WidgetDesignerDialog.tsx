@@ -11,15 +11,16 @@
  * trapped while open and restored on close, and Escape closes (guarded by an
  * unsaved-changes confirmation). Save/Discard live in the navigation pane.
  */
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, Dialog, StatusMessage } from '@announceit/ui';
+import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
 import { CodeEditor } from './CodeEditor.js';
-import { WidgetPreview } from './WidgetPreview.js';
+import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
 import { useDesignerState } from './useDesignerState.js';
-import { SAMPLE_ANNOUNCEMENTS, type PreviewViewport } from './preview.js';
+import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
 
 export interface WidgetDesignerDialogProps {
   readonly widgetId: string;
@@ -47,6 +48,35 @@ export function WidgetDesignerDialog({
   onRename,
 }: WidgetDesignerDialogProps) {
   const designer = useDesignerState(config);
+  // Reuse the dashboard's existing scoped data hook: its query ordering already
+  // matches the runtime feed. Selection then applies only published + maxItems,
+  // using the in-progress cap so design edits are reflected immediately.
+  const {
+    announcements,
+    loading: announcementsLoading,
+    error: announcementsError,
+    reload: reloadAnnouncements,
+  } = useAnnouncements(widgetId);
+  const previewContent = useMemo<PreviewContent>(() => {
+    if (announcementsLoading) return { status: 'loading' };
+    if (announcementsError) {
+      return {
+        status: 'error',
+        message: announcementsError,
+        onRetry: reloadAnnouncements,
+      };
+    }
+    return {
+      status: 'ready',
+      announcements: selectPreviewAnnouncements(announcements, designer.draft.maxItems),
+    };
+  }, [
+    announcements,
+    announcementsError,
+    announcementsLoading,
+    designer.draft.maxItems,
+    reloadAnnouncements,
+  ]);
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
   const [mode, setMode] = useState<EditorMode>('design');
   const [saving, setSaving] = useState(false);
@@ -239,11 +269,7 @@ export function WidgetDesignerDialog({
           className="flex min-h-0 grow basis-11/20 max-sm:basis-9/20"
           aria-label="Live preview"
         >
-          <WidgetPreview
-            config={designer.draft}
-            announcements={SAMPLE_ANNOUNCEMENTS}
-            viewport={viewport}
-          />
+          <WidgetPreview config={designer.draft} content={previewContent} viewport={viewport} />
         </section>
 
         {/* Bottom pane: Designer or Code editor; scrollable with a sensible minimum height. */}
@@ -264,6 +290,7 @@ export function WidgetDesignerDialog({
               widgetType={widgetType}
               widgetId={widgetId}
               onSetMaxItems={designer.setMaxItems}
+              onSetRestrictedMessage={designer.setRestrictedMessage}
             />
           ) : (
             <CodeEditor cssText={designer.cssText} onCssChange={designer.setCssText} />

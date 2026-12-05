@@ -8,7 +8,7 @@ Phase 2 must not start until all stories in `phase1-hardening/` are complete or 
 
 ## Stories
 
-See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also includes `plan:email-enumeration` and `plan:tier-quota-enforcement`.
+See `plans/phase1-hardening/` — status is visible in filenames. The proposed gate also includes `plan:email-enumeration`, `plan:tier-quota-enforcement`, and `plan:revoke-users-delete-privilege`.
 
 ## Out of scope
 
@@ -20,3 +20,7 @@ See `plans/phase1-hardening/` — status is visible in filenames. The proposed g
 - `plans/features/billing-payg.md`, `plans/features/billing.md`
 - `plans/features/database.md`, `plans/features/ui-design-widgets.md`
 - `DEPLOYMENT.md`
+
+## Lifecycle slice
+
+`plan:widget-lifecycle-status` is complete: lifecycle state affects runtime serving, dashboard badges, billing eligibility, and deletion semantics. The remaining hardening stories stay pending and retain their existing dependencies.

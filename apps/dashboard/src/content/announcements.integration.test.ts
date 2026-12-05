@@ -19,7 +19,6 @@ import {
   createAnnouncement,
   createWidget,
   deleteAnnouncement,
-  deleteWidget,
   listAnnouncements,
   updateAnnouncement,
 } from '@announceit/api-client';
@@ -62,7 +61,9 @@ run('Announcement CRUD via Supabase (RLS-enforced)', () => {
   });
 
   afterAll(async () => {
-    if (widgetId) await deleteWidget(anon, widgetId); // cascades to announcements
+    // Browser hard delete is retired (migration 0009); cleanup uses the
+    // service role, which cascades to announcements.
+    if (widgetId) await admin.from('widgets').delete().eq('id', widgetId);
     if (userId) await admin.auth.admin.deleteUser(userId);
   });
 

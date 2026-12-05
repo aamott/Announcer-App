@@ -13,7 +13,8 @@
     { "path": "../../packages/permissions" },
     { "path": "../../packages/billing" },
     { "path": "../../packages/api-client" },
-    { "path": "../../packages/ui" }
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/widget-renderer" }
   ],
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

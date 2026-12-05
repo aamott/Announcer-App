@@ -3,8 +3,9 @@
  *
  * The Designer's preview is rendered inside a SANDBOXED iframe via `srcdoc`, so
  * this module's job is to produce that document as a string from the in-progress
- * {@link WidgetConfig} plus sample announcement content. There are NO server
- * calls — the preview is computed entirely from the draft config while editing.
+ * {@link WidgetConfig} plus selected announcement content. Content loading and
+ * runtime-like selection happen in the dialog; this module stays pure so the
+ * rendering transform remains deterministic while editing.
  *
  * Keeping this pure means the "does the preview apply themeId / tokens /
  * customCss?" guarantees are unit-testable without a DOM.
@@ -14,7 +15,12 @@
  * so what the user designs matches what the worker serves.
  */
 import type { WidgetConfig } from '@announceit/types';
-import { CSS_VAR_BY_TOKEN, resolveTokens, themeById } from './themes.js';
+import {
+  buildAnnouncementFeedMarkup,
+  buildEffectiveCss,
+  type FeedMarkupOptions,
+} from '@announceit/widget-renderer';
+import { normalizeMaxItems } from './config.js';
 
 /** Minimal announcement shape the preview needs (title + body). */
 export interface PreviewAnnouncement {
@@ -22,135 +28,69 @@ export interface PreviewAnnouncement {
   readonly content: string;
 }
 
-/** Supported preview viewports; widths drive the iframe container. */
+/** Supported preview viewports; widths drive the iframe container (Tailwind tokens). */
 export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
 
-/** Pixel width used to frame each viewport in the preview pane. */
-export const VIEWPORT_WIDTH: Readonly<Record<PreviewViewport, number>> = {
-  desktop: 960,
-  tablet: 640,
-  mobile: 360,
+export { buildEffectiveCss } from '@announceit/widget-renderer';
+
+/** An announcement row already ordered by the dashboard data-access layer. */
+export type RuntimeOrderedAnnouncement = PreviewAnnouncement & {
+  readonly published: boolean;
 };
 
-/** Escapes a string for safe interpolation into HTML text/attribute context. */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /**
- * Base layout CSS (theme-agnostic). Styling reads design-token custom
- * properties so the resolved tokens fully drive appearance.
- */
-const BASE_LAYOUT_CSS = `
-*, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; }
-body {
-  background: var(--aw-bg);
-  color: var(--aw-text);
-  font-family: var(--aw-font);
-  font-size: var(--aw-font-size);
-  padding: 16px;
-}
-.announceit-feed {
-  display: flex;
-  flex-direction: column;
-  gap: var(--aw-gap);
-}
-.announceit-feed article {
-  border: 1px solid var(--aw-border);
-  border-radius: var(--aw-radius);
-  padding: var(--aw-padding);
-  background: var(--aw-bg);
-}
-.announceit-feed h3 {
-  margin: 0 0 6px;
-  font-size: var(--aw-title-size);
-  color: var(--aw-accent);
-}
-.announceit-feed p {
-  margin: 0;
-  line-height: 1.5;
-}
-`.trim();
-
-/**
- * Builds the EFFECTIVE stylesheet applied to the preview: a `:root` block with
- * the fully-resolved tokens (theme defaults + overrides), the base layout CSS,
- * and finally the user's custom CSS so it can override everything above it.
+ * Selects the announcements the live runtime would serve for the current edit.
  *
- * @param config - The configuration being previewed.
- * @returns A single CSS string ready to inline into a `<style>` element.
+ * The dashboard announcement query already applies the runtime ordering
+ * (`sort_order ASC`, then `created_at DESC`), so this function deliberately
+ * preserves input order instead of reimplementing that ordering. It applies the
+ * two remaining runtime semantics: only published rows are served, and the
+ * in-progress `maxItems` value caps the already-ordered feed. Cap normalization
+ * reuses the Designer's existing persisted-shape helper rather than duplicating
+ * the runtime's edge-case coercion here. Unsaved announcement-editor drafts are
+ * intentionally excluded because they are localStorage editor recovery state,
+ * not content the runtime can serve.
  */
-export function buildEffectiveCss(config: WidgetConfig): string {
-  const tokens = resolveTokens(config);
-  const rootVars = Object.entries(tokens)
-    .map(([key, value]) => {
-      // Map token keys to their css variable; unknown keys are skipped.
-      const cssVar = CSS_VAR_BY_TOKEN[key];
-      return cssVar ? `  ${cssVar}: ${value};` : null;
-    })
-    .filter((line): line is string => line !== null)
-    .join('\n');
-
-  const root = `:root {\n${rootVars}\n}`;
-  const custom = (config.customCss ?? '').trim();
-  return [root, BASE_LAYOUT_CSS, custom].filter((part) => part.length > 0).join('\n\n');
+export function selectPreviewAnnouncements(
+  orderedAnnouncements: readonly RuntimeOrderedAnnouncement[],
+  maxItems: number | null | undefined,
+): PreviewAnnouncement[] {
+  const published = orderedAnnouncements.filter((announcement) => announcement.published);
+  const cap = normalizeMaxItems(maxItems ?? null);
+  const selected = cap === null ? published : published.slice(0, cap);
+  return selected.map(({ title, content }) => ({ title, content }));
 }
 
 /**
  * Builds the full sandboxed-iframe document for the preview.
  *
  * @param config - The configuration being previewed.
- * @param announcements - Sample/live announcement content to render.
+ * @param announcements - Selected announcement content to render.
  * @returns A complete HTML document string for `iframe.srcdoc`.
  */
 export function buildPreviewDocument(
   config: WidgetConfig,
   announcements: readonly PreviewAnnouncement[],
 ): string {
-  const themeId = themeById(config.themeId).id;
   const css = buildEffectiveCss(config);
-
-  const items = announcements
-    .map((a) => `<article><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.content)}</p></article>`)
-    .join('');
+  const markupOptions: FeedMarkupOptions = {
+    feedLabel: 'Preview announcements',
+    emptyMessage: 'No published announcements yet.',
+  };
+  const markup = buildAnnouncementFeedMarkup(config, announcements, markupOptions);
+  // `customCss` is intentionally previewed, but must not be able to terminate
+  // this document's style element before the iframe sandbox takes effect.
+  const stylesheet = css.replace(/<\/style/gi, '<\\/style');
 
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<style>${css}</style>
+<style>${stylesheet}</style>
 </head>
-<body class="announceit-theme-${escapeHtml(themeId)}">
-<div class="announceit-feed announceit-theme-${escapeHtml(themeId)}">
-${items}
-</div>
+<body>
+${markup}
 </body>
 </html>`;
 }
-
-/**
- * Sample announcements used to populate the preview while editing. Static and
- * client-side — never fetched — to honour the "no server calls during editing"
- * rule from the design spec.
- */
-export const SAMPLE_ANNOUNCEMENTS: readonly PreviewAnnouncement[] = [
-  {
-    title: 'New: scheduled exports',
-    content: 'You can now export your analytics as CSV on a recurring schedule.',
-  },
-  {
-    title: 'Improved load times',
-    content: 'The embedded widget now renders up to 40% faster on first paint.',
-  },
-  {
-    title: 'Welcome to AnnounceIt',
-    content: 'This is a live preview. Edit the design on the right to see changes instantly.',
-  },
-];

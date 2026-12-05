@@ -26,11 +26,11 @@ User-facing label `Overview` (not Home) for account health, usage, recent widget
 
 ## Overview page (end state)
 
-Account-level: billing usage, stats, 3–5 recent widgets, alerts, collaboration events. Primary action `+ New Widget`. Single compact summary API — no N+1 widget fetches.
+Account-level: billing usage, stats, 3–5 recent widgets, alerts, collaboration events. First-run onboarding guides create widget → publish → copy/install embed → verified first browser-embed serve; copy/install clicks are local progress only, while verification uses `firstServedAt` as serve-path evidence rather than proof of installation/rendering on a particular page. Primary action is contextual (`+ New Widget` before the first widget, then content creation when publishable). Single compact summary API — no N+1 widget fetches.
 
 ## Content page (end state)
 
-Cross-widget content hub. Filters expand in later phases (draft, scheduled, type). Phase 1: announcements only via same shell.
+Cross-widget content hub. Filters expand in later phases (draft, scheduled, type). Phase 1: announcements only via same shell. Create actions appear only when at least one widget grants publish permission; the widget picker and row actions use the role for each target widget. Editors keep browser-local drafts per widget/create-or-edit context so mobile interruptions do not lose content; successful saves clear drafts and explicit discard is available.
 
 ## Styling implementation
 
@@ -42,7 +42,7 @@ Extract only meaningful repeated product concepts, not utility-only wrappers. Lo
 
 ## Permissions
 
-UI gates mirror server rules. Client hints only; RLS + API authoritative.
+UI gates mirror server rules. Client hints only; RLS + API authoritative. Widget-scoped gates fail closed while roles load or when no role exists. Account-level creation is not derived from an accidental widget role: users may create their own widget subject to tier caps, while cross-widget publish actions require a publish-capable role on at least one target widget.
 
 ## Related
 

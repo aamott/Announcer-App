@@ -20,7 +20,9 @@ import {
   transferOwnership,
   type CollaborationDeps,
 } from './collaborators.js';
-import type { CollaboratorStore, InsertAuditLogInput, UserRecord } from './collaboratorsStore.js';
+import type { CollaboratorStore, UserRecord } from './collaboratorsStore.js';
+import type { InsertAuditLogInput } from './postgrest.js';
+import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = 'u-owner';
 const INVITEE = 'u-invitee';
@@ -38,8 +40,15 @@ interface MutableCollab {
 }
 
 /** Builds an in-memory store + handler deps with recording email transport. */
-function setup(options: { tier?: Tier; collaborators?: MutableCollab[] } = {}) {
-  const widget = { id: WIDGET, ownerId: OWNER as string, name: 'Product updates' };
+function setup(
+  options: { tier?: Tier; collaborators?: MutableCollab[]; deletedAt?: string | null } = {},
+) {
+  const widget = {
+    id: WIDGET,
+    ownerId: OWNER as string,
+    name: 'Product updates',
+    deletedAt: options.deletedAt ?? null,
+  };
   const users = new Map<string, UserRecord>([
     [OWNER, { id: OWNER, email: 'owner@example.com', displayName: 'Owner Olive' }],
     [INVITEE, { id: INVITEE, email: 'invitee@example.com', displayName: 'Invitee Ivan' }],
@@ -321,5 +330,57 @@ describe('listCollaborators', () => {
     expect(res.collaborators).toHaveLength(2);
     expect(res.collaboratorLimit).toBe(5);
     expect(res.canInvite).toBe(true);
+  });
+});
+
+describe('soft-deleted widget collaboration guard', () => {
+  const deletedAt = '2026-03-01T00:00:00.000Z';
+
+  it('rejects collaborator listing for tombstoned widgets with 409', async () => {
+    const ctx = setup({ deletedAt });
+    await expect(listCollaborators(ctx.deps, OWNER, WIDGET)).rejects.toMatchObject({
+      status: 409,
+      message: TOMBSTONE_CONFLICT_MESSAGE,
+    });
+  });
+
+  it('rejects inviting a collaborator for a tombstoned widget before writes or email', async () => {
+    const ctx = setup({ deletedAt });
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'editor' }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(ctx.collaborators).toHaveLength(0);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('rejects role changes and removals for tombstoned widgets before mutation', async () => {
+    const ctx = setup({ deletedAt, collaborators: [collab(INVITEE, 'viewer', true)] });
+    await expect(
+      changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor'),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('viewer');
+    expect(ctx.audits).toHaveLength(0);
+  });
+
+  it('rejects accepting a pending invite after the widget is tombstoned', async () => {
+    const ctx = setup({ deletedAt, collaborators: [collab(INVITEE, 'editor', false)] });
+    await expect(acceptInvite(ctx.deps, INVITEE, WIDGET)).rejects.toMatchObject({ status: 409 });
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.accepted).toBe(false);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('rejects ownership transfer for tombstoned widgets before mutation or email', async () => {
+    const ctx = setup({ deletedAt, collaborators: [collab(INVITEE, 'editor', true)] });
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: INVITEE, confirmed: true }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(ctx.widget.ownerId).toBe(OWNER);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
   });
 });

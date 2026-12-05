@@ -85,7 +85,6 @@ Each phase extends the same UI shell, API patterns, and data model.
 
 | Doc             | Purpose                                              |
 | --------------- | ---------------------------------------------------- |
-| `OPEN_ITEMS.md` | Active work detail                                   |
 | `plans/`        | Living specs (`features/`) + status-named work items |
 | `DEPLOYMENT.md` | Production deploy runbook                            |
 | `AGENTS.md`     | Agent entry point                                    |
