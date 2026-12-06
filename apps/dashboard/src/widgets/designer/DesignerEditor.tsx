@@ -75,7 +75,7 @@ const themeCardVariants = cva(
   {
     variants: {
       active: {
-        true: 'border-primary ring-1 ring-primary',
+        true: 'border-primary-solid ring-1 ring-primary',
         false: '',
       },
     },

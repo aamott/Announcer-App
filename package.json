@@ -36,6 +36,7 @@
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
     "build": "npm run build --workspaces --if-present",
     "lint:docs": "node scripts/lint-docs-links.mjs",
+    "check:contrast": "node packages/ui/scripts/check-contrast.mjs",
     "db:verify": "node --env-file=.env scripts/db-verify.mjs"
   },
   "devDependencies": {

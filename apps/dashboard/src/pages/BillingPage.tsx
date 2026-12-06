@@ -19,7 +19,7 @@ const PLAN_TIERS: Tier[] = ['free', 'standard', 'premium'];
 const planVariants = cva('flex flex-col gap-2 rounded-card border bg-canvas p-3', {
   variants: {
     current: {
-      true: 'border-primary',
+      true: 'border-primary-solid',
       false: 'border-border',
     },
   },

@@ -42,6 +42,26 @@ Styling uses controlled Tailwind utilities. `packages/ui` owns runtime design to
 
 Default palette utilities are disabled in favor of semantic colors; arbitrary values and important modifiers are lint errors. Rare custom utilities are centralized for browser pseudo-elements, keyframes, or similarly exceptional styling edges.
 
+### Color and elevation tokens
+
+Runtime tokens live in `packages/ui/src/styles/tokens.css`; `tailwind-theme.css` bridges them to utilities. Each semantic color (`primary`, `danger`, `warning`, `success`, `info`) has exactly five slots:
+
+| Token | Utility | Meaning |
+| --- | --- | --- |
+| `--ai-color-{c}` | `bg-{c}` | Solid fill for badges/buttons. Pair only with `{c}-contrast` text. |
+| `--ai-color-{c}-contrast` | `text-{c}-contrast` | Text/icons on the solid fill. |
+| `--ai-color-{c}-subtle` | `bg-{c}-subtle` | Tinted background: badges, banners, avatar washes, active nav, row highlight. |
+| `--ai-color-{c}-text` | `text-{c}` | Readable shade for text/icons on canvas, surface, and `{c}-subtle`. |
+| `--ai-color-{c}-border` | `border-{c}` | Mid-strength border for tinted cards/banners/attention states. |
+
+Neutrals add `--ai-color-surface-hover` (row/menu hover). The primary button uses explicit `--ai-color-primary-hover`/`-active` tokens — never opacity improvisation. Focus rings use `--ai-color-focus` (`outline-focus`). Elevation is `--ai-shadow-1` (`shadow-card`, cards) and `--ai-shadow-2` (`shadow-raised`, dialogs/menus/popovers).
+
+Pairing rules: solid+contrast for filled elements; subtle+text for tinted badges/banners; subtle+border(+text) for tinted cards and attention banners. Never use a solid fill as a text color, never put neutral muted text on a tinted subtle background, and never approximate tints with opacity modifiers (`bg-primary/10`).
+
+WCAG AA 4.5:1 is enforced for every pairing in both modes by `npm run check:contrast` (part of `npm run verify`); the script parses `tokens.css` and fails on violations or on drift between the two dark-mode triggers. Dark mode applies via `prefers-color-scheme` and equivalently via a `.dark` class on `html` or any scoped container — the toggle mechanism is unblocked even though no toggle UI exists yet. Solid and text shades diverge where one value cannot serve both roles: light-mode warning keeps its bright amber fill (dark contrast text) while its text shade is a darker burnt orange, and dark-mode text shades lighten so they stay readable on dark canvas and subtle tints.
+
+The bridge keeps `--color-{c}` mapped to the solid so non-background utilities (`ring-{c}`, `outline-{c}`, `fill-{c}`) keep their fill meaning; `text-{c}`/`border-{c}` are custom utilities that resolve to the text/border slots. Because `border-{c}` is the mid-strength slot, emphasis/selection indicators (active-tab underlines, selected-card outlines) use `border-{c}-solid` — a bridge alias of the same solid slot, not an extra token. The token gallery at `plans/ui-overhaul/mockup/theme.html` demonstrates every slot and pairing.
+
 Extract only meaningful repeated product concepts, not utility-only wrappers. Local layout and spacing may stay as utilities in feature components. Design changes should update tokens/variants and refactor affected patterns rather than adding parallel local implementations.
 
 ## Permissions

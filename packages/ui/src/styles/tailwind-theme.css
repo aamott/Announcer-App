@@ -2,6 +2,18 @@
  * Compile-time Tailwind theme bridge for the runtime --ai-* tokens.
  * The default color palette is intentionally removed: product UI should use
  * semantic tokens, not raw palette utilities.
+ *
+ * Semantic color mapping (per color c in primary/danger/warning/success/info):
+ *   bg-{c}      -> solid fill        (--ai-color-{c}, pair with text-{c}-contrast)
+ *   text-{c}    -> readable text     (--ai-color-{c}-text)
+ *   border-{c}  -> tinted border     (--ai-color-{c}-border)
+ *   bg-{c}-subtle / text-{c}-contrast -> theme keys below
+ *
+ * `--color-{c}` stays mapped to the SOLID so every other color utility
+ * (ring-{c}, outline-{c}, fill-{c}, opacity modifiers on solid fills) keeps its
+ * long-standing meaning. text-{c}/border-{c} are overridden below with custom
+ * utilities that double the class selector (`&&`) to win on specificity — this
+ * keeps one class name per concept without forking the color namespace.
  */
 @theme {
   --color-*: initial;
@@ -10,24 +22,46 @@
 @theme inline {
   --color-canvas: var(--ai-color-bg);
   --color-surface: var(--ai-color-surface);
+  --color-surface-hover: var(--ai-color-surface-hover);
   --color-border: var(--ai-color-border);
   --color-foreground: var(--ai-color-text);
   --color-muted: var(--ai-color-text-muted);
   --color-primary: var(--ai-color-primary);
   --color-primary-contrast: var(--ai-color-primary-contrast);
+  --color-primary-subtle: var(--ai-color-primary-subtle);
+  --color-primary-hover: var(--ai-color-primary-hover);
+  --color-primary-active: var(--ai-color-primary-active);
   --color-danger: var(--ai-color-danger);
   --color-danger-contrast: var(--ai-color-danger-contrast);
+  --color-danger-subtle: var(--ai-color-danger-subtle);
   --color-warning: var(--ai-color-warning);
   --color-warning-contrast: var(--ai-color-warning-contrast);
+  --color-warning-subtle: var(--ai-color-warning-subtle);
   --color-success: var(--ai-color-success);
   --color-success-contrast: var(--ai-color-success-contrast);
+  --color-success-subtle: var(--ai-color-success-subtle);
   --color-info: var(--ai-color-info);
   --color-info-contrast: var(--ai-color-info-contrast);
+  --color-info-subtle: var(--ai-color-info-subtle);
+  --color-focus: var(--ai-color-focus);
   --color-overlay: var(--ai-color-overlay);
+
+  /*
+   * Aliases of the SAME solid slot (no extra runtime tokens). `border-{c}` resolves
+   * to the mid-strength border slot, so these exist for the cases that legitimately
+   * need a full-strength border of the solid shade: emphasis/selection indicators
+   * such as active-tab underlines and selected-card outlines (border-{c}-solid).
+   */
+  --color-primary-solid: var(--ai-color-primary);
+  --color-danger-solid: var(--ai-color-danger);
+  --color-warning-solid: var(--ai-color-warning);
+  --color-success-solid: var(--ai-color-success);
+  --color-info-solid: var(--ai-color-info);
 
   --radius-card: var(--ai-radius);
   --radius-control: var(--ai-radius);
   --shadow-card: var(--ai-shadow-1);
+  --shadow-raised: var(--ai-shadow-2);
   --font-sans: var(--ai-font-sans);
   --font-mono: var(--ai-font-mono);
   --text-micro: var(--ai-font-size-micro);
@@ -49,6 +83,64 @@
     to {
       transform: rotate(360deg);
     }
+  }
+}
+
+/*
+ * Slot overrides: text-{c} resolves to the readable text shade and border-{c}
+ * to the mid-strength border shade, while bg-{c} (and ring/outline/fill/etc.)
+ * keep the solid fill from the theme keys above. The doubled selector (`&&`)
+ * raises specificity so these declarations win over the theme-generated ones
+ * even though both compile into the same class name.
+ */
+@utility text-primary {
+  && {
+    color: var(--ai-color-primary-text);
+  }
+}
+@utility text-danger {
+  && {
+    color: var(--ai-color-danger-text);
+  }
+}
+@utility text-warning {
+  && {
+    color: var(--ai-color-warning-text);
+  }
+}
+@utility text-success {
+  && {
+    color: var(--ai-color-success-text);
+  }
+}
+@utility text-info {
+  && {
+    color: var(--ai-color-info-text);
+  }
+}
+@utility border-primary {
+  && {
+    border-color: var(--ai-color-primary-border);
+  }
+}
+@utility border-danger {
+  && {
+    border-color: var(--ai-color-danger-border);
+  }
+}
+@utility border-warning {
+  && {
+    border-color: var(--ai-color-warning-border);
+  }
+}
+@utility border-success {
+  && {
+    border-color: var(--ai-color-success-border);
+  }
+}
+@utility border-info {
+  && {
+    border-color: var(--ai-color-info-border);
   }
 }
 

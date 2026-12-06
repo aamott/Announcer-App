@@ -25,7 +25,7 @@ import { lifecycleStatusBadgeTone } from '../../widgets/lifecycleCopy.js';
 const tabVariants = cva('border-b-2 px-3 py-2 font-semibold whitespace-nowrap', {
   variants: {
     active: {
-      true: 'border-primary text-primary',
+      true: 'border-primary-solid text-primary',
       false: `border-transparent text-muted hover:text-foreground`,
     },
   },

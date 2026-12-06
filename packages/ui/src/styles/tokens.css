@@ -1,25 +1,60 @@
 /**
  * AnnounceIt design tokens. Imported once at the app root.
  * Mobile-first; Tailwind semantic utilities resolve through these custom properties.
+ *
+ * Each semantic color (primary, danger, warning, success, info) has exactly five slots:
+ *   --ai-color-{c}          solid fill (badges, buttons) — pair with {c}-contrast text
+ *   --ai-color-{c}-contrast  text/icons on the solid fill
+ *   --ai-color-{c}-subtle    tinted background (badges, banners, avatar washes, active nav)
+ *   --ai-color-{c}-text      readable shade for text/icons on canvas, surface, and {c}-subtle
+ *   --ai-color-{c}-border    mid-strength border for tinted cards/banners/attention states
+ *
+ * Dark values are applied via the dark media query AND the `.dark` class hook
+ * (html.dark or any scoped container). The two blocks MUST stay identical —
+ * `node packages/ui/scripts/check-contrast.mjs` fails on drift and on any
+ * foreground/background pair below WCAG AA 4.5:1.
  */
 :root {
-  /* Color */
+  /* Color: neutrals */
   --ai-color-bg: #ffffff;
   --ai-color-surface: #f7f8fa;
+  --ai-color-surface-hover: #edf0f4;
   --ai-color-border: #e2e5ea;
   --ai-color-text: #1b1f24;
   --ai-color-text-muted: #5a6472;
+
+  /* Color: semantic slots (light) */
   --ai-color-primary: #3b5bdb;
   --ai-color-primary-contrast: #ffffff;
+  --ai-color-primary-subtle: #e8ebf8;
+  --ai-color-primary-text: #3b5bdb;
+  --ai-color-primary-border: #b5c1ef;
   --ai-color-danger: #e03131;
   --ai-color-danger-contrast: #ffffff;
+  --ai-color-danger-subtle: #f5e8ea;
+  --ai-color-danger-text: #c92a2a;
+  --ai-color-danger-border: #efb2b4;
   --ai-color-warning: #f08c00;
   --ai-color-warning-contrast: #14171c;
-  --ai-color-success: #2f9e44;
+  --ai-color-warning-subtle: #f6efe6;
+  --ai-color-warning-text: #b0420c;
+  --ai-color-warning-border: #f5d2a3;
+  --ai-color-success: #1f7332;
   --ai-color-success-contrast: #ffffff;
-  --ai-color-info: #1c7ed6;
+  --ai-color-success-subtle: #e6edea;
+  --ai-color-success-text: #1f7332;
+  --ai-color-success-border: #abc9b4;
+  --ai-color-info: #1864ab;
   --ai-color-info-contrast: #ffffff;
+  --ai-color-info-subtle: #e5ecf4;
+  --ai-color-info-text: #1864ab;
+  --ai-color-info-border: #a9c4de;
   --ai-color-overlay: rgba(16, 24, 40, 0.48);
+
+  /* Interactive + focus */
+  --ai-color-primary-hover: #364fc7;
+  --ai-color-primary-active: #2e43a9;
+  --ai-color-focus: #3b5bdb;
 
   /* Radius + typography */
   --ai-radius: 8px;
@@ -33,19 +68,81 @@
 
   /* Elevation */
   --ai-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --ai-shadow-2: 0 2px 4px rgba(16, 24, 40, 0.08), 0 8px 24px rgba(16, 24, 40, 0.12);
 }
 
+/*
+ * Keep these two dark blocks exactly in sync: the media query follows the system,
+ * the `.dark` class forces dark tokens on html or any scoped container.
+ */
 @media (prefers-color-scheme: dark) {
   :root {
     --ai-color-bg: #14171c;
     --ai-color-surface: #1c2128;
+    --ai-color-surface-hover: #232a33;
     --ai-color-border: #2b313b;
     --ai-color-text: #eef1f5;
     --ai-color-text-muted: #9aa4b2;
     --ai-color-primary: #5c7cfa;
     --ai-color-primary-contrast: #0b0e12;
+    --ai-color-primary-subtle: #28314e;
+    --ai-color-primary-text: #91a7ff;
+    --ai-color-primary-border: #36457c;
+    --ai-color-danger-subtle: #3f242a;
+    --ai-color-danger-text: #ff8787;
+    --ai-color-danger-border: #6a272c;
+    --ai-color-warning-subtle: #423421;
+    --ai-color-warning-text: #ffa94d;
+    --ai-color-warning-border: #714c18;
+    --ai-color-success: #40c057;
+    --ai-color-success-contrast: #14171c;
+    --ai-color-success-subtle: #223e30;
+    --ai-color-success-text: #51cf66;
+    --ai-color-success-border: #2a613b;
     --ai-color-info: #4dabf7;
+    --ai-color-info-contrast: #0b0e12;
+    --ai-color-info-subtle: #253a4d;
+    --ai-color-info-text: #74c0fc;
+    --ai-color-info-border: #30587b;
+    --ai-color-primary-hover: #748ffc;
+    --ai-color-primary-active: #91a7ff;
+    --ai-color-focus: #5c7cfa;
+    --ai-shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
   }
+}
+
+.dark {
+  --ai-color-bg: #14171c;
+  --ai-color-surface: #1c2128;
+  --ai-color-surface-hover: #232a33;
+  --ai-color-border: #2b313b;
+  --ai-color-text: #eef1f5;
+  --ai-color-text-muted: #9aa4b2;
+  --ai-color-primary: #5c7cfa;
+  --ai-color-primary-contrast: #0b0e12;
+  --ai-color-primary-subtle: #28314e;
+  --ai-color-primary-text: #91a7ff;
+  --ai-color-primary-border: #36457c;
+  --ai-color-danger-subtle: #3f242a;
+  --ai-color-danger-text: #ff8787;
+  --ai-color-danger-border: #6a272c;
+  --ai-color-warning-subtle: #423421;
+  --ai-color-warning-text: #ffa94d;
+  --ai-color-warning-border: #714c18;
+  --ai-color-success: #40c057;
+  --ai-color-success-contrast: #14171c;
+  --ai-color-success-subtle: #223e30;
+  --ai-color-success-text: #51cf66;
+  --ai-color-success-border: #2a613b;
+  --ai-color-info: #4dabf7;
+  --ai-color-info-contrast: #0b0e12;
+  --ai-color-info-subtle: #253a4d;
+  --ai-color-info-text: #74c0fc;
+  --ai-color-info-border: #30587b;
+  --ai-color-primary-hover: #748ffc;
+  --ai-color-primary-active: #91a7ff;
+  --ai-color-focus: #5c7cfa;
+  --ai-shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 body {

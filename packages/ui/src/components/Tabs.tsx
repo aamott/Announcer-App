@@ -156,7 +156,7 @@ const tabVariants = cva(
   {
     variants: {
       selected: {
-        true: 'border-primary text-primary',
+        true: 'border-primary-solid text-primary',
         false: 'border-transparent text-muted hover:text-foreground',
       },
     },
