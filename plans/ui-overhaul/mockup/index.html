@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AnnounceIt UI mockups — index</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+<main class="mx-auto max-w-[1000px] px-4 py-8 pb-24 md:px-8">
+  <h1 class="m-0 text-heading font-semibold">UI overhaul mockups</h1>
+  <p class="m-0 mt-2 max-w-[720px] text-body text-muted">
+    Static HTML, real compiled Tailwind, system dark mode, genuinely responsive — resize the browser.
+    Dashed-border boxes are design annotations, not product UI. Verdicts: <strong>★</strong> recommended as-shown,
+    <strong>✋</strong> comparison/superseded. The direction is LOCKED — decisions live in
+    <code>plans/ui-overhaul/00-direction.md</code> and per-surface docs <code>01–08</code>; implementation stories in
+    <code>plan:ui-overhaul</code>. Everything on this index follows the approved direction unless its verdict says otherwise.
+  </p>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">The widget page — core design (owner-approved)</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>04-widget-detail.md</code>. No tabs, no hero, no stat tiles. Status line + Share(faces)/Customize/⚙ toolbar + grouped announcement list. Unverified widgets route into the guided setup focus mode.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border-2 border-primary/50 bg-surface p-4 shadow-card md:col-span-2">
+      <a class="text-body font-semibold text-primary underline" href="widget.html">widget.html</a>
+      <span class="ml-2 text-caption text-muted">the canonical widget page — owner, live</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — Layout 2 toolbar. Every other surface aligns to this.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-member.html">widget-member.html</a>
+      <span class="ml-2 text-caption text-muted">same page as a "Can manage announcements" collaborator</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — hide-never-disable: two buttons vanish, faces become read-only.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-restricted.html">widget-restricted.html</a>
+      <span class="ml-2 text-caption text-muted">spending-cap state — the sentence IS the banner</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-empty.html">widget-empty.html</a>
+      <span class="ml-2 text-caption text-muted">live but no announcements yet</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — single New action, no duplicate affordances.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-settings.html">widget-settings.html</a>
+      <span class="ml-2 text-caption text-muted">the gear destination — General / Install / Lifecycle</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — maxItems' only home; people NOT here; transfer ownership in danger zone.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-share.html">widget-share.html</a>
+      <span class="ml-2 text-caption text-muted">the Share dialog over the widget page</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — design doc: <code>08-sharing.md</code>. Copied links are recipient-bound, never open sharing.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-setup.html">widget-setup.html</a>
+      <span class="ml-2 text-caption text-muted">guided setup focus mode — platform-first install</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — biggest usability win of the overhaul. "Where is your website built?" before any code.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-setup-stale.html">widget-setup-stale.html</a>
+      <span class="ml-2 text-caption text-muted">still waiting after ~5 min — shame-free troubleshooting</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widget-setup-done.html">widget-setup-done.html</a>
+      <span class="ml-2 text-caption text-muted">the verification success moment</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — small, factual, one next action.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Sharing &amp; invitations</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>08-sharing.md</code>. Cast: Maya owns Riverstone Bakery's widgets; Sam is her employee; Ruth is a church volunteer invited cross-org.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-email.html">invite-email.html</a>
+      <span class="ml-2 text-caption text-muted">the invitation email — where the journey starts</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — "Review invitation" CTA, inviter-named subject, safe-to-ignore line.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-review.html">invite-review.html</a>
+      <span class="ml-2 text-caption text-muted">/invite/:token — signed-in review, explicit Accept/Decline</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — never silent-accept.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-signup.html">invite-signup.html</a>
+      <span class="ml-2 text-caption text-muted">no-account signup, email locked to recipient</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — skips owner onboarding, no plan/trial copy.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-wrong-account.html">invite-wrong-account.html</a>
+      <span class="ml-2 text-caption text-muted">wrong signed-in account — no "continue anyway" escape</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — the token is never silently consumed.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-expired.html">invite-expired.html</a>
+      <span class="ml-2 text-caption text-muted">expired invite — human recovery path</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — "email Maya", not system machinery.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="invite-accepted-landing.html">invite-accepted-landing.html</a>
+      <span class="ml-2 text-caption text-muted">post-accept landing — shared widget + welcome banner</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — on the widget-member layout now.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-invite-dialog.html">sharing-invite-dialog.html</a>
+      <span class="ml-2 text-caption text-muted">zoomed Share dialog anatomy — capability radio-cards</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — "Can manage announcements" is the default helper role.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-remove-confirm.html">sharing-remove-confirm.html</a>
+      <span class="ml-2 text-caption text-muted">remove-member confirmation</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-leave-confirm.html">sharing-leave-confirm.html</a>
+      <span class="ml-2 text-caption text-muted">leave-widget confirmation (collaborator side)</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-account.html">sharing-account.html</a>
+      <span class="ml-2 text-caption text-muted">account Sharing section — pending invites, memberships, Leave</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — backend endpoints tracked in <code>plan:collaboration-inbox</code>.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-overview-invite.html">sharing-overview-invite.html</a>
+      <span class="ml-2 text-caption text-muted">pending invite as overview attention item</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Shell &amp; navigation</h2>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="shell-desktop.html">shell-desktop.html</a>
+      <span class="ml-2 text-caption text-muted">expanded 264px sidebar</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved. Drill-in section deferred (was a rejected variant, removed).</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="shell-rail.html">shell-rail.html</a>
+      <span class="ml-2 text-caption text-muted">collapsed 76px rail</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="shell-mobile.html">shell-mobile.html</a>
+      <span class="ml-2 text-caption text-muted">bottom-nav — resize to watch phone→tablet→desktop transitions</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — bottom nav over hamburger for the phone-first product.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Widgets table</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>02-widgets-page.md</code>. Hybrid: real table ≥768px, intentional row-cards below. Shared widgets appear in the same table with owner/access sublines.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widgets-desktop.html">widgets-desktop.html</a>
+      <span class="ml-2 text-caption text-muted">sortable table, search + instant-apply filters, kebab actions</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widgets-mobile.html">widgets-mobile.html</a>
+      <span class="ml-2 text-caption text-muted">row-cards below 768px — resize to watch the pivot</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widgets-mobile-filtersheet.html">widgets-mobile-filtersheet.html</a>
+      <span class="ml-2 text-caption text-muted">mobile filter bottom-sheet</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — instant-apply, not commit-with-count.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="widgets-empty.html">widgets-empty.html</a>
+      <span class="ml-2 text-caption text-muted">zero widgets</span> ·
+      <a class="text-body font-semibold text-primary underline" href="widgets-emptyresults.html">widgets-emptyresults.html</a>
+      <span class="ml-2 text-caption text-muted">no filter matches</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-widgets-table.html">sharing-widgets-table.html</a>
+      <span class="ml-2 text-caption text-muted">Sam's table — owned + shared rows with owner/access sublines</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — no separate sharing hub.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="sharing-widgets-table-mobile.html">sharing-widgets-table-mobile.html</a>
+      <span class="ml-2 text-caption text-muted">360px shared-row card anatomy</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Overview &amp; content</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>03-overview-content.md</code>. Overview = attention triage; compact action-first headers are the house style.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="overview-first-run.html">overview-first-run.html</a>
+      <span class="ml-2 text-caption text-muted">first run — compact checklist, routes into guided setup</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved by owner — "I like it."</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="overview-established.html">overview-established.html</a>
+      <span class="ml-2 text-caption text-muted">established account — needs attention + recent + usage</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="overview-mobile.html">overview-mobile.html</a>
+      <span class="ml-2 text-caption text-muted">mobile layout</span> ·
+      <a class="text-body font-semibold text-primary underline" href="overview-allclear.html">overview-allclear.html</a>
+      <span class="ml-2 text-caption text-muted">nothing-needs-attention</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="content-desktop.html">content-desktop.html</a>
+      <span class="ml-2 text-caption text-muted">cross-widget content list</span> ·
+      <a class="text-body font-semibold text-primary underline" href="content-mobile.html">content-mobile.html</a> ·
+      <a class="text-body font-semibold text-primary underline" href="content-empty.html">content-empty.html</a> ·
+      <a class="text-body font-semibold text-primary underline" href="content-emptyresults.html">content-emptyresults.html</a>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Designer</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>05-designer.md</code>. Full-screen route via Customize; your site behind the widget as the default preview. Design-only — name/maxItems/restricted message live in Settings.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="designer-desktop.html">designer-desktop.html</a>
+      <span class="ml-2 text-caption text-muted">page-context canvas — your site behind the widget</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — borrowed from concept A.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="designer-dark-context.html">designer-dark-context.html</a>
+      <span class="ml-2 text-caption text-muted">dark site context preview</span> ·
+      <a class="text-body font-semibold text-primary underline" href="designer-mobile.html">designer-mobile.html</a> ·
+      <a class="text-body font-semibold text-primary underline" href="designer-code-mode.html">designer-code-mode.html</a>
+      <span class="ml-2 text-caption text-muted">custom CSS mode</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Onboarding &amp; auth</h2>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="onboarding-create-inline.html">onboarding-create-inline.html</a>
+      <span class="ml-2 text-caption text-muted">compressed widget creation — one input, then guided setup</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — replaces the 4-step wizard ceremony.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="auth-signin.html">auth-signin.html</a>
+      <span class="ml-2 text-caption text-muted">sign in</span> ·
+      <a class="text-body font-semibold text-primary underline" href="auth-signup.html">auth-signup.html</a> ·
+      <a class="text-body font-semibold text-primary underline" href="auth-verify-email.html">auth-verify-email.html</a>
+      <span class="ml-2 text-caption text-muted">auto-refresh on tab focus</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+  </ul>
+
+  <h2 class="m-0 mt-8 text-title font-semibold">Billing, analytics &amp; account</h2>
+  <p class="mt-1 text-caption text-muted">Design doc: <code>06-billing-account-analytics.md</code>. ⚠ PAYG spec inconsistency (decision 4) is still OPEN — billing copy may change.</p>
+  <ul class="mt-3 grid list-none gap-3 p-0 md:grid-cols-2">
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="billing-healthy.html">billing-healthy.html</a>
+      <span class="ml-2 text-caption text-muted">healthy state — no all-clear banner</span> ·
+      <a class="text-body font-semibold text-primary underline" href="billing-warning.html">billing-warning.html</a> ·
+      <a class="text-body font-semibold text-primary underline" href="billing-capped.html">billing-capped.html</a>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — cost-control console hierarchy.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="analytics-desktop.html">analytics-desktop.html</a>
+      <span class="ml-2 text-caption text-muted">CSS bars, no chart library</span> ·
+      <a class="text-body font-semibold text-primary underline" href="analytics-mobile.html">analytics-mobile.html</a>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved.</p>
+    </li>
+    <li class="rounded-card border border-border bg-surface p-4 shadow-card">
+      <a class="text-body font-semibold text-primary underline" href="account.html">account.html</a>
+      <span class="ml-2 text-caption text-muted">account profile/session</span>
+      <p class="mt-1 text-caption text-primary"><strong>Verdict:</strong> ★ approved — Sharing section is separate (sharing-account.html, owned by collaboration epic).</p>
+    </li>
+  </ul>
+
+  <p class="mt-8 text-caption text-muted">
+    Fixture note: the canonical cast is Maya Rivera (maya@riverstonebakery.com, owner of Riverstone Bakery's Holiday Sale Banner),
+    Sam Rivera (employee, "Can manage announcements"), Ruth Calloway (church volunteer, cross-org invite), pending jo@example.com.
+    Some older surfaces (shell/widgets/content/billing) still use a second naming set — cosmetic normalization tracked in the implementation stories.
+  </p>
+</main>
+
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Mockups index</span>
+</nav>
+
+</body>
+</html>

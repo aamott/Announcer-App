@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guided setup — verified — AnnounceIt mockup</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="min-h-screen bg-canvas text-foreground">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<header class="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur">
+  <div class="mx-auto grid h-14 max-w-[760px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4">
+    <a href="widgets-desktop.html" class="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-1.5 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground sm:px-2">
+      <span aria-hidden="true">✕</span><span>Exit setup</span>
+    </a>
+    <p class="m-0 min-w-0 truncate text-center text-caption font-semibold text-foreground">Holiday Sale Banner</p>
+    <p class="m-0 justify-self-end whitespace-nowrap text-micro font-semibold text-muted">Step 3 of 3</p>
+  </div>
+</header>
+
+  <main id="main" class="mx-auto w-full max-w-[560px] px-4 pb-28 pt-10 md:pt-16">
+    <section class="text-center" aria-labelledby="success-title">
+      <span class="mx-auto flex size-16 items-center justify-center rounded-full bg-success text-success-contrast shadow-card">
+        <svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      </span>
+      <p class="m-0 mt-5 text-micro font-semibold uppercase tracking-wide text-success">Setup complete</p>
+      <h1 id="success-title" class="m-0 mt-2 text-heading font-semibold text-foreground">It’s live!</h1>
+      <p class="m-0 mt-3 text-body text-muted">We saw <span class="font-semibold text-foreground">Holiday Sale Banner</span> on <a class="font-semibold text-primary underline decoration-primary/40 underline-offset-4" href="https://riverstonebakery.com/holiday">riverstonebakery.com/holiday</a> 12 seconds ago.</p>
+
+      <div class="mx-auto mt-6 max-w-[420px] rounded-card border border-border bg-surface p-3 text-left shadow-card">
+        <div class="flex items-center gap-3">
+          <span class="relative flex size-2.5 shrink-0">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60"></span>
+            <span class="relative inline-flex size-2.5 rounded-full bg-success"></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="m-0 text-caption font-semibold text-foreground">Holiday Sale Banner is being served</p>
+            <p class="m-0 mt-0.5 text-micro text-muted">First detected December 5, 2:47 PM · verification is permanent</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mx-auto mt-7 grid max-w-[420px] gap-2">
+        <a href="widget.html" class="inline-flex w-full items-center justify-center gap-2 rounded-card border border-transparent bg-primary px-5 py-3 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90">
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Post your first announcement
+        </a>
+        <a href="widget.html" class="inline-flex w-full items-center justify-center rounded-card border border-border bg-surface px-5 py-3 text-body font-semibold text-foreground transition-feedback hover:bg-canvas">Go to your widget</a>
+      </div>
+    </section>
+
+    <div class="mt-6 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <span class="font-semibold text-primary">Decided behavior:</span> this success moment appears once after detection. From now on the widget page is the recurring workspace; content creation starts there, not inside setup.
+    </div>
+  </main>
+
+  <nav id="mockup-bar" class="fixed bottom-4 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-2 text-micro text-muted opacity-90 shadow-card backdrop-blur md:right-4" aria-label="Mockup navigation">
+  <span class="font-semibold text-foreground">Setup:</span>
+  <a class="text-primary underline" href="widget-setup.html">setup</a>
+  <a class="text-primary underline" href="widget-setup-stale.html">stale</a>
+  <span class="font-semibold text-foreground">done</span>
+  <a class="text-primary underline" href="widget.html">widget.html</a>
+  <a class="text-primary underline" href="index.html">← index</a>
+</nav>
+</body>
+</html>

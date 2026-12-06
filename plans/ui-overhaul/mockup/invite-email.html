@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invitation email — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<!-- Email mock: the page chrome simulates an inbox view; the email body itself is a
+     table-based layout with inline styles, as a real HTML email would be built -->
+<div class="mx-auto max-w-2xl px-4 py-8 md:py-12">
+
+  <!-- Simulated inbox header: subject + sender identity are part of the design surface -->
+  <div class="rounded-t-card border border-border bg-surface px-5 py-4">
+    <p class="m-0 text-micro font-semibold uppercase tracking-wide text-muted">Subject</p>
+    <p class="m-0 mt-0.5 text-body font-semibold text-foreground">Maya Rivera invited you to help update “Sunday Bulletin Board”</p>
+    <div class="mt-3 flex items-center gap-3 border-t border-border pt-3">
+      <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-micro font-semibold text-primary">MR</span>
+      <div class="min-w-0">
+        <p class="m-0 text-caption font-semibold text-foreground">Maya Rivera <span class="font-normal text-muted">via AnnounceIt</span></p>
+        <p class="m-0 truncate text-micro text-muted">invitations@announceit.app · to ruth@gmail.com · Tue, Nov 18, 9:42 AM</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- The email body: table-based, inline-styled, 600px — realistic HTML email construction -->
+  <div class="border border-t-0 border-border bg-surface px-3 py-6 sm:px-6 rounded-b-card">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:8px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
+      <tr>
+        <td style="padding:28px 28px 0;">
+          <span style="display:inline-block;width:32px;height:32px;border-radius:6px;background-color:#3b5bdb;color:#ffffff;font-size:16px;font-weight:700;line-height:32px;text-align:center;">A</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:20px 28px 0;">
+          <p style="margin:0;font-size:17px;line-height:1.5;color:#1b1f24;"><strong>Maya Rivera</strong> invited you to help update <strong>Sunday Bulletin Board</strong>, an announcement widget on the Lakeside Chapel website.</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 28px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f6f7f9;border-radius:8px;">
+            <tr>
+              <td style="padding:14px 16px;">
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#1b1f24;">You’ll be able to <strong>create, edit, and delete announcements</strong>.</p>
+                <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#5a6472;">You won’t be able to change the design, settings, or other people’s access.</p>
+                <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#5a6472;">It’s free — you’ll never be asked to pay.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px 28px 0;" align="center">
+          <!-- Single CTA: "Review invitation" — clicking the email never grants access by itself -->
+          <a href="invite-review.html" style="display:inline-block;background-color:#3b5bdb;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;padding:12px 32px;border-radius:6px;">Review invitation</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px 28px 28px;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#5a6472;">This invitation was sent to <strong>ruth@gmail.com</strong> and expires in 30 days, on December 18.</p>
+          <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#5a6472;">If you weren’t expecting this invitation, you can safely ignore this email — nothing will happen.</p>
+          <p style="margin:16px 0 0;font-size:11px;line-height:1.6;color:#98a2ae;border-top:1px solid #e2e5ea;padding-top:12px;">AnnounceIt — update your website without touching your website.<br>You received this because maya@riverstonebakery.com entered your email address.</p>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- States-matrix annotations -->
+  <div class="mt-5 flex flex-col gap-3">
+    <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <strong class="text-primary">Feedback note — sender identity does the trust work:</strong>
+      From-name is “Maya Rivera via AnnounceIt”, not “AnnounceIt notifications” — Ruth knows Maya, not us.
+      Subject names the inviter <em>and</em> the widget. The capability summary uses the same positive/exclusion
+      sentence pair as the landing page so nothing is a surprise on click-through. One CTA, no “learn more about
+      AnnounceIt” marketing links.
+    </div>
+
+    <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <strong class="text-primary">Feedback note — the ignore-ability contract:</strong>
+      “you can safely ignore this email — nothing will happen” is deliberate anti-phishing design: it teaches that
+      real invitations never require action, and it defuses the non-technical user’s “did I sign up for something?”
+      panic. The footer states exactly why they received it.
+    </div>
+
+    <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <strong class="text-primary">Backend gap:</strong> the email pipeline exists (typed templates, Resend orchestrator)
+      but there is no invitation template today — invites currently have no email at all beyond Supabase-adjacent flows,
+      and no token to link. This template requires the collaboration epic’s token-invite system
+      (<code class="font-mono">/invite/:token</code> URL, 30-day expiry, inviter display name snapshot). Expiry copy must be
+      rendered from the same expiry value the token enforces — never hardcoded.
+    </div>
+  </div>
+</div>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Invite:</span>
+  <a class="text-primary underline" href="invite-email.html">email</a>
+  <a class="text-primary underline" href="invite-review.html">review</a>
+  <a class="text-primary underline" href="invite-signup.html">sign up</a>
+  <a class="text-primary underline" href="invite-wrong-account.html">wrong account</a>
+  <a class="text-primary underline" href="invite-expired.html">expired</a>
+  <a class="text-primary underline" href="invite-accepted-landing.html">accepted</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

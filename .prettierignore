@@ -16,3 +16,6 @@ e2e/.auth/
 # Local operator machine config; not part of the portable repo formatting contract.
 supabase/config.jsonc
 supabase/.temp/
+
+# Ephemeral static design mockups; throwaway artifacts, not product code.
+plans/ui-overhaul/mockup/

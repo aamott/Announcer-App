@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guided setup — Holiday Sale Banner — AnnounceIt mockup</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="min-h-screen bg-canvas text-foreground">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<header class="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur">
+  <div class="mx-auto grid h-14 max-w-[760px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4">
+    <a href="widgets-desktop.html" class="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-1.5 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground sm:px-2">
+      <span aria-hidden="true">✕</span><span>Exit setup</span>
+    </a>
+    <p class="m-0 min-w-0 truncate text-center text-caption font-semibold text-foreground">Holiday Sale Banner</p>
+    <p class="m-0 justify-self-end whitespace-nowrap text-micro font-semibold text-muted">Step 2 of 3</p>
+  </div>
+</header>
+
+  <main id="main" class="mx-auto w-full max-w-[560px] px-4 pb-28 pt-6 md:pt-10">
+    <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <span class="font-semibold text-primary">Decided behavior:</span> setup is a focus mode, not a widget-page tab. An unverified widget routes here; exiting returns to Widgets; re-entering resumes at the furthest step. Content creation is not part of setup.
+    </div>
+
+    <!-- Platform identity: Squarespace is the selected static state. -->
+    <section class="mt-8" aria-labelledby="platform-title">
+      <p class="m-0 text-micro font-semibold uppercase tracking-wide text-primary">Install</p>
+      <h1 id="platform-title" class="m-0 mt-2 text-heading font-semibold text-foreground">Where is your website built?</h1>
+      <p class="m-0 mt-2 text-body text-muted">Choose once. We’ll only show the steps for that tool.</p>
+
+      <div class="mt-5 grid gap-3 sm:grid-cols-2" role="group" aria-label="Website platform choices">
+        <button type="button" aria-pressed="false" class="flex min-h-20 items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card transition-feedback hover:border-primary">
+          <span>
+            <span class="block text-body font-semibold text-foreground">WordPress</span>
+            <span class="mt-1 block text-micro text-muted">Self-hosted or WordPress.com</span>
+          </span>
+          <span class="size-5 shrink-0 rounded-full border border-border" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" aria-pressed="true" class="flex min-h-20 items-center justify-between gap-3 rounded-card border-2 border-primary bg-primary/10 p-4 text-left shadow-card">
+          <span>
+            <span class="block text-body font-semibold text-foreground">Squarespace</span>
+            <span class="mt-1 block text-micro text-muted">Uses a Code block</span>
+          </span>
+          <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-contrast" aria-hidden="true">
+            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+          </span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="flex min-h-20 items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card transition-feedback hover:border-primary">
+          <span>
+            <span class="block text-body font-semibold text-foreground">Wix</span>
+            <span class="mt-1 block text-micro text-muted">Uses an Embed HTML element</span>
+          </span>
+          <span class="size-5 shrink-0 rounded-full border border-border" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="flex min-h-20 items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card transition-feedback hover:border-primary">
+          <span>
+            <span class="block text-body font-semibold text-foreground">Webflow</span>
+            <span class="mt-1 block text-micro text-muted">Uses an Embed element</span>
+          </span>
+          <span class="size-5 shrink-0 rounded-full border border-border" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="flex min-h-20 items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card transition-feedback hover:border-primary">
+          <span>
+            <span class="block text-body font-semibold text-foreground">Shopify</span>
+            <span class="mt-1 block text-micro text-muted">Uses a Custom liquid section</span>
+          </span>
+          <span class="size-5 shrink-0 rounded-full border border-border" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="flex min-h-20 items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 text-left shadow-card transition-feedback hover:border-primary">
+          <span>
+            <span class="block text-body font-semibold text-foreground">Something else</span>
+            <span class="mt-1 block text-micro text-muted">Generic steps for any HTML-editable site</span>
+          </span>
+          <span class="size-5 shrink-0 rounded-full border border-border" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <details class="mt-4 rounded-card border border-border bg-surface p-4 shadow-card">
+        <summary class="cursor-pointer list-none text-body font-semibold text-foreground"><span class="mr-1 text-muted">▸</span>I have a developer — email the instructions</summary>
+        <div class="mt-4 grid gap-3">
+          <p class="m-0 text-caption text-muted">Send the embed snippet, generic placement steps, and the verification link to the person who edits riverstonebakery.com.</p>
+          <label class="grid gap-1.5 text-caption font-semibold text-foreground">Developer email
+            <input type="email" value="dev@riverstonebakery.com" class="h-10 rounded-control border border-border bg-canvas px-3 text-body font-normal text-foreground">
+          </label>
+          <label class="grid gap-1.5 text-caption font-semibold text-foreground">Optional note
+            <textarea rows="3" class="rounded-control border border-border bg-canvas px-3 py-2 text-body font-normal text-foreground">Please add this near the top of the holiday page.</textarea>
+          </label>
+          <button type="button" class="inline-flex w-full items-center justify-center rounded-control border border-border bg-canvas px-4 py-2.5 text-body font-semibold text-foreground transition-feedback hover:bg-surface sm:w-fit">Send instructions</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- Squarespace-specific placement sequence. -->
+    <section class="mt-10" aria-labelledby="squarespace-title">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <p class="m-0 text-micro font-semibold uppercase tracking-wide text-primary">Squarespace steps</p>
+          <h2 id="squarespace-title" class="m-0 mt-1 text-title font-semibold text-foreground">Put it on the page</h2>
+        </div>
+        <button type="button" class="shrink-0 text-caption font-semibold text-primary underline">Change platform</button>
+      </div>
+
+      <ol class="m-0 mt-4 list-none space-y-4 p-0">
+        <li class="flex gap-3">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-contrast">1</span>
+          <div class="min-w-0 pt-0.5">
+            <p class="m-0 text-body font-semibold text-foreground">Open the page in Squarespace</p>
+            <p class="m-0 mt-1 text-caption text-muted">Go to <strong>Pages</strong>, choose the page where the announcements should appear, then tap <strong>Edit</strong>.</p>
+          </div>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-contrast">2</span>
+          <div class="min-w-0 flex-1 pt-0.5">
+            <p class="m-0 text-body font-semibold text-foreground">Add a Code block</p>
+            <p class="m-0 mt-1 text-caption text-muted">Tap an insert point, then choose <strong>Code</strong>.</p>
+            <div class="mt-3 max-w-[220px] rounded-card border border-border bg-surface p-2 shadow-card" aria-label="Illustration of choosing the Squarespace Code block">
+              <div class="grid grid-cols-2 gap-2">
+                <div class="rounded-control border border-border bg-canvas p-2 text-center">
+                  <span class="mx-auto block h-1.5 w-8 rounded-full bg-border"></span>
+                  <span class="mt-2 block text-micro text-muted">Text</span>
+                </div>
+                <div class="rounded-control border-2 border-primary bg-primary/10 p-2 text-center">
+                  <span class="mx-auto flex size-6 items-center justify-center rounded-control bg-primary font-mono text-micro font-semibold text-primary-contrast">&lt;/&gt;</span>
+                  <span class="mt-1.5 block text-micro font-semibold text-foreground">Code</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-contrast">3</span>
+          <div class="min-w-0 flex-1 pt-0.5">
+            <p class="m-0 text-body font-semibold text-foreground">Paste this into the Code block</p>
+            <div class="mt-2 overflow-hidden rounded-card border border-border bg-surface shadow-card">
+              <pre class="m-0 overflow-x-auto border-b border-border bg-canvas px-3 py-3 font-mono text-micro leading-relaxed text-foreground"><code>&lt;div data-announceit="b2d84f61-9c53-47ab-8e10-3f6d92a47c15"&gt;&lt;/div&gt;
+&lt;script src="https://widgets.announceit.app/embed/b2d84f61-9c53-47ab-8e10-3f6d92a47c15.js" async&gt;&lt;/script&gt;</code></pre>
+              <button type="button" class="flex w-full items-center justify-center gap-2 bg-primary px-4 py-3 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                Copy embed code
+              </button>
+            </div>
+            <p class="m-0 mt-2 text-micro text-muted">If code appears as visible text on the page, it is in the wrong kind of block.</p>
+          </div>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-contrast">4</span>
+          <div class="min-w-0 pt-0.5">
+            <p class="m-0 text-body font-semibold text-foreground">Save, then visit the published page</p>
+            <p class="m-0 mt-1 text-caption text-muted">Squarespace preview mode doesn’t count — open the real public page once. Refreshing this tab also triggers an immediate re-check.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Passive verification: leave the app, visit the site, come back. -->
+    <section class="mt-10 rounded-card border border-border bg-surface p-4 shadow-card" aria-labelledby="listening-title" aria-live="polite">
+      <div class="flex items-start gap-3">
+        <span class="relative mt-1 flex size-3 shrink-0">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60"></span>
+          <span class="relative inline-flex size-3 rounded-full bg-primary"></span>
+        </span>
+        <div class="min-w-0 flex-1">
+          <h2 id="listening-title" class="m-0 text-title font-semibold text-foreground">Waiting for your widget to appear on your site…</h2>
+          <p class="m-0 mt-1 text-caption text-muted">We’ll notice automatically. When you return to this tab, we check again right away.</p>
+          <div class="mt-4 rounded-control border border-border bg-canvas px-3 py-2.5">
+            <p class="m-0 text-caption font-semibold text-foreground">What happens next</p>
+            <ol class="m-0 mt-1.5 list-decimal space-y-1 pl-5 text-caption text-muted">
+              <li>Open the published page in another tab or on your phone.</li>
+              <li>Come back here — the tab-return re-check runs immediately.</li>
+              <li>Once the widget load is seen, setup completes by itself.</li>
+            </ol>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-3">
+            <a href="https://riverstonebakery.com/holiday" class="inline-flex items-center justify-center rounded-control border border-transparent bg-primary px-4 py-2.5 text-body font-semibold text-primary-contrast">Open my site</a>
+            <span class="text-micro text-muted">Last checked 8 seconds ago</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="mockup-bar" class="fixed bottom-4 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-2 text-micro text-muted opacity-90 shadow-card backdrop-blur md:right-4" aria-label="Mockup navigation">
+  <span class="font-semibold text-foreground">Setup:</span>
+  <span class="font-semibold text-foreground">setup</span>
+  <a class="text-primary underline" href="widget-setup-stale.html">stale</a>
+  <a class="text-primary underline" href="widget-setup-done.html">done</a>
+  <a class="text-primary underline" href="widget.html">widget.html</a>
+  <a class="text-primary underline" href="index.html">← index</a>
+</nav>
+</body>
+</html>

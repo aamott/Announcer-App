@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets table — desktop — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ EXPANDED SIDEBAR: 264px ============ -->
+  <aside class="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col border-r border-border bg-surface md:flex">
+    <div class="flex h-16 items-center gap-2 border-b border-border px-5">
+      <span class="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-caption font-bold text-primary-contrast">A</span>
+      <span class="text-title font-semibold text-foreground">AnnounceIt</span>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+      <p class="px-3 pb-1.5 text-micro font-semibold uppercase tracking-wider text-muted">Main</p>
+      <ul class="flex flex-col gap-0.5">
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg>Overview</a></li>
+        <li>
+          <a href="#" aria-current="page" class="relative flex items-center gap-3 rounded-control bg-canvas py-2 pl-4 pr-3 text-body font-semibold text-foreground shadow-card">
+            <span class="absolute left-0 top-1.5 h-[calc(100%-12px)] w-[3px] rounded-full bg-primary" aria-hidden="true"></span>
+            <svg class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg>
+            Widgets
+          </a>
+        </li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>Content</a></li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V9M10 16V4M16 16v-5"/><path d="M3 17h14"/></svg>Analytics</a></li>
+      </ul>
+      <p class="px-3 pb-1.5 pt-5 text-micro font-semibold uppercase tracking-wider text-muted">Workspace</p>
+      <ul class="flex flex-col gap-0.5">
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M2.5 8h15"/><path d="M6 12.5h4"/></svg>Billing</a></li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg>Account</a></li>
+      </ul>
+    </nav>
+    <div class="border-t border-border px-3 py-3">
+      <a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5"/><path d="M4 4.5v11"/></svg>Collapse</a>
+      <a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="M8 8.2c.2-1.2 1-1.9 2.1-1.9 1.1 0 1.9.7 1.9 1.7 0 1.5-1.9 1.7-1.9 3"/><circle cx="10" cy="13.8" r="0.4" fill="currentColor"/></svg>Help &amp; feedback</a>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN COLUMN ============ -->
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-canvas px-6">
+      <nav class="text-caption text-muted" aria-label="Breadcrumb"><span class="font-semibold text-foreground">Widgets</span></nav>
+      <button type="button" class="flex items-center gap-2 rounded-control border border-border bg-surface px-2 py-1.5 transition-feedback hover:bg-canvas" aria-haspopup="menu">
+        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-micro font-bold text-primary-contrast">MR</span>
+        <span class="hidden text-caption text-muted lg:inline">maya@riverstonebakery.com</span>
+        <svg class="h-3.5 w-3.5 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg>
+      </button>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-app flex-1 px-6 py-6">
+
+      <!-- Page title row -->
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-heading font-semibold text-foreground">Widgets</h1>
+          <p class="mt-0.5 text-body text-muted">Create and configure your announcement widgets.</p>
+        </div>
+        <button type="button" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-card bg-primary px-4 py-2 font-semibold text-primary-contrast transition-feedback">+ New Widget</button>
+      </div>
+
+      <!-- ============ FILTER BAR ============ -->
+      <div class="mb-2 flex flex-wrap items-center gap-2">
+        <div class="relative min-w-56 flex-1">
+          <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.5 3.5"/></svg>
+          <input type="search" placeholder="Search widgets…" aria-label="Search widgets"
+            class="h-9 w-full rounded-control border border-border bg-canvas pl-9 pr-3 text-body text-foreground transition-feedback placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+        </div>
+        <select aria-label="Filter by status" class="h-9 w-auto rounded-control border border-border bg-canvas px-3 text-body text-foreground transition-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+          <option>Status: All</option><option>Live</option><option>Draft</option><option>Archived</option>
+        </select>
+        <select aria-label="Filter by embed state" class="h-9 w-auto rounded-control border border-border bg-canvas px-3 text-body text-foreground transition-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+          <option>Embed: All</option><option>Verified</option><option>Not serving</option>
+        </select>
+      </div>
+
+      <!-- Active filter pills + result count -->
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-3 pr-1.5 text-micro font-semibold text-foreground">
+          Status: Live
+          <button type="button" aria-label="Remove status filter" class="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:text-foreground">✕</button>
+        </span>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-3 pr-1.5 text-micro font-semibold text-foreground">
+          Embed: Not serving
+          <button type="button" aria-label="Remove embed filter" class="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:text-foreground">✕</button>
+        </span>
+        <button type="button" class="text-micro font-semibold text-primary underline">Clear all</button>
+        <span class="ml-auto text-caption text-muted">6 of 6 widgets</span>
+      </div>
+
+      <!-- ANNOTATION -->
+      <div class="mb-4 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+        <strong class="text-primary">Mockup note:</strong> the pill strip is shown in its active state so you can evaluate it — with those exact
+        filters the table would of course be filtered down; rows below intentionally show every state at once. Pill row is hidden entirely when no filters are active.
+        Filters + search + sort are URL-synced (<span class="font-mono">/widgets?q=…&amp;status=…&amp;embed=…&amp;sort=…</span>) so views are shareable and back/forward works.
+      </div>
+
+      <!-- ============ TABLE ============ -->
+      <!-- Note: no overflow-x wrapper here — at desktop widths the curated column set fits;
+           the wrapper would clip the open row menu. Horizontal scroll is the tablet file's concern. -->
+      <div class="rounded-card border border-border bg-surface shadow-card">
+        <table class="w-full border-collapse text-left text-body">
+          <thead>
+            <tr class="border-b border-border">
+              <!-- aria-sort annotations for feedback: sortable headers are real buttons inside th -->
+              <th scope="col" aria-sort="ascending" class="px-4 py-2.5 text-micro font-semibold uppercase tracking-wider text-muted">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Name
+                  <svg class="h-3.5 w-3.5 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="sorted ascending"><path d="M10 4v12M5.5 9.5 10 4l4.5 5.5"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="px-3 py-2.5 text-micro font-semibold uppercase tracking-wider text-muted">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Status
+                  <svg class="h-3.5 w-3.5 opacity-40" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="px-3 py-2.5 text-micro font-semibold uppercase tracking-wider text-muted">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Embed
+                  <svg class="h-3.5 w-3.5 opacity-40" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="px-3 py-2.5 text-right text-micro font-semibold uppercase tracking-wider text-muted">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Views (mo)
+                  <svg class="h-3.5 w-3.5 opacity-40" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="hidden px-3 py-2.5 text-micro font-semibold uppercase tracking-wider text-muted min-[1440px]:table-cell">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Created
+                  <svg class="h-3.5 w-3.5 opacity-40" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="px-3 py-2.5 text-micro font-semibold uppercase tracking-wider text-muted">
+                <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-wider hover:text-foreground">
+                  Updated
+                  <svg class="h-3.5 w-3.5 opacity-40" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+                </button>
+              </th>
+              <th scope="col" class="w-12 px-3 py-2.5"><span class="sr-only">Row actions</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+
+            <!-- ROW 1 — PINNED setup-incomplete: warning tint + left accent, kebab OPEN -->
+            <tr class="bg-warning/10 transition-feedback">
+              <td class="border-l-2 border-warning px-4 py-3">
+                <a href="widget-setup.html" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Summer kickoff banner">Summer kickoff banner</a>
+                <span class="mt-0.5 flex items-center gap-1.5 text-micro font-semibold text-warning">
+                  <span aria-hidden="true">◔</span> Setup unfinished — finish setup to go live
+                </span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-success px-2 py-0.5 text-micro font-semibold text-success-contrast">● Live</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-warning px-2 py-0.5 text-micro font-semibold text-warning-contrast" title="No browser serve yet — finish setup">⚠ Not serving</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums text-muted">–</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Apr 18</td>
+              <td class="px-3 py-3 text-muted" title="April 21, 2026, 2:14 PM">3d ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="true" aria-label="Actions for Summer kickoff banner"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+                <!-- Kebab menu OPEN: Finish setup first (only for incomplete widgets) -->
+                <div role="menu" class="absolute right-3 top-11 z-30 w-52 rounded-card border border-border bg-surface py-1 shadow-card">
+                  <a href="widget-setup.html" role="menuitem" class="flex items-center gap-2 px-3 py-2 text-body font-semibold text-primary hover:bg-canvas">
+                    Finish setup
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+                  </a>
+                  <div class="mx-3 my-1 h-px bg-border" role="separator"></div>
+                  <a href="widget.html" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">New announcement</a>
+                  <a href="designer-desktop.html" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">Customize</a>
+                  <a href="widget-settings.html" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">Copy embed code</a>
+                  <a href="widget-share.html" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">Share</a>
+                  <a href="widget-settings.html" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">Settings</a>
+                  <div class="mx-3 my-1 h-px bg-border" role="separator"></div>
+                  <a href="#" role="menuitem" class="block px-3 py-2 text-body text-foreground hover:bg-canvas">Archive</a>
+                  <a href="#" role="menuitem" class="block px-3 py-2 text-body font-semibold text-danger hover:bg-canvas">Delete</a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- ROW 2 — restricted at spending cap -->
+            <tr class="transition-feedback hover:bg-canvas">
+              <td class="px-4 py-3">
+                <a href="#" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Black Friday countdown">Black Friday countdown</a>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-warning px-2 py-0.5 text-micro font-semibold text-warning-contrast" title="View cap reached — serving is best-effort until the period resets">⚠ Restricted</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted" title="First browser serve recorded Nov 20">✓ Verified</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">24,116</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Nov 2</td>
+              <td class="px-3 py-3 text-muted" title="April 24, 2026, 1:02 PM">1h ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Black Friday countdown"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+              </td>
+            </tr>
+
+            <!-- ROW 3 — active + verified, healthy -->
+            <tr class="transition-feedback hover:bg-canvas">
+              <td class="px-4 py-3">
+                <a href="#" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Spring Sale banner">Spring Sale banner</a>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-success px-2 py-0.5 text-micro font-semibold text-success-contrast">● Live</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted" title="First browser serve recorded Mar 3">✓ Verified</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">12,408</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Mar 3</td>
+              <td class="px-3 py-3 text-muted" title="April 24, 2026, 12:20 PM">2h ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Spring Sale banner"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+              </td>
+            </tr>
+
+            <!-- ROW 4 — active + verified -->
+            <tr class="transition-feedback hover:bg-canvas">
+              <td class="px-4 py-3">
+                <a href="#" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Checkout notices">Checkout notices</a>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-success px-2 py-0.5 text-micro font-semibold text-success-contrast">● Live</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted" title="First browser serve recorded Jan 22">✓ Verified</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">3,912</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Jan 22</td>
+              <td class="px-3 py-3 text-muted" title="April 19, 2026, 9:41 AM">5d ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Checkout notices"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+              </td>
+            </tr>
+
+            <!-- ROW 5 — long unbroken-ish name, truncation demo -->
+            <tr class="transition-feedback hover:bg-canvas">
+              <td class="px-4 py-3">
+                <a href="#" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Product updates, changelog entries &amp; seasonal announcements">Product updates, changelog entries &amp; seasonal announcements</a>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-success px-2 py-0.5 text-micro font-semibold text-success-contrast">● Live</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted" title="First browser serve recorded Feb 9">✓ Verified</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">891</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Feb 9</td>
+              <td class="px-3 py-3 text-muted" title="April 17, 2026, 4:55 PM">1w ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Product updates widget"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+              </td>
+            </tr>
+
+            <!-- ROW 6 — draft -->
+            <tr class="transition-feedback hover:bg-canvas">
+              <td class="px-4 py-3">
+                <a href="#" class="block max-w-64 truncate font-semibold text-primary hover:underline xl:max-w-80" title="Store hours notice">Store hours notice</a>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted">○ Draft</span>
+              </td>
+              <td class="px-3 py-3">
+                <span class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-border bg-surface px-2 py-0.5 text-micro font-semibold text-muted" title="First browser serve recorded Dec 1">✓ Verified</span>
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">412</td>
+              <td class="hidden px-3 py-3 text-muted min-[1440px]:table-cell">Dec 1</td>
+              <td class="px-3 py-3 text-muted" title="April 10, 2026, 11:08 AM">2w ago</td>
+              <td class="relative px-3 py-3">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Store hours notice"
+                  class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ============ PAGINATION FOOTER ============ -->
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-caption text-muted">6 widgets</span>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1">
+            <button type="button" disabled class="inline-flex h-8 items-center gap-1 rounded-control border border-border bg-surface px-2.5 text-caption font-semibold text-foreground transition-feedback disabled:cursor-not-allowed disabled:opacity-50">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+              Prev
+            </button>
+            <span class="px-2 text-caption text-muted" aria-live="polite">Page 1 of 1</span>
+            <button type="button" disabled class="inline-flex h-8 items-center gap-1 rounded-control border border-border bg-surface px-2.5 text-caption font-semibold text-foreground transition-feedback disabled:cursor-not-allowed disabled:opacity-50">
+              Next
+              <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+            </button>
+          </div>
+          <select aria-label="Rows per page" class="hidden h-8 rounded-control border border-border bg-canvas px-2 text-caption text-foreground lg:block">
+            <option>25 / page</option><option>50 / page</option><option>100 / page</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- ANNOTATIONS -->
+      <div class="mt-5 flex flex-col gap-2">
+        <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+          <strong class="text-primary">Feedback note — columns:</strong>
+          1280px shows Name / Status / Embed / Views (mo) / Updated. At ≥1440px a <strong>Created</strong> column fades in (resize to see).
+          Views is a rollup — cells show <strong>–</strong> while it loads or if the aggregation fails; the table never blocks on it.
+          Row click target is the <em>name link only</em> (not the whole row) for accessible text selection and keyboard use.
+        </div>
+        <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+          <strong class="text-primary">Feedback note — onboarding pin:</strong>
+          the first row is setup-incomplete (live but never served) — it is pinned above the sort order with a
+          <strong>warning-tinted row + 2px left accent</strong>, a "setup unfinished" micro-cue under the name, and <strong>Finish setup</strong> as the first kebab item (menu shown open).
+          Is the tint right — too subtle to notice, or too loud for a persistent state?
+        </div>
+        <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+          <strong class="text-primary">Feedback note — status language:</strong>
+          column uses the canonical <strong>● Live / ○ Draft / ⚠ Restricted</strong> set; "Restricted" (spending-cap overlay) is a badge in the Status column rather than its own column.
+          Embed column shows <strong>✓ Verified</strong> as the positive state (the spec's "✓ Live" was renamed to avoid colliding with the "● Live" status badge) — confirm wording.
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Widgets:</span>
+  <a class="text-primary underline" href="widgets-desktop.html">desktop</a>
+  <a class="text-primary underline" href="widgets-mobile.html">mobile</a>
+  <a class="text-primary underline" href="widgets-mobile-filtersheet.html">filter sheet</a>
+  <a class="text-primary underline" href="widgets-empty.html">empty</a>
+  <a class="text-primary underline" href="widgets-emptyresults.html">no results</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

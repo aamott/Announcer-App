@@ -19,7 +19,7 @@ Anyone who knows a widget ID can embed it anywhere or script traffic against it,
 
 - `packages/types` — config shape + normalization (lowercase, strip protocol/path, support `*.example.com` wildcards? — decide in implementation; simplest correct: exact host + optional subdomain wildcard)
 - `apps/widget-runtime` — extraction + matching + non-billable blocked response
-- `apps/dashboard` — widget Settings/Design input (comma-separated domains), with honest helper text about the Referer limitation
+- `apps/dashboard` — widget Settings → General input (comma-separated domains; never the designer), with honest helper text about the Referer limitation
 - Fraud interaction: blocked requests should not count toward per-IP fraud signals in a way that punishes legitimate owners
 
 ## Acceptance

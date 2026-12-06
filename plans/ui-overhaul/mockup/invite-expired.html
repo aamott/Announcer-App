@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This invitation has expired — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<!-- Invite layout: no app shell — centered card, never wider than max-w-md -->
+<div class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+  <div class="w-full max-w-md">
+
+    <a href="#" class="flex items-center justify-center gap-2" aria-label="AnnounceIt home">
+      <span class="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-title font-bold text-primary-contrast">A</span>
+      <span class="text-heading font-semibold text-foreground">AnnounceIt</span>
+    </a>
+
+    <div class="mt-6 rounded-card border border-border bg-surface p-6 shadow-card sm:p-8 text-center">
+
+      <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-canvas border border-border">
+        <svg class="size-6 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+      </span>
+
+      <h1 class="mt-4 text-title font-semibold text-foreground">This invitation has expired</h1>
+      <p class="mt-2 text-caption text-muted">
+        <strong class="text-foreground">Maya Rivera</strong> invited you to help with
+        <strong class="text-foreground">Sunday Bulletin Board</strong> on the Lakeside Chapel website.
+        Invitations stay valid for 30 days — this one expired on <strong class="text-foreground">December 18</strong>.
+      </p>
+
+      <!-- The way forward is a person, not a system: ask Maya to resend -->
+      <div class="mt-6 rounded-control border border-border bg-canvas p-4 text-left">
+        <p class="m-0 text-caption font-semibold text-foreground">What to do next</p>
+        <p class="m-0 mt-1.5 text-caption text-muted">Ask Maya to send you a fresh invitation — it takes her less than a minute, and the new link will work for another 30 days.</p>
+        <div class="mt-3.5 flex flex-col gap-2.5">
+          <a href="#" class="inline-flex w-full items-center justify-center gap-2 rounded-control bg-primary px-4 py-2.5 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            Email Maya
+          </a>
+          <button type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-control border border-border bg-surface px-4 py-2.5 text-body font-semibold text-foreground transition-feedback hover:bg-canvas">
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            Copy a message to send her
+          </button>
+        </div>
+      </div>
+
+      <p class="m-0 mt-4 text-micro text-muted">Maya’s address: <span class="font-semibold text-foreground">maya@riverstonebakery.com</span></p>
+    </div>
+
+    <!-- States-matrix annotations -->
+    <div class="mt-4 flex flex-col gap-3">
+      <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+        <strong class="text-primary">Feedback note — 30 days, not 7:</strong>
+        Shopify’s 7-day expiry is a documented failure for part-time staff; volunteers check email weekly at best.
+        30 days matches Wix/Slack/Canva. The page never blames the invitee — it names the next step and the person
+        who can take it. “Email Maya” is a <code class="font-mono">mailto:</code> with a prefilled subject/body; “Copy a message”
+        is the fallback for webmail-less users.
+      </div>
+
+      <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+        <strong class="text-primary">Variant coverage — declined, revoked, already-accepted:</strong>
+        this same layout serves the other terminal states with copy swaps, no extra pages needed:
+        <em>declined</em> → “You declined this invitation” (no action beyond contacting Maya if it was a mistake);
+        <em>revoked</em> → “This invitation is no longer available” (same ask-Maya framing, no blame);
+        <em>already accepted</em> → never an error: a short-lived interstitial that redirects straight into the widget
+        (“You’re already on the team — taking you there now”). Feedback wanted: is interstitial-redirect right,
+        or a static page with an “Open Sunday Bulletin Board” button?
+      </div>
+
+      <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+        <strong class="text-primary">Backend gaps:</strong> expiry doesn’t exist at all today — no expiry column, no
+        terminal states, and re-inviting a lapsed email currently returns a 409 with no resend path. Owner-side,
+        Maya needs a one-click <strong>Resend</strong> on the expired row (also missing). The invitee can’t trigger a resend
+        themselves — deliberately: a “Request new invitation” button would need a notification pipeline the epic
+        explicitly excludes; the human-to-human ask is the feature, not a workaround.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Invite:</span>
+  <a class="text-primary underline" href="invite-email.html">email</a>
+  <a class="text-primary underline" href="invite-review.html">review</a>
+  <a class="text-primary underline" href="invite-signup.html">sign up</a>
+  <a class="text-primary underline" href="invite-wrong-account.html">wrong account</a>
+  <a class="text-primary underline" href="invite-expired.html">expired</a>
+  <a class="text-primary underline" href="invite-accepted-landing.html">accepted</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

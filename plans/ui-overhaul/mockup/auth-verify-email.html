@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify your email — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<!-- Auth layout: no app shell — centered card, never wider than max-w-md at any viewport -->
+<div class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+  <div class="w-full max-w-md">
+
+    <a href="#" class="flex items-center justify-center gap-2" aria-label="AnnounceIt home">
+      <span class="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-title font-bold text-primary-contrast">A</span>
+      <span class="text-heading font-semibold text-foreground">AnnounceIt</span>
+    </a>
+
+    <div class="mt-6 rounded-card border border-border bg-surface p-6 shadow-card sm:p-8">
+      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-info" aria-hidden="true">
+        <svg class="h-6 w-6 text-info-contrast" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="m3 6 7 5.5L17 6"/></svg>
+      </div>
+      <h1 class="mt-4 text-title font-semibold text-foreground">Check your email</h1>
+      <p class="mt-1.5 text-body text-muted">We sent a verification link to <span class="font-semibold text-foreground">maya@riverstonebakery.com</span>. Click it, then come back here — this page will continue on its own.</p>
+
+      <div class="mt-5 rounded-control border border-border bg-canvas px-3 py-2.5">
+        <p class="flex items-center gap-2 text-caption text-muted">
+          <svg class="h-4 w-4 shrink-0 animate-spinner text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 2a8 8 0 1 1-8 8"/></svg>
+          Watching for verification… no need to tap anything.
+        </p>
+      </div>
+
+      <button type="button" class="mt-5 inline-flex w-full items-center justify-center rounded-control bg-primary px-4 py-2.5 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90">I’ve verified — continue</button>
+
+      <p class="mt-4 text-center text-caption text-muted">Didn’t get it? Check spam, or <a href="#" class="font-semibold text-primary underline">resend the email</a>.</p>
+      <p class="mt-2 text-center text-caption text-muted">Wrong address? <a href="#" class="font-semibold text-primary underline">Sign out and start over</a></p>
+    </div>
+
+    <!-- Error-state variant, shown inline as annotation -->
+    <div class="mt-4 rounded-card border border-dashed border-primary bg-surface px-3 py-2.5 text-micro text-muted">
+      <strong class="text-primary">Feedback note — error state variant:</strong>
+      if the user taps “I’ve verified” before the link is clicked, the card shows a focus-managed banner (no punishment copy):
+      <span class="mt-2 block rounded-control border border-danger bg-canvas px-3 py-2 text-caption text-foreground" role="alert">
+        <span class="flex items-center gap-2">
+          <svg class="h-4 w-4 shrink-0 text-danger" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 6.5v4"/><circle cx="10" cy="13.5" r="0.4" fill="currentColor"/></svg>
+          <span><strong>We can’t confirm it yet.</strong> The link may take a moment — or open the email on this device and try again.</span>
+        </span>
+      </span>
+    </div>
+
+    <div class="mt-3 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <strong class="text-primary">Feedback note — auto-refresh on tab focus (the key change):</strong>
+      when this tab regains visibility/focus, verification state refreshes automatically. The canonical loop is: tap the email link in another tab or mail client →
+      return here → it’s already resolved, zero taps. The manual “I’ve verified — continue” button stays as a fallback.
+      This is the highest-value auth change in the redesign relative to effort, because email verification is a hard gate in the activation chain.
+    </div>
+
+  </div>
+</div>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Auth:</span>
+  <a class="text-primary underline" href="auth-signin.html">sign in</a>
+  <a class="text-primary underline" href="auth-signup.html">sign up</a>
+  <a class="text-primary underline" href="auth-verify-email.html">verify email</a>
+  <a class="text-primary underline" href="onboarding-create-inline.html">onboarding</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

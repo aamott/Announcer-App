@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invite someone — Holiday Sale Banner — AnnounceIt mockup</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+  <!-- Standalone zoomed state: rendered in-flow (not fixed) so annotations below stay readable;
+       in product this is the widget page’s Share dialog, shown over the dimmed widget page. -->
+  <div class="flex min-h-screen flex-col items-center bg-overlay/60 px-0 py-0 md:px-6 md:py-10">
+    <div role="dialog" aria-modal="true" aria-labelledby="invite-title" class="w-full max-w-lg rounded-t-card md:rounded-card border border-border bg-surface shadow-card">
+
+      <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div class="min-w-0">
+          <h1 id="invite-title" class="m-0 text-title font-semibold text-foreground">Invite someone to help</h1>
+          <p class="m-0 mt-1 text-caption text-muted">Holiday Sale Banner · riverstonebakery.com</p>
+        </div>
+        <button type="button" aria-label="Close" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+
+      <div class="px-5 py-4">
+        <label class="block text-caption font-semibold text-foreground" for="dlg-email">Email address</label>
+        <input id="dlg-email" type="email" value="jo@example.com" class="mt-1.5 w-full rounded-control border border-border bg-canvas px-3 py-2 text-body text-foreground">
+        <p class="m-0 mt-1 text-micro text-muted">They'll get an email with a link that only works for this exact address — it can't be forwarded to someone else.</p>
+
+        <fieldset class="m-0 mt-4 border-0 p-0">
+          <legend class="text-caption font-semibold text-foreground">What can they do?</legend>
+          <div class="mt-2 space-y-2">
+
+            <label class="flex cursor-pointer items-start gap-3 rounded-control border border-primary bg-primary/10 p-3">
+              <input type="radio" name="dlg-role" checked class="mt-0.5 accent-current">
+              <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span class="text-caption font-semibold text-foreground">Can manage announcements</span>
+                  <span class="inline-flex w-fit items-center rounded-control border border-primary px-1.5 py-px text-micro font-semibold text-primary">Default</span>
+                </span>
+                <span class="mt-1 block text-micro text-muted">Can create, edit, and delete announcements. Cannot change design, settings, or people.</span>
+                <span class="mt-0.5 block text-micro text-muted opacity-70">announcement_manager</span>
+              </span>
+            </label>
+
+            <label class="flex cursor-pointer items-start gap-3 rounded-control border border-border bg-canvas p-3">
+              <input type="radio" name="dlg-role" class="mt-0.5 accent-current">
+              <span class="min-w-0 flex-1">
+                <span class="block text-caption font-semibold text-foreground">Can edit widget</span>
+                <span class="mt-1 block text-micro text-muted">Everything in announcements, plus design and settings. Cannot manage people or transfer ownership.</span>
+                <span class="mt-0.5 block text-micro text-muted opacity-70">editor</span>
+              </span>
+            </label>
+
+            <label class="flex cursor-pointer items-start gap-3 rounded-control border border-border bg-canvas p-3">
+              <input type="radio" name="dlg-role" class="mt-0.5 accent-current">
+              <span class="min-w-0 flex-1">
+                <span class="block text-caption font-semibold text-foreground">Can view only</span>
+                <span class="mt-1 block text-micro text-muted">Can see the widget and its content. Cannot change anything.</span>
+                <span class="mt-0.5 block text-micro text-muted opacity-70">viewer</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="mt-4 rounded-control bg-canvas px-3 py-2.5">
+          <p class="m-0 text-micro text-muted"><span class="font-semibold text-foreground">Read-back before sending:</span> jo@example.com will be able to create, edit, and delete announcements on Holiday Sale Banner. They will not be able to change design, settings, or people. The invitation expires in 30 days.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-5 py-4">
+        <p class="m-0 text-micro text-muted">3 of 5 collaborator seats used<br>Pending invitations count toward the limit.</p>
+        <span class="flex items-center gap-2">
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border px-4 py-2 text-caption font-semibold transition-feedback border-border bg-surface text-foreground">Cancel</button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border px-4 py-2 text-caption font-semibold transition-feedback border-transparent bg-primary text-primary-contrast">Send invitation</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- Annotations in normal flow below the dialog -->
+    <div class="w-full max-w-lg space-y-3 px-4 pb-24 pt-6 md:px-0">
+    <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> Radio-cards instead of a bare dropdown, because the choice <em>is</em> the copy — each option carries its capability sentence plus one exclusion, per the RoleBasedInvite pattern and Notion/Dropbox action-language research. "Owner" is never an assignable option; transfer is a separate flow in <a class="text-primary underline" href="widget-settings.html">widget Settings</a>.</div>
+    <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> The read-back line restates exactly what's being granted before send — research on mis-grants (similar emails, wrong-person fear) shows the confirm-then-send moment is where errors get caught. Feedback: useful safety or redundant noise?</div>
+    <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> Seat cap is disclosed <em>before</em> sending, and the copy admits pending invitations count — so a stuck invitation never reads as a mysteriously consumed seat. Feedback: should the seat line also appear when seats are unlimited, or hide entirely then?</div>
+    <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> "Can't be forwarded" copy is a simplification — the link is bound to the invited <em>email address</em>, so a forward technically arrives but fails acceptance for a different account. Is this phrasing honest enough, or does it overpromise? Alternatives: "only works for their account".</div>
+    <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> Mobile presentation is a bottom sheet (rounded top, slides up); desktop is a centered modal. Same content both ways. The modal dialog is the canonical sharing surface; Settings does not duplicate a collaborators panel.</div>
+    </div>
+  </div>
+
+  <div id="mockup-bar" class="fixed bottom-4 right-3 z-50 max-w-[280px] rounded-card border border-border bg-surface/90 px-3 py-2 text-micro text-muted shadow-card backdrop-blur md:right-4"><span class="font-semibold text-foreground">Sharing:</span> <a class="text-primary underline" href="widget-share.html">share dialog</a> · <span class="font-semibold text-foreground">invite dialog</span> · <a class="text-primary underline" href="widget-member.html">member view</a> · <a class="text-primary underline" href="sharing-remove-confirm.html">remove confirm</a></div>
+</body>
+</html>

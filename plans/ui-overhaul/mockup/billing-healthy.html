@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billing — healthy cost-control console — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+<div style="position:sticky;top:0;z-index:60" class="border-b border-primary bg-surface px-4 py-1.5 text-micro text-primary">
+  <strong>Coordinator verdict:</strong> ★ Verdict: drop the all-clear banner — no banner is the correct healthy state. <a href="index.html" class="underline">all verdicts</a>
+</div>
+
+
+<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<div class="flex min-h-screen">
+  <!-- Simplified responsive shell: hidden <768, icon rail 768-1023, expanded 264px at >=1024 -->
+  <aside class="sticky top-0 hidden h-screen shrink-0 flex-col items-center border-r border-border bg-surface md:flex md:w-[76px] lg:w-[264px] lg:items-stretch">
+    <div class="flex h-16 w-full items-center justify-center border-b border-border lg:justify-start lg:gap-2 lg:px-5">
+      <span class="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-body font-bold text-primary-contrast lg:h-7 lg:w-7 lg:text-caption">A</span>
+      <span class="hidden text-title font-semibold text-foreground lg:inline">AnnounceIt</span>
+    </div>
+
+    <nav class="flex w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-4 lg:items-stretch lg:gap-0 lg:px-3" aria-label="Primary">
+      <p class="hidden px-3 pb-1.5 text-micro font-semibold uppercase tracking-wider text-muted lg:block">Main</p>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg><span class="sr-only lg:not-sr-only">Overview</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg><span class="sr-only lg:not-sr-only">Widgets</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg><span class="sr-only lg:not-sr-only">Content</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/><path d="M3 17h14"/></svg><span class="sr-only lg:not-sr-only">Analytics</span></a>
+
+      <div class="my-2 h-px w-8 bg-border lg:hidden" role="separator"></div>
+      <p class="hidden px-3 pb-1.5 pt-5 text-micro font-semibold uppercase tracking-wider text-muted lg:block">Workspace</p>
+      <a href="#" aria-current="page" class="relative flex h-11 w-11 items-center justify-center rounded-control bg-canvas shadow-card lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:py-2 lg:pl-4 lg:pr-3 lg:font-semibold lg:text-foreground"><span class="absolute left-0 top-1.5 h-[calc(100%-12px)] w-[3px] rounded-full bg-primary" aria-hidden="true"></span><span class="text-primary lg:contents"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M2.5 8h15"/><path d="M6 12.5h4"/></svg></span><span class="sr-only lg:not-sr-only">Billing</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg><span class="sr-only lg:not-sr-only">Account</span></a>
+    </nav>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <!-- Minimal utility bar: wayfinding + user menu only; page titles stay in content -->
+    <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-canvas px-4 md:h-16 md:px-6">
+      <span class="flex items-center gap-2 md:hidden">
+        <span class="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-caption font-bold text-primary-contrast">A</span>
+        <span class="text-title font-semibold text-foreground">AnnounceIt</span>
+      </span>
+      <nav class="hidden text-caption text-muted md:block" aria-label="Breadcrumb">
+        <span class="font-semibold text-foreground">Billing</span>
+      </nav>
+      <button type="button" class="flex items-center gap-2 rounded-control border border-border bg-surface px-2 py-1.5 transition-feedback hover:bg-canvas" aria-haspopup="menu">
+        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-micro font-bold text-primary-contrast">MR</span>
+        <span class="hidden text-caption text-muted lg:inline">maya@riverstonebakery.com</span>
+        <svg class="h-3.5 w-3.5 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg>
+      </button>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-app flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-6 md:pt-6">
+      <!-- Page title -->
+      <div class="mb-5">
+        <h1 class="text-heading font-semibold text-foreground">Billing</h1>
+        <p class="mt-0.5 text-body text-muted">Plan, usage, and spending.</p>
+      </div>
+
+      <!-- Account-level billing banner: directly under the heading, above all billing content -->
+      <div class="mb-5 flex flex-col gap-2">
+        <div role="alert" class="flex items-start gap-3 rounded-card border border-success bg-surface px-4 py-3 text-caption text-foreground">
+  <span aria-hidden="true" class="mt-1.5 size-2.5 shrink-0 rounded-full bg-success"></span>
+  <div class="min-w-0 flex-1">
+    <div class="font-semibold">✓ Billing healthy — no action needed</div>
+    <div class="mt-0.5 text-muted">Usage is within your included allowance and well under your spending cap.</div>
+    
+  </div>
+</div>
+      <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted"><strong class="text-primary">Feedback note — all-clear banner:</strong> the canonical state table says the <strong>ok</strong> state renders <strong>no banner at all</strong> — cost health is already visible in the hero below. This success strip is shown only to ask: is an explicit all-clear reassuring, or noise on a page you visit rarely?</div>
+      </div>
+
+      <!-- ============ HERO: current period cost control ============ -->
+      <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5 mb-5" aria-label="Current billing period">
+        <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-title font-semibold text-foreground">Current period</h2>
+          <span class="text-caption text-muted">Dec 1–31 · resets Dec 31</span>
+        </div>
+        <div class="grid gap-5 md:grid-cols-3 md:gap-6">
+          <div>
+            <h3 class="text-micro font-semibold uppercase tracking-wider text-muted">Accrued this period</h3>
+            <p class="mt-1 text-heading font-semibold tabular-nums text-foreground">$9.00</p>
+            <dl class="mt-2 flex flex-col gap-1 text-caption text-muted">
+              <div class="flex items-baseline justify-between gap-3"><dt>Base subscription</dt><dd class="tabular-nums text-foreground">$9.00</dd></div>
+              <div class="flex items-baseline justify-between gap-3"><dt>Est. pay as you go</dt><dd class="tabular-nums text-foreground">$0.00</dd></div>
+            </dl>
+            <p class="mt-2 text-micro text-muted">Estimate only — Stripe determines final charges.</p>
+          </div>
+          <div>
+            <h3 class="text-micro font-semibold uppercase tracking-wider text-muted">Spending cap</h3>
+            <p class="mt-1 text-body font-semibold tabular-nums text-foreground">75% <span class="font-normal text-muted">of $12.00</span></p>
+            <div class="mt-2"><div class="h-2.5 w-full overflow-hidden rounded-full bg-border" role="img" aria-hidden="true">
+  <div class="h-full rounded-full bg-primary" style="width: 75%"></div>
+</div></div>
+            <p class="mt-2 text-caption text-muted"><span class="tabular-nums text-foreground">$9.00</span> used · <span class="tabular-nums font-semibold text-foreground">$3.00</span> remaining</p>
+          </div>
+          <div class="flex flex-col items-start gap-2">
+            <h3 class="text-micro font-semibold uppercase tracking-wider text-muted">Plan</h3>
+            <p class="text-body text-foreground"><span class="font-semibold">Standard</span> · <span class="inline-flex items-center rounded-control border border-transparent bg-success px-2 py-0.5 text-micro font-semibold text-success-contrast">Active</span></p>
+            <p class="text-caption text-muted">$9.00/mo · renews Dec 31</p>
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent bg-primary px-3 py-1.5 text-caption font-semibold text-primary-contrast transition-feedback mt-1">Adjust spending cap</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2fr / 1fr GRID ============ -->
+      <div class="grid gap-5 lg:grid-cols-[2fr_1fr]">
+        <div class="flex min-w-0 flex-col gap-5">
+
+          <!-- Usage -->
+          <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="Usage this period">
+            <h2 class="text-title font-semibold text-foreground">Usage this period</h2>
+            <div class="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span class="text-heading font-semibold tabular-nums text-foreground">48,912</span>
+              <span class="text-caption text-muted">billable views · across widgets you own</span>
+            </div>
+            <div class="mt-3">
+              <div class="mb-1.5 flex items-baseline justify-between gap-3 text-caption">
+                <span class="text-muted">Included allowance — 100,000 views/mo</span>
+                <span class="font-semibold tabular-nums text-foreground">49%</span>
+              </div>
+              <div class="h-2.5 w-full overflow-hidden rounded-full bg-border" role="img" aria-hidden="true">
+  <div class="h-full rounded-full bg-primary" style="width: 49%"></div>
+</div>
+            </div>
+            <dl class="mt-3 flex flex-col gap-1 text-caption text-muted">
+              <div class="flex items-baseline justify-between gap-3"><dt>Overage views (pay as you go)</dt><dd class="tabular-nums text-foreground">0</dd></div>
+              <div class="flex items-baseline justify-between gap-3"><dt>Est. PAYG at $0.0005/view</dt><dd class="tabular-nums text-foreground">$0.00</dd></div>
+            </dl>
+            
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <a href="#" class="text-caption font-semibold text-primary underline">View analytics</a>
+            </div>
+            <ul class="mt-3 list-disc pl-5 text-micro text-muted">
+              <li>Included allowance resets Dec 31.</li>
+              <li>Analytics are informational, not the billing ledger.</li>
+            </ul>
+          </section>
+
+          <!-- Invoices: reserved slot, no fake rows -->
+          <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="Invoices">
+            <h2 class="text-title font-semibold text-foreground">Invoices</h2>
+            <div class="mt-3 rounded-control border border-dashed border-primary bg-canvas px-3 py-3 text-micro text-muted">
+              <strong class="text-primary">Designed but hidden until Stripe support:</strong>
+              no invoice or receipt endpoint exists today, so this section renders nothing in v1 — not even sample rows.
+              The reserved slot is a compact table (Date / Description / Amount / Status / Receipt) once the Stripe
+              Billing Portal or an invoice API lands.
+            </div>
+          </section>
+
+          <!-- Overage controls -->
+          <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="Overage controls">
+            <h2 class="text-title font-semibold text-foreground">Overage controls</h2>
+            <dl class="mt-3 flex flex-col gap-2.5 text-caption">
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-muted">Pay as you go</dt>
+                <dd><span class="inline-flex items-center gap-1.5 font-semibold text-foreground"><span class="inline-flex h-5 w-9 items-center rounded-full bg-primary px-0.5"><span class="ml-auto h-4 w-4 rounded-full bg-primary-contrast"></span></span>On</span></dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-muted">Overage rate</dt>
+                <dd class="tabular-nums text-foreground">$0.0005 per view</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-muted">Monthly spending cap</dt>
+                <dd class="font-semibold tabular-nums text-foreground">$12.00</dd>
+              </div>
+            </dl>
+            <div class="mt-4">
+              <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback">Edit controls</button>
+            </div>
+          </section>
+          
+        </div>
+
+        <!-- Right rail -->
+        <div class="flex min-w-0 flex-col gap-5">
+
+          <!-- Compact plan management -->
+          <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="Plan">
+            <h2 class="text-title font-semibold text-foreground">Plan</h2>
+            <div class="mt-3 flex flex-col divide-y divide-border">
+              <div class="flex items-center justify-between gap-3 py-2.5">
+                <div>
+                  <p class="text-body font-semibold text-foreground">Standard <span class="ml-1 text-caption text-muted">$9/mo</span></p>
+                  <p class="text-micro text-muted">100k views · 5 widgets · 5 collaborators</p>
+                </div>
+                <span class="inline-flex shrink-0 items-center rounded-control border border-transparent bg-primary px-2 py-0.5 text-micro font-semibold text-primary-contrast">Current plan</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 py-2.5">
+                <div>
+                  <p class="text-body font-semibold text-foreground">Premium <span class="ml-1 text-caption text-muted">$29/mo</span></p>
+                  <p class="text-micro text-muted">1m views · 10 widgets · unlimited collaborators</p>
+                </div>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback shrink-0">Upgrade</button>
+              </div>
+              <div class="flex items-center justify-between gap-3 py-2.5">
+                <div>
+                  <p class="text-body font-semibold text-foreground">Free <span class="ml-1 text-caption text-muted">$0</span></p>
+                  <p class="text-micro text-muted">10k views · 2 widgets · 1 collaborator</p>
+                </div>
+                <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback shrink-0">Downgrade</button>
+              </div>
+            </div>
+            <p class="mt-2 text-micro text-muted">Plan changes confirm in a dialog with proration and downgrade consequences — no native browser confirms.</p>
+          </section>
+
+          <!-- Payment method: reserved slot -->
+          <section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="Payment method">
+            <h2 class="text-title font-semibold text-foreground">Payment method</h2>
+            <div class="mt-3 rounded-control border border-dashed border-primary bg-canvas px-3 py-3 text-micro text-muted">
+              <strong class="text-primary">Designed but hidden until Stripe support:</strong>
+              no endpoint exposes card brand/last4 today, so v1 renders nothing here — no fake “Visa •••• 4242”.
+              Target slot: card summary + Manage via Stripe Billing Portal.
+            </div>
+          </section>
+
+          <!-- Stripe note -->
+          <p class="px-1 text-micro text-muted">
+            Final charges are determined by Stripe — the billing source of truth.
+            Accrued and PAYG figures on this page are informational estimates, and spending-cap
+            enforcement is best-effort: it fails open if billing data cannot be loaded.
+          </p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Mobile bottom nav: core phone destinations only; Analytics/Billing stay in Account -->
+<nav class="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Mobile primary">
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg><span class="text-micro">Overview</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg><span class="text-micro">Widgets</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg><span class="text-micro">Content</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg><span class="text-micro">Account</span></a>
+</nav>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-20 right-3 z-50 flex items-center gap-2 rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card md:bottom-3">
+  <span class="font-semibold text-foreground">Billing:</span>
+  <a class="text-primary underline" href="billing-healthy.html">healthy</a><a class="text-primary underline" href="billing-warning.html">warning 85%</a><a class="text-primary underline" href="billing-capped.html">capped</a><a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

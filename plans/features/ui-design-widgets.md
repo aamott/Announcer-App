@@ -1,44 +1,66 @@
 # UI Design — Widgets (End State)
 
-Core philosophy and shell: `ui-design-core.md` (same folder).
+Core philosophy and shell: `ui-design-core.md` (same folder). This spec describes the target end state; current implemented behavior may lag it — stories in flight close the gap.
 
 ## Widgets Home
 
-Responsive cards default; desktop may add dense list toggle later. Never table-only.
+Responsive hybrid: a real table at ≥768px (Name/Status/Embed/Views/Updated, sortable, paginated at 25), purpose-built stacked row-cards below 768px. Never table-only on phones; never cards-only on desktop. Search + filters up top, URL-synced. Bulk actions deferred.
 
-**Card click:** body → Widget Details; `Publish` → type-specific editor; `Design` → Widget Designer. Kebab: secondary/destructive actions.
+**Row click:** body → the widget page. Kebab: secondary/destructive actions (copy embed, rename, clone, archive/restore, delete with confirm).
 
-**Visible:** Publish, Design. **Kebab:** details, copy embed, rename, clone, share, settings, delete (with confirm).
+**Row shows:** type badge, name, lifecycle badge, embed status, views, updated, permission-aware actions. Names wrap 2+ lines before truncate. Embed status is factual (`firstServedAt` null = no verified browser-embed serve; timestamp = first active payload served to a browser-originated embed request), not a static “ready” label or proof of installation/rendering on a desired host page. Setup-incomplete widgets (`firstServedAt == null && status == 'active'`) are visibly badged and pinned.
 
-**Card shows:** type badge, name, lifecycle badge when non-active, embed status, published count, views, updated, permission-aware actions. Names wrap 2+ lines before truncate. Embed status is factual (`firstServedAt` null = no verified browser-embed serve; timestamp = first active payload served to a browser-originated embed request), not a static “ready” label or proof of installation/rendering on a desired host page.
+**Shared widgets** appear in the same table as owned ones — no separate hub — with a plain-language owner/access subline ("Maya Rivera's widget · you can manage announcements").
 
-## Widget detail
+## Widget page (end state — no tabs)
 
-Header: name, type, lifecycle status badge when non-active, actions `[ Publish ] [ Design ] [ Copy embed ] [ ... ]`.
+`/widgets/:id` is a single page, not a tabbed layout:
 
-**Sections:** Overview, Content, Design, Analytics, Sharing, Settings — same for every widget type.
+- **Header, left:** widget name (H1) + one plain-language status line: `● Live on riverstonebakery.com · 2 showing, 1 scheduled · 1,204 views this month` (domain links to the site; views link to account Analytics filtered to this widget).
+- **Header toolbar, frequency order:** **Share** (with avatar stack — who has access is visible without a click; opens the Share dialog), **Customize** (opens the designer route), **⚙** (opens the Settings page). Labels collapse to icons on phones; the faces stay.
+- **Body:** the announcement list, grouped **Live now / Scheduled / Drafts / Ended** (Ended collapsed), with a New announcement primary action. Rows: Edit, one contextual verb (End now / Publish now / Publish / Republish), kebab.
+- **Side column ≥1024px:** read-only "On your site now" preview card (live content only), linking to the designer.
+- **No hero, no badges row, no stat tiles.** Analytics is not a page section — the status-line views link carries it. House style is low-chrome and action-first.
 
-Overview loads compact summary only; lazy-load full content, charts, collaborators, design code for deeper tabs.
+**Roles degrade by hiding, never disabling:** editors keep Customize + limited Settings; announcement managers lose Customize/gear and get a read-only faces chip plus an access line under the status line; viewers get a read-only list. Deep links to hidden surfaces render read-only/explanatory variants, never 404s.
+
+**Restricted state** (spending cap reached): the status line becomes the warning, linking to Billing. Enforcement is best-effort and fails open — no billing data, no warning.
+
+## Guided setup mode
+
+Unverified widgets (`firstServedAt == null`) never render the management page: `/widgets/:id` routes into `/widgets/:id/setup`, a focus mode with no app sidebar and a minimal top bar (exit · widget name · step n of 3). Platform picker first ("Where is your website built?"), then tailored numbered install steps with the embed code at the exact paste step, an "email instructions to a developer" path, passive automatic verification detection, a shame-free stale-escalation state, and a single-next-action success moment. Exiting midway returns to the widgets list; re-entering resumes. Verification uses `firstServedAt` as serve-path evidence, honestly framed.
+
+## Settings page
+
+`/widgets/:id/settings`, sectioned: **General** (name, items shown at once / `maxItems`, allowed websites), **Install** (embed code copy, verification facts, restart guided setup, email instructions to a developer), **Lifecycle/Danger** (unpublish, archive, transfer ownership, delete). Non-owner editors see General + Install only; lifecycle/danger is owner-only and hidden otherwise.
+
+## Routes and redirects
+
+`/widgets/:id` (page), `/widgets/:id/setup`, `/widgets/:id/design` (designer), `/widgets/:id/settings`. The old tab URLs redirect permanently: `overview|content|analytics` → `/widgets/:id`, `design` → `/widgets/:id/design`, `sharing` → `/widgets/:id?share=1` (opens the Share dialog), `settings` → `/widgets/:id/settings`. `/invite/:token` is the invitation review page.
+
+## Sharing (summary)
+
+Sharing is per-widget, by named email invitation to a specific person — never open "anyone with the link" access; copied links are recipient-bound and single-use. Roles are presented in plain capability language with exclusions ("Can manage announcements" — the default invite role, "Can edit widget", "Can view only", "Widget owner"); UI copy says "Sharing"/"Share", not "Collaborators". The owner's management surface is the **Share dialog** from the widget toolbar (people list, pending invitations with resend/revoke, invite form) — not Settings. Ownership transfer is a dedicated confirmed flow in Settings. Collaborators see shared widgets in the normal widgets table, manage their own invitations and memberships in the Account page's Sharing section (including Leave), and accept/decline at `/invite/:token` — never a silent accept. Pending invitations surface in the Overview attention list. Invite-driven signups skip owner onboarding and land on the shared widget.
 
 ## Lifecycle and deletion
 
 Owner-only controls publish/restore to active, unpublish to draft, archive, restore, and delete. Archived widgets are owner-restorable; delete is a confirmed soft-delete tombstone hidden from customer lists. Delete copy must state exactly what happens: embeds stop rendering, content/usage/billing history is preserved, and restoration requires support. Non-owners never see lifecycle or delete controls.
 
-## Creation wizard
+## Creation
 
-Step 1: type (Announcement, Blog, Changelog, Status, Newsletter) Step 2: name → Step 3: appearance → Step 4: embed code.
-
-Phase 1 selects Announcement only; preserve steps for future types.
+Creation is compressed to one real input (name) — type is stated, not picked, while only one widget type exists; appearance is deferred to the designer. The schema reserves a type-picker step for future widget types; re-add it when a second type ships.
 
 ## Widget Designer
 
-Full-screen modal. Design/Code switch, device preview (desktop/tablet/mobile), local draft, explicit Save/Discard. Generic across widget types — customizes container/presentation, not content items.
+A dedicated full-screen **route** (`/widgets/:id/design`) — not a modal — entered from the widget page's Customize action. Design/Code switch, device preview widths, local draft, explicit Save/Discard. Generic across widget types — customizes container/presentation, not content items.
 
-Tabs: Basics (name, behavioral config incl. `maxItems` cap — empty = unbounded), Theme, Custom CSS. The preview consumes the shared widget renderer and the widget’s real published announcements, applying the in-progress `maxItems` cap; renderer loading/error/empty states are explicit rather than sample content.
+The default preview is the **page-context canvas**: the customer's site behind the widget, answering "will this look right on my site?". The preview consumes the shared widget renderer and the widget's real published announcements, applying the in-progress `maxItems` cap; renderer loading/error/empty states are explicit rather than sample content.
+
+The designer is **design-only**: name, `maxItems` cap (empty = unbounded), and restricted message live in Settings, so save is one persistence call. Progressive disclosure: theme gallery + colors + shape visible, typography/layout accordioned, custom CSS as the explicit power path. The simple path must work fully on phones; Code mode stays available everywhere but is desktop-optimized.
 
 ## Publish label by type
 
-Card uses generic `Publish`; editor title is type-specific (announcement, post, changelog entry, status update).
+List uses generic `Publish`; editor title is type-specific (announcement, post, changelog entry, status update).
 
 ## Long names
 

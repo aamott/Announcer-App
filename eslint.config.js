@@ -9,7 +9,14 @@ const tailwindRecommended = betterTailwindcss.configs['recommended-error'];
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/build/**', '**/node_modules/**', '**/.wrangler/**'],
+    ignores: [
+      '**/dist/**',
+      '**/build/**',
+      '**/node_modules/**',
+      '**/.wrangler/**',
+      // Ephemeral static design mockups; throwaway artifacts, not product code.
+      'plans/ui-overhaul/mockup/**',
+    ],
   },
   {
     // Node scripts (plain JS) run in the Node runtime; declare its globals.

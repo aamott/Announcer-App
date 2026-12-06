@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets — no matching results — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ EXPANDED SIDEBAR: 264px ============ -->
+  <aside class="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col border-r border-border bg-surface md:flex">
+    <div class="flex h-16 items-center gap-2 border-b border-border px-5">
+      <span class="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-caption font-bold text-primary-contrast">A</span>
+      <span class="text-title font-semibold text-foreground">AnnounceIt</span>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+      <p class="px-3 pb-1.5 text-micro font-semibold uppercase tracking-wider text-muted">Main</p>
+      <ul class="flex flex-col gap-0.5">
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg>Overview</a></li>
+        <li>
+          <a href="#" aria-current="page" class="relative flex items-center gap-3 rounded-control bg-canvas py-2 pl-4 pr-3 text-body font-semibold text-foreground shadow-card">
+            <span class="absolute left-0 top-1.5 h-[calc(100%-12px)] w-[3px] rounded-full bg-primary" aria-hidden="true"></span>
+            <svg class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg>
+            Widgets
+          </a>
+        </li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>Content</a></li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V9M10 16V4M16 16v-5"/><path d="M3 17h14"/></svg>Analytics</a></li>
+      </ul>
+      <p class="px-3 pb-1.5 pt-5 text-micro font-semibold uppercase tracking-wider text-muted">Workspace</p>
+      <ul class="flex flex-col gap-0.5">
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M2.5 8h15"/><path d="M6 12.5h4"/></svg>Billing</a></li>
+        <li><a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg>Account</a></li>
+      </ul>
+    </nav>
+    <div class="border-t border-border px-3 py-3">
+      <a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5"/><path d="M4 4.5v11"/></svg>Collapse</a>
+      <a href="#" class="flex items-center gap-3 rounded-control px-3 py-2 text-body text-muted transition-feedback hover:text-foreground"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="M8 8.2c.2-1.2 1-1.9 2.1-1.9 1.1 0 1.9.7 1.9 1.7 0 1.5-1.9 1.7-1.9 3"/><circle cx="10" cy="13.8" r="0.4" fill="currentColor"/></svg>Help &amp; feedback</a>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN COLUMN ============ -->
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-canvas px-6">
+      <nav class="text-caption text-muted" aria-label="Breadcrumb"><span class="font-semibold text-foreground">Widgets</span></nav>
+      <button type="button" class="flex items-center gap-2 rounded-control border border-border bg-surface px-2 py-1.5 transition-feedback hover:bg-canvas" aria-haspopup="menu">
+        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-micro font-bold text-primary-contrast">MR</span>
+        <span class="hidden text-caption text-muted lg:inline">maya@riverstonebakery.com</span>
+        <svg class="h-3.5 w-3.5 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg>
+      </button>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-app flex-1 px-6 py-6">
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-heading font-semibold text-foreground">Widgets</h1>
+          <p class="mt-0.5 text-body text-muted">Create and configure your announcement widgets.</p>
+        </div>
+        <button type="button" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-card bg-primary px-4 py-2 font-semibold text-primary-contrast transition-feedback">+ New Widget</button>
+      </div>
+
+      <!-- ============ FILTER BAR — stays interactive so the query can be edited in place ============ -->
+      <div class="mb-2 flex flex-wrap items-center gap-2">
+        <div class="relative min-w-56 flex-1">
+          <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.5 3.5"/></svg>
+          <input type="search" value="zzzz" aria-label="Search widgets"
+            class="h-9 w-full rounded-control border border-border bg-canvas pl-9 pr-9 text-body text-foreground transition-feedback placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+          <button type="button" aria-label="Clear search" class="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-foreground">✕</button>
+        </div>
+        <select aria-label="Filter by status" class="h-9 w-auto rounded-control border border-border bg-canvas px-3 text-body text-foreground transition-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+          <option>Status: All</option><option>Live</option><option>Draft</option><option>Archived</option>
+        </select>
+        <select aria-label="Filter by embed state" class="h-9 w-auto rounded-control border border-border bg-canvas px-3 text-body text-foreground transition-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary">
+          <option>Embed: All</option><option>Verified</option><option>Not serving</option>
+        </select>
+      </div>
+
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-3 pr-1.5 text-micro font-semibold text-foreground">
+          Search: “zzzz”
+          <button type="button" aria-label="Remove search" class="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:text-foreground">✕</button>
+        </span>
+        <button type="button" class="text-micro font-semibold text-primary underline">Clear all</button>
+        <span class="ml-auto text-caption text-muted">0 of 6 widgets</span>
+      </div>
+
+      <!-- ============ EMPTY RESULTS ============ -->
+      <div class="rounded-card border border-border bg-surface px-4 py-16 text-center shadow-card">
+        <h2 class="text-title font-semibold text-foreground">No widgets match “zzzz”.</h2>
+        <p class="mx-auto mt-1 max-w-copy text-body text-muted">Try different keywords or clear the search and filters to see all your widgets.</p>
+        <button type="button" class="mt-4 inline-flex items-center justify-center gap-2 rounded-card border border-border bg-surface px-4 py-2 font-semibold text-foreground transition-feedback">Clear search and filters</button>
+      </div>
+
+      <!-- ANNOTATION -->
+      <div class="mt-5 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+        <strong class="text-primary">Feedback note — empty results:</strong>
+        unlike the no-widgets empty state, this is an <em>in-context</em> empty state: the filter bar stays fully interactive so the
+        query can be edited in place, the pill strip shows what's excluding everything, and the recovery action is
+        "Clear search and filters" (secondary button — not primary, since it's destructive to the user's current view).
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex items-center gap-2 rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card">
+  <span class="font-semibold text-foreground">Widgets:</span>
+  <a class="text-primary underline" href="widgets-desktop.html">desktop</a>
+  <a class="text-primary underline" href="widgets-mobile.html">mobile</a>
+  <a class="text-primary underline" href="widgets-mobile-filtersheet.html">filter sheet</a>
+  <a class="text-primary underline" href="widgets-empty.html">empty</a>
+  <a class="text-primary underline" href="widgets-emptyresults.html">no results</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designer — Code mode — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<div class="flex min-h-screen flex-col">
+  
+<header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-canvas px-3 md:gap-3 md:px-4">
+  <a href="widget.html" class="flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground" aria-label="Back to Holiday Sale Banner">
+    <span aria-hidden="true">←</span>
+    <span class="hidden sm:inline">Holiday Sale Banner</span>
+  </a>
+  <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
+  <h1 class="min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+    <span class="md:hidden">Customize</span>
+    <span class="hidden md:inline"><span class="text-muted">Customize: </span>Holiday Sale Banner</span>
+  </h1>
+  <div class="hidden shrink-0 rounded-control border border-border bg-surface p-0.5 md:inline-flex" role="radiogroup" aria-label="Editor mode">
+    <a href="designer-desktop.html" role="radio" aria-checked="false" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback text-muted hover:text-foreground md:px-2.5">Design</a>
+    <a href="designer-code-mode.html" role="radio" aria-checked="true" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback bg-primary text-primary-contrast md:px-2.5">&lt;/&gt; Code</a>
+  </div>
+  <span class="hidden shrink-0 items-center gap-1.5 rounded-full border border-warning bg-surface px-2.5 py-1 text-micro font-semibold text-warning sm:inline-flex" title="You have unsaved changes">
+    <span class="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true"></span>Unsaved changes
+  </span>
+  <span class="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning sm:hidden" title="Unsaved changes" aria-label="Unsaved changes"></span>
+  <span class="hidden shrink-0 text-micro text-muted xl:inline">Applies to your live embed immediately</span>
+  <button type="button" class="hidden shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-danger md:inline-flex">
+    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A4.5 4.5 0 0 1 8.5 1.5h.3M16 14.5a4.5 4.5 0 0 1-4.5 4h-.3" opacity="0"/><path d="M3.5 6.5 2 10l3.5 1.5M16.5 13.5 18 10l-3.5-1.5"/><path d="M5.5 8.5A4.5 4.5 0 0 1 14.5 7M14.5 11.5A4.5 4.5 0 0 1 5.5 13"/></svg>
+    Discard
+  </button>
+  <button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-caption font-semibold text-primary-contrast transition-feedback">
+    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>
+    Save
+  </button>
+  <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted md:hidden" aria-label="More actions — includes Discard">⋮</button>
+</header>
+  <div class="flex flex-1 flex-col lg:flex-row">
+    <aside class="order-2 flex w-full flex-col border-t border-border bg-surface lg:order-1 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-[480px] lg:shrink-0 lg:border-r lg:border-t-0" aria-label="Custom CSS editor">
+      <div class="flex items-start gap-2 border-b border-warning bg-surface px-3 py-2.5">
+        <svg class="mt-0.5 h-4 w-4 shrink-0 text-warning" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 2.5 16.5h15L10 3Z"/><path d="M10 8v3.5"/><circle cx="10" cy="14" r="0.4" fill="currentColor"/></svg>
+        <p class="flex-1 text-micro text-muted"><strong class="font-semibold text-foreground">Custom CSS applies to your live embed after save.</strong> It is sanitized server-side, but broken CSS can hide your widget. The token block at the top is generated — editing the Design controls rewrites it.
+          <a href="#" class="ml-1 font-semibold text-primary underline underline-offset-2">Learn more</a></p>
+        <button type="button" class="shrink-0 rounded-control px-1 text-caption text-muted hover:text-foreground" aria-label="Dismiss warning">✕</button>
+      </div>
+      
+    <div class="flex min-h-[420px] flex-1 flex-col" style="background:#1e1e1e;color:#d4d4d4;">
+      <div class="flex items-center gap-2 px-3 py-1.5 text-micro" style="background:#252526;color:#9d9d9d;border-bottom:1px solid #333;">
+        <span class="font-semibold" style="color:#d4d4d4;">custom-css</span>
+        <span aria-hidden="true">·</span><span>monaco · vs-dark</span>
+        <span class="ml-auto" aria-hidden="true">⌘S saves</span>
+      </div>
+      <div class="flex-1 overflow-x-auto px-0 py-2 font-mono text-[12.5px] leading-[1.55]"><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">1</span><span class="whitespace-pre"><span style="color:#6a9955;">/* announceit:design-tokens — generated from the Design controls.</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">2</span><span class="whitespace-pre"><span style="color:#6a9955;">   Editing the Design controls rewrites this block. */</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">3</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-widget</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">4</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-bg</span>: <span style="color:#ce9178;">#14171c</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">5</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-text</span>: <span style="color:#ce9178;">#eef1f5</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">6</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-accent</span>: <span style="color:#ce9178;">#fa5252</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">7</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-border</span>: <span style="color:#ce9178;">#2b313b</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">8</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-radius</span>: <span style="color:#ce9178;">4px</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">9</span><span class="whitespace-pre"><span style="color:#c586c0;">}</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">10</span><span class="whitespace-pre"><span style="color:#6a9955;">/* announceit:end */</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">11</span><span class="whitespace-pre"></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">12</span><span class="whitespace-pre"><span style="color:#6a9955;">/* — your custom CSS below — applies to the live embed on save — */</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">13</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-feed h3</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">14</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">text-transform</span>: <span style="color:#ce9178;">uppercase</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">15</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">letter-spacing</span>: <span style="color:#ce9178;">0.04em</span>;</span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">16</span><span class="whitespace-pre"><span style="color:#c586c0;">}</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">17</span><span class="whitespace-pre"></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">18</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-feed article</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">19</span><span class="whitespace-pre">  <span style="color:#9cdcfe;text-decoration:underline wavy #f44747;text-underline-offset:3px;">colour</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">: <span style="color:#ce9178;">#fff</span>;</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">20</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">box-shadow</span>: <span style="color:#ce9178;text-decoration:underline wavy #f44747;text-underline-offset:3px;">0 4px 14px rgb(0 0 0 / 35%</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">;</span></span></div><div class="flex"><span class="w-9 shrink-0 select-none pr-3 text-right" style="color:#5a6370;">21</span><span class="whitespace-pre"><span style="color:#c586c0;">}</span></span></div></div>
+    </div>
+      <div class="border-t border-border bg-surface px-3 py-2.5">
+        <div class="flex items-center gap-2 text-micro">
+          <svg class="h-4 w-4 shrink-0 text-danger" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5V11"/><circle cx="10" cy="13.6" r="0.4" fill="currentColor"/></svg>
+          <span class="font-semibold text-danger">2 declarations invalid</span>
+          <span class="text-muted">— they will be ignored by browsers (lines 19–20). Save is not blocked.</span>
+        </div>
+        <label class="mt-2 flex cursor-pointer items-center gap-2 text-caption text-foreground">
+          <input type="checkbox" class="h-4 w-4" style="accent-color:var(--ai-color-primary);">
+          Preview without custom CSS
+          <span class="text-micro text-muted">— bisect whether your CSS or your content is the problem</span>
+        </label>
+      </div>
+    </aside>
+    <main class="order-1 flex min-w-0 flex-1 flex-col lg:order-2" aria-label="Preview">
+      
+    
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 py-2 md:px-4">
+      <div class="inline-flex shrink-0 rounded-control border border-border bg-canvas p-0.5" role="radiogroup" aria-label="Preview device width"><button type="button" role="radio" aria-checked="true" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold bg-primary text-primary-contrast"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg><span class="hidden md:inline">Desktop</span><span class="sr-only md:hidden">Desktop</span></button><button type="button" role="radio" aria-checked="false" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.5"/><path d="M8.5 14.5h3"/></svg><span class="hidden md:inline">Tablet</span><span class="sr-only md:hidden">Tablet</span></button><button type="button" role="radio" aria-checked="false" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.5"/><path d="M9 14.5h2"/></svg><span class="hidden md:inline">Mobile</span><span class="sr-only md:hidden">Mobile</span></button></div>
+      <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
+      <span class="text-micro font-semibold uppercase tracking-wider text-muted">Page</span>
+      <div class="inline-flex shrink-0 rounded-control border border-border bg-canvas p-0.5 " role="radiogroup" aria-label="Preview page context"><button type="button" role="radio" aria-checked="true" class="rounded-control bg-primary px-2.5 py-1 text-micro font-semibold text-primary-contrast">Your site</button><button type="button" role="radio" aria-checked="false" class="rounded-control px-2.5 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground">Dark page</button><button type="button" role="radio" aria-checked="false" class="rounded-control px-2.5 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground">Checkerboard</button><button type="button" role="radio" aria-checked="false" class="rounded-control px-2.5 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground">Custom…</button></div>
+      <button type="button" class="ml-auto flex h-7 w-7 items-center justify-center rounded-control text-muted transition-feedback hover:bg-canvas hover:text-foreground" title="Reload preview" aria-label="Reload preview">
+        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 8A6.5 6.5 0 1 0 17 11.5"/><path d="M16.5 3.5v4h-4"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 overflow-x-auto bg-canvas">
+      <div class="mx-auto w-max min-w-full">
+        <div class="m-3 md:m-5">
+          <div class="flex min-h-[560px] items-start justify-center">
+            
+      <div class="shrink-0" style="width:960px;max-width:none;" data-device-frame>
+        <div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
+          <div class="border-b border-border bg-surface px-3 py-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+                <span class="size-2.5 rounded-full bg-danger"></span>
+                <span class="size-2.5 rounded-full bg-warning"></span>
+                <span class="size-2.5 rounded-full bg-success"></span>
+              </span>
+              <span class="hidden h-7 shrink-0 items-center rounded-t-control border border-b-0 border-border bg-canvas px-3 text-micro font-semibold text-foreground md:flex">Riverstone Bakery</span>
+              <div class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-canvas px-3 text-micro text-muted">
+                <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+                <span class="truncate">riverstonebakery.com</span>
+              </div>
+            </div>
+          </div>
+          
+      <div class="h-[560px] overflow-hidden" style="background:#fbf4e8;color:#342820;font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <nav class="mx-auto flex max-w-[880px] items-center gap-5 px-5 py-4" aria-label="Simulated bakery navigation">
+          <span style="font-size:18px;font-weight:850;letter-spacing:-0.02em;">Riverstone Bakery</span>
+          <span class="ml-auto hidden text-[13px] font-semibold opacity-70 sm:inline">Menu</span>
+          <span class="hidden text-[13px] font-semibold opacity-70 sm:inline">Order ahead</span>
+          <span class="hidden text-[13px] font-semibold opacity-70 sm:inline">Visit</span>
+        </nav>
+        <div class="mx-auto max-w-[880px] px-5">
+          <div class="grid gap-6 py-3 md:grid-cols-[1.05fr_0.95fr] md:items-center">
+            <div>
+              <p style="margin:0;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#b66a2c;">Fresh from the oven</p>
+              <p style="margin:8px 0 0;font-size:30px;line-height:1.08;font-weight:800;letter-spacing:-0.04em;">Bread, pastries, and cakes made every morning.</p>
+              <p style="margin:10px 0 0;max-width:34em;font-size:14px;line-height:1.55;color:#756352;">Order before noon for same-day pickup at our neighborhood bakery on Riverstone Avenue.</p>
+            </div>
+            <div style="height:128px;border-radius:18px;background:linear-gradient(135deg,#e0a24d,#f4d7a1 55%,#9fbf9a);box-shadow:inset 0 0 0 1px rgb(0 0 0 / 8%);"></div>
+          </div>
+
+          <section class="relative mx-auto mt-4 max-w-[560px]" aria-label="Simulated Holiday Sale Banner embed">
+            <span class="absolute -top-3 right-3 z-[1] rounded-full border border-primary bg-surface px-2 py-0.5 text-micro font-semibold text-primary shadow-card">selected</span>
+            <div style="border:1px solid #ead8c4;border-radius:12px;background:#fffaf3;padding:10px;box-shadow:0 8px 24px rgb(78 47 20 / 9%);">
+              <section class="announceit-widget" role="region" aria-label="Announcements" style="background:#14171c;color:#eef1f5;font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;padding:16px;"><div role="feed" aria-label="Announcements" style="display:flex;flex-direction:column;gap:12px;"><article aria-posinset="1" aria-setsize="3" style="border:1px solid #2b313b;border-radius:4px;padding:16px;background:#14171c;"><h3 style="margin:0 0 6px;font-size:18px;line-height:1.3;color:#fa5252;text-transform:uppercase;letter-spacing:0.04em;font-size:13px;">Holiday sale: 25% off everything</h3><p style="margin:0;line-height:1.5;">Use code HOLIDAY25 at checkout — sale ends December 24th at midnight.</p></article><article aria-posinset="2" aria-setsize="3" style="border:1px solid #2b313b;border-radius:4px;padding:16px;background:#14171c;"><h3 style="margin:0 0 6px;font-size:18px;line-height:1.3;color:#fa5252;text-transform:uppercase;letter-spacing:0.04em;font-size:13px;">Extended holiday hours</h3><p style="margin:0;line-height:1.5;">We’re open 8am–10pm daily through Christmas Eve, and 8am–4pm on December 24th.</p></article><article aria-posinset="3" aria-setsize="3" style="border:1px solid #2b313b;border-radius:4px;padding:16px;background:#14171c;"><h3 style="margin:0 0 6px;font-size:18px;line-height:1.3;color:#fa5252;text-transform:uppercase;letter-spacing:0.04em;font-size:13px;">Free shipping through December</h3><p style="margin:0;line-height:1.5;">All orders over $35 ship free until December 31st. No code needed.</p></article></div></section>
+            </div>
+          </section>
+
+          <div class="mt-5 grid gap-3 pb-8 sm:grid-cols-3">
+            <div style="border-radius:14px;background:#fffaf3;padding:12px;border:1px solid #ead8c4;">
+              <div style="height:44px;border-radius:10px;background:#d99a4e;"></div>
+              <p style="margin:8px 0 0;font-size:13px;font-weight:800;">Morning buns</p>
+              <p style="margin:3px 0 0;font-size:12px;color:#756352;">$4.25 · until sold out</p>
+            </div>
+            <div style="border-radius:14px;background:#fffaf3;padding:12px;border:1px solid #ead8c4;">
+              <div style="height:44px;border-radius:10px;background:#a8bf91;"></div>
+              <p style="margin:8px 0 0;font-size:13px;font-weight:800;">Seeded sourdough</p>
+              <p style="margin:3px 0 0;font-size:12px;color:#756352;">$8 · sliced on request</p>
+            </div>
+            <div style="border-radius:14px;background:#fffaf3;padding:12px;border:1px solid #ead8c4;">
+              <div style="height:44px;border-radius:10px;background:#c77979;"></div>
+              <p style="margin:8px 0 0;font-size:13px;font-weight:800;">Cranberry tart</p>
+              <p style="margin:3px 0 0;font-size:12px;color:#756352;">$6 · December special</p>
+            </div>
+          </div>
+        </div>
+      </div>
+        </div>
+      </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border bg-surface px-3 py-2 text-micro text-muted md:px-4">
+      <span><strong class="font-semibold text-foreground">960px</strong> frame</span>
+      <span aria-hidden="true">·</span><span>theme: <strong class="font-semibold text-foreground">midnight</strong></span>
+      <span aria-hidden="true">·</span><span>3 announcements</span>
+      <span aria-hidden="true">·</span><span>context: your site</span>
+      <span class="ml-auto hidden md:inline">scrolls horizontally when the frame is wider than your screen — the preview is never squished</span>
+    </div>
+      <div class="bg-canvas px-3 pb-6 md:px-5">
+        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Feedback needed:</strong> The preview above renders WITH the (broken) custom CSS layer — the valid uppercase/letter-spacing rules applied to the titles, while the two invalid declarations were dropped by the browser. Invalid CSS is surfaced as a non-blocking status line rather than blocking save — right call?</div>
+        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Feedback needed:</strong> Monaco follows the dashboard theme in the real build (vs-dark shown here). ⌘/Ctrl+S inside the editor triggers Save.</div>
+      </div>
+    </main>
+  </div>
+</div>
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-1.5 text-micro text-muted opacity-90 shadow-card backdrop-blur"><span class="font-semibold text-foreground">Designer:</span><a class="text-primary underline" href="designer-desktop.html">desktop</a><a class="text-primary underline" href="designer-mobile.html">mobile</a><span class="font-semibold text-foreground">code mode</span><a class="text-primary underline" href="designer-dark-context.html">dark context</a><a class="text-primary underline" href="widget.html">widget.html</a><a class="text-primary underline" href="index.html">← index</a></nav>
+</body>
+</html>

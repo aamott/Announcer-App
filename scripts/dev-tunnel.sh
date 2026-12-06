@@ -30,6 +30,7 @@ Forwarded services:
   Admin           http://localhost:5174
   API worker      http://localhost:8787
   Widget runtime  http://localhost:8788
+  UI mockups      http://localhost:8471
 
 With --with-supabase:
   Supabase API    http://localhost:54321
@@ -78,8 +79,8 @@ fi
 
 destination=$1
 
-labels=("Dashboard" "Admin" "API worker" "Widget runtime")
-ports=(5173 5174 8787 8788)
+labels=("Dashboard" "Admin" "API worker" "Widget runtime" "UI mockups")
+ports=(5173 5174 8787 8788 8471)
 
 if [[ "$with_supabase" == true ]]; then
   labels+=("Supabase API" "Supabase Postgres" "Supabase Studio" "Supabase Inbucket")
@@ -99,7 +100,13 @@ fi
 
 for i in "${!ports[@]}"; do
   port=${ports[$i]}
-  ssh_args+=(-L "${port}:localhost:${port}")
+  # The mockup server binds IPv4 loopback only; forward to 127.0.0.1 explicitly
+  # so ssh does not try ::1 first and get refused. Other services dual-bind.
+  if ((port == 8471)); then
+    ssh_args+=(-L "${port}:127.0.0.1:${port}")
+  else
+    ssh_args+=(-L "${port}:localhost:${port}")
+  fi
 done
 
 echo "Forwarding AnnounceIt development ports through ${destination}:"

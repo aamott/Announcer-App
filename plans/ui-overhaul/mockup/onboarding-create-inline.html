@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding — inline creation — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<div class="flex min-h-screen">
+  <!-- Simplified responsive shell: hidden <768, icon rail 768-1023, expanded 264px at >=1024 -->
+  <aside class="sticky top-0 hidden h-screen shrink-0 flex-col items-center border-r border-border bg-surface md:flex md:w-[76px] lg:w-[264px] lg:items-stretch">
+    <div class="flex h-16 w-full items-center justify-center border-b border-border lg:justify-start lg:gap-2 lg:px-5">
+      <span class="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-body font-bold text-primary-contrast lg:h-7 lg:w-7 lg:text-caption">A</span>
+      <span class="hidden text-title font-semibold text-foreground lg:inline">AnnounceIt</span>
+    </div>
+
+    <nav class="flex w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-4 lg:items-stretch lg:gap-0 lg:px-3" aria-label="Primary">
+      <p class="hidden px-3 pb-1.5 text-micro font-semibold uppercase tracking-wider text-muted lg:block">Main</p>
+      <a href="#" aria-current="page" class="relative flex h-11 w-11 items-center justify-center rounded-control bg-canvas shadow-card lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:py-2 lg:pl-4 lg:pr-3 lg:font-semibold lg:text-foreground"><span class="absolute left-0 top-1.5 h-[calc(100%-12px)] w-[3px] rounded-full bg-primary" aria-hidden="true"></span><svg class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg><span class="sr-only lg:not-sr-only">Overview</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg><span class="sr-only lg:not-sr-only">Widgets</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg><span class="sr-only lg:not-sr-only">Content</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/><path d="M3 17h14"/></svg><span class="sr-only lg:not-sr-only">Analytics</span></a>
+
+      <div class="my-2 h-px w-8 bg-border lg:hidden" role="separator"></div>
+      <p class="hidden px-3 pb-1.5 pt-5 text-micro font-semibold uppercase tracking-wider text-muted lg:block">Workspace</p>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M2.5 8h15"/><path d="M6 12.5h4"/></svg><span class="sr-only lg:not-sr-only">Billing</span></a>
+      <a href="#" class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg><span class="sr-only lg:not-sr-only">Account</span></a>
+    </nav>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-canvas px-4 md:h-16 md:px-6">
+      <span class="flex items-center gap-2 md:hidden">
+        <span class="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-caption font-bold text-primary-contrast">A</span>
+        <span class="text-title font-semibold text-foreground">AnnounceIt</span>
+      </span>
+      <nav class="hidden text-caption text-muted md:block" aria-label="Breadcrumb">
+        <span class="font-semibold text-foreground">Overview</span>
+      </nav>
+      <button type="button" class="flex items-center gap-2 rounded-control border border-border bg-surface px-2 py-1.5 transition-feedback hover:bg-canvas" aria-haspopup="menu">
+        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-micro font-bold text-primary-contrast">MR</span>
+        <span class="hidden text-caption text-muted lg:inline">maya@riverstonebakery.com</span>
+        <svg class="h-3.5 w-3.5 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg>
+      </button>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-app flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-6 md:pt-6">
+      <div class="mx-auto max-w-[760px]">
+
+        <!-- ============ PIPELINE CARD — zero state, step 1 inline creation active ============ -->
+        <section class="rounded-card border border-border bg-surface p-5 shadow-card md:p-6" aria-labelledby="pipeline-title">
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+            <div>
+              <h1 id="pipeline-title" class="text-heading font-semibold text-foreground">Get your widget live</h1>
+              <p class="mt-1 text-body text-muted">Four steps, about 5 minutes. You’ll need access to your site’s editor or builder.</p>
+            </div>
+            <div class="shrink-0 pt-2 sm:pb-1 sm:text-right">
+              <span class="text-caption font-semibold text-foreground">0 of 4 steps</span>
+              <progress class="progress-primary mt-1.5 block h-2 w-full sm:w-40" value="4" max="100">4%</progress>
+            </div>
+          </div>
+
+          <ol class="mt-5 flex flex-col gap-3">
+            <!-- STEP 1 — current, expanded: inline creation -->
+            <li class="rounded-card border border-primary bg-canvas p-4">
+              <div class="flex items-start gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-body font-bold text-primary-contrast">1</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-body font-semibold text-foreground">Create your widget</h2>
+                    <span class="inline-flex w-fit items-center rounded-control border border-transparent bg-info px-2 py-0.5 text-micro font-semibold text-info-contrast">Current</span>
+                  </div>
+
+                  <form class="mt-3" action="widget-setup.html" method="get">
+                    <label for="widget-name" class="block text-caption font-semibold text-foreground">What should we call it?</label>
+                    <input id="widget-name" name="widget-name" type="text" value="Holiday Sale Banner" placeholder="e.g. Product updates" autocomplete="off" enterkeyhint="go"
+                      class="mt-1.5 block w-full rounded-control border border-primary bg-surface px-3 py-2.5 text-body text-foreground shadow-card outline-none ring-primary placeholder:text-muted">
+                    <p class="mt-1.5 text-micro text-muted">This name is just for you — visitors never see it.</p>
+                    <p class="mt-3 text-caption text-muted">Type: <span class="font-semibold text-foreground">Announcement</span> · You can design it after it’s created.</p>
+                    <button type="submit" class="mt-3 inline-flex w-full items-center justify-center rounded-control bg-primary px-4 py-2.5 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90 sm:w-auto">Create widget</button>
+                  </form>
+                </div>
+              </div>
+            </li>
+
+            <!-- STEPS 2–4 — collapsed one-liners -->
+            <li class="rounded-card border border-border bg-surface p-4 opacity-75">
+              <div class="flex items-center gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-canvas text-body font-bold text-muted">2</span>
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-body font-semibold text-foreground">Publish an announcement</h3>
+                  <p class="mt-0.5 text-caption text-muted">The first message your visitors will see.</p>
+                </div>
+              </div>
+            </li>
+            <li class="rounded-card border border-border bg-surface p-4 opacity-75">
+              <div class="flex items-center gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-canvas text-body font-bold text-muted">3</span>
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-body font-semibold text-foreground">Put it on your website</h3>
+                  <p class="mt-0.5 text-caption text-muted">Copy one snippet, paste it in your site builder.</p>
+                </div>
+              </div>
+            </li>
+            <li class="rounded-card border border-border bg-surface p-4 opacity-75">
+              <div class="flex items-center gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-canvas text-body font-bold text-muted">4</span>
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-body font-semibold text-foreground">Confirm it’s live</h3>
+                  <p class="mt-0.5 text-caption text-muted">We detect the first real page visit automatically.</p>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <!-- Annotation: what was deleted vs the 4-step wizard -->
+        <div class="mt-4 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+          <strong class="text-primary">Feedback note — deleted wizard ceremony:</strong>
+          the old flow was a 4-step dialog (Choose type → Name → Appearance → Embed) costing 3 taps and 2 screen transitions to collect <em>one string</em>.
+          Deleted: <strong>step 1 type picker</strong> (one option exists — now stated as a caption, returns as a segmented control when a second type ships);
+          <strong>step 3 “Appearance”</strong> (a static info banner with no input — its message survives as the caption);
+          <strong>the dialog itself</strong> — creation now happens inline on the overview, so the embed code is never closed away behind a modal.
+          Feedback needed: is one input + one tap the right zero-state, or does the type caption need more prominence?
+        </div>
+
+        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+          <strong class="text-primary">Feedback note — no navigation away:</strong>
+          creation no longer requires a trip to the widgets page. Open question from the spec: the widgets-page empty state needs a parallel path (compact version of this inline creation, or a deep-link back here) so users who start there aren’t stranded.
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Mobile bottom nav -->
+<nav class="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Mobile primary">
+  <a href="#" aria-current="page" class="relative flex flex-col items-center justify-center gap-0.5 font-semibold text-primary"><span class="absolute top-0 h-[3px] w-8 rounded-b-full bg-primary" aria-hidden="true"></span><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2"/><path d="M5 8v9h10V8"/><path d="M8.2 17v-4.5h3.6V17"/></svg><span class="text-micro">Overview</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/></svg><span class="text-micro">Widgets</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/></svg><span class="text-micro">Content</span></a>
+  <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"><svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5"/></svg><span class="text-micro">Account</span></a>
+</nav>
+
+<!-- Mockup toolbar -->
+<nav id="mockup-bar" class="fixed bottom-20 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface px-3 py-1.5 text-micro text-muted opacity-80 shadow-card md:bottom-3">
+  <span class="font-semibold text-foreground">Onboarding:</span>
+  <a class="text-primary underline" href="onboarding-create-inline.html">create</a>
+  <a class="text-primary underline" href="widget-setup.html">setup</a>
+  <a class="text-primary underline" href="widget-setup-stale.html">stale</a>
+  <a class="text-primary underline" href="widget-setup-done.html">done</a>
+  <a class="text-primary underline" href="overview-first-run.html">first-run overview</a>
+  <a class="text-primary underline" href="index.html">index</a>
+</nav>
+
+</body>
+</html>

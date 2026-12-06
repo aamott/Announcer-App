@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account sharing — AnnounceIt mockup</title>
+    <link rel="stylesheet" href="assets/app.css" />
+  </head>
+  <body class="bg-canvas text-foreground">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast"
+      >Skip to main content</a
+    >
+
+    <div class="flex min-h-screen">
+      <!-- Simplified responsive shell: hidden <768, icon rail 768-1023, expanded 264px at >=1024 -->
+      <aside
+        class="sticky top-0 hidden h-screen shrink-0 flex-col items-center border-r border-border bg-surface md:flex md:w-[76px] lg:w-[264px] lg:items-stretch"
+      >
+        <div
+          class="flex h-16 w-full items-center justify-center border-b border-border lg:justify-start lg:gap-2 lg:px-5"
+        >
+          <span
+            class="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-body font-bold text-primary-contrast lg:h-7 lg:w-7 lg:text-caption"
+            >A</span
+          >
+          <span class="hidden text-title font-semibold text-foreground lg:inline">AnnounceIt</span>
+        </div>
+        <nav
+          class="flex w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-4 lg:items-stretch lg:gap-0 lg:px-3"
+          aria-label="Primary"
+        >
+          <p
+            class="hidden px-3 pb-1.5 text-micro font-semibold uppercase tracking-wider text-muted lg:block"
+          >
+            Main
+          </p>
+          <a
+            href="#"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"
+            ><svg
+              class="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9.2 10 3l7 6.2" />
+              <path d="M5 8v9h10V8" />
+              <path d="M8.2 17v-4.5h3.6V17" /></svg
+            ><span class="sr-only lg:not-sr-only">Overview</span></a
+          ><a
+            href="#"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"
+            ><svg
+              class="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="6" height="6" rx="1.2" />
+              <rect x="11" y="3" width="6" height="6" rx="1.2" />
+              <rect x="3" y="11" width="6" height="6" rx="1.2" />
+              <rect x="11" y="11" width="6" height="6" rx="1.2" /></svg
+            ><span class="sr-only lg:not-sr-only">Widgets</span></a
+          ><a
+            href="#"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"
+            ><svg
+              class="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="3" width="12" height="14" rx="1.5" />
+              <path d="M7 7h6M7 10h6M7 13h4" /></svg
+            ><span class="sr-only lg:not-sr-only">Content</span></a
+          ><a
+            href="#"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"
+            ><svg
+              class="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 16V9M10 16V4M16 16v-5" />
+              <path d="M3 17h14" /></svg
+            ><span class="sr-only lg:not-sr-only">Analytics</span></a
+          >
+          <div class="my-2 h-px w-8 bg-border lg:hidden" role="separator"></div>
+          <p
+            class="hidden px-3 pb-1.5 pt-5 text-micro font-semibold uppercase tracking-wider text-muted lg:block"
+          >
+            Workspace
+          </p>
+          <a
+            href="#"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-muted transition-feedback hover:text-foreground lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:px-3 lg:py-2"
+            ><svg
+              class="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
+              <path d="M2.5 8h15" />
+              <path d="M6 12.5h4" /></svg
+            ><span class="sr-only lg:not-sr-only">Billing</span></a
+          ><a
+            href="#"
+            aria-current="page"
+            class="relative flex h-11 w-11 items-center justify-center rounded-control bg-canvas shadow-card lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:py-2 lg:pl-4 lg:pr-3 lg:font-semibold lg:text-foreground"
+            ><span
+              class="absolute left-0 top-1.5 h-[calc(100%-12px)] w-[3px] rounded-full bg-primary"
+              aria-hidden="true"
+            ></span
+            ><span class="text-primary lg:contents"
+              ><svg
+                class="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="7" r="3.2" />
+                <path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5" /></svg></span
+            ><span class="sr-only lg:not-sr-only">Account</span></a
+          >
+        </nav>
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header
+          class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-canvas px-4 md:h-16 md:px-6"
+        >
+          <span class="flex items-center gap-2 md:hidden">
+            <span
+              class="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-caption font-bold text-primary-contrast"
+              >A</span
+            >
+            <span class="text-title font-semibold text-foreground">AnnounceIt</span>
+          </span>
+          <nav class="hidden text-caption text-muted md:block" aria-label="Breadcrumb">
+            <span class="font-semibold text-foreground">Account</span>
+          </nav>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-control border border-border bg-surface px-2 py-1.5 transition-feedback hover:bg-canvas"
+            aria-haspopup="menu"
+          >
+            <span
+              class="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-micro font-bold text-primary-contrast"
+              >SR</span
+            >
+            <span class="hidden text-caption text-muted lg:inline">sam@riverstonebakery.com</span>
+            <svg
+              class="h-3.5 w-3.5 text-muted"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5.5 7.5 4.5 4.5 4.5-4.5" />
+            </svg>
+          </button>
+        </header>
+
+        <main
+          id="main"
+          class="mx-auto w-full max-w-app flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-6 md:pt-6"
+        >
+          <div class="mb-5">
+            <h1 class="text-heading font-semibold text-foreground">Account</h1>
+            <p class="mt-0.5 text-body text-muted">
+              Profile, sign-in settings, and widgets shared with you.
+            </p>
+          </div>
+
+          <div class="mx-auto flex w-full max-w-2xl flex-col gap-5">
+            <section
+              class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
+              aria-label="Profile"
+            >
+              <h2 class="text-title font-semibold text-foreground">Profile</h2>
+              <div class="mt-3 flex items-center gap-3">
+                <span
+                  class="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-body font-bold text-primary-contrast"
+                  >SR</span
+                >
+                <div>
+                  <p class="text-body font-semibold text-foreground">Sam Rivera</p>
+                  <p class="text-caption text-muted">sam@riverstonebakery.com · Free plan</p>
+                </div>
+              </div>
+              <div class="mt-4 max-w-sm">
+                <label
+                  for="display-name"
+                  class="mb-1 block text-caption font-semibold text-foreground"
+                  >Display name</label
+                >
+                <input
+                  id="display-name"
+                  type="text"
+                  value="Sam Rivera"
+                  class="h-9 w-full rounded-control border border-border bg-canvas px-3 text-body text-foreground transition-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                />
+                <div class="mt-3">
+                  <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-control bg-primary px-3 py-1.5 text-caption font-semibold text-primary-contrast transition-feedback"
+                  >
+                    Save profile
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section
+              class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
+              aria-label="Email"
+            >
+              <h2 class="text-title font-semibold text-foreground">Email</h2>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span
+                  class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-success text-success-contrast px-2 py-0.5 text-micro font-semibold"
+                  >✓ Verified</span
+                >
+                <span class="text-body text-foreground">sam@riverstonebakery.com</span>
+              </div>
+            </section>
+
+            <!-- New collaborator-side archival/management surface -->
+            <section
+              class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
+              aria-labelledby="sharing-title"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="sharing-title" class="text-title font-semibold text-foreground">
+                    Sharing
+                  </h2>
+                  <p class="mt-0.5 text-caption text-muted">
+                    Invitations and widgets other people have shared with you.
+                  </p>
+                </div>
+                <span
+                  class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-info text-info-contrast px-2 py-0.5 text-micro font-semibold"
+                  >1 pending</span
+                >
+              </div>
+
+              <div class="mt-5">
+                <h3 class="text-micro font-semibold uppercase tracking-wider text-muted">
+                  Pending invitations
+                </h3>
+                <article class="mt-2 rounded-card border border-border bg-canvas p-4">
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-info text-caption font-bold text-info-contrast"
+                      >RC</span
+                    >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h4 class="text-body font-semibold text-foreground">
+                          Sunday Bulletin Board
+                        </h4>
+                        <span
+                          class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-transparent bg-info text-info-contrast px-2 py-0.5 text-micro font-semibold"
+                          >Invitation</span
+                        >
+                      </div>
+                      <p class="mt-1 text-caption text-muted">
+                        <strong class="text-foreground">Ruth Calloway</strong>
+                        (ruth@lakesidechapel.org) invited you 2 days ago.
+                      </p>
+                      <div class="mt-3 rounded-control border border-border bg-surface p-3">
+                        <p class="text-caption font-semibold text-foreground">
+                          You can manage announcements
+                        </p>
+                        <p class="mt-0.5 text-micro text-muted">
+                          Create, edit, and delete announcements. You cannot change design,
+                          settings, or people.
+                        </p>
+                      </div>
+                      <p class="mt-3 text-micro text-muted">
+                        This widget belongs to a different business. Accepting adds only this widget
+                        to your account; it does not give you access to anything else at Lakeside
+                        Chapel.
+                      </p>
+                      <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                        <button
+                          type="button"
+                          class="inline-flex items-center justify-center rounded-control bg-primary px-3 py-2 text-caption font-semibold text-primary-contrast transition-feedback"
+                        >
+                          Accept invitation
+                        </button>
+                        <button
+                          type="button"
+                          class="inline-flex items-center justify-center rounded-control border border-border bg-surface px-3 py-2 text-caption font-semibold text-foreground transition-feedback"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+                <div
+                  class="mt-2 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted"
+                >
+                  <strong class="text-primary">Backend gap — invitations:</strong> this subsection
+                  needs <span class="font-mono">GET /me/invitations</span>. Today there is no
+                  account-wide invite endpoint, no inviter identity on pending rows, no expiry/token
+                  model, and no decline mutation. Accept currently exists only as
+                  <span class="font-mono">POST /widgets/:id/collaborators/accept</span>; decline
+                  needs a worker endpoint such as
+                  <span class="font-mono">POST /widgets/:id/collaborators/decline</span>, an audit
+                  event, and an owner-visible outcome.
+                </div>
+              </div>
+
+              <div class="mt-6">
+                <h3 class="text-micro font-semibold uppercase tracking-wider text-muted">
+                  Widgets shared with me
+                </h3>
+                <div class="mt-2 overflow-hidden rounded-card border border-border">
+                  <div
+                    class="grid gap-3 border-b border-border bg-canvas p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                  >
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <a
+                          href="#"
+                          class="truncate text-body font-semibold text-primary hover:underline"
+                          >Holiday Sale Banner</a
+                        >
+                        <span
+                          class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-info/30 bg-info/10 text-info px-2 py-0.5 text-micro font-semibold"
+                          >Shared</span
+                        >
+                      </div>
+                      <p class="mt-1 text-caption text-muted">Owner: maya@riverstonebakery.com</p>
+                      <p class="mt-0.5 text-caption text-muted">
+                        Your access:
+                        <strong class="text-foreground">you can manage announcements</strong> ·
+                        joined Jun 12
+                      </p>
+                    </div>
+                    <a
+                      href="sharing-leave-confirm.html"
+                      class="inline-flex items-center justify-center rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback"
+                      >Leave</a
+                    >
+                  </div>
+                  <div
+                    class="grid gap-3 bg-canvas p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                  >
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <a
+                          href="#"
+                          class="truncate text-body font-semibold text-primary hover:underline"
+                          >Event Promo</a
+                        >
+                        <span
+                          class="inline-flex w-fit items-center whitespace-nowrap rounded-control border border-info/30 bg-info/10 text-info px-2 py-0.5 text-micro font-semibold"
+                          >Shared</span
+                        >
+                      </div>
+                      <p class="mt-1 text-caption text-muted">Owner: maya@riverstonebakery.com</p>
+                      <p class="mt-0.5 text-caption text-muted">
+                        Your access: <strong class="text-foreground">you can view only</strong> ·
+                        joined Apr 2
+                      </p>
+                    </div>
+                    <a
+                      href="sharing-leave-confirm.html"
+                      class="inline-flex items-center justify-center rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback"
+                      >Leave</a
+                    >
+                  </div>
+                </div>
+                <div
+                  class="mt-2 rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted"
+                >
+                  <strong class="text-primary">Backend gap — memberships + leave:</strong> this list
+                  needs <span class="font-mono">GET /me/memberships</span> with owner identity
+                  included. Leave needs a new self-removal worker route such as
+                  <span class="font-mono">POST /widgets/:id/collaborators/leave</span>; browser
+                  DELETE is deliberately revoked by RLS hardening. The endpoint should reject
+                  owners, delete only the caller’s accepted collaborator row, append a
+                  <span class="font-mono">collaborator.left</span> audit event, and invalidate the
+                  dashboard role cache.
+                </div>
+              </div>
+            </section>
+
+            <section
+              class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
+              aria-label="Sign-in and security"
+            >
+              <h2 class="text-title font-semibold text-foreground">Sign-in &amp; security</h2>
+              <div class="mt-3 flex flex-col divide-y divide-border">
+                <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p class="text-body font-semibold text-foreground">Password</p>
+                    <p class="text-caption text-muted">Last updated unknown</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback"
+                  >
+                    Change password
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p class="text-body font-semibold text-foreground">Current session</p>
+                    <p class="text-caption text-muted">This browser</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-foreground transition-feedback"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section
+              class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
+              aria-label="Workspace"
+            >
+              <h2 class="text-title font-semibold text-foreground">Workspace</h2>
+              <dl class="mt-3 flex flex-col gap-2.5 text-caption">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <dt class="text-muted">Plan</dt>
+                  <dd class="flex items-center gap-3">
+                    <span class="font-semibold text-foreground">Free</span>
+                    <a href="#" class="font-semibold text-primary underline">Open billing</a>
+                  </dd>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <dt class="text-muted">Usage trends</dt>
+                  <dd>
+                    <a href="#" class="font-semibold text-primary underline">Open analytics</a>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Mobile bottom nav: core phone destinations only; Analytics/Billing stay in Account -->
+    <nav
+      class="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
+      aria-label="Mobile primary"
+    >
+      <a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"
+        ><svg
+          class="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 9.2 10 3l7 6.2" />
+          <path d="M5 8v9h10V8" />
+          <path d="M8.2 17v-4.5h3.6V17" /></svg
+        ><span class="text-micro">Overview</span></a
+      ><a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"
+        ><svg
+          class="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="6" height="6" rx="1.2" />
+          <rect x="11" y="3" width="6" height="6" rx="1.2" />
+          <rect x="3" y="11" width="6" height="6" rx="1.2" />
+          <rect x="11" y="11" width="6" height="6" rx="1.2" /></svg
+        ><span class="text-micro">Widgets</span></a
+      ><a href="#" class="flex flex-col items-center justify-center gap-0.5 text-muted"
+        ><svg
+          class="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="4" y="3" width="12" height="14" rx="1.5" />
+          <path d="M7 7h6M7 10h6M7 13h4" /></svg
+        ><span class="text-micro">Content</span></a
+      ><a
+        href="#"
+        aria-current="page"
+        class="relative flex flex-col items-center justify-center gap-0.5 font-semibold text-primary"
+        ><span
+          class="absolute top-0 h-[3px] w-8 rounded-b-full bg-primary"
+          aria-hidden="true"
+        ></span
+        ><svg
+          class="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="7" r="3.2" />
+          <path d="M4 16.5c1-3 3.2-4.5 6-4.5s5 1.5 6 4.5" /></svg
+        ><span class="text-micro">Account</span></a
+      >
+    </nav>
+
+    <!-- Mockup toolbar -->
+    <nav
+      id="mockup-bar"
+      class="fixed bottom-20 md:bottom-3 right-3 z-50 flex max-w-[calc(100vw-1.5rem)] items-center justify-end gap-1.5 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface px-2 py-1 text-micro text-muted opacity-80 shadow-card md:px-3 md:py-1.5"
+    >
+      <span class="font-semibold text-foreground">Sharing:</span>
+      <a class="text-primary underline" href="sharing-widgets-table.html">table</a>
+      <a class="text-primary underline" href="sharing-widgets-table-mobile.html">cards</a>
+      <a class="text-primary underline" href="sharing-account.html">account</a>
+      <a class="text-primary underline" href="sharing-overview-invite.html">overview</a>
+      <a class="text-primary underline" href="sharing-leave-confirm.html">leave</a>
+      <a class="text-primary underline" href="index.html">index</a>
+    </nav>
+  </body>
+</html>

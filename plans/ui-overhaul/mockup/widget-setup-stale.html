@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guided setup — still waiting — AnnounceIt mockup</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="min-h-screen bg-canvas text-foreground">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-contrast">Skip to main content</a>
+
+<header class="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur">
+  <div class="mx-auto grid h-14 max-w-[760px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4">
+    <a href="widgets-desktop.html" class="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-1.5 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground sm:px-2">
+      <span aria-hidden="true">✕</span><span>Exit setup</span>
+    </a>
+    <p class="m-0 min-w-0 truncate text-center text-caption font-semibold text-foreground">Holiday Sale Banner</p>
+    <p class="m-0 justify-self-end whitespace-nowrap text-micro font-semibold text-muted">Step 3 of 3</p>
+  </div>
+</header>
+
+  <main id="main" class="mx-auto w-full max-w-[560px] px-4 pb-28 pt-6 md:pt-10">
+    <div class="rounded-card border border-dashed border-primary bg-surface px-3 py-2 text-micro text-muted">
+      <span class="font-semibold text-primary">Decided behavior:</span> this is the same setup mode after about five minutes without detection. The escalation stays calm and practical; the widget is not marked failed and setup never times out.
+    </div>
+
+    <section class="mt-8 rounded-card border border-warning bg-surface p-4 shadow-card md:p-5" aria-labelledby="stale-title" aria-live="polite">
+      <div class="flex items-start gap-3">
+        <svg class="mt-0.5 size-6 shrink-0 text-warning" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2"/></svg>
+        <div class="min-w-0 flex-1">
+          <p class="m-0 text-micro font-semibold uppercase tracking-wide text-warning">Still waiting</p>
+          <h1 id="stale-title" class="m-0 mt-1 text-heading font-semibold text-foreground">We haven’t seen the widget yet.</h1>
+          <p class="m-0 mt-2 text-body text-muted">That’s common, and it’s usually one small placement or publishing detail. Check these in order — no need to redo everything.</p>
+
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <button type="button" class="inline-flex items-center justify-center rounded-control bg-primary px-4 py-2.5 text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90">Check again</button>
+            <a href="#developer-handoff" class="inline-flex items-center justify-center rounded-control border border-border bg-canvas px-4 py-2.5 text-body font-semibold text-foreground transition-feedback hover:bg-surface">Email instructions to a developer</a>
+          </div>
+          <p class="m-0 mt-2 text-micro text-muted">Last checked 12 seconds ago · waiting about 5 minutes · returning to this tab always re-checks immediately</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="troubleshoot-title">
+      <h2 id="troubleshoot-title" class="m-0 text-title font-semibold text-foreground">The four most likely causes</h2>
+      <ol class="m-0 mt-4 list-none space-y-3 p-0">
+        <li class="flex gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning text-caption font-semibold text-warning-contrast">1</span>
+          <div class="min-w-0">
+            <p class="m-0 text-body font-semibold text-foreground">Has the page been published?</p>
+            <p class="m-0 mt-1 text-caption text-muted">Saving a draft or previewing inside Squarespace doesn’t count. Publish or update the page, then open its real public URL once.</p>
+          </div>
+        </li>
+        <li class="flex gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning text-caption font-semibold text-warning-contrast">2</span>
+          <div class="min-w-0">
+            <p class="m-0 text-body font-semibold text-foreground">Was it pasted into a Code block?</p>
+            <p class="m-0 mt-1 text-caption text-muted">If you can see the embed code as text on the page, it was pasted into a Text block. Move it into Squarespace’s <strong>Code</strong> block instead.</p>
+          </div>
+        </li>
+        <li class="flex gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning text-caption font-semibold text-warning-contrast">3</span>
+          <div class="min-w-0">
+            <p class="m-0 text-body font-semibold text-foreground">Is caching or preview mode hiding it?</p>
+            <p class="m-0 mt-1 text-caption text-muted">Open the public page in a normal browser tab, not the builder preview. If your site uses caching or script optimization, clear the page cache or exclude this script.</p>
+          </div>
+        </li>
+        <li class="flex gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning text-caption font-semibold text-warning-contrast">4</span>
+          <div class="min-w-0">
+            <p class="m-0 text-body font-semibold text-foreground">Does the domain match the allowed websites?</p>
+            <p class="m-0 mt-1 text-caption text-muted">This widget expects <strong>riverstonebakery.com</strong>. A staging domain, a Squarespace temporary domain, or a missing <strong>www</strong> variant will not be served. Domain settings live in widget Settings after setup.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <details class="mt-6 rounded-card border border-border bg-surface p-4 shadow-card">
+      <summary class="cursor-pointer list-none text-body font-semibold text-foreground"><span class="mr-1 text-muted">▸</span>Review the Squarespace steps and embed code</summary>
+      <div class="mt-4 rounded-card border border-border bg-canvas p-3">
+        <p class="m-0 text-caption font-semibold text-foreground">Quick version</p>
+        <ol class="m-0 mt-2 list-decimal space-y-1.5 pl-5 text-caption text-muted">
+          <li>Open the page in Squarespace and choose <strong>Edit</strong>.</li>
+          <li>Add a <strong>Code</strong> block where the announcements should appear.</li>
+          <li>Paste the embed code, save, and open the published page.</li>
+        </ol>
+      </div>
+      <pre class="m-0 mt-3 overflow-x-auto rounded-card border border-border bg-canvas px-3 py-3 font-mono text-micro leading-relaxed text-foreground"><code>&lt;div data-announceit="b2d84f61-9c53-47ab-8e10-3f6d92a47c15"&gt;&lt;/div&gt;
+&lt;script src="https://widgets.announceit.app/embed/b2d84f61-9c53-47ab-8e10-3f6d92a47c15.js" async&gt;&lt;/script&gt;</code></pre>
+    </details>
+
+    <section id="developer-handoff" class="mt-6 rounded-card border border-border bg-surface p-4 shadow-card" aria-labelledby="developer-title">
+      <h2 class="m-0 text-title font-semibold text-foreground" id="developer-title">Rather hand this off?</h2>
+      <p class="m-0 mt-1 text-caption text-muted">Email the snippet, placement steps, and verification link to the person who edits the site.</p>
+      <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input type="email" value="dev@riverstonebakery.com" aria-label="Developer email" class="h-11 min-w-0 flex-1 rounded-control border border-border bg-canvas px-3 text-body text-foreground">
+        <button type="button" class="inline-flex shrink-0 items-center justify-center rounded-control border border-border bg-canvas px-4 py-2.5 text-body font-semibold text-foreground transition-feedback hover:bg-surface">Send instructions</button>
+      </div>
+    </section>
+  </main>
+
+  <nav id="mockup-bar" class="fixed bottom-4 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-2 text-micro text-muted opacity-90 shadow-card backdrop-blur md:right-4" aria-label="Mockup navigation">
+  <span class="font-semibold text-foreground">Setup:</span>
+  <a class="text-primary underline" href="widget-setup.html">setup</a>
+  <span class="font-semibold text-foreground">stale</span>
+  <a class="text-primary underline" href="widget-setup-done.html">done</a>
+  <a class="text-primary underline" href="widget.html">widget.html</a>
+  <a class="text-primary underline" href="index.html">← index</a>
+</nav>
+</body>
+</html>

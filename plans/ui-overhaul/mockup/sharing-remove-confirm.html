@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remove collaborator — confirmation — AnnounceIt mockup</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+  <!-- Standalone zoomed state: rendered in-flow so annotations below stay readable;
+       in product this confirmation is layered over the widget page’s Share dialog. -->
+  <div class="flex min-h-screen flex-col items-center bg-overlay/60 px-0 py-0 md:px-6 md:py-10">
+    <div role="dialog" aria-modal="true" aria-labelledby="remove-title" class="w-full max-w-md rounded-t-card md:rounded-card border border-border bg-surface shadow-card">
+
+      <div class="px-5 pt-5">
+        <h1 id="remove-title" class="m-0 text-title font-semibold text-foreground">Remove sam@riverstonebakery.com?</h1>
+        <p class="m-0 mt-1 text-caption text-muted">from Holiday Sale Banner</p>
+      </div>
+
+      <div class="px-5 py-4">
+        <ul class="m-0 list-none space-y-2.5 p-0">
+          <li class="flex items-start gap-2.5">
+            <svg class="mt-0.5 size-4 shrink-0 text-danger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            <span class="text-caption text-foreground"><span class="font-semibold">Their access ends immediately.</span> They can't sign in to this widget anymore — no warning period.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <svg class="mt-0.5 size-4 shrink-0 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+            <span class="text-caption text-foreground"><span class="font-semibold">Their announcements stay.</span> Everything they created or edited remains live on your site, and you can still edit or delete it.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <svg class="mt-0.5 size-4 shrink-0 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+            <span class="text-caption text-foreground"><span class="font-semibold">Nothing else on your account changes.</span> They never had access to your other widgets or billing.</span>
+          </li>
+        </ul>
+        <p class="m-0 mt-3 rounded-control bg-canvas px-3 py-2.5 text-micro text-muted">Re-inviting them later starts a fresh invitation — there's no undo, but nothing is permanently lost either.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-4">
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border px-4 py-2 text-caption font-semibold transition-feedback border-border bg-surface text-foreground">Keep their access</button>
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border px-4 py-2 text-caption font-semibold transition-feedback border-transparent bg-danger text-danger-contrast">Remove access</button>
+      </div>
+    </div>
+
+    <!-- Annotations in normal flow below the dialog -->
+    <div class="w-full max-w-md space-y-3 px-4 pb-24 pt-6 md:px-0">
+      <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> The consequence copy answers the two questions research says owners hesitate over: <em>"will their stuff disappear?"</em> (no — announcements stay) and <em>"when does it take effect?"</em> (immediately). Squarespace documents the same content-retention behavior; uncertainty here is what makes owners either hesitate or act rashly.</div>
+      <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> The safe action is labeled <strong>"Keep their access"</strong> rather than "Cancel" — explicit about what cancelling means. Destructive action uses plain "Remove access" (not "Remove collaborator" — nobody outside the industry says collaborator). Feedback: worth the extra words?</div>
+      <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> This dialog is intentionally <em>not</em> reused for pending invitations. Cancelling jo's pending invite uses lighter copy ("They haven't accepted yet, so nothing changes — the link in their email simply stops working") because no access exists to end. Feedback: two dialog variants or one adaptive one?</div>
+      <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> Open product question from the research: should Sam receive a notification email that he was removed? A neutral notice reduces confusion ("why can't I sign in") but can create social friction — the mockup deliberately shows no email checkbox. Feedback welcome.</div>
+      <div class="rounded-card border border-dashed border-primary px-3 py-2 text-micro text-muted"><span class="font-semibold text-primary">Design note:</span> Self-removal ("Leave this widget") reuses this same layout with inverted copy — "Your access ends immediately; your announcements stay" — and notifies the owner. Not mocked separately; flag if you want it as its own page.</div>
+    </div>
+  </div>
+
+  <div id="mockup-bar" class="fixed bottom-4 right-3 z-50 max-w-[280px] rounded-card border border-border bg-surface/90 px-3 py-2 text-micro text-muted shadow-card backdrop-blur md:right-4"><span class="font-semibold text-foreground">Sharing:</span> <a class="text-primary underline" href="widget-share.html">share dialog</a> · <a class="text-primary underline" href="sharing-invite-dialog.html">invite dialog</a> · <a class="text-primary underline" href="widget-member.html">member view</a> · <span class="font-semibold text-foreground">remove confirm</span></div>
+</body>
+</html>
