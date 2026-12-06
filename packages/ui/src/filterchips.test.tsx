@@ -60,7 +60,9 @@ describe('FilterChips', () => {
   });
 
   it('renders disabled options as disabled radios', () => {
-    renderChips({ options: OPTIONS.map((o) => (o.value === 'all' ? { ...o, disabled: true } : o)) });
+    renderChips({
+      options: OPTIONS.map((o) => (o.value === 'all' ? { ...o, disabled: true } : o)),
+    });
     expect((screen.getByRole('radio', { name: 'All' }) as HTMLInputElement).disabled).toBe(true);
   });
 

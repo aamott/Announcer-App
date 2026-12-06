@@ -22,7 +22,8 @@ export interface FilterChipsProps {
 const chipVariants = cva(
   `
     cursor-pointer rounded-control border px-3 py-1.5 text-caption transition-feedback
-    peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-primary
+    peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1
+    peer-focus-visible:outline-primary
     peer-disabled:cursor-not-allowed peer-disabled:opacity-50
   `,
   {
