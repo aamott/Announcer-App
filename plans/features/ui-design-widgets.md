@@ -21,6 +21,7 @@ Responsive hybrid: a real table at ≥768px (Name/Status/Embed/Views/Updated, so
 - **Body:** the announcement list, grouped **Live now / Scheduled / Drafts / Ended** (Ended collapsed), with a New announcement primary action. Rows: Edit, one contextual verb (End now / Publish now / Publish / Republish), kebab.
 
 **Announcement editor:** a `Sheet` — bottom-anchored on phones, centered dialog on desktop — shared by New and Edit. Fields: Title, Message, When-should-it-show (Live now / Schedule / Draft), Ends (manual / automatic date). Save/Cancel/Delete row is fixed-position inside the sheet so actions stay reachable when the phone keyboard is open. Scheduling requires start/end timestamps beyond the current `published`/`sortOrder` model. Rejected containers: inline row expansion (Save stranded off-screen once the phone keyboard opens; needs one-open-at-a-time rules) and a dedicated route (navigation too heavy for a two-field form; browser-back is the worst cancel path).
+
 - **Side column ≥1024px:** read-only "On your site now" preview card (live content only), linking to the designer.
 - **No hero, no badges row, no stat tiles.** Analytics is not a page section — the status-line views link carries it. House style is low-chrome and action-first.
 

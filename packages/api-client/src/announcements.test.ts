@@ -107,6 +107,47 @@ describe('announcement data-access', () => {
     expect(patch['updated_at']).toBeTypeOf('string');
   });
 
+  it('carries scheduling window fields through create, update, and mapping', async () => {
+    const startsAt = '2030-01-01T00:00:00Z';
+    const endsAt = '2030-01-02T00:00:00Z';
+    const { client, builder } = fakeClient({
+      data: row({ starts_at: startsAt, ends_at: endsAt }),
+      error: null,
+    });
+    const created = await createAnnouncement(client, {
+      widgetId: 'w1',
+      title: 'Hi',
+      content: 'Body',
+      startsAt,
+      endsAt,
+    });
+    expect(builder['insert']).toHaveBeenCalledWith(
+      expect.objectContaining({ starts_at: startsAt, ends_at: endsAt }),
+    );
+    // The snake_case row columns map to the camelCase domain fields.
+    expect(created.startsAt).toBe(startsAt);
+    expect(created.endsAt).toBe(endsAt);
+
+    await updateAnnouncement(client, 'a1', { startsAt: null, endsAt });
+    const patch = (builder['update'] as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    // null CLEARS the bound; omitted keys stay untouched.
+    expect(patch['starts_at']).toBeNull();
+    expect(patch['ends_at']).toBe(endsAt);
+  });
+
+  it('maps rows without window columns (pre-0010 fixtures) to null windows', async () => {
+    const legacy = row();
+    delete legacy.starts_at;
+    delete legacy.ends_at;
+    const { client } = fakeClient({ data: [legacy], error: null });
+    const items = await listAnnouncements(client);
+    expect(items[0]?.startsAt).toBeNull();
+    expect(items[0]?.endsAt).toBeNull();
+  });
+
   it('deletes an announcement by id', async () => {
     const { client, builder } = fakeClient({ error: null });
     await deleteAnnouncement(client, 'a1');

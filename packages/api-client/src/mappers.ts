@@ -46,6 +46,13 @@ export interface AnnouncementRow {
   title: string;
   content: string;
   published: boolean;
+  /**
+   * Scheduling window columns. Typed optional so rows/fixtures serialized
+   * before migration 0010 still map cleanly: they describe pre-scheduling
+   * announcements, whose absent windows are definitionally NULL (unbounded).
+   */
+  starts_at?: string | null;
+  ends_at?: string | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -58,6 +65,10 @@ export function mapAnnouncement(row: AnnouncementRow): Announcement {
     title: row.title,
     content: row.content,
     published: row.published,
+    // Pre-scheduling rows are definitionally unbounded (migration 0010 adds
+    // the columns as NULL), so these defaults are backwards safe.
+    startsAt: row.starts_at ?? null,
+    endsAt: row.ends_at ?? null,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

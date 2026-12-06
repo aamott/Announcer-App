@@ -44,6 +44,8 @@ function announcement(id: string, widgetId: string, title: string, published = t
     title,
     content: `${title} body`,
     published,
+    startsAt: null,
+    endsAt: null,
     sortOrder: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
