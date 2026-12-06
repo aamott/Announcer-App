@@ -13,7 +13,7 @@ Create the shared primitive layer every overhaul surface consumes, using semanti
 
 - Add `Table` with semantic table markup, sortable header buttons, `aria-sort`, numeric alignment support, empty/loading composition, and row-action slots.
 - Add `SearchInput` (debounced, clear button, Escape-to-clear), `FilterChips`/segmented control, and `RelativeTime`.
-- Promote `apps/dashboard/src/components/KebabMenu.tsx` into a `DropdownMenu` component under `packages/ui/src/components/` with roving or equivalent menu keyboard behavior; replace dashboard imports rather than keeping a fork.
+- Promote `the dashboard's former KebabMenu` into a `DropdownMenu` component under `packages/ui/src/components/` with roving or equivalent menu keyboard behavior; replace dashboard imports rather than keeping a fork.
 - Add `UsageMeter` for included-use/cap displays, `AvatarStack` for visible sharing faces, and `Sheet` (bottom sheet on phones, centered dialog behavior on desktop) with focus trap, Escape dismissal, and focus return.
 - Export everything from `packages/ui/src/index.ts`; document variants co-located in component docstrings and cover behavior in `packages/ui/src/primitives.test.tsx` or focused component tests.
 - Do **not** build `LinkTabs`: the widget page no longer uses route tabs and no other target surface needs route-driven tabs. The existing state-based `Tabs` primitive remains untouched.
@@ -30,3 +30,5 @@ Create the shared primitive layer every overhaul surface consumes, using semanti
 ## Mockups
 
 `widgets-desktop.html`, `widgets-mobile-filtersheet.html`, `widget-share.html`, `billing-healthy.html`
+
+# Follow-up noted during acceptance: ConfirmButton inside DropdownMenu is not menuitem-aware (pre-existing; recommend menu-aware confirm or ConfirmDialog migration in a future story).

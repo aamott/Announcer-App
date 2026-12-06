@@ -62,6 +62,10 @@ WCAG AA 4.5:1 is enforced for every pairing in both modes by `npm run check:cont
 
 The bridge keeps `--color-{c}` mapped to the solid so non-background utilities (`ring-{c}`, `outline-{c}`, `fill-{c}`) keep their fill meaning; `text-{c}`/`border-{c}` are custom utilities that resolve to the text/border slots. Because `border-{c}` is the mid-strength slot, emphasis/selection indicators (active-tab underlines, selected-card outlines) use `border-{c}-solid` — a bridge alias of the same solid slot, not an extra token. The token gallery at `plans/ui-overhaul/mockup/theme.html` demonstrates every slot and pairing.
 
+### Primitive inventory
+
+`packages/ui` exports the shared primitives overhaul surfaces consume; page-local copies are tech debt. Forms/actions: `Button`, `Input`, `Textarea`, `Select`, `Switch`, `FormField`, `SearchInput` (debounced, Escape clears, focus-safe clear button), `CopyButton`, `ConfirmDialog`. Feedback: `AlertBanner`, `StatusMessage`, `Badge`, `EmptyState`, `Skeleton`, `Spinner`, `UsageMeter` (`role=progressbar`, healthy/warning/danger slots). Overlay: `Dialog`, `Sheet` (bottom sheet on phones, centered dialog ≥768px; focus trap, Escape/backdrop dismissal, focus return), `DropdownMenu` (WAI-ARIA menu-button: arrows/Home/End, Escape returns focus to trigger; compose router links with `dropdownMenuItemVariants`). Data display: `Table<T>` (semantic markup, sortable header buttons with `aria-sort`, controlled two-state sort, empty/loading composition — consumers own scroll wrappers because `overflow-x` clips open menus), `FilterChips` (radiogroup + roving tabindex, arrows move focus and selection, active = subtle+border+text never color-alone), `RelativeTime` (`<time>` with ISO `datetime` + absolute `title`), `AvatarStack` (initials washes cycling subtle slots, `+N` overflow names everyone), `Tabs`, `Checklist`.
+
 Extract only meaningful repeated product concepts, not utility-only wrappers. Local layout and spacing may stay as utilities in feature components. Design changes should update tokens/variants and refactor affected patterns rather than adding parallel local implementations.
 
 ## Permissions

@@ -14,11 +14,19 @@
  */
 import { Link } from 'react-router-dom';
 import type { Widget, WidgetLifecycleAction } from '@announceit/types';
-import { Badge, Button, cardVariants, cn } from '@announceit/ui';
+import {
+  Badge,
+  Button,
+  cardVariants,
+  cn,
+  DropdownMenu,
+  DropdownMenuDivider,
+  DropdownMenuItem,
+  dropdownMenuItemVariants,
+} from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { WidgetRoleProvider } from '../auth/WidgetRoleContext.js';
 import { ConfirmButton } from '../components/ConfirmButton.js';
-import { KebabMenu, MenuItemButton, MenuItemLink, MenuDivider } from '../components/KebabMenu.js';
 import { useCopyEmbed } from './useCopyEmbed.js';
 import { lifecycleStatusBadgeTone, deleteWidgetQuestion } from './lifecycleCopy.js';
 
@@ -75,11 +83,11 @@ export function WidgetCard({
             </Link>
           </PermissionGate>
 
-          <KebabMenu label={`Actions for ${widget.name}`} className="ml-auto">
+          <DropdownMenu label={`Actions for ${widget.name}`} className="ml-auto">
             {(close) => (
               <>
                 <PermissionGate capability="widget.clone">
-                  <MenuItemButton
+                  <DropdownMenuItem
                     disabled={busy}
                     onClick={() => {
                       close();
@@ -87,29 +95,41 @@ export function WidgetCard({
                     }}
                   >
                     Clone
-                  </MenuItemButton>
+                  </DropdownMenuItem>
                 </PermissionGate>
 
-                <MenuItemButton
+                <DropdownMenuItem
                   onClick={() => {
                     void copy();
                     close();
                   }}
                 >
                   {copied ? 'Copied!' : 'Copy embed code'}
-                </MenuItemButton>
+                </DropdownMenuItem>
 
-                <MenuItemLink to={`${base}/sharing`} onSelect={close}>
+                <Link
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={dropdownMenuItemVariants()}
+                  to={`${base}/sharing`}
+                  onClick={close}
+                >
                   Sharing
-                </MenuItemLink>
+                </Link>
 
-                <MenuItemLink to={`${base}/settings`} onSelect={close}>
+                <Link
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={dropdownMenuItemVariants()}
+                  to={`${base}/settings`}
+                  onClick={close}
+                >
                   Settings
-                </MenuItemLink>
+                </Link>
 
                 <PermissionGate capability="widget.delete">
                   {widget.status === 'archived' ? (
-                    <MenuItemButton
+                    <DropdownMenuItem
                       disabled={busy}
                       onClick={() => {
                         close();
@@ -117,9 +137,9 @@ export function WidgetCard({
                       }}
                     >
                       Restore
-                    </MenuItemButton>
+                    </DropdownMenuItem>
                   ) : (
-                    <MenuItemButton
+                    <DropdownMenuItem
                       disabled={busy}
                       onClick={() => {
                         close();
@@ -127,9 +147,9 @@ export function WidgetCard({
                       }}
                     >
                       Archive
-                    </MenuItemButton>
+                    </DropdownMenuItem>
                   )}
-                  <MenuDivider />
+                  <DropdownMenuDivider />
                   <ConfirmButton
                     label="Delete"
                     question={deleteWidgetQuestion(widget.name)}
@@ -140,7 +160,7 @@ export function WidgetCard({
                 </PermissionGate>
               </>
             )}
-          </KebabMenu>
+          </DropdownMenu>
         </div>
       </article>
     </WidgetRoleProvider>

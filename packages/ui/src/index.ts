@@ -37,6 +37,32 @@ export { Tab, TabList, TabPanel, Tabs } from './components/Tabs.js';
 export type { TabListProps, TabPanelProps, TabProps, TabsProps } from './components/Tabs.js';
 export { Textarea } from './components/Textarea.js';
 export type { TextareaProps } from './components/Textarea.js';
+export { AvatarStack, avatarInitials } from './components/AvatarStack.js';
+export type { AvatarStackPerson, AvatarStackProps, AvatarTone } from './components/AvatarStack.js';
+export {
+  DropdownMenu,
+  DropdownMenuDivider,
+  DropdownMenuItem,
+  DropdownMenuLink,
+  dropdownMenuItemVariants,
+} from './components/DropdownMenu.js';
+export type {
+  DropdownMenuItemProps,
+  DropdownMenuLinkProps,
+  DropdownMenuProps,
+} from './components/DropdownMenu.js';
+export { FilterChips } from './components/FilterChips.js';
+export type { FilterChipOption, FilterChipsProps } from './components/FilterChips.js';
+export { RelativeTime } from './components/RelativeTime.js';
+export type { RelativeTimeProps } from './components/RelativeTime.js';
+export { SearchInput } from './components/SearchInput.js';
+export type { SearchInputProps } from './components/SearchInput.js';
+export { Sheet } from './components/Sheet.js';
+export type { SheetProps } from './components/Sheet.js';
+export { Table } from './components/Table.js';
+export type { SortDirection, TableColumn, TableProps, TableSortState } from './components/Table.js';
+export { deriveUsageMeterState, UsageMeter } from './components/UsageMeter.js';
+export type { UsageMeterProps, UsageMeterState } from './components/UsageMeter.js';
 export { cardVariants } from './variants/card.js';
 export { controlVariants } from './variants/controls.js';
 export { cn } from './utils/cn.js';
