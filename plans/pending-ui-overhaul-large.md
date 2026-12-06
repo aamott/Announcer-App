@@ -9,15 +9,16 @@ Replace the current dashboard UI with the decided low-chrome, action-first, phon
 
 ## Sequence
 
-1. `plan:ui-primitives` builds the shared primitive layer.
-2. `plan:app-shell-rail` establishes the shell and navigation frame.
-3. `plan:widgets-table` replaces the cards-first list.
-4. `plan:widget-page` establishes the no-tab widget page.
-5. `plan:widget-settings-page`, `plan:share-dialog`, and `plan:widget-guided-setup` can proceed in parallel after the widget page.
-6. `plan:designer-route` follows settings because behavioral fields move there.
-7. `plan:overview-content-refresh` follows guided setup for install deep links; invitation attention items also depend on `plan:collaboration-inbox`.
-8. `plan:billing-analytics-account-refresh` may proceed in parallel, but decision 4 blocks final billing copy.
-9. `plan:auth-states-matrix` is independent polish and may be scheduled when capacity allows.
+1. `plan:ui-theme-foundation` extends the token system into a complete semantic color/elevation foundation (in progress on the overhaul branch).
+2. `plan:ui-primitives` builds the shared primitive layer on those tokens.
+3. `plan:app-shell-rail` establishes the shell and navigation frame.
+4. `plan:widgets-table` replaces the cards-first list.
+5. `plan:widget-page` establishes the no-tab widget page.
+6. `plan:widget-settings-page`, `plan:share-dialog`, and `plan:widget-guided-setup` can proceed in parallel after the widget page.
+7. `plan:designer-route` follows settings because behavioral fields move there.
+8. `plan:overview-content-refresh` follows guided setup for install deep links; invitation attention items also depend on `plan:collaboration-inbox`.
+9. `plan:billing-analytics-account-refresh` may proceed in parallel, but decision 4 blocks final billing copy.
+10. `plan:auth-states-matrix` is independent polish and may be scheduled when capacity allows.
 
 ## Shared decisions every story must honor
 

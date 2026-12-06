@@ -3,7 +3,7 @@
 - **Epic:** `plan:ui-overhaul`
 - **Difficulty:** large
 - **Priority:** P1 — first implementation slice
-- **Depends on:** none
+- **Depends on:** `plan:ui-theme-foundation`
 
 ## Goal
 
