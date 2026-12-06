@@ -1,145 +1,81 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FilterChips } from './components/FilterChips.js';
 
 afterEach(() => {
   cleanup();
 });
+import { FilterChips } from './components/FilterChips.js';
 
 const OPTIONS = [
+  { value: '7d', label: '7D' },
+  { value: '30d', label: '30D' },
+  { value: 'month', label: 'Month' },
   { value: 'all', label: 'All' },
-  { value: 'live', label: 'Live' },
-  { value: 'draft', label: 'Draft' },
-  { value: 'archived', label: 'Archived' },
-] as const;
+];
 
-function ControlledChips({
-  initialValue = 'live',
-  onValueChange,
-  disabledValue,
+function renderChips({
+  value = '7d',
+  onValueChange = vi.fn(),
+  options = OPTIONS,
 }: {
-  readonly initialValue?: string;
+  readonly value?: string;
   readonly onValueChange?: (value: string) => void;
-  readonly disabledValue?: string;
-}) {
-  const [value, setValue] = useState(initialValue);
-  return (
-    <FilterChips
-      label="Status"
-      value={value}
-      onValueChange={(next) => {
-        setValue(next);
-        onValueChange?.(next);
-      }}
-      options={OPTIONS.map((option) => ({
-        ...option,
-        disabled: option.value === disabledValue,
-      }))}
-    />
+  readonly options?: typeof OPTIONS;
+} = {}) {
+  const utils = render(
+    <FilterChips label="Range" value={value} onValueChange={onValueChange} options={options} />,
   );
-}
-
-function chip(name: string): HTMLButtonElement {
-  return screen.getByRole('radio', { name }) as HTMLButtonElement;
+  return { onValueChange, ...utils };
 }
 
 describe('FilterChips', () => {
-  it('renders a labelled radiogroup with exactly one checked radio chip', () => {
-    render(<ControlledChips />);
-
-    expect(screen.getByRole('radiogroup', { name: 'Status' })).toBeTruthy();
-    const radios = screen.getAllByRole('radio');
-    expect(radios.length).toBe(4);
-    expect(chip('Live').getAttribute('aria-checked')).toBe('true');
-    expect(chip('All').getAttribute('aria-checked')).toBe('false');
+  it('renders one native radio per option inside a labelled group', () => {
+    renderChips();
+    const group = screen.getByRole('group', { name: 'Range' });
+    expect(group.tagName).toBe('FIELDSET');
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    expect(radios).toHaveLength(4);
+    for (const radio of radios) {
+      expect(radio.getAttribute('name')).toBe(radios[0]?.getAttribute('name'));
+      expect(radio.type).toBe('radio');
+    }
   });
 
-  it('uses roving tabindex: only the active chip is in the tab order', () => {
-    render(<ControlledChips />);
-
-    expect(chip('Live').tabIndex).toBe(0);
-    expect(chip('All').tabIndex).toBe(-1);
-    expect(chip('Draft').tabIndex).toBe(-1);
+  it('checks exactly the active option', () => {
+    renderChips({ value: 'month' });
+    expect((screen.getByRole('radio', { name: 'Month' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: '7D' }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it('selects on click', () => {
-    const onValueChange = vi.fn();
-    render(<ControlledChips onValueChange={onValueChange} />);
-
-    fireEvent.click(chip('Draft'));
-
-    expect(onValueChange).toHaveBeenCalledWith('draft');
-    expect(chip('Draft').getAttribute('aria-checked')).toBe('true');
-    expect(chip('Draft').tabIndex).toBe(0);
-    expect(chip('Live').tabIndex).toBe(-1);
+  it('emits the clicked value on change', () => {
+    const { onValueChange } = renderChips();
+    fireEvent.click(screen.getByRole('radio', { name: '30D' }));
+    expect(onValueChange).toHaveBeenCalledWith('30d');
   });
 
-  it('moves focus and selection together with arrow keys, wrapping around', () => {
-    const onValueChange = vi.fn();
-    render(<ControlledChips initialValue="live" onValueChange={onValueChange} />);
-
-    chip('Live').focus();
-    fireEvent.keyDown(chip('Live'), { key: 'ArrowRight' });
-    expect(onValueChange).toHaveBeenLastCalledWith('draft');
-    expect(document.activeElement).toBe(chip('Draft'));
-    expect(chip('Draft').getAttribute('aria-checked')).toBe('true');
-
-    fireEvent.keyDown(chip('Draft'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(chip('Archived'));
-
-    // Wrap past the end back to the first chip.
-    fireEvent.keyDown(chip('Archived'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(chip('All'));
-
-    // ArrowUp/ArrowLeft move backwards, wrapping past the start.
-    fireEvent.keyDown(chip('All'), { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(chip('Archived'));
-  });
-
-  it('supports Home and End', () => {
-    render(<ControlledChips initialValue="live" />);
-
-    chip('Live').focus();
-    fireEvent.keyDown(chip('Live'), { key: 'End' });
-    expect(document.activeElement).toBe(chip('Archived'));
-
-    fireEvent.keyDown(chip('Archived'), { key: 'Home' });
-    expect(document.activeElement).toBe(chip('All'));
-  });
-
-  it('skips disabled chips during arrow-key movement', () => {
-    render(<ControlledChips initialValue="live" disabledValue="draft" />);
-
-    chip('Live').focus();
-    fireEvent.keyDown(chip('Live'), { key: 'ArrowRight' });
-
-    expect(document.activeElement).toBe(chip('Archived'));
-    expect((chip('Draft') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('keeps the group keyboard-reachable when the active chip is disabled', () => {
-    render(<ControlledChips initialValue="draft" disabledValue="draft" />);
-
-    // Fallback tab stop is the first enabled chip.
-    expect(chip('All').tabIndex).toBe(0);
-    expect(chip('Draft').tabIndex).toBe(-1);
-  });
-
-  it('does not emit when clicking the already-active chip', () => {
-    const onValueChange = vi.fn();
-    render(<ControlledChips onValueChange={onValueChange} />);
-
-    fireEvent.click(chip('Live'));
+  it('does not re-emit the already-active value', () => {
+    const { onValueChange } = renderChips({ value: '7d' });
+    fireEvent.click(screen.getByRole('radio', { name: '7D' }));
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('marks the active chip with non-color styling (weight and tinted surface slots)', () => {
-    render(<ControlledChips />);
+  it('renders disabled options as disabled radios', () => {
+    renderChips({ options: OPTIONS.map((o) => (o.value === 'all' ? { ...o, disabled: true } : o)) });
+    expect((screen.getByRole('radio', { name: 'All' }) as HTMLInputElement).disabled).toBe(true);
+  });
 
-    const active = chip('Live');
-    expect(active.className).toContain('font-semibold');
-    expect(active.className).toContain('bg-primary-subtle');
-    expect(active.className).toContain('border-primary');
+  it('marks the active chip with non-color styling hooks in addition to tint', () => {
+    renderChips({ value: '7d' });
+    const chip = screen.getByText('7D');
+    expect(chip.className).toContain('font-semibold');
+    expect(chip.className).toContain('border-primary');
+    const inactive = screen.getByText('30D');
+    expect(inactive.className).not.toContain('font-semibold');
+  });
+
+  it('wires focus-visible styling through the peer input', () => {
+    renderChips();
+    const chip = screen.getByText('7D');
+    expect(chip.className).toContain('peer-focus-visible:outline-2');
   });
 });

@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority';
 import { useId } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from '../utils/cn.js';
 
 export interface FilterChipOption {
@@ -22,8 +22,8 @@ export interface FilterChipsProps {
 const chipVariants = cva(
   `
     cursor-pointer rounded-control border px-3 py-1.5 text-caption transition-feedback
-    focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
-    disabled:cursor-not-allowed disabled:opacity-50
+    peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-primary
+    peer-disabled:cursor-not-allowed peer-disabled:opacity-50
   `,
   {
     variants: {
@@ -40,18 +40,13 @@ const chipVariants = cva(
 /**
  * Segmented filter control for mutually exclusive choices (exactly one active).
  *
- * Semantics: this is a `radiogroup` of `radio` buttons with roving tabindex,
- * NOT a group of `aria-pressed` toggle buttons. Rationale: chips are mutually
- * exclusive with exactly one active value — the radio-group contract announces
- * position-in-set and gives a single Tab stop for the whole group, matching
- * the native radio inputs used for these same filters inside the mobile
- * filter sheet. `aria-pressed` toggle buttons would each be a Tab stop and
- * imply independent on/off state, which is the wrong model here.
- *
- * Keyboard behavior follows the WAI-ARIA radio-group pattern: the group is
- * one Tab stop (the active chip, or the first enabled chip as fallback);
- * Arrow keys (both axes), Home, and End move focus AND selection together,
- * wrapping around and skipping disabled chips.
+ * Implemented as native same-name radio inputs with visually hidden inputs and
+ * styled labels — NOT a scripted roving-tabindex radiogroup. The browser then
+ * provides the correct radio-group contract for free: the group is a single
+ * Tab stop, arrow keys move focus AND selection together (skipping disabled
+ * inputs), and screen readers announce position-in-set. This matches the
+ * native radios used for these same filters inside the mobile filter sheet,
+ * and there is no custom keyboard machinery to get wrong.
  *
  * @example
  * ```tsx
@@ -69,99 +64,37 @@ const chipVariants = cva(
  * ```
  */
 export function FilterChips({ options, value, onValueChange, label, className }: FilterChipsProps) {
-  const groupId = useId().replace(/:/g, '');
-  const chipDomId = (chipValue: string) => `fc-${groupId}-${encodeURIComponent(chipValue)}`;
-
-  // The active chip is the Tab stop; if it is disabled or absent, fall back to
-  // the first enabled chip so the group stays keyboard-reachable.
-  const tabStopValue =
-    options.find((option) => option.value === value && !option.disabled)?.value ??
-    options.find((option) => !option.disabled)?.value;
-
-  const moveSelection = (fromIndex: number, delta: number | 'home' | 'end') => {
-    const enabledIndexes = options
-      .map((option, index) => (option.disabled ? -1 : index))
-      .filter((index) => index !== -1);
-    if (enabledIndexes.length === 0) {
-      return;
-    }
-
-    let nextIndex: number;
-    if (delta === 'home') {
-      nextIndex = enabledIndexes[0] ?? 0;
-    } else if (delta === 'end') {
-      nextIndex = enabledIndexes[enabledIndexes.length - 1] ?? 0;
-    } else {
-      const position = enabledIndexes.indexOf(fromIndex);
-      const nextPosition =
-        position === -1 ? 0 : (position + delta + enabledIndexes.length) % enabledIndexes.length;
-      nextIndex = enabledIndexes[nextPosition] ?? 0;
-    }
-
-    const next = options[nextIndex];
-    if (!next || next.value === value) {
-      return;
-    }
-    onValueChange(next.value);
-    // Focus follows selection per the radio-group pattern. All chips stay
-    // mounted (only tabindex/aria-checked change), so focus moves synchronously.
-    document.getElementById(chipDomId(next.value))?.focus();
-  };
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const keyDelta: Record<string, number | 'home' | 'end'> = {
-      ArrowRight: 1,
-      ArrowDown: 1,
-      ArrowLeft: -1,
-      ArrowUp: -1,
-      Home: 'home',
-      End: 'end',
-    };
-    const delta = keyDelta[event.key];
-    if (delta === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const fromIndex = options.findIndex(
-      (option) =>
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement.id === chipDomId(option.value),
-    );
-    moveSelection(fromIndex, delta);
-  };
+  const groupName = `fc-${useId().replace(/:/g, '')}`;
 
   return (
-    <div
-      role="radiogroup"
+    <fieldset
       aria-label={label}
       className={cn(
-        'inline-flex flex-wrap rounded-control border border-border bg-surface p-0.5',
+        'm-0 inline-flex flex-wrap rounded-control border border-border bg-surface p-0.5',
         className,
       )}
-      onKeyDown={handleKeyDown}
     >
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
-            key={option.value}
-            id={chipDomId(option.value)}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={option.disabled}
-            tabIndex={option.value === tabStopValue ? 0 : -1}
-            className={chipVariants({ active })}
-            onClick={() => {
-              if (!active) {
-                onValueChange(option.value);
-              }
-            }}
-          >
-            {option.label}
-          </button>
+          <label key={option.value} className="inline-flex">
+            <input
+              type="radio"
+              name={groupName}
+              value={option.value}
+              checked={active}
+              disabled={option.disabled}
+              className="peer sr-only"
+              onChange={() => {
+                if (!active) {
+                  onValueChange(option.value);
+                }
+              }}
+            />
+            <span className={chipVariants({ active })}>{option.label}</span>
+          </label>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
