@@ -159,7 +159,7 @@ main_c = f"""
 page_c = shell_pre + main_c + shell_post
 page_c = page_c.replace("</body>", annotebar("C · page") + "</body>")
 
-for name, page in [("editor-a-inline.html", page_a), ("editor-b-sheet.html", page_b), ("editor-c-page.html", page_c)]:
+for name, page in [("editor-b-sheet.html", page_b)]:
     # retitle
     page = re.sub(r"<title>.*?</title>", f"<title>{name[:-5]} — AnnounceIt mockups</title>", page, count=1)
     (OUT / name).write_text(page)
