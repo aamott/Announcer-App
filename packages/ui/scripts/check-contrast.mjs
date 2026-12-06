@@ -18,8 +18,17 @@ const css = readFileSync(join(here, '../src/styles/tokens.css'), 'utf8');
 /** Extract custom property definitions from a CSS block body. */
 function parseBlock(body) {
   const tokens = {};
-  for (const match of body.matchAll(/(--ai-color-[\w-]+)\s*:\s*([^;]+);/g)) {
-    tokens[match[1]] = match[2].trim();
+  // Line-based: prettier keeps one custom property per line, so this is immune
+  // to comments containing colons or semicolons.
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('--ai-color-')) continue;
+    const separator = trimmed.indexOf(':');
+    if (separator === -1) continue;
+    const name = trimmed.slice(0, separator).trim();
+    let value = trimmed.slice(separator + 1).trim();
+    if (value.endsWith(';')) value = value.slice(0, -1).trim();
+    tokens[name] = value;
   }
   return tokens;
 }
@@ -70,7 +79,7 @@ function parseColor(value) {
         .split('')
         .map((ch) => ch + ch)
         .join('');
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return [0, 2, 4].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
   }
   const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
   if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];

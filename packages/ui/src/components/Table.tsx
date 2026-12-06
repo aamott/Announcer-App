@@ -59,6 +59,13 @@ export interface TableProps<T> {
   readonly rowActions?: (row: T) => ReactNode;
   /** Accessible name of the actions column header. Defaults to "Row actions". */
   readonly actionsLabel?: string;
+  /**
+   * Per-row class hook for row-level state styling (e.g. a warning-tinted
+   * pinned row). Merged after the default `hover:bg-canvas`, so consumers
+   * control hover behavior for stateful rows by including their own
+   * `hover:` classes (tailwind-merge drops the default when they do).
+   */
+  readonly rowClassName?: (row: T) => string | undefined;
   /** Composition slot rendered as a single full-width row when `rows` is empty. */
   readonly emptyContent?: ReactNode;
   /** When true, the body renders `loadingContent` instead of rows. */
@@ -137,6 +144,7 @@ export function Table<T>({
   onSortChange,
   rowActions,
   actionsLabel = 'Row actions',
+  rowClassName,
   emptyContent,
   loading = false,
   loadingContent,
@@ -181,7 +189,10 @@ export function Table<T>({
       );
     }
     return rows.map((row, index) => (
-      <tr key={rowKey(row, index)} className="transition-feedback hover:bg-canvas">
+      <tr
+        key={rowKey(row, index)}
+        className={cn('transition-feedback hover:bg-canvas', rowClassName?.(row))}
+      >
         {columns.map((column) => (
           <td
             key={column.id}

@@ -7,7 +7,7 @@
 
 ## Goal
 
-Replace the cards-default `apps/dashboard/src/pages/WidgetsPage.tsx` / `apps/dashboard/src/widgets/WidgetCard.tsx` presentation with the approved hybrid table and row-card list.
+Replace the cards-default `apps/dashboard/src/pages/WidgetsPage.tsx` presentation (and the old per-widget card component, now deleted) with the approved hybrid table and row-card list.
 
 ## Scope
 
@@ -19,14 +19,23 @@ Replace the cards-default `apps/dashboard/src/pages/WidgetsPage.tsx` / `apps/das
 - Preserve tier-cap creation behavior and deleted-widget exclusion. Views rollups load as a second pass and degrade to `–` without blocking the base table.
 - Shared widgets stay in the same table. Render the owner/access subline only after account membership data with widget/owner names exists through `plan:collaboration-inbox`; until then show the plain-language role only, with no separate hub or fake owner names.
 
+## Outcome
+
+Implemented as scoped. Shared row model in `apps/dashboard/src/widgets/widgetListModel.ts` powers both `WidgetsTableView.tsx` (≥768px) and `WidgetCardsView.tsx` (<768px); URL state in `useWidgetListState.ts`; second-pass monthly-views rollup in `useWidgetViews.ts`; role-gated overflow menu in `WidgetRowMenu.tsx`; filter bar + instant-apply mobile Sheet + pills in `WidgetFilterBar.tsx`. `Table` primitive gained a `rowClassName` hook for the pinned warning tint. Old `WidgetCard` component and its test deleted.
+
+Resolved deviations from mockups:
+
+- The `⚠ Restricted` badge was dropped: restricted is a Stripe-owned billing overlay, not a lifecycle status, and the list has no billing-cap data source.
+- Canonical row actions (Customize / Settings / Share / Finish setup) link to the currently real tabbed widget-detail routes (`/widgets/:id/overview` etc.); the end-state routes from the design spec do not exist yet.
+- Views shows `–` only while the rollup is pending/unavailable; once loaded, a widget with no usage events shows `0`.
+
 ## Acceptance
 
 - The same row model powers table and mobile cards; no card/grid fork duplicates filtering or lifecycle logic.
 - Filter/search/sort/page state survives reloads and shared URLs; result counts and empty-result states are accurate.
 - Canonical status language and factual embed copy are used; archived widgets remain findable and restricted state is not presented as a lifecycle status.
 - Role-gated actions are hidden, never merely disabled, and client gating remains advisory.
-- Update `apps/dashboard/src/pages/WidgetsPage.test.tsx` and widget integration coverage; adjust relevant e2e selectors in `e2e/widget-creation.spec.ts` if needed.
-- `npm run verify` passes. Update `plans/features/ui-design-widgets.md` for the implemented list behavior.
+- `npm run verify` passes; `plans/features/ui-design-widgets.md` updated for the implemented list behavior. Visual verification at 360/768/1280 via a temporary mock-data harness: correct responsive pivot, no horizontal overflow, pinned-row tint, instant-apply sheet, active pills.
 
 ## Mockups
 

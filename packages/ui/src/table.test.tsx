@@ -148,6 +148,32 @@ describe('Table', () => {
     expect(screen.getByText('Empty').closest('td')?.getAttribute('colSpan')).toBe('3');
   });
 
+  it('applies the per-row class hook for row-level state styling', () => {
+    render(
+      <Table<Widget>
+        caption="Widgets"
+        columns={makeColumns()}
+        rows={rows}
+        rowKey={(row) => row.id}
+        rowClassName={(row) =>
+          row.id === 'w1' ? 'bg-warning-subtle hover:bg-warning-subtle' : undefined
+        }
+      />,
+    );
+
+    const pinnedCell = screen.getByText('Summer kickoff banner');
+    const pinnedRow = pinnedCell.closest('tr');
+    expect(pinnedRow?.className).toContain('bg-warning-subtle');
+    // The consumer's hover class wins over the default hover treatment
+    // (tailwind-merge drops the conflicting default).
+    expect(pinnedRow?.className).toContain('hover:bg-warning-subtle');
+    expect(pinnedRow?.className).not.toContain('hover:bg-canvas');
+
+    const plainRow = screen.getByText('Black Friday countdown').closest('tr');
+    expect(plainRow?.className).not.toContain('bg-warning-subtle');
+    expect(plainRow?.className).toContain('hover:bg-canvas');
+  });
+
   it('renders non-sortable header content as plain text', () => {
     render(
       <Table<Widget>

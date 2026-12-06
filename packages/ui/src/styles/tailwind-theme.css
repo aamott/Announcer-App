@@ -78,6 +78,13 @@
   --spacing-shell-rail: 4.75rem;
   --spacing-nav-indicator: 0.1875rem;
 
+  /*
+   * Wide-screen breakpoint (1440px, between xl and 2xl): data tables use it to
+   * reveal secondary columns (e.g. widgets table `Created`) once the curated
+   * base set no longer fills the width — plans/ui-overhaul/02-widgets-page.md.
+   */
+  --breakpoint-wide: 90rem;
+
   --container-copy: 42ch;
   --container-app: 67.5rem;
   --container-designer: 75rem;
