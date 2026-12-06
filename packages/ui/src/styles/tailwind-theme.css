@@ -69,6 +69,15 @@
   --text-body: var(--ai-font-size-base);
   --text-title: var(--ai-font-size-lg);
   --text-heading: var(--ai-font-size-xl);
+  /*
+   * App-shell dimensions (plans/ui-overhaul/01-app-shell.md): the collapsible
+   * sidebar is 264px expanded and 76px as an icon rail; the active-navigation
+   * leading/underline indicator is a 3px primary bar in both postures.
+   */
+  --spacing-shell-sidebar: 16.5rem;
+  --spacing-shell-rail: 4.75rem;
+  --spacing-nav-indicator: 0.1875rem;
+
   --container-copy: 42ch;
   --container-app: 67.5rem;
   --container-designer: 75rem;
@@ -170,6 +179,15 @@
     border-radius: 999px;
     background: var(--ai-color-primary);
   }
+}
+
+/*
+ * iOS/Android safe-area bottom inset padding. Used by fixed bottom chrome
+ * (mobile bottom navigation) so targets stay clear of the home-indicator area.
+ * Centralized because `env()` cannot be expressed as a themed utility value.
+ */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @utility bg-checkerboard {

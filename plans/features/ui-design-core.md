@@ -20,9 +20,11 @@ User-facing label `Overview` (not Home) for account health, usage, recent widget
 
 ## Application shell
 
-**Desktop:** collapsible rail sidebar (expanded by default, collapsing to a narrow icon rail) + top bar (wayfinding, utilities, account menu) + content area. The sidebar "current widget" drill-in section is **not planned** — the widget page carries its own context (see `ui-design-widgets.md`).
+**Desktop:** collapsible rail sidebar (264px expanded by default, collapsing to a 76px icon rail; preference persisted per browser) + top bar (wayfinding, utilities, account menu) + content area. Tablet (768-1023px) always uses the rail posture; the collapse control is desktop-only. Navigation groups into MAIN (Overview, Widgets, Content, Analytics) and WORKSPACE (Billing, Account); the rail collapses grouping to a hairline divider. Active routes use a surface tint, a 3px primary leading indicator, stronger weight, and `aria-current` — never color alone; rail labels are visually hidden but always present for assistive technology. The sidebar "current widget" drill-in section is **not planned** — the widget page carries its own context (see `ui-design-widgets.md`).
 
-**Mobile:** top title/actions + content + bottom nav. Touch targets, cards, quick publish actions. Avoid dense tables on mobile.
+**Mobile:** top title/actions + content + bottom nav (Overview, Widgets, Content, Account; 64px plus safe-area inset, Analytics/Billing reachable via the user menu). Touch targets, cards, quick publish actions. Avoid dense tables on mobile.
+
+The bare email/sign-out header controls are replaced by a compact user menu (avatar initials + email, shared `DropdownMenu`): Account, Analytics, Billing, divider, then a non-danger Sign out. Visible-on-focus skip links lead to main content everywhere and to navigation on phone, where the bottom bar is the last tab stop.
 
 ## Overview page (end state)
 
