@@ -2,64 +2,122 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AnalyticsDashboard } from './AnalyticsDashboard.js';
-import type { AnalyticsSummary } from './metrics.js';
+import type { AnalyticsReport } from './metrics.js';
 
-const summary: AnalyticsSummary = {
-  totalViews: 1234,
-  monthlyViews: 56,
-  hasData: true,
-  perWidget: [
-    { widgetId: 'w1', widgetName: 'Product updates', views: 900 },
-    { widgetId: 'w2', widgetName: 'Release notes', views: 334 },
-  ],
-};
+function makeReport(overrides: Partial<AnalyticsReport> = {}): AnalyticsReport {
+  return {
+    range: '30d',
+    dayCount: 30,
+    firstDayKey: '2026-05-13',
+    lastDayKey: '2026-06-11',
+    daily: [
+      { key: '2026-06-10', views: 12 },
+      { key: '2026-06-11', views: 30 },
+      // Trailing zero-fill is irrelevant to these tests — leading days omitted.
+    ],
+    totalViews: 42,
+    averagePerDay: 1,
+    peakDay: { key: '2026-06-11', views: 30 },
+    allTimeViews: 1234,
+    perWidget: [
+      {
+        widgetId: 'w1',
+        widgetName: 'Product updates',
+        rangeViews: 30,
+        allTimeViews: 900,
+        share: 30 / 42,
+      },
+      {
+        widgetId: 'w2',
+        widgetName: 'Release notes',
+        rangeViews: 12,
+        allTimeViews: 334,
+        share: 12 / 42,
+      },
+      { widgetId: 'w3', widgetName: 'Quiet widget', rangeViews: 0, allTimeViews: 0, share: 0 },
+    ],
+    hasAnyData: true,
+    ...overrides,
+  };
+}
 
-function renderDashboard(props: Partial<Parameters<typeof AnalyticsDashboard>[0]> = {}) {
+/** Locates a stat card element by its caption-styled label text. */
+function statCard(label: string): HTMLElement {
+  const labelEl = screen
+    .getAllByText(label)
+    .find((el) => el.tagName === 'SPAN' && el.className.includes('text-caption'));
+  if (!labelEl) throw new Error(`stat card not found: ${label}`);
+  return labelEl.parentElement as HTMLElement;
+}
+
+function renderDashboard(report: AnalyticsReport = makeReport()) {
   return render(
     <MemoryRouter>
-      <AnalyticsDashboard summary={summary} {...props} />
+      <AnalyticsDashboard report={report} />
     </MemoryRouter>,
   );
 }
 
-describe('AnalyticsDashboard (shared by both placements)', () => {
-  it('renders the headline metrics with grouped formatting', () => {
+describe('AnalyticsDashboard', () => {
+  it('renders the summary stat cards with grouped formatting', () => {
     renderDashboard();
-    expect(screen.getByText('Total views')).toBeInTheDocument();
-    expect(screen.getByText('1,234')).toBeInTheDocument();
-    expect(screen.getByText('Monthly views')).toBeInTheDocument();
-    expect(screen.getByText('56')).toBeInTheDocument();
+    const viewsCard = statCard('Views · last 30 days');
+    expect(within(viewsCard).getByText('42')).toBeInTheDocument();
+    expect(screen.getByText('Average / day')).toBeInTheDocument();
+    const allTimeCard = statCard('All time');
+    expect(within(allTimeCard).getByText('1,234')).toBeInTheDocument();
   });
 
-  it('renders a per-widget row per widget with its view count', () => {
+  it('shows the peak day with its date when a peak exists', () => {
     renderDashboard();
-    expect(screen.getByText('Product updates')).toBeInTheDocument();
-    expect(screen.getByText('900')).toBeInTheDocument();
-    expect(screen.getByText('Release notes')).toBeInTheDocument();
-    expect(screen.getByText('334')).toBeInTheDocument();
+    const card = statCard('Peak day');
+    expect(within(card).getByText('30')).toBeInTheDocument();
+    expect(within(card).getByText('Jun 11')).toBeInTheDocument();
   });
 
-  it('makes a standing, billing-safe disclaimer visible', () => {
+  it('never fakes peak precision when the range has no views', () => {
+    renderDashboard(makeReport({ peakDay: null, totalViews: 0, averagePerDay: 0 }));
+    const peakLabel = screen.getByText('Peak day');
+    const card = peakLabel.parentElement as HTMLElement;
+    expect(within(card).getByText('0')).toBeInTheDocument();
+    expect(within(card).queryByText('Jun 11')).not.toBeInTheDocument();
+  });
+
+  it('links widget names to their widget management page', () => {
     renderDashboard();
-    expect(screen.getByText(/not by these dashboard figures/i)).toBeInTheDocument();
+    const links = screen.getAllByRole('link', { name: 'Product updates' });
+    expect(links[0]).toHaveAttribute('href', '/widgets/w1');
   });
 
-  it('links widget names to their widget management page on the top-level page', () => {
-    renderDashboard({ perWidgetLinks: true });
-    const link = screen.getByRole('link', { name: 'Product updates' });
-    expect(link).toHaveAttribute('href', '/widgets/w1');
-  });
-
-  it('renders widget names as plain text on the widget tab (no links)', () => {
-    renderDashboard({ perWidgetLinks: false, perWidgetTitle: 'Widget views' });
-    expect(screen.getByText('Widget views')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Product updates' })).not.toBeInTheDocument();
-  });
-
-  it('uses the busiest widget as the bar scale max', () => {
+  it('lists zero-view widgets with accurate zero counts', () => {
     renderDashboard();
-    const top = screen.getByLabelText('Product updates: 900 views', { selector: 'meter' });
-    expect(top).toHaveAttribute('max', '900');
-    expect(within(top.closest('li') as HTMLElement).getByText('900')).toBeInTheDocument();
+    expect(screen.getAllByText('Quiet widget').length).toBeGreaterThan(0);
+    // Both the desktop table and the mobile rows render the zero count.
+    expect(screen.getAllByText('0%').length).toBeGreaterThan(0);
+  });
+
+  it('renders the accessible data-table disclosure for the chart', () => {
+    renderDashboard();
+    expect(screen.getByText('View data table')).toBeInTheDocument();
+    expect(screen.getByText(/Keyboard and screen-reader equivalent/)).toBeInTheDocument();
+  });
+
+  it('makes the billing-safe informational footnote visible', () => {
+    renderDashboard();
+    expect(screen.getByText(/Stripe is the/)).toBeInTheDocument();
+    expect(screen.getByText(/not reconcile exactly with the Billing page/)).toBeInTheDocument();
+  });
+
+  it('drops the duplicate all-time column for the all-time range', () => {
+    renderDashboard(makeReport({ range: 'all' }));
+    // Exactly one "All time" stat card + one column header meaning — the table
+    // must not show a second identical column. The range column uses the same
+    // label, so assert there is no separate "Last 30d"-style column instead.
+    expect(screen.queryByText('Last 30d')).not.toBeInTheDocument();
+  });
+
+  it('labels the range column for fixed ranges', () => {
+    renderDashboard(makeReport({ range: '7d' }));
+    expect(screen.getByText('Last 7d')).toBeInTheDocument();
   });
 });

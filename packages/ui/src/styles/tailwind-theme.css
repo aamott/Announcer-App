@@ -193,6 +193,16 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
+/**
+ * Billing console body layout (plan:billing-analytics-account-refresh): usage,
+ * invoices, and overage controls fluidly fill the 2fr column while plan and
+ * payment management pin to the 1fr rail. Applied responsively — single
+ * column below `lg`.
+ */
+@utility grid-cols-billing-body {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
 @utility transition-feedback {
   transition:
     background-color 120ms ease,
