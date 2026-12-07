@@ -5,15 +5,17 @@
  * SHARED shell file. Feature WPs add page bodies, not new top-level route shapes.
  *
  * Widget detail (plan:widget-page): `/widgets/:id` is the single tab-less
- * management page; `/widgets/:id/setup` is focus mode outside the shell, while
- * `/widgets/:id/design` and `/widgets/:id/settings` are standalone in-shell
- * routes. The retired tab URLs redirect PERMANENTLY — old links
+ * management page; `/widgets/:id/setup` and `/widgets/:id/design` are focus
+ * modes outside the shell, while `/widgets/:id/settings` is a standalone
+ * in-shell route. The retired tab URLs redirect PERMANENTLY — old links
  * live in emails and docs:
  *   overview|content|analytics → /widgets/:id
  *   sharing                  → /widgets/:id?share=1 (opens the Share sheet)
  *   (design/settings keep their URLs — they ARE the canonical routes)
  */
+import { lazy, Suspense } from 'react';
 import { Navigate, useParams, type RouteObject } from 'react-router-dom';
+import { Spinner } from '@announceit/ui';
 import { AppShell } from '../components/AppShell.js';
 import { RequireAuth, RedirectAuthed } from '../auth/RequireAuth.js';
 import { SignInPage } from '../pages/auth/SignInPage.js';
@@ -29,9 +31,24 @@ import { BillingPage } from '../pages/BillingPage.js';
 import { AccountPage } from '../pages/AccountPage.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { WidgetPage } from '../pages/widget/WidgetPage.js';
-import { WidgetDesignPage } from '../pages/widget/WidgetDesignPage.js';
 import { WidgetSettingsPage } from '../pages/widget/WidgetSettingsPage.js';
 import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
+
+// Monaco and the designer internals are substantial; keep them out of both the
+// ordinary dashboard entry bundle and this shared route module's initial graph.
+const LazyWidgetDesignPage = lazy(() =>
+  import('../pages/widget/WidgetDesignPage.js').then((module) => ({
+    default: module.WidgetDesignPage,
+  })),
+);
+
+function WidgetDesignRoute() {
+  return (
+    <Suspense fallback={<Spinner label="Loading widget designer" />}>
+      <LazyWidgetDesignPage />
+    </Suspense>
+  );
+}
 
 export const routes: RouteObject[] = [
   // Public auth routes (no shell). Already-authenticated users are redirected away
@@ -72,6 +89,16 @@ export const routes: RouteObject[] = [
       </RequireAuth>
     ),
   },
+  // The designer is also a focus mode outside the app shell: the mockup header
+  // and side-by-side canvas own the full viewport without sidebar/padding.
+  {
+    path: '/widgets/:widgetId/design',
+    element: (
+      <RequireAuth>
+        <WidgetDesignRoute />
+      </RequireAuth>
+    ),
+  },
   {
     path: '/',
     element: (
@@ -90,7 +117,6 @@ export const routes: RouteObject[] = [
       // Widget detail: canonical routes first, then the permanent redirects
       // from the retired tab URLs (kept forever — old links live in emails).
       { path: 'widgets/:widgetId', element: <WidgetPage /> },
-      { path: 'widgets/:widgetId/design', element: <WidgetDesignPage /> },
       { path: 'widgets/:widgetId/settings', element: <WidgetSettingsPage /> },
       {
         path: 'widgets/:widgetId/overview',

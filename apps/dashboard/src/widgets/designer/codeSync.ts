@@ -20,7 +20,7 @@
 import { CSS_VAR_BY_TOKEN, TOKEN_BY_CSS_VAR, TOKEN_DEFS } from './themes.js';
 
 /** Opening sentinel for the managed token block. Must stay in sync with END. */
-export const TOKENS_START = '/* announceit:design-tokens — generated from the Design tab */';
+export const TOKENS_START = '/* announceit:design-tokens — generated from the Design controls */';
 /** Closing sentinel for the managed token block. */
 export const TOKENS_END = '/* announceit:end */';
 

@@ -1,8 +1,8 @@
 /**
- * Canonical editing state for the Widget Designer (WP-16).
+ * Canonical editing state for the routed Widget Designer.
  *
  * A single source of truth — the draft {@link WidgetConfig} — backs BOTH the
- * Designer (token controls) and the Code editor (Monaco), keeping them in sync:
+ * visual token controls and the Code editor (Monaco), keeping them in sync:
  *
  *   - Editing a token regenerates the managed CSS text (Design -> Code) while
  *     preserving the user's custom CSS.
@@ -10,8 +10,10 @@
  *     without rewriting the text the user is typing (no cursor jumps).
  *   - Both feed the live preview from the same draft.
  *
- * The sync transforms themselves live in the pure {@link composeCss} /
- * {@link decomposeCss} functions; this hook only wires them to React state.
+ * The designer is deliberately design-only: widget behavior fields owned by
+ * Settings (`maxItems`, `restrictedMessage`) are carried through the config
+ * document but expose no editing mutations here. The sync transforms themselves
+ * live in the pure {@link composeCss} / {@link decomposeCss} functions.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { WidgetConfig } from '@announceit/types';
@@ -30,12 +32,12 @@ export interface DesignerState {
   readonly dirty: boolean;
   /** Selects a theme (token overrides are preserved as a cascade on top). */
   readonly setThemeId: (themeId: string) => void;
-  /** Sets the per-widget feed cap (`null` = unbounded). */
-  readonly setMaxItems: (value: number | null) => void;
-  /** Sets the optional public message shown only in restricted state. */
-  readonly setRestrictedMessage: (value: string | null) => void;
   /** Sets a single token override and regenerates the CSS text. */
   readonly setToken: (key: string, value: string) => void;
+  /** Removes one token override, returning it to the active theme default. */
+  readonly resetToken: (key: string) => void;
+  /** Removes every token override while preserving theme selection and custom CSS. */
+  readonly resetTokens: () => void;
   /** Replaces the CSS text and re-derives tokens + custom CSS from it. */
   readonly setCssText: (text: string) => void;
   /** Reverts the draft (and both editors) to the last-saved config. */
@@ -62,22 +64,42 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     setDraft((prev) => ({ ...prev, themeId }));
   }, []);
 
-  const setMaxItems = useCallback((value: number | null) => {
-    setDraft((prev) => ({ ...prev, maxItems: value }));
-  }, []);
+  /**
+   * Applies one token-map mutation and regenerates the managed block from the
+   * same draft snapshot. The custom CSS outside the sentinel block is never
+   * rewritten by visual-control edits.
+   */
+  const mutateTokens = useCallback(
+    (mutate: (tokens: Record<string, string>) => Record<string, string>) => {
+      setDraft((prev) => {
+        const tokens = mutate({ ...prev.tokens });
+        setCssTextRaw(composeCss(tokens, prev.customCss));
+        return { ...prev, tokens };
+      });
+    },
+    [],
+  );
 
-  const setRestrictedMessage = useCallback((value: string | null) => {
-    setDraft((prev) => ({ ...prev, restrictedMessage: value }));
-  }, []);
+  const setToken = useCallback(
+    (key: string, value: string) => {
+      mutateTokens((tokens) => ({ ...tokens, [key]: value }));
+    },
+    [mutateTokens],
+  );
 
-  const setToken = useCallback((key: string, value: string) => {
-    setDraft((prev) => {
-      const tokens = { ...prev.tokens, [key]: value };
-      // Design -> Code: regenerate the managed block, keep custom CSS intact.
-      setCssTextRaw(composeCss(tokens, prev.customCss));
-      return { ...prev, tokens };
-    });
-  }, []);
+  const resetToken = useCallback(
+    (key: string) => {
+      mutateTokens((tokens) => {
+        delete tokens[key];
+        return tokens;
+      });
+    },
+    [mutateTokens],
+  );
+
+  const resetTokens = useCallback(() => {
+    mutateTokens(() => ({}));
+  }, [mutateTokens]);
 
   const setCssText = useCallback((text: string) => {
     setCssTextRaw(text);
@@ -110,9 +132,9 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     saved,
     dirty,
     setThemeId,
-    setMaxItems,
-    setRestrictedMessage,
     setToken,
+    resetToken,
+    resetTokens,
     setCssText,
     reset,
     commit,

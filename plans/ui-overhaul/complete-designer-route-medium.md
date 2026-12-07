@@ -12,7 +12,7 @@ Convert the designer from the `WidgetDesignerDialog` modal into the dedicated `/
 ## Scope
 
 - Add `/widgets/:id/design` in `apps/dashboard/src/routing/routes.tsx`; the widget page Customize action and old `/design` redirect land here.
-- Refactor `apps/dashboard/src/widgets/designer/WidgetDesignerDialog.tsx` into a routed page shell while reusing the working internals: `DesignerNav.tsx`, `DesignerEditor.tsx`, `CodeEditor.tsx`, `WidgetPreview.tsx`, `useDesignerState.ts`, themes, preview, and code-sync logic.
+- Refactor the modal designer into `apps/dashboard/src/widgets/designer/WidgetDesigner.tsx` as a routed page shell while reusing the working internals: `DesignerNav.tsx`, `DesignerEditor.tsx`, `CodeEditor.tsx`, `WidgetPreview.tsx`, `useDesignerState.ts`, themes, preview, and code-sync logic.
 - Default the preview to the page-context canvas (light page context unless a stored user preference says otherwise), with light/dark/checkerboard/custom context controls and device widths. Do not fabricate a customer page screenshot.
 - Make the designer design-only: remove name, `maxItems`, and restricted-message editing because those fields now live in Settings; the preview continues to apply the saved `maxItems` cap.
 - Keep explicit labeled Save/Discard, dirty indication, close confirmation, `beforeunload` guarding, and a single config persistence call. There is no autosave.

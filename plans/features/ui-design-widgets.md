@@ -39,7 +39,7 @@ Unverified widgets (`firstServedAt == null`) never render the management page: `
 
 ## Routes and redirects
 
-`/widgets/:id` (page), `/widgets/:id/setup`, `/widgets/:id/design` (designer), `/widgets/:id/settings`. The old tab URLs redirect permanently: `overview|content|analytics` → `/widgets/:id`, `design` → `/widgets/:id/design`, `sharing` → `/widgets/:id?share=1` (opens the Share dialog), `settings` → `/widgets/:id/settings`. `/invite/:token` is the invitation review page.
+`/widgets/:id` (page), `/widgets/:id/setup`, `/widgets/:id/design` (designer), `/widgets/:id/settings`. The old tab URLs redirect permanently: `overview|content|analytics` → `/widgets/:id`, `sharing` → `/widgets/:id?share=1` (opens the Share dialog), `settings` → `/widgets/:id/settings`; `design` is already the canonical designer URL. `/invite/:token` is the invitation review page.
 
 ## Sharing (summary)
 
@@ -55,11 +55,11 @@ Creation is compressed to one real input (name) — type is stated, not picked, 
 
 ## Widget Designer
 
-A dedicated full-screen **route** (`/widgets/:id/design`) — not a modal — entered from the widget page's Customize action. Design/Code switch, device preview widths, local draft, explicit Save/Discard. Generic across widget types — customizes container/presentation, not content items.
+A dedicated full-screen **route** (`/widgets/:id/design`) — not a modal — entered from the widget page's Customize action. Design/Code switch, device preview widths, local draft, explicit non-navigating Save/Discard, dirty navigation and browser-unload guards. Generic across widget types — customizes container/presentation, not content items.
 
-The default preview is the **page-context canvas**: the customer's site behind the widget, answering "will this look right on my site?". The preview consumes the shared widget renderer and the widget's real published announcements, applying the in-progress `maxItems` cap; renderer loading/error/empty states are explicit rather than sample content.
+The default preview is the **page-context canvas**: an honest simulated customer-page surround behind the real widget, answering "will this look right on my site?" without fabricating a customer's actual page. Light, dark, checkerboard, and custom-color contexts are preview-only and per-user; fixed-width device frames scroll horizontally rather than being squished. The preview consumes the shared widget renderer and the widget's real published announcements, applying the **saved** Settings-owned `maxItems` cap; renderer loading/error/empty states are explicit rather than sample content.
 
-The designer is **design-only**: name, `maxItems` cap (empty = unbounded), and restricted message live in Settings, so save is one persistence call. Progressive disclosure: theme gallery + colors + shape visible, typography/layout accordioned, custom CSS as the explicit power path. The simple path must work fully on phones; Code mode stays available everywhere but is desktop-optimized.
+The designer is **design-only**: name, `maxItems` cap (empty = unbounded), and restricted message live in Settings, so save is one whole-config persistence call that preserves those fields unchanged. Progressive disclosure: theme gallery + colors + shape visible, typography/layout accordioned, custom CSS as the explicit power path. Invalid CSS is a non-blocking status, with a preview-without-custom-CSS bisect control. The simple path must work fully on phones; Code mode stays available everywhere but is desktop-optimized. Roles without `widget.design.edit` keep a working deep link with preview controls and read-only explanatory chrome, never a 404.
 
 ## Publish label by type
 

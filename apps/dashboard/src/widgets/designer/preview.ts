@@ -28,8 +28,15 @@ export interface PreviewAnnouncement {
   readonly content: string;
 }
 
-/** Supported preview viewports; widths drive the iframe container (Tailwind tokens). */
+/** Supported preview viewports; widths simulate the containing device's viewport. */
 export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
+
+/** Device-width simulation in CSS pixels. These are preview facts, not layout tokens. */
+export const PREVIEW_WIDTHS: Readonly<Record<PreviewViewport, number>> = {
+  desktop: 960,
+  tablet: 640,
+  mobile: 375,
+};
 
 export { buildEffectiveCss } from '@announceit/widget-renderer';
 

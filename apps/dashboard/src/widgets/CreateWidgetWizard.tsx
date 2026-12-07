@@ -5,7 +5,7 @@
  *                  but the step is data-driven so future types drop in cleanly.
  *   2. Name      — name the widget.
  *   3. Appearance— a sensible default theme is applied now; full design happens
- *                  afterward in the widget's Design tab (designer, WP-16).
+ *                  afterward in the widget's routed designer (designer, WP-16).
  *   4. Setup     — shown after the widget is persisted; hands off to guided setup.
  *
  * Presentational + self-contained: data orchestration (the actual insert and
@@ -161,8 +161,8 @@ export function CreateWidgetWizard({
 
         {step === 3 ? (
           <StatusMessage tone="info">
-            Your widget starts with a clean default theme. After it’s created, open the Design tab
-            to customize the theme, colors, and custom CSS.
+            Your widget starts with a clean default theme. After it’s created, use Customize to open
+            the designer and adjust the theme, colors, and custom CSS.
           </StatusMessage>
         ) : null}
 

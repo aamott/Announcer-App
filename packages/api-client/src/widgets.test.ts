@@ -111,7 +111,7 @@ describe('widget data-access', () => {
     expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ name: 'Renamed' }));
   });
 
-  it('updates a widget config (Design tab)', async () => {
+  it('updates a widget config from the routed designer', async () => {
     const newConfig = {
       themeId: 'midnight',
       tokens: { accentColor: '#fff' },
