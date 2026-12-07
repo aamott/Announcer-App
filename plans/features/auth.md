@@ -30,7 +30,11 @@ Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Ed
 
 ## Sharing
 
-Permissions via invitation; accepted before active. Soft-deleted widget tombstones are immutable to customer sharing/ownership operations: collaborator listing, invites, role changes, removals, invite acceptance, and ownership transfer all fail with 409 before mutation or notification. Dashboard role discovery suppresses stale collaborator roles for tombstoned widgets using the same bounded account-level collaborator query (no per-widget fanout) and continues to fail closed on errors.
+Permissions via invitation; accepted before active. Owner-facing people management lives in the widget Share dialog (toolbar or `/widgets/:id?share=1`) and uses only the API-worker operations: list collaborators, invite, change role, and remove. Non-owners never see those management controls; a valid sharing deep link instead shows their read-only access state or pending-invitation acceptance path.
+
+Current invitation limitation: invitations are keyed to an existing `users` row, so the invite endpoint returns 404 for an email with no AnnounceIt account ("Ask them to sign up first"). The dashboard must surface that result rather than pretending token invitations exist. Resend, cancel/revoke, copy-link, expiry, and no-account email/token invitations are not available until `plan:collaboration-invitation-flow`. Pending rows can be re-roled or deleted through the existing collaborator endpoints, but the UI does not relabel deletion as a distinct cancel/revoke capability.
+
+Soft-deleted widget tombstones are immutable to customer sharing/ownership operations: collaborator listing, invites, role changes, removals, invite acceptance, and ownership transfer all fail with 409 before mutation or notification. Dashboard role discovery suppresses stale collaborator roles for tombstoned widgets using the same bounded account-level collaborator query (no per-widget fanout) and continues to fail closed on errors.
 
 ## Audit log (immutable)
 

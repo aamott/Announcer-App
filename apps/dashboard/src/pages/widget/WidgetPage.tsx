@@ -310,7 +310,12 @@ function WidgetPageInner({
         onDelete={editing ? () => handleDelete(editing) : undefined}
       />
 
-      <ShareSheet widgetId={widgetId} open={shareOpen} onClose={closeShare} />
+      <ShareSheet
+        widgetId={widgetId}
+        widgetName={widget.name}
+        open={shareOpen}
+        onClose={closeShare}
+      />
     </section>
   );
 }

@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from '@announceit/types';
 import type { Widget, Announcement } from '@announceit/types';
 import { withSession } from '../../test/session.js';
@@ -67,9 +67,16 @@ vi.mock('./SitePreviewCard.js', () => ({
 }));
 let shareSheetOpen = false;
 vi.mock('./ShareSheet.js', () => ({
-  ShareSheet: ({ open }: { readonly open: boolean }) => {
+  ShareSheet: ({ open, onClose }: { readonly open: boolean; readonly onClose: () => void }) => {
     shareSheetOpen = open;
-    return open ? <div data-testid="share-sheet">share sheet</div> : null;
+    return open ? (
+      <div data-testid="share-sheet">
+        share sheet
+        <button type="button" onClick={onClose}>
+          close share
+        </button>
+      </div>
+    ) : null;
   },
 }));
 
@@ -109,6 +116,13 @@ function makeAnnouncement(id: string, overrides: Partial<Announcement> = {}): An
   };
 }
 
+let lastLocationSearch = '';
+function LocationProbe() {
+  const location = useLocation();
+  lastLocationSearch = location.search;
+  return null;
+}
+
 function renderPage(
   role: Role,
   options: { readonly path?: string; readonly widgetRoles?: Record<string, Role> } = {},
@@ -121,6 +135,7 @@ function renderPage(
           <Route path="/widgets/:widgetId" element={<WidgetPage />} />
           <Route path="/widgets/:widgetId/setup" element={<div data-testid="setup-route" />} />
         </Routes>
+        <LocationProbe />
       </MemoryRouter>,
       { widgetRoles: options.widgetRoles ?? { w1: role } },
     ),
@@ -149,6 +164,7 @@ beforeEach(() => {
   monthlyViews = null;
   usageBlocked = false;
   shareSheetOpen = false;
+  lastLocationSearch = '';
   setLoaded(makeWidget(), []);
 });
 
@@ -322,6 +338,23 @@ describe('WidgetPage deep links', () => {
     renderPage('owner', { path: '/widgets/w1?share=1' });
     expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
     expect(shareSheetOpen).toBe(true);
+  });
+
+  it('opens the share sheet from the toolbar', async () => {
+    renderPage('owner');
+    fireEvent.click(await screen.findByRole('button', { name: /share/i }));
+
+    expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
+    expect(lastLocationSearch).toBe('?share=1');
+  });
+
+  it('closing the deep-linked share sheet removes the param once and stays closed', async () => {
+    renderPage('owner', { path: '/widgets/w1?share=1' });
+    fireEvent.click(await screen.findByRole('button', { name: 'close share' }));
+
+    await waitFor(() => expect(screen.queryByTestId('share-sheet')).not.toBeInTheDocument());
+    expect(lastLocationSearch).toBe('');
+    expect(shareSheetOpen).toBe(false);
   });
 
   it('does not open the share sheet without the param', async () => {

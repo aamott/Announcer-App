@@ -129,4 +129,23 @@ describe('Sheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open filters' }));
   });
+
+  it('exposes optional description copy and keeps footer content in the focusable dialog', () => {
+    render(
+      <Sheet
+        open
+        title="Share widget"
+        description="People can work only on this widget."
+        footer={<button type="button">Footer action</button>}
+        onClose={vi.fn()}
+      >
+        Body
+      </Sheet>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const description = screen.getByText('People can work only on this widget.');
+    expect(dialog.getAttribute('aria-describedby')).toBe(description.id);
+    expect(screen.getByRole('button', { name: 'Footer action' })).toBeTruthy();
+  });
 });

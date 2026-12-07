@@ -1,18 +1,24 @@
 /**
- * Presentational Sharing panel (WP-09): collaborator list, invite form, role
- * controls, and the transfer-ownership action.
+ * Owner-facing Share dialog contents (plan:share-dialog): one honest people
+ * list, the existing-account invite form, role changes, and removal.
  *
- * This component is owner-facing — it is only rendered behind the
- * `collaborator.manage` gate in `SharingTab`. It is pure props + callbacks
- * (orchestration lives in `SharingTab`) so it is trivially testable. Role gating
- * here is UX; the API worker re-enforces ownership server-side, and RLS is the
- * final guard.
+ * The component is deliberately limited to the collaboration endpoints that
+ * exist today. It does not invent resend, cancel/revoke, copy-link, expiry, or
+ * no-account invitation affordances; those belong to the invitation-flow work.
+ * Ownership transfer is likewise absent here and lives in Settings → Lifecycle
+ * & danger.
  *
- * Mobile-first layout with semantic Tailwind tokens and shared UI primitives.
+ * This component is pure props + callbacks (orchestration lives in
+ * `ShareSheet`) so it is trivially testable. It is rendered only behind the
+ * `collaborator.manage` gate; client gating is UX, while the API worker and RLS
+ * remain the authorization boundary.
  */
-import { useState } from 'react';
-import type { AssignableCollaboratorRole, CollaboratorsResponse, Role } from '@announceit/types';
-import { ASSIGNABLE_COLLABORATOR_ROLES } from '@announceit/types';
+import { useState, type FormEvent } from 'react';
+import type {
+  AssignableCollaboratorRole,
+  CollaboratorView,
+  CollaboratorsResponse,
+} from '@announceit/types';
 import {
   Badge,
   Button,
@@ -20,34 +26,27 @@ import {
   Input,
   Select,
   StatusMessage,
-  cardVariants,
+  avatarInitials,
   cn,
 } from '@announceit/ui';
 import { ConfirmButton } from '../components/ConfirmButton.js';
+import {
+  ASSIGNABLE_ROLE_PICKER_ORDER,
+  COLLABORATOR_ROLE_COPY,
+  collaboratorRoleLabel,
+} from './roleCopy.js';
 
 export interface SharingProps {
   readonly data: CollaboratorsResponse;
   readonly busy?: boolean;
   readonly error?: string | null;
   readonly notice?: string | null;
-  readonly onInvite: (email: string, role: AssignableCollaboratorRole) => void;
+  /** Current user id, used only to annotate the owner's row as "(you)". */
+  readonly currentUserId?: string | null;
+  /** Returns whether the invite succeeded so the email field is cleared only then. */
+  readonly onInvite: (email: string, role: AssignableCollaboratorRole) => Promise<boolean>;
   readonly onChangeRole: (userId: string, role: AssignableCollaboratorRole) => void;
   readonly onRemove: (userId: string) => void;
-  readonly onTransfer: (userId: string) => void;
-}
-
-/** Human-readable label for a role, used across the Sharing UI. */
-function roleLabel(role: Role): string {
-  switch (role) {
-    case 'owner':
-      return 'Owner';
-    case 'editor':
-      return 'Editor';
-    case 'announcement_manager':
-      return 'Announcement Manager';
-    case 'viewer':
-      return 'Viewer';
-  }
 }
 
 /** A collaborator's best display name, falling back to their email. */
@@ -55,86 +54,158 @@ function displayName(name: string | null, email: string): string {
   return name ?? email;
 }
 
-/** Shared classes for collaborator/owner rows: stacked on mobile, split row on sm+. */
-const rowClasses =
-  'flex flex-col gap-3 border-t border-border py-3 sm:flex-row sm:items-center sm:justify-between';
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** Formats an invited date when the backend provides a parseable timestamp. */
+function invitedDate(iso: string): string | null {
+  if (!iso) return null;
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return null;
+  return dateFormatter.format(new Date(time));
+}
+
+/** Honest plan-seat sentence; pending rows are included in the server count. */
+function seatLine(data: CollaboratorsResponse): string {
+  if (data.collaboratorLimit === null) {
+    return 'Unlimited collaborator seats on your plan.';
+  }
+  return `${data.collaboratorCount} of ${data.collaboratorLimit} collaborator seats used · pending invitations count.`;
+}
+
+const AVATAR_TONES = [
+  'bg-success-subtle text-success',
+  'bg-info-subtle text-info',
+  'bg-warning-subtle text-warning',
+  'bg-primary-subtle text-primary',
+] as const;
+
+/** Compact decorative initials avatar for a people row. */
+function PersonAvatar({
+  name,
+  pending = false,
+  toneIndex = 0,
+}: {
+  readonly name: string;
+  readonly pending?: boolean;
+  readonly toneIndex?: number;
+}) {
+  const tone = AVATAR_TONES[toneIndex % AVATAR_TONES.length] ?? AVATAR_TONES[0];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex size-8 shrink-0 items-center justify-center rounded-full text-micro font-semibold',
+        pending ? 'border border-dashed border-muted bg-surface text-muted' : tone,
+      )}
+    >
+      {avatarInitials(name)}
+    </span>
+  );
+}
+
+/** Builds the required access/status/date metadata line for a non-owner row. */
+function accessSummary(person: CollaboratorView): string {
+  const parts = [
+    collaboratorRoleLabel(person.role),
+    person.accepted ? 'Accepted' : 'Pending invitation',
+  ];
+  const invited = invitedDate(person.invitedAt);
+  if (invited) parts.push(`Invited ${invited}`);
+  return parts.join(' · ');
+}
+
+/** Shared row geometry: wrapping keeps every control thumb-reachable on phones. */
+const rowClasses = 'flex flex-wrap items-center gap-x-3 gap-y-2 py-3';
 
 export function Sharing({
   data,
   busy = false,
   error,
   notice,
+  currentUserId = null,
   onInvite,
   onChangeRole,
   onRemove,
-  onTransfer,
 }: SharingProps) {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<AssignableCollaboratorRole>('viewer');
+  // Least-privilege default per the approved sharing model — never viewer or editor.
+  const [role, setRole] = useState<AssignableCollaboratorRole>('announcement_manager');
 
-  const collaborators = data.collaborators.filter((c) => !c.isOwner);
-  const ownerRow = data.collaborators.find((c) => c.isOwner);
+  const ownerRow = data.collaborators.find((person) => person.isOwner);
+  const collaborators = data.collaborators.filter((person) => !person.isOwner);
   const trimmedEmail = email.trim();
+  const selectedRoleCopy = COLLABORATOR_ROLE_COPY[role];
 
-  const limitText =
-    data.collaboratorLimit === null
-      ? 'Unlimited collaborators on your plan.'
-      : `${data.collaboratorCount} of ${data.collaboratorLimit} collaborators used.`;
-
-  /** Submits the invite form, then clears the email field on success path. */
-  function submitInvite(event: React.FormEvent): void {
+  /** Sends through the owner-only worker endpoint; failed server results keep the email intact. */
+  function submitInvite(event: FormEvent): void {
     event.preventDefault();
     if (!trimmedEmail || !data.canInvite || busy) return;
-    onInvite(trimmedEmail, role);
-    setEmail('');
+    void onInvite(trimmedEmail, role).then((sent) => {
+      if (sent) setEmail('');
+    });
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="flex flex-col gap-5">
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
-      <section
-        className={cn(cardVariants(), 'flex flex-col gap-3')}
-        aria-label="Invite a collaborator"
-      >
-        <h2 className="text-title">Invite a collaborator</h2>
-        <p className="text-caption text-muted">{limitText}</p>
-        <form
-          className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end"
-          onSubmit={submitInvite}
-        >
-          <div className="flex flex-col gap-2 sm:flex-1">
-            <label htmlFor="invite-email">Email address</label>
+      <section aria-label="Invite a person" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="m-0 text-caption font-semibold text-foreground">Invite a person</h2>
+          <p className="m-0 text-micro text-muted">{seatLine(data)}</p>
+        </div>
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitInvite}>
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Email address</span>
             <Input
-              id="invite-email"
               type="email"
               autoComplete="off"
               placeholder="teammate@example.com"
               value={email}
               disabled={busy || !data.canInvite}
-              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="h-10 w-full sm:h-9"
+              onChange={(event) => setEmail(event.target.value)}
             />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-1">
-            <label htmlFor="invite-role">Role</label>
+          </label>
+          <label className="min-w-0 sm:w-52">
+            <span className="sr-only">Role</span>
             <Select
-              id="invite-role"
               value={role}
               disabled={busy || !data.canInvite}
-              onChange={(e) => setRole(e.target.value as AssignableCollaboratorRole)}
+              aria-describedby="invite-role-description"
+              className="h-10 w-full sm:h-9"
+              onChange={(event) => setRole(event.target.value as AssignableCollaboratorRole)}
             >
-              {ASSIGNABLE_COLLABORATOR_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {roleLabel(r)}
+              {ASSIGNABLE_ROLE_PICKER_ORDER.map((assignableRole) => (
+                <option key={assignableRole} value={assignableRole}>
+                  {collaboratorRoleLabel(assignableRole)}
                 </option>
               ))}
             </Select>
-          </div>
-          <Button type="submit" disabled={busy || !data.canInvite || trimmedEmail.length === 0}>
-            {busy ? 'Sending…' : 'Send invite'}
+          </label>
+          <Button
+            type="submit"
+            disabled={busy || !data.canInvite || trimmedEmail.length === 0}
+            className="h-10 sm:h-9"
+          >
+            {busy ? 'Inviting…' : 'Invite'}
           </Button>
         </form>
+        <p id="invite-role-description" className="m-0 text-micro text-muted">
+          <span className="font-semibold text-foreground">{selectedRoleCopy.label}.</span>{' '}
+          {selectedRoleCopy.description}
+        </p>
+        <p className="m-0 text-micro text-muted">
+          They must already have an AnnounceIt account. If none is found, the server error appears
+          here. They receive an email asking them to accept.
+        </p>
         {!data.canInvite ? (
           <StatusMessage tone="warning">
             You have reached your plan&rsquo;s collaborator limit. Upgrade your plan to invite more
@@ -143,77 +214,82 @@ export function Sharing({
         ) : null}
       </section>
 
-      <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Collaborators">
-        <h2 className="text-title">People with access</h2>
+      <section aria-label="People with access" className="flex flex-col gap-2">
+        <h2 className="m-0 text-caption font-semibold text-foreground">People with access</h2>
+        <ul className="m-0 list-none divide-y divide-border p-0">
+          {ownerRow ? (
+            <li className={rowClasses}>
+              <PersonAvatar name={displayName(ownerRow.displayName, ownerRow.email)} />
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="m-0 truncate text-caption font-semibold text-foreground">
+                  {displayName(ownerRow.displayName, ownerRow.email)}
+                  {ownerRow.userId === currentUserId ? ' (you)' : ''}
+                </p>
+                <p className="m-0 truncate text-micro text-muted">{ownerRow.email}</p>
+              </div>
+              <Badge tone="primary">{collaboratorRoleLabel('owner')}</Badge>
+            </li>
+          ) : null}
 
-        {ownerRow ? (
-          <div className={rowClasses}>
-            <div className="flex flex-col gap-0.5">
-              <span className="font-semibold">
-                {displayName(ownerRow.displayName, ownerRow.email)}
-              </span>
-              <span className="text-caption text-muted">{ownerRow.email}</span>
-            </div>
-            <Badge>Owner</Badge>
-          </div>
-        ) : null}
+          {collaborators.map((person, index) => {
+            const name = displayName(person.displayName, person.email);
+            const pending = !person.accepted;
+            const removeQuestion = pending
+              ? `Remove this pending invitation for ${name}? They will no longer be able to accept it.`
+              : `Remove ${name} from this widget? Their access ends immediately. Announcements they created remain.`;
+            return (
+              <li key={person.userId} className={rowClasses}>
+                <PersonAvatar name={name} pending={pending} toneIndex={index} />
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="m-0 truncate text-caption font-semibold text-foreground">{name}</p>
+                  <p className="m-0 truncate text-micro text-muted">{person.email}</p>
+                  <p className="m-0 mt-1 text-micro text-muted">{accessSummary(person)}</p>
+                </div>
+
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {pending ? <Badge tone="warning">Pending</Badge> : null}
+                  <label className="sr-only" htmlFor={`role-${person.userId}`}>
+                    Role for {name}
+                  </label>
+                  <span id={`role-description-${person.userId}`} className="sr-only">
+                    {COLLABORATOR_ROLE_COPY[person.role].description}
+                  </span>
+                  <Select
+                    id={`role-${person.userId}`}
+                    className="h-10 max-w-full sm:h-9 sm:w-auto"
+                    value={person.role}
+                    disabled={busy}
+                    title={COLLABORATOR_ROLE_COPY[person.role].description}
+                    aria-describedby={`role-description-${person.userId}`}
+                    onChange={(event) =>
+                      onChangeRole(person.userId, event.target.value as AssignableCollaboratorRole)
+                    }
+                  >
+                    {ASSIGNABLE_ROLE_PICKER_ORDER.map((assignableRole) => (
+                      <option key={assignableRole} value={assignableRole}>
+                        {collaboratorRoleLabel(assignableRole)}
+                      </option>
+                    ))}
+                  </Select>
+                  <ConfirmButton
+                    label="Remove"
+                    question={removeQuestion}
+                    confirmLabel="Remove"
+                    disabled={busy}
+                    onConfirm={() => onRemove(person.userId)}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
 
         {collaborators.length === 0 ? (
           <EmptyState
             title="No collaborators yet"
-            description="Invite teammates above and assign roles. Invitations are active once accepted."
+            description="Invite someone above. They appear here until they accept, then become an active member."
           />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {collaborators.map((c) => (
-              <li key={c.userId} className={cn(rowClasses, 'first:border-t-0')}>
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-semibold">{displayName(c.displayName, c.email)}</span>
-                  <span className="text-caption text-muted">{c.email}</span>
-                  {!c.accepted ? <Badge className="mt-2">Pending invite</Badge> : null}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="sr-only" htmlFor={`role-${c.userId}`}>
-                    Role for {displayName(c.displayName, c.email)}
-                  </label>
-                  <Select
-                    id={`role-${c.userId}`}
-                    className="w-auto"
-                    value={c.role}
-                    disabled={busy}
-                    onChange={(e) =>
-                      onChangeRole(c.userId, e.target.value as AssignableCollaboratorRole)
-                    }
-                  >
-                    {ASSIGNABLE_COLLABORATOR_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {roleLabel(r)}
-                      </option>
-                    ))}
-                  </Select>
-
-                  <ConfirmButton
-                    label="Make owner"
-                    variant="secondary"
-                    question={`Transfer ownership to ${displayName(c.displayName, c.email)}? You will become an editor and lose owner permissions. This cannot be undone.`}
-                    confirmLabel="Transfer ownership"
-                    disabled={busy}
-                    onConfirm={() => onTransfer(c.userId)}
-                  />
-
-                  <ConfirmButton
-                    label="Remove"
-                    question={`Remove ${displayName(c.displayName, c.email)} from this widget?`}
-                    confirmLabel="Remove"
-                    disabled={busy}
-                    onConfirm={() => onRemove(c.userId)}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        ) : null}
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 /**
  * The Share toolbar entry point (plan:widget-page): a button carrying the
  * avatar stack of everyone with access — who the widget is shared with is
- * visible without a click. Opens the interim {@link ShareSheet}.
+ * visible without a click. Opens the owner-management {@link ShareSheet}.
  *
  * Data honesty: the collaborators endpoint is owner-only server-side, so the
  * faces load ONLY for owners. Non-owner roles get no interactive share entry

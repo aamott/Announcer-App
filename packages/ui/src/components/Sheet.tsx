@@ -22,14 +22,17 @@ export interface SheetProps {
   readonly onClose: () => void;
   /** Visible sheet title; also labels the dialog for assistive technology. */
   readonly title: ReactNode;
+  /** Optional explanatory copy shown under the title and exposed as the dialog description. */
+  readonly description?: ReactNode;
   /** Accessible label for the close button. */
   readonly closeLabel?: string;
   readonly children: ReactNode;
   /**
-   * Optional fixed action row pinned below the scrolling body (e.g.
+   * Optional fixed action/meta row pinned below the scrolling body (e.g.
    * Save/Cancel/Delete). Stays reachable while the body scrolls and when the
    * phone keyboard compresses the viewport.
    */
+  readonly footer?: ReactNode;
   /** Optional extra class on the panel for width/composition overrides. */
   readonly className?: string | undefined;
 }
@@ -43,12 +46,15 @@ export function Sheet({
   open,
   onClose,
   title,
+  description,
   closeLabel = 'Close',
   children,
+  footer,
   className,
 }: SheetProps) {
   const idBase = useId().replace(/:/g, '');
   const titleId = `${idBase}-sheet-title`;
+  const descriptionId = `${idBase}-sheet-description`;
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -133,6 +139,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
           `
@@ -147,12 +154,19 @@ export function Sheet({
       >
         <div
           className="
-            flex flex-none items-center justify-between gap-3 border-b border-border px-4 py-3
+            flex flex-none items-start justify-between gap-3 border-b border-border px-4 py-3
           "
         >
-          <h2 id={titleId} className="m-0 text-title font-semibold text-foreground">
-            {title}
-          </h2>
+          <div className="min-w-0">
+            <h2 id={titleId} className="m-0 text-title font-semibold wrap-anywhere text-foreground">
+              {title}
+            </h2>
+            {description ? (
+              <p id={descriptionId} className="m-0 mt-1 text-caption text-muted">
+                {description}
+              </p>
+            ) : null}
+          </div>
           <button
             ref={closeButtonRef}
             type="button"
@@ -169,6 +183,11 @@ export function Sheet({
           </button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">{children}</div>
+        {footer ? (
+          <div className="flex-none border-t border-border px-4 py-3 text-micro text-muted">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>
   );
