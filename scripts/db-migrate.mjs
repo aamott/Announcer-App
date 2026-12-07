@@ -18,10 +18,16 @@ if (!connectionString) {
 
 const MIGRATIONS_DIR = path.resolve('supabase/migrations');
 
+// Hosted Supabase requires TLS; the managed cert chain isn't in the local
+// trust store. Loopback Postgres (local CLI dev database) does not support
+// SSL at all, so it must be disabled there.
+const isLoopback = /^(postgres(?:ql)?:\/\/[^@]*@)(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(
+  connectionString,
+);
+
 const client = new Client({
   connectionString,
-  // Supabase requires TLS; the managed cert chain isn't in the local trust store.
-  ssl: { rejectUnauthorized: false },
+  ssl: isLoopback ? false : { rejectUnauthorized: false },
 });
 
 async function main() {
