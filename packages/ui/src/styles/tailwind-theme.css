@@ -11,9 +11,10 @@
  *
  * `--color-{c}` stays mapped to the SOLID so every other color utility
  * (ring-{c}, outline-{c}, fill-{c}, opacity modifiers on solid fills) keeps its
- * long-standing meaning. text-{c}/border-{c} are overridden below with custom
- * utilities that double the class selector (`&&`) to win on specificity — this
- * keeps one class name per concept without forking the color namespace.
+ * long-standing meaning. text-{c}/border-{c} are overridden at the bottom of
+ * this file with plain-CSS doubled-class selectors in the utilities layer —
+ * specificity (0,2,0) beats the generated single-class rules at (0,1,0) —
+ * keeping one class name per concept without forking the color namespace.
  */
 @theme {
   --color-*: initial;
@@ -86,11 +87,20 @@
   --breakpoint-wide: 90rem;
 
   --container-copy: 42ch;
+  /* Guided setup focus mode: narrow reading column plus a slightly wider sticky header grid. */
+  --container-setup: 35rem;
+  --container-setup-header: 47.5rem;
   --container-app: 67.5rem;
   --container-designer: 75rem;
   --container-preview-desktop: 60rem;
   --container-preview-tablet: 40rem;
   --container-preview-mobile: 22.5rem;
+  /*
+   * Narrow single-column reading/configuration layouts (760px) — settings and
+   * other low-chrome form pages cap their content column here so fields and
+   * consequence copy stay scannable (plans/ui-overhaul/mockup/widget-settings.html).
+   */
+  --container-narrow: 47.5rem;
 
   --animate-spinner: ai-spin 0.7s linear infinite;
   --animate-spinner-reduced: ai-spin 2s linear infinite;
@@ -105,38 +115,45 @@
 /*
  * Slot overrides: text-{c} resolves to the readable text shade and border-{c}
  * to the mid-strength border shade, while bg-{c} (and ring/outline/fill/etc.)
- * keep the solid fill from the theme keys above. The doubled selector (`&&`)
- * raises specificity so these declarations win over the theme-generated ones
- * even though both compile into the same class name.
+ * keep the solid fill from the theme keys above. These are plain standard CSS
+ * in the utilities layer — the literal doubled selectors give specificity
+ * (0,2,0), which beats the theme-generated single-class utilities at (0,1,0)
+ * regardless of source order. (Tailwind's `&&` nesting idiom compiles to
+ * exactly this; writing it literally keeps the file valid input CSS.)
+ * Edge note: variant usages like hover:text-{c} tie at (0,2,0) and resolve by
+ * source order — acceptable today because the only divergent shade (warning
+ * text) has no variant usages; light-mode primary text and solid are identical.
  */
-@utility text-primary {
-  && {
+@layer utilities {
+  .text-primary.text-primary {
     color: var(--ai-color-primary-text);
   }
-}
-@utility text-danger {
-  && {
+  .border-primary.border-primary {
+    border-color: var(--ai-color-primary-border);
+  }
+  .text-danger.text-danger {
     color: var(--ai-color-danger-text);
   }
-}
-@utility text-warning {
-  && {
+  .border-danger.border-danger {
+    border-color: var(--ai-color-danger-border);
+  }
+  .text-warning.text-warning {
     color: var(--ai-color-warning-text);
   }
-}
-@utility text-success {
-  && {
+  .border-warning.border-warning {
+    border-color: var(--ai-color-warning-border);
+  }
+  .text-success.text-success {
     color: var(--ai-color-success-text);
   }
-}
-@utility text-info {
-  && {
+  .border-success.border-success {
+    border-color: var(--ai-color-success-border);
+  }
+  .text-info.text-info {
     color: var(--ai-color-info-text);
   }
-}
-@utility border-primary {
-  && {
-    border-color: var(--ai-color-primary-border);
+  .border-info.border-info {
+    border-color: var(--ai-color-info-border);
   }
 }
 
@@ -146,29 +163,12 @@
  * Applied responsively (`lg:grid-cols-widget-body`) — single column below.
  */
 @utility grid-cols-widget-body {
-  && {
-    grid-template-columns: minmax(0, 1fr) 280px;
-  }
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
-@utility border-danger {
-  && {
-    border-color: var(--ai-color-danger-border);
-  }
-}
-@utility border-warning {
-  && {
-    border-color: var(--ai-color-warning-border);
-  }
-}
-@utility border-success {
-  && {
-    border-color: var(--ai-color-success-border);
-  }
-}
-@utility border-info {
-  && {
-    border-color: var(--ai-color-info-border);
-  }
+
+/** Guided setup top bar: exit action, fluid centered widget name, step position. */
+@utility grid-cols-setup-header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 @utility transition-feedback {
