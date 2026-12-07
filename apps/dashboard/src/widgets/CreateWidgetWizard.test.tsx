@@ -36,7 +36,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof CreateWidgetWizard
 }
 
 describe('CreateWidgetWizard', () => {
-  it('walks type -> name -> appearance -> create -> embed', async () => {
+  it('walks type -> name -> appearance -> create -> guided setup handoff', async () => {
     const { onCreate } = setup();
 
     // Step 1: type (Announcement preselected).
@@ -63,23 +63,15 @@ describe('CreateWidgetWizard', () => {
       }),
     );
 
-    // Step 4: embed code plus factual verification state, install guidance, and next steps.
-    expect(await screen.findByText('Embed your widget')).toBeInTheDocument();
-    const embed = screen.getByLabelText('Embed code') as HTMLTextAreaElement;
-    expect(embed.value).toContain('new-widget-id');
-    expect(screen.getByText('Embed serve not verified yet')).toBeInTheDocument();
-    expect(screen.getByText('WordPress:')).toBeInTheDocument();
-    expect(screen.getByText('Webflow:')).toBeInTheDocument();
-    expect(screen.getByText('Squarespace:')).toBeInTheDocument();
-    expect(screen.getByText('Plain HTML:')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Publish your first announcement' })).toHaveAttribute(
+    // Step 4: no fragmented embed checklist — creation hands off to focus mode.
+    expect(await screen.findByText('Set up your widget')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Embed code')).not.toBeInTheDocument();
+    expect(screen.queryByText('Embed serve not verified yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start guided setup' })).toHaveAttribute(
       'href',
-      '/content?create=1',
+      '/widgets/new-widget-id/setup',
     );
-    expect(screen.getByRole('link', { name: 'Open setup checklist' })).toHaveAttribute(
-      'href',
-      '/overview',
-    );
+    expect(screen.getByText(/resumes where you stopped/)).toBeInTheDocument();
   });
 
   it('requires a non-empty name before advancing', () => {

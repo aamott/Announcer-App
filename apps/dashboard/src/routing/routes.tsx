@@ -5,8 +5,9 @@
  * SHARED shell file. Feature WPs add page bodies, not new top-level route shapes.
  *
  * Widget detail (plan:widget-page): `/widgets/:id` is the single tab-less
- * management page; `/widgets/:id/design` and `/widgets/:id/settings` are
- * standalone routes. The retired tab URLs redirect PERMANENTLY — old links
+ * management page; `/widgets/:id/setup` is focus mode outside the shell, while
+ * `/widgets/:id/design` and `/widgets/:id/settings` are standalone in-shell
+ * routes. The retired tab URLs redirect PERMANENTLY — old links
  * live in emails and docs:
  *   overview|content|analytics → /widgets/:id
  *   sharing                  → /widgets/:id?share=1 (opens the Share sheet)
@@ -30,6 +31,7 @@ import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { WidgetPage } from '../pages/widget/WidgetPage.js';
 import { WidgetDesignPage } from '../pages/widget/WidgetDesignPage.js';
 import { WidgetSettingsPage } from '../pages/widget/WidgetSettingsPage.js';
+import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
 
 export const routes: RouteObject[] = [
   // Public auth routes (no shell). Already-authenticated users are redirected away
@@ -60,6 +62,16 @@ export const routes: RouteObject[] = [
   },
   { path: '/update-password', element: <UpdatePasswordPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
+  // Guided setup is a focus mode outside the normal shell: no sidebar, mobile
+  // bottom nav, or utility wayfinding bar — just the setup top bar.
+  {
+    path: '/widgets/:widgetId/setup',
+    element: (
+      <RequireAuth>
+        <WidgetSetupPage />
+      </RequireAuth>
+    ),
+  },
   {
     path: '/',
     element: (

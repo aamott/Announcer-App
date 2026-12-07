@@ -92,7 +92,10 @@ describe('OnboardingChecklist', () => {
     expect(screen.getByText('WordPress:')).toBeInTheDocument();
     expect(screen.getByText('Webflow:')).toBeInTheDocument();
     expect(screen.getByText('Squarespace:')).toBeInTheDocument();
+    expect(screen.getByText('Wix:')).toBeInTheDocument();
+    expect(screen.getByText('Shopify:')).toBeInTheDocument();
     expect(screen.getByText('Plain HTML:')).toBeInTheDocument();
+    expect(screen.getByText('Something else:')).toBeInTheDocument();
     expect(screen.getByText(/self-reported progress step/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark as installed' }));

@@ -43,32 +43,53 @@ export interface WidgetState {
   readonly widget: Widget | null;
   readonly loading: boolean;
   readonly error: string | null;
+  /** User-visible reload: shows the loading state and is used for explicit retries. */
   readonly reload: () => void;
+  /** Silent background refresh that preserves the currently rendered widget chrome. */
+  readonly refresh: () => void;
   /** Replaces the loaded widget after a successful mutation (e.g. rename). */
   readonly setWidget: (widget: Widget) => void;
 }
 
-/** Loads a single widget by id for the widget-detail tabs. */
+/** Loads a single widget by id for the widget-detail routes. */
 export function useWidget(widgetId: string): WidgetState {
   const [widget, setWidget] = useState<Widget | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    // Defer into the promise chain so a synchronous "not configured" throw from
-    // the data layer becomes an error state instead of crashing the render.
-    Promise.resolve()
-      .then(() => getWidget(widgetId))
-      .then(setWidget)
-      .catch((e: unknown) => setError(messageOf(e, 'Failed to load widget')))
-      .finally(() => setLoading(false));
-  }, [widgetId]);
+  const load = useCallback(
+    (silent: boolean) => {
+      if (!silent) setLoading(true);
+      setError(null);
+      // Defer into the promise chain so a synchronous "not configured" throw from
+      // the data layer becomes an error state instead of crashing the render.
+      Promise.resolve()
+        .then(() => getWidget(widgetId))
+        .then(setWidget)
+        .catch((e: unknown) => {
+          // Background verification refreshes are best-effort: keep the current
+          // setup surface intact across a transient network failure instead of
+          // replacing it with a destructive error state. Explicit reloads still
+          // surface the error normally.
+          if (silent) {
+            console.warn('Silent widget refresh failed.', e);
+          } else {
+            setError(messageOf(e, 'Failed to load widget'));
+          }
+        })
+        .finally(() => {
+          if (!silent) setLoading(false);
+        });
+    },
+    [widgetId],
+  );
+
+  const reload = useCallback(() => load(false), [load]);
+  const refresh = useCallback(() => load(true), [load]);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { widget, loading, error, reload, setWidget };
+  return { widget, loading, error, reload, refresh, setWidget };
 }

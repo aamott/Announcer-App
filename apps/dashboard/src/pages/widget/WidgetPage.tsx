@@ -17,13 +17,12 @@
  * the same path the Content hub uses; RLS remains the authorization boundary
  * and role gating here is advisory UX (hide-never-disable).
  *
- * Interim seam: unverified widgets (`firstServedAt == null`) still render this
- * page. The end-state spec routes them into guided setup focus mode, which is
- * a LATER story (plan:widget-guided-setup); when it lands, the redirect lives
- * in this component's early-return chain.
+ * Routing seam closed by plan:widget-guided-setup: once the widget record has
+ * loaded, unverified widgets (`firstServedAt == null`) redirect into guided
+ * setup focus mode instead of rendering this management surface.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
 import { Button, EmptyState, Skeleton, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
@@ -208,6 +207,13 @@ function WidgetPageInner({
   // --- Loading: fixed-geometry skeleton of header + list (no layout shift). --
   if (loading || !widget) {
     return <WidgetPageSkeleton />;
+  }
+
+  // --- Setup gate: unverified widgets never render the management page. -----
+  // The redirect is deliberately after the definitive miss/transient failure/
+  // loading branches so those states retain their established behavior.
+  if (widget.firstServedAt === null) {
+    return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
 
   // Advisory client gating through the shared permissions matrix (the same

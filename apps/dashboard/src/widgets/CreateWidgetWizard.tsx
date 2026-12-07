@@ -6,7 +6,7 @@
  *   2. Name      — name the widget.
  *   3. Appearance— a sensible default theme is applied now; full design happens
  *                  afterward in the widget's Design tab (designer, WP-16).
- *   4. Embed     — shown after the widget is persisted; the copy-paste snippet.
+ *   4. Setup     — shown after the widget is persisted; hands off to guided setup.
  *
  * Presentational + self-contained: data orchestration (the actual insert and
  * per-tier cap check) is injected via props so the wizard stays testable. When
@@ -17,9 +17,6 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Widget, WidgetType } from '@announceit/types';
 import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
-import { EmbedCode } from './EmbedCode.js';
-import { EmbedInstallGuide } from './EmbedInstallGuide.js';
-import { EmbedVerificationStatus } from './EmbedVerificationStatus.js';
 
 /** Selectable widget types. Phase 1 exposes only `announcement` (others deferred). */
 interface WidgetTypeOption {
@@ -55,7 +52,7 @@ const STEP_TITLES: Record<Step, string> = {
   1: 'Choose a widget type',
   2: 'Name your widget',
   3: 'Customize appearance',
-  4: 'Embed your widget',
+  4: 'Set up your widget',
 };
 
 export function CreateWidgetWizard({
@@ -172,20 +169,18 @@ export function CreateWidgetWizard({
         {step === 4 && created ? (
           <>
             <StatusMessage tone="success">
-              “{created.name}” was created. Publish an announcement, then install the embed on your
-              site.
+              “{created.name}” was created. Guided setup will walk you through putting it on your
+              website and confirming the first browser-embed serve.
             </StatusMessage>
-            <EmbedVerificationStatus firstServedAt={created.firstServedAt} />
-            <EmbedCode widgetId={created.id} />
-            <EmbedInstallGuide />
             <div className="flex flex-col gap-2 border-t border-border pt-3">
-              <h3 className="font-semibold">Next steps</h3>
-              <div className="flex flex-wrap gap-2">
-                <Link to="/content?create=1">
-                  <Button variant="secondary">Publish your first announcement</Button>
-                </Link>
-                <Link to="/overview">
-                  <Button variant="secondary">Open setup checklist</Button>
+              <h3 className="font-semibold">Next step</h3>
+              <p className="m-0 text-caption text-muted">
+                Setup opens in a focused mode. You can leave and come back — it resumes where you
+                stopped.
+              </p>
+              <div>
+                <Link to={`/widgets/${created.id}/setup`} onClick={close}>
+                  <Button>Start guided setup</Button>
                 </Link>
               </div>
             </div>

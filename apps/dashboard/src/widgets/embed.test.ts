@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { buildEmbedSnippet, widgetRuntimeOrigin } from './embed.js';
 
 describe('embed snippet', () => {
-  it('targets the runtime loader route and a keyed mount element', () => {
-    const snippet = buildEmbedSnippet('widget-123', 'https://widgets.example.com');
-    expect(snippet).toContain('<div data-announceit="widget-123"></div>');
-    expect(snippet).toContain(
-      '<script src="https://widgets.example.com/embed/widget-123.js" async></script>',
+  it('targets the runtime loader route and a keyed mount element as one exact paste block', () => {
+    expect(buildEmbedSnippet('widget-123', 'https://widgets.example.com')).toBe(
+      [
+        '<!-- AnnounceIt widget -->',
+        '<div data-announceit="widget-123"></div>',
+        '<script src="https://widgets.example.com/embed/widget-123.js" async></script>',
+      ].join('\n'),
     );
   });
 

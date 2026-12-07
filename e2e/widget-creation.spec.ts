@@ -40,9 +40,14 @@ test.describe('Critical Path 2 — Widget Creation', () => {
     // Step 4 — Create.
     await page.getByRole('button', { name: /create/i }).click();
 
-    // Should redirect to the new widget's detail page or show the embed code.
-    await expect(page.getByText(widgetName).or(page.getByText(/embed|created/i))).toBeVisible({
+    // Creation now hands off to guided setup focus mode rather than embedding a
+    // fragmented install checklist in the wizard.
+    await expect(page.getByText(/was created/i)).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('link', { name: 'Start guided setup' }).click();
+    await expect(page).toHaveURL(/\/widgets\/[^/]+\/setup$/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'Where is your website built?' })).toBeVisible({
       timeout: 10_000,
     });
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
   });
 });

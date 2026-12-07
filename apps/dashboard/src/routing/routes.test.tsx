@@ -79,6 +79,16 @@ describe('dashboard routing', () => {
     },
   );
 
+  it('serves guided setup outside the app shell', () => {
+    renderAt('/widgets/demo/setup');
+
+    expect(lastLocation).toBe('/widgets/demo/setup');
+    expect(screen.getByRole('status', { name: 'Loading widget setup' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /exit setup/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Mobile primary' })).not.toBeInTheDocument();
+  });
+
   it('shows a not-found page for unknown routes', () => {
     renderAt('/totally-unknown');
     expect(screen.getByText('Page not found')).toBeInTheDocument();

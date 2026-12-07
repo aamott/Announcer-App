@@ -119,6 +119,7 @@ function renderPage(
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/widgets/:widgetId" element={<WidgetPage />} />
+          <Route path="/widgets/:widgetId/setup" element={<div data-testid="setup-route" />} />
         </Routes>
       </MemoryRouter>,
       { widgetRoles: options.widgetRoles ?? { w1: role } },
@@ -127,7 +128,14 @@ function renderPage(
 }
 
 function setLoaded(widget: Widget | null, announcements: Announcement[]) {
-  widgetState = { widget, loading: false, error: null, reload: vi.fn(), setWidget: vi.fn() };
+  widgetState = {
+    widget,
+    loading: false,
+    error: null,
+    reload: vi.fn(),
+    refresh: vi.fn(),
+    setWidget: vi.fn(),
+  };
   announcementsState = {
     announcements,
     loading: false,
@@ -142,6 +150,19 @@ beforeEach(() => {
   usageBlocked = false;
   shareSheetOpen = false;
   setLoaded(makeWidget(), []);
+});
+
+// ---- Setup routing gate -----------------------------------------------------
+
+describe('WidgetPage setup routing', () => {
+  it('redirects an unverified widget into guided setup instead of rendering management UI', async () => {
+    setLoaded(makeWidget({ firstServedAt: null }), [makeAnnouncement('a1')]);
+    renderPage('owner');
+
+    expect(await screen.findByTestId('setup-route')).toBeInTheDocument();
+    expect(screen.queryByText('Announcement a1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /new announcement/i })).not.toBeInTheDocument();
+  });
 });
 
 // ---- Status line -----------------------------------------------------------

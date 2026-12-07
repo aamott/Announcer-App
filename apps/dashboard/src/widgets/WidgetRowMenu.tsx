@@ -62,7 +62,7 @@ export function WidgetRowMenu({
                 role="menuitem"
                 tabIndex={-1}
                 className={dropdownMenuItemVariants()}
-                to={`${base}/settings`}
+                to={`${base}/setup`}
                 onClick={close}
               >
                 <span className="text-primary">Finish setup</span>

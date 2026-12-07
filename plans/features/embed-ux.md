@@ -26,6 +26,8 @@ Loader messages are deliberately plain and lightweight; widget branding applies 
 
 `first_served_at` is factual browser-embed serve evidence: it is set only when an active widget payload (including a restricted active payload) is served for a request that appears browser/embed-originated, requiring a cross-site `Origin` or `Referer` and consistent browser fetch metadata when present. It is never set for draft/archived/deleted/404 responses or direct curl/no-`Origin` hits. These headers are spoofable, so the timestamp verifies the browser-embed serve path only; it is not a security boundary, not proof of installation on a particular host page, and not proof of successful client-side rendering.
 
+Guided setup detects that evidence passively: returning visibility or window focus triggers an immediate silent refresh, and a light interval runs only while setup remains visible and unverified. Manual **Check now** uses the same refresh path. Detection stops permanently once `first_served_at` appears; the stale state after several minutes is diagnostic escalation, never failure or timeout.
+
 ## Accessibility and layout
 
 The embed uses semantic regions/feed markup, text rather than HTML injection for user content, no silent focus or keyboard traps, and restores any temporary inline minimum height after loading. Host pages own the outer placement and should reserve space when they need stricter CLS control.
