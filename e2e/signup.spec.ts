@@ -43,7 +43,9 @@ test.describe('Critical Path 1 — User Signup', () => {
 
     await page.getByRole('button', { name: /create account/i }).click();
 
-    // Should show a password mismatch error without navigating away.
+    // Client-side validation keeps the values local and focuses the invalid field.
     await expect(page).toHaveURL(/signup/);
+    await expect(page.getByText('Passwords do not match.')).toBeVisible();
+    await expect(page.locator('#confirm')).toBeFocused();
   });
 });

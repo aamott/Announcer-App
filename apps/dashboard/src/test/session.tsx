@@ -29,7 +29,7 @@ export function makeSession(overrides: Partial<SessionContextValue> = {}): Sessi
     status,
     emailVerified: status !== 'unverified' && status !== 'unauthenticated',
     signOut: async () => {},
-    refresh: async () => {},
+    refresh: async () => status,
     ...overrides,
   };
 }

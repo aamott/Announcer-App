@@ -103,6 +103,6 @@ describe('dashboard routing', () => {
 
   it('sends an unverified session to the verify-email screen', () => {
     renderAt('/overview', { status: 'unverified', emailVerified: false });
-    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
   });
 });

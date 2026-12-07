@@ -2,9 +2,19 @@
 
 ## Authentication
 
-Supported: email/password, Google SSO. Email verification intended but **not yet enforced server-side** — enforcement point unspecified (gap).
+Supported: email/password, Google SSO. Email verification is required for email/password accounts: unconfirmed signups land on `/verify-email`, while configurations that return a session immediately land in the app.
 
 Provider: Supabase Auth. Turnstile on signup/login/reset (`features/security.md`).
+
+## Auth form states
+
+Sign-in, signup, password-reset request, password update, and verification forms validate locally before avoidable server calls. Inline field errors use human copy, `aria-invalid`, stable `aria-describedby` targets, and live regions without `role="alert"`; submitting invalid input focuses the first invalid field and preserves entered values. Email fields disable autocapitalization/spellcheck and use mobile `enterkeyhint` order; desktop-only autofocus never fires on coarse/mobile viewports.
+
+Server failures are mapped to customer-safe copy inside the card and focused through one `role="alert"` region. Raw Supabase diagnostics never render. Known mappings include incorrect credentials, unverified email (with a verification link), existing-account signup (with a sign-in link), weak passwords, network/rate-limit failures, captcha verification failures, and expired/used recovery links (with a request-new-link action). Unknown failures use flow-specific retry copy.
+
+Busy submissions disable their fieldset, expose `aria-busy`, preserve input values, and show a spinner. Successful reset requests always use the same non-enumerating copy whether or not the address exists. Recovery sessions that cannot update a password are treated as expired/used reset links only in that flow.
+
+`/verify-email` says "Check your email", offers resend as a secondary action, and allows sign-out/start-over. It re-checks verification automatically when the window regains focus or becomes visible by calling a server-backed session refresh, while the manual "I've verified — continue" button remains the explicit fallback.
 
 ## Roles
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const signUpWithPassword = vi.fn();
@@ -35,27 +35,64 @@ function fillValid() {
 }
 
 describe('SignUpPage', () => {
-  it('rejects mismatched passwords before calling the API', async () => {
+  it('shows the signup-only product promise under the wordmark', () => {
+    renderSignUp();
+    expect(
+      screen.getByText('Update your website from your phone — without touching your website.'),
+    ).toBeInTheDocument();
+  });
+
+  it('rejects mismatched passwords inline before calling the API', () => {
     renderSignUp();
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@user.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'sup3rsecret' } });
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'different' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    // The error banner (role=alert) is distinct from the inline field hint.
-    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute(
+      'aria-describedby',
+      'confirm-error',
+    );
+    expect(screen.getByLabelText('Confirm password')).toHaveFocus();
     expect(signUpWithPassword).not.toHaveBeenCalled();
   });
 
-  it('rejects short passwords', async () => {
+  it('rejects short passwords inline', () => {
     renderSignUp();
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@user.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'short' } });
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/at least 8 characters/i);
+    expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveFocus();
     expect(signUpWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('fails empty required fields locally before a server round trip', () => {
+    renderSignUp();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
+    expect(screen.getByText('Choose a password.')).toBeInTheDocument();
+    expect(screen.getByText('Confirm your password.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(signUpWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('uses the expected mobile keyboard completion order', () => {
+    renderSignUp();
+    expect(screen.getByLabelText(/Name/)).toHaveAttribute('enterkeyhint', 'next');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('enterkeyhint', 'next');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('autocapitalize', 'none');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('spellcheck', 'false');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('enterkeyhint', 'next');
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('enterkeyhint', 'go');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
   });
 
   it('routes to verify-email when verification is required', async () => {
@@ -66,5 +103,22 @@ describe('SignUpPage', () => {
 
     await waitFor(() => expect(signUpWithPassword).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('VERIFY SCREEN')).toBeInTheDocument();
+  });
+
+  it('maps server failures to focused safe copy and preserves values', async () => {
+    signUpWithPassword.mockRejectedValue(
+      Object.assign(new Error('User already registered'), { code: 'user_already_exists' }),
+    );
+    renderSignUp();
+    fillValid();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We could not create an account with that email.');
+    expect(alert).not.toHaveTextContent('User already registered');
+    expect(within(alert).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/signin');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getByLabelText('Email')).toHaveValue('new@user.com');
+    expect(screen.getByLabelText('Password')).toHaveValue('sup3rsecret');
   });
 });

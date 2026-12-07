@@ -1,17 +1,33 @@
 /**
- * Sign-in screen: email/password + Google SSO. Turnstile is rendered via the
- * WP-15 slot and its token (when present) is forwarded to Supabase.
+ * Sign-in screen: email/password + Google SSO. Client validation prevents
+ * avoidable round trips; server failures are mapped to safe human copy and
+ * focus-managed separately from inline field errors.
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, Input, StatusMessage } from '@announceit/ui';
-import { TurnstileSlot } from '../../auth/TurnstileSlot.js';
+import { Button } from '@announceit/ui';
+import {
+  isTurnstileSubmissionBlocked,
+  TurnstileSlot,
+  type TurnstileState,
+} from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signInWithPassword } from '../../auth/authApi.js';
+import { mapAuthError, type AuthErrorCopy } from '../../auth/authErrors.js';
+import { validateCurrentPassword, validateEmail } from '../../auth/authValidation.js';
 import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
+import {
+  AuthBusyIndicator,
+  AuthInputField,
+  AuthServerError,
+  useDesktopAutofocus,
+} from './AuthFormPrimitives.js';
 
 interface LocationState {
   readonly from?: string;
 }
+
+type SignInField = 'email' | 'password';
+type SignInFieldErrors = Partial<Record<SignInField, string>>;
 
 export function SignInPage() {
   const navigate = useNavigate();
@@ -21,19 +37,57 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
+  const [turnstileState, setTurnstileState] = useState<TurnstileState>('loading');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<AuthErrorCopy | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<SignInFieldErrors>({});
+
+  useDesktopAutofocus('email');
+
+  function clearFieldError(field: SignInField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateForm(): boolean {
+    const nextErrors: SignInFieldErrors = {};
+    const emailError = validateEmail(email);
+    const passwordError = validateCurrentPassword(password);
+    if (emailError) nextErrors.email = emailError;
+    if (passwordError) nextErrors.password = passwordError;
+    setFieldErrors(nextErrors);
+
+    const firstInvalid = (['email', 'password'] as const).find((field) => nextErrors[field]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return false;
+    }
+    return true;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setServerError(null);
+    if (!validateForm()) return;
+    if (isTurnstileSubmissionBlocked(turnstileState, captchaToken)) return;
+
     setBusy(true);
-    setError(null);
     try {
-      await signInWithPassword({ email, password, ...(captchaToken ? { captchaToken } : {}) });
+      await signInWithPassword({
+        email: email.trim(),
+        password,
+        ...(captchaToken ? { captchaToken } : {}),
+      });
       // The session listener flips status to authenticated; navigate eagerly.
       navigate(from, { replace: true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to sign in.');
+    } catch (error) {
+      setServerError(
+        mapAuthError(error, 'We could not sign you in right now. Try again in a moment.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -41,74 +95,94 @@ export function SignInPage() {
 
   async function handleGoogle() {
     setBusy(true);
-    setError(null);
+    setServerError(null);
     try {
       await signInWithGoogle();
       // Redirects away to Google; nothing else to do here.
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to start Google sign-in.');
+    } catch (error) {
+      setServerError(
+        mapAuthError(error, 'We could not start Google sign-in. Try again in a moment.'),
+      );
       setBusy(false);
     }
   }
+
+  const turnstileBlocked = isTurnstileSubmissionBlocked(turnstileState, captchaToken);
 
   return (
     <AuthLayout
       title="Sign in"
       subtitle="Welcome back to AnnounceIt."
       footer={
-        <>
-          <span>
-            New here?{' '}
-            <Link className={authClasses.link} to="/signup">
-              Create an account
-            </Link>
-          </span>
-          <Link className={authClasses.link} to="/reset-password">
-            Forgot your password?
+        <span>
+          New here?{' '}
+          <Link className={authClasses.link} to="/signup">
+            Create an account
           </Link>
-        </>
+        </span>
       }
     >
-      {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+      {serverError ? <AuthServerError copy={serverError} /> : null}
 
-      <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="email">
-            Email
-          </label>
-          <Input
+      <form onSubmit={handleSubmit} noValidate aria-busy={busy}>
+        <fieldset className={authClasses.form} disabled={busy}>
+          <AuthInputField
             id="email"
+            label="Email"
             type="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="next"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearFieldError('email');
+              setServerError(null);
+            }}
           />
-        </div>
 
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="password">
-            Password
-          </label>
-          <Input
+          <AuthInputField
             id="password"
+            label="Password"
+            labelAction={
+              <Link className={authClasses.link} to="/reset-password">
+                Forgot your password?
+              </Link>
+            }
             type="password"
             autoComplete="current-password"
+            enterKeyHint="go"
             required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearFieldError('password');
+              setServerError(null);
+            }}
           />
-        </div>
 
-        <TurnstileSlot
-          action="signin"
-          onToken={setCaptchaToken}
-          onExpire={() => setCaptchaToken(undefined)}
-        />
+          <TurnstileSlot
+            action="signin"
+            onToken={setCaptchaToken}
+            onError={() => setCaptchaToken(undefined)}
+            onExpire={() => setCaptchaToken(undefined)}
+            onStateChange={setTurnstileState}
+          />
 
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </Button>
+          <Button type="submit" fullWidth disabled={busy || turnstileBlocked}>
+            {busy ? (
+              <>
+                <AuthBusyIndicator /> Signing in…
+              </>
+            ) : (
+              'Sign in'
+            )}
+          </Button>
+        </fieldset>
       </form>
 
       <AuthDivider>or</AuthDivider>

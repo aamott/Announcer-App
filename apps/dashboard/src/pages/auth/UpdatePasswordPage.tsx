@@ -4,12 +4,20 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Input, StatusMessage } from '@announceit/ui';
+import { Button, StatusMessage } from '@announceit/ui';
 import { updatePassword } from '../../auth/authApi.js';
+import { mapAuthError, type AuthErrorCopy } from '../../auth/authErrors.js';
+import { validateNewPassword, validatePasswordConfirmation } from '../../auth/authValidation.js';
 import { AuthLayout, authClasses } from './AuthLayout.js';
+import {
+  AuthBusyIndicator,
+  AuthInputField,
+  AuthServerError,
+  useDesktopAutofocus,
+} from './AuthFormPrimitives.js';
 
-/** Minimum password length enforced client-side (Supabase enforces its own too). */
-const MIN_PASSWORD_LENGTH = 8;
+type UpdatePasswordField = 'password' | 'confirm';
+type UpdatePasswordErrors = Partial<Record<UpdatePasswordField, string>>;
 
 export function UpdatePasswordPage() {
   const navigate = useNavigate();
@@ -18,22 +26,40 @@ export function UpdatePasswordPage() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<AuthErrorCopy | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<UpdatePasswordErrors>({});
 
-  const passwordsMismatch = confirm.length > 0 && password !== confirm;
+  useDesktopAutofocus('password');
+
+  function clearFieldError(field: UpdatePasswordField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateForm(): boolean {
+    const nextErrors: UpdatePasswordErrors = {};
+    const passwordError = validateNewPassword(password);
+    const confirmError = validatePasswordConfirmation(password, confirm);
+    if (passwordError) nextErrors.password = passwordError;
+    if (confirmError) nextErrors.confirm = confirmError;
+    setFieldErrors(nextErrors);
+
+    const firstInvalid = (['password', 'confirm'] as const).find((field) => nextErrors[field]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return false;
+    }
+    return true;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-      return;
-    }
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
+    setServerError(null);
+    if (!validateForm()) return;
 
     setBusy(true);
     try {
@@ -41,11 +67,13 @@ export function UpdatePasswordPage() {
       setDone(true);
       // Recovery session is now a full session; send them into the app shortly.
       window.setTimeout(() => navigate('/overview', { replace: true }), 1200);
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'Unable to update your password. Request a new reset link and try again.',
+    } catch (error) {
+      setServerError(
+        mapAuthError(
+          error,
+          'We could not update your password. Request a new reset link and try again.',
+          { missingSessionMeansExpiredReset: true },
+        ),
       );
     } finally {
       setBusy(false);
@@ -67,45 +95,53 @@ export function UpdatePasswordPage() {
         </StatusMessage>
       ) : (
         <>
-          {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
-          <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
-            <div className={authClasses.field}>
-              <label className={authClasses.label} htmlFor="password">
-                New password
-              </label>
-              <Input
+          {serverError ? <AuthServerError copy={serverError} /> : null}
+          <form onSubmit={handleSubmit} noValidate aria-busy={busy}>
+            <fieldset className={authClasses.form} disabled={busy}>
+              <AuthInputField
                 id="password"
+                label="New password"
                 type="password"
                 autoComplete="new-password"
+                enterKeyHint="next"
                 required
-                minLength={MIN_PASSWORD_LENGTH}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                error={fieldErrors.password}
+                hint="At least 8 characters."
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearFieldError('password');
+                  clearFieldError('confirm');
+                  setServerError(null);
+                }}
               />
-              <span className={authClasses.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
-            </div>
 
-            <div className={authClasses.field}>
-              <label className={authClasses.label} htmlFor="confirm">
-                Confirm new password
-              </label>
-              <Input
+              <AuthInputField
                 id="confirm"
+                label="Confirm new password"
                 type="password"
                 autoComplete="new-password"
+                enterKeyHint="go"
                 required
-                aria-invalid={passwordsMismatch}
                 value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
+                error={fieldErrors.confirm}
+                onChange={(event) => {
+                  setConfirm(event.target.value);
+                  clearFieldError('confirm');
+                  setServerError(null);
+                }}
               />
-              {passwordsMismatch ? (
-                <span className={authClasses.hint}>Passwords do not match.</span>
-              ) : null}
-            </div>
 
-            <Button type="submit" fullWidth disabled={busy}>
-              {busy ? 'Updating…' : 'Update password'}
-            </Button>
+              <Button type="submit" fullWidth disabled={busy}>
+                {busy ? (
+                  <>
+                    <AuthBusyIndicator /> Updating…
+                  </>
+                ) : (
+                  'Update password'
+                )}
+              </Button>
+            </fieldset>
           </form>
         </>
       )}

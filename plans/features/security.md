@@ -6,9 +6,11 @@ Protect against unauthorized access, artificial view inflation, excessive billin
 
 ## Turnstile / bot protection
 
-Signup, login, and password reset run through Supabase Auth directly — bot protection for those flows is configured in **Supabase Auth captcha settings** (manual console step, required before launch; see `DEPLOYMENT.md`).
+Signup, login, and password reset run through Supabase Auth directly — bot protection for those flows is configured in **Supabase Auth captcha settings** (manual console step, required before launch; see `DEPLOYMENT.md`). Supabase remains the enforcement authority for whether a token is required.
 
-`apps/api/src/turnstile.ts` exists for future genuinely-public API endpoints but currently protects nothing. Dashboard component: `TurnstileSlot`.
+Dashboard component: `TurnstileSlot`. It exposes `data-turnstile-state` as `loading`, `ready`, `solved`, `expired`, `error`, `bypass`, or `unconfigured`; loading/ready/expired/unconfigured without a token block submission, while solved tokens submit normally. Challenge load errors are explicit retryable alerts and remain submittable fail-open after the warning because the hosted challenge may be unreachable while Supabase can still enforce captcha policy server-side. Expired challenges require a visible retry. Auth forms clear stale tokens on error/expiry.
+
+A missing site key is a visible development-only bypass that emits the documented sentinel token and is labeled as never production-safe. In production the same missing key is an unconfigured error, emits no token, and blocks submission. `apps/api/src/turnstile.ts` exists for future genuinely-public API endpoints but currently protects nothing.
 
 ## View fraud protection (worker)
 

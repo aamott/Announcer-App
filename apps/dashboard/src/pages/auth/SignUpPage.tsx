@@ -1,17 +1,33 @@
 /**
  * Sign-up screen: email/password (with confirmation) + optional display name,
- * plus Google SSO. Email verification is required, so a successful password
- * sign-up routes to the verify-email screen.
+ * plus Google SSO. Client validation is inline and local; server failures are
+ * mapped to human copy without exposing raw Supabase diagnostics.
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Input, StatusMessage } from '@announceit/ui';
-import { TurnstileSlot } from '../../auth/TurnstileSlot.js';
+import { Button } from '@announceit/ui';
+import {
+  isTurnstileSubmissionBlocked,
+  TurnstileSlot,
+  type TurnstileState,
+} from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signUpWithPassword } from '../../auth/authApi.js';
+import { mapAuthError, type AuthErrorCopy } from '../../auth/authErrors.js';
+import {
+  validateEmail,
+  validateNewPassword,
+  validatePasswordConfirmation,
+} from '../../auth/authValidation.js';
 import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
+import {
+  AuthBusyIndicator,
+  AuthInputField,
+  AuthServerError,
+  useDesktopAutofocus,
+} from './AuthFormPrimitives.js';
 
-/** Minimum password length enforced client-side (Supabase enforces its own too). */
-const MIN_PASSWORD_LENGTH = 8;
+type SignUpField = 'email' | 'password' | 'confirm';
+type SignUpFieldErrors = Partial<Record<SignUpField, string>>;
 
 export function SignUpPage() {
   const navigate = useNavigate();
@@ -21,39 +37,66 @@ export function SignUpPage() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
+  const [turnstileState, setTurnstileState] = useState<TurnstileState>('loading');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<AuthErrorCopy | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<SignUpFieldErrors>({});
 
-  const passwordsMismatch = confirm.length > 0 && password !== confirm;
+  // Email is the first required field; the optional name stays ahead in tab order.
+  useDesktopAutofocus('email');
+
+  function clearFieldError(field: SignUpField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateForm(): boolean {
+    const nextErrors: SignUpFieldErrors = {};
+    const emailError = validateEmail(email);
+    const passwordError = validateNewPassword(password);
+    const confirmError = validatePasswordConfirmation(password, confirm);
+    if (emailError) nextErrors.email = emailError;
+    if (passwordError) nextErrors.password = passwordError;
+    if (confirmError) nextErrors.confirm = confirmError;
+    setFieldErrors(nextErrors);
+
+    const firstInvalid = (['email', 'password', 'confirm'] as const).find(
+      (field) => nextErrors[field],
+    );
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return false;
+    }
+    return true;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-      return;
-    }
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
+    setServerError(null);
+    if (!validateForm()) return;
+    if (isTurnstileSubmissionBlocked(turnstileState, captchaToken)) return;
 
     setBusy(true);
     try {
       const { needsVerification } = await signUpWithPassword({
-        email,
+        email: email.trim(),
         password,
         ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
         ...(captchaToken ? { captchaToken } : {}),
       });
       if (needsVerification) {
-        navigate('/verify-email', { replace: true, state: { email } });
+        navigate('/verify-email', { replace: true, state: { email: email.trim() } });
       } else {
         navigate('/overview', { replace: true });
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to create your account.');
+    } catch (error) {
+      setServerError(
+        mapAuthError(error, 'We could not create your account right now. Try again in a moment.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -61,19 +104,24 @@ export function SignUpPage() {
 
   async function handleGoogle() {
     setBusy(true);
-    setError(null);
+    setServerError(null);
     try {
       await signInWithGoogle();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to start Google sign-in.');
+    } catch (error) {
+      setServerError(
+        mapAuthError(error, 'We could not start Google sign-in. Try again in a moment.'),
+      );
       setBusy(false);
     }
   }
 
+  const turnstileBlocked = isTurnstileSubmissionBlocked(turnstileState, captchaToken);
+
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="Start publishing announcements in minutes."
+      subtitle="Free to start. Live on your site in about 5 minutes."
+      promise="Update your website from your phone — without touching your website."
       footer={
         <span>
           Already have an account?{' '}
@@ -83,79 +131,94 @@ export function SignUpPage() {
         </span>
       }
     >
-      {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+      {serverError ? <AuthServerError copy={serverError} /> : null}
 
-      <form className={authClasses.form} onSubmit={handleSubmit} noValidate>
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="displayName">
-            Name <span className={authClasses.hint}>(optional)</span>
-          </label>
-          <Input
+      <form onSubmit={handleSubmit} noValidate aria-busy={busy}>
+        <fieldset className={authClasses.form} disabled={busy}>
+          <AuthInputField
             id="displayName"
+            label={
+              <>
+                Name <span className={authClasses.hint}>(optional)</span>
+              </>
+            }
             type="text"
             autoComplete="name"
+            enterKeyHint="next"
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
+            onChange={(event) => setDisplayName(event.target.value)}
           />
-        </div>
 
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="email">
-            Email
-          </label>
-          <Input
+          <AuthInputField
             id="email"
+            label="Email"
             type="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="next"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearFieldError('email');
+              setServerError(null);
+            }}
           />
-        </div>
 
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="password">
-            Password
-          </label>
-          <Input
+          <AuthInputField
             id="password"
+            label="Password"
             type="password"
             autoComplete="new-password"
+            enterKeyHint="next"
             required
-            minLength={MIN_PASSWORD_LENGTH}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            hint="At least 8 characters."
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearFieldError('password');
+              clearFieldError('confirm');
+              setServerError(null);
+            }}
           />
-          <span className={authClasses.hint}>At least {MIN_PASSWORD_LENGTH} characters.</span>
-        </div>
 
-        <div className={authClasses.field}>
-          <label className={authClasses.label} htmlFor="confirm">
-            Confirm password
-          </label>
-          <Input
+          <AuthInputField
             id="confirm"
+            label="Confirm password"
             type="password"
             autoComplete="new-password"
+            enterKeyHint="go"
             required
-            aria-invalid={passwordsMismatch}
             value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            error={fieldErrors.confirm}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+              clearFieldError('confirm');
+              setServerError(null);
+            }}
           />
-          {passwordsMismatch ? (
-            <span className={authClasses.hint}>Passwords do not match.</span>
-          ) : null}
-        </div>
 
-        <TurnstileSlot
-          action="signup"
-          onToken={setCaptchaToken}
-          onExpire={() => setCaptchaToken(undefined)}
-        />
+          <TurnstileSlot
+            action="signup"
+            onToken={setCaptchaToken}
+            onError={() => setCaptchaToken(undefined)}
+            onExpire={() => setCaptchaToken(undefined)}
+            onStateChange={setTurnstileState}
+          />
 
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? 'Creating account…' : 'Create account'}
-        </Button>
+          <Button type="submit" fullWidth disabled={busy || turnstileBlocked}>
+            {busy ? (
+              <>
+                <AuthBusyIndicator /> Creating account…
+              </>
+            ) : (
+              'Create account'
+            )}
+          </Button>
+        </fieldset>
       </form>
 
       <AuthDivider>or</AuthDivider>
