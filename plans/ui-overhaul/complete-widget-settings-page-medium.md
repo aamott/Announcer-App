@@ -11,7 +11,7 @@ Create `/widgets/:id/settings` as the single home for widget configuration, inst
 
 ## Scope
 
-- Replace the `SettingsTab.tsx` + `apps/dashboard/src/widgets/WidgetSettings.tsx` tab presentation with a routed settings page composed of General, Install, and Lifecycle & danger sections.
+- Replace the `SettingsTab.tsx` + WidgetSettings.tsx tab presentation (both now removed) with a routed settings page composed of General, Install, and Lifecycle & danger sections.
 - General: widget name, `maxItems` ("items shown at once"), restricted-state message, and allowed websites. `maxItems` and the restricted message move out of the designer permanently; Settings is their only home.
 - Treat the allowed-websites control as the Settings-only home for the config introduced by `plan:domain-allowlist`; if that backend/type work has not landed, do not fake enforcement or render a dead control.
 - Install: factual `EmbedVerificationStatus`, embed-code copy, tailored install guidance entry, "restart guided setup" link to `/widgets/:id/setup`, and the email-to-developer path established by `plan:widget-guided-setup`.
@@ -30,3 +30,11 @@ Create `/widgets/:id/settings` as the single home for widget configuration, inst
 ## Mockups
 
 `widget-settings.html`
+
+## Implementation notes (active)
+
+- **Allowed websites: NOT shipped.** No domain/allowlist field exists in the schema, migrations, or `packages/types` (`plan:domain-allowlist` has not landed), so per this spec no control is rendered and nothing is faked. `plans/features/security.md` already states the allowlist does not exist yet, so it stays accurate unchanged.
+- **maxItems control adaptation:** the mockup's fixed-choice select cannot represent arbitrary persisted integers; the shipped select offers curated values plus any non-standard persisted value as its own option (never silently rewrites data).
+- **Designer field removal is NOT part of this story's diff:** `plan:designer-route` (which depends on this story) explicitly owns removing name/maxItems/restricted-message editing from the designer. This story establishes their Settings home; until the designer story lands the fields temporarily live in both places, which the dependency ordering anticipates.
+- **Developer handoff:** implemented as the `mailto:` path in `apps/dashboard/src/widgets/developerHandoff.ts` (pure, shared) because no server email endpoint exists; the guided-setup story can reuse the same builder.
+- Delete + transfer use the shared `ConfirmDialog` rather than inline two-step buttons — the "…" trigger labels follow the platform dialog convention.
