@@ -1,19 +1,25 @@
-/**
- * Playwright configuration for AnnounceIt E2E tests (WP-17).
- *
- * Covers the 10 critical paths from `07_TESTING.MD`. Tests skip gracefully
- * when required env vars are missing (same pattern as the Vitest `verify:*`
- * suites). Chromium-only for Phase 1.
- */
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_ENV_PATH, readE2eEnv, requireDevProject } from './scripts/ensure-e2e-users.mjs';
 
-/** E2E tests require a live Supabase + running dev servers. */
-const hasSupabase = Boolean(
-  process.env['VITE_SUPABASE_URL'] && process.env['VITE_SUPABASE_ANON_KEY'],
-);
+const env = readE2eEnv();
+// Global setup runs after Playwright starts its web servers. Guard here as well
+// so neither server can start against an unapproved database.
+const project = env && {
+  ...requireDevProject(env),
+  widgetId: env.E2E_WIDGET_ID,
+  turnstileSiteKey: env.VITE_TURNSTILE_SITE_KEY || '',
+};
+const dashboardUrl = 'http://localhost:5173';
+if (project) {
+  process.env['VITE_SUPABASE_URL'] = project.url;
+  process.env['VITE_SUPABASE_ANON_KEY'] = project.publicKey;
+  process.env['VITE_WIDGET_RUNTIME_URL'] = 'http://localhost:8788';
+  if (project.widgetId) process.env['E2E_WIDGET_ID'] = project.widgetId;
+}
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './scripts/ensure-e2e-users.mjs',
   fullyParallel: false,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
@@ -22,7 +28,7 @@ export default defineConfig({
   timeout: 30_000,
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: dashboardUrl,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -34,19 +40,33 @@ export default defineConfig({
     },
   ],
 
-  webServer: hasSupabase
+  webServer: project
     ? [
         {
           command: 'npm run dev:dashboard',
           port: 5173,
-          reuseExistingServer: true,
+          reuseExistingServer: false,
           timeout: 30_000,
+          env: {
+            VITE_SUPABASE_URL: project.url,
+            VITE_SUPABASE_ANON_KEY: project.publicKey,
+            VITE_API_BASE_URL: 'http://localhost:8787',
+            VITE_WIDGET_RUNTIME_URL: 'http://localhost:8788',
+            VITE_DEV_USER_ID: '',
+            VITE_TURNSTILE_SITE_KEY: project.turnstileSiteKey,
+          },
         },
         {
-          command: 'npm run dev:api',
+          // An explicit file replaces .dev.vars, which may point elsewhere.
+          command: `npm run dev:api -- --env-file="${E2E_ENV_PATH}"`,
           port: 8787,
-          reuseExistingServer: true,
+          reuseExistingServer: false,
           timeout: 30_000,
+          env: {
+            CLOUDFLARE_ENV: '',
+            CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false',
+            CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'true',
+          },
         },
       ]
     : undefined,
