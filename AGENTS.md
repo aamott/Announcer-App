@@ -59,6 +59,7 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 - Fail loudly at appropriate boundaries and return typed results rather than silently swallowing errors.
 - Build accessible, mobile-first, reusable UI. Follow the detailed rules in the `ui-development` skill.
 - Validate inputs and enforce authorization server-side (RLS + API/worker).
+- Prefer native browser elements over scripted ARIA widgets: same-name radio inputs for single-select groups, real buttons for actions, semantic tables for tabular data. Reserve scripted roving-tabindex/managed-focus patterns for widgets with no native equivalent (menus, tab lists) — they are easy to get wrong, and single-select in particular is never one of them.
 - Search for existing implementations before adding new systems.
 
 ## Development and verification
