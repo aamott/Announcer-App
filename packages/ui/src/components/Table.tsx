@@ -66,6 +66,14 @@ export interface TableProps<T> {
    * `hover:` classes (tailwind-merge drops the default when they do).
    */
   readonly rowClassName?: (row: T) => string | undefined;
+  /**
+   * Optional row activation (e.g. open an editor). Fires only when the click
+   * did not originate inside an interactive element (button/link/input/menu),
+   * so row-level menus and links keep working. Keyboard users are expected to
+   * have an equivalent explicit control (e.g. an Edit menu item) — rows are
+   * not themselves focusable.
+   */
+  readonly onRowClick?: ((row: T) => void) | undefined;
   /** Composition slot rendered as a single full-width row when `rows` is empty. */
   readonly emptyContent?: ReactNode;
   /** When true, the body renders `loadingContent` instead of rows. */
@@ -145,6 +153,7 @@ export function Table<T>({
   rowActions,
   actionsLabel = 'Row actions',
   rowClassName,
+  onRowClick,
   emptyContent,
   loading = false,
   loadingContent,
@@ -191,7 +200,24 @@ export function Table<T>({
     return rows.map((row, index) => (
       <tr
         key={rowKey(row, index)}
-        className={cn('transition-feedback hover:bg-canvas', rowClassName?.(row))}
+        className={cn(
+          'transition-feedback hover:bg-canvas',
+          onRowClick && 'cursor-pointer',
+          rowClassName?.(row),
+        )}
+        onClick={
+          onRowClick
+            ? (event) => {
+                if (
+                  event.target instanceof HTMLElement &&
+                  event.target.closest('button, a, input, select, textarea, [role="menu"]')
+                ) {
+                  return;
+                }
+                onRowClick(row);
+              }
+            : undefined
+        }
       >
         {columns.map((column) => (
           <td

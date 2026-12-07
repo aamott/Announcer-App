@@ -171,6 +171,28 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
+/**
+ * Established-account Overview body layout (plan:overview-content-refresh):
+ * the recently-edited column fluidly fills the row while the compact
+ * "This month" usage rail pins at 320px. Applied responsively.
+ */
+@utility grid-cols-overview-body {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+/**
+ * Content hub filter bar: fluid search, fixed-width widget select, auto-width
+ * segmented status control. Applied responsively — controls stack below.
+ */
+@utility grid-cols-content-filters {
+  grid-template-columns: minmax(220px, 1fr) 220px auto;
+}
+
+/** Needs-attention row: severity icon plus fluid content column (mobile base). */
+@utility grid-cols-attention-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
 @utility transition-feedback {
   transition:
     background-color 120ms ease,

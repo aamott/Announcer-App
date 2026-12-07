@@ -42,12 +42,14 @@ describe('dashboard routing', () => {
 
   it('redirects index to /overview', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    // Assert the redirect target, not page content: a first-run account sees
+    // the activation checklist instead of the established-account heading.
+    expect(lastLocation).toBe('/overview');
   });
 
   it('redirects the legacy /home route to /overview', () => {
     renderAt('/home');
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(lastLocation).toBe('/overview');
   });
 
   it('serves the tab-less widget management page at the canonical route', () => {
