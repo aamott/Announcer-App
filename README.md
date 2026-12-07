@@ -49,10 +49,10 @@ npm run test:run            # offline unit/component suite
 
 ### Verifying billing (live, test mode)
 
-The billing pipeline is provable end-to-end against Stripe **test mode** + your dedicated dev Supabase. Requires a dev `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`). Authenticate with `npx supabase login` and link this checkout to dev using `npx supabase link <dev-project-ref>` before running migrations. See [Database migrations](DEPLOYMENT.md#database-migrations) before adopting CLI history on an existing database.
+The billing pipeline is provable end-to-end against Stripe **test mode** + your dedicated dev Supabase. Requires a dev `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`). Authenticate with `npx supabase login` before running migrations. See [Database migrations](DEPLOYMENT.md#database-migrations) before adopting CLI history on an existing database.
 
 ```bash
-npm run db:migrate          # apply SQL migrations (tracked, idempotent)
+npm run db:migrate          # apply pending SQL migrations to dev (tracked once)
 node scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
 
 npm run verify:billing-api  # API endpoints: status / PAYG+cap / tier change (real Stripe sub)
@@ -83,7 +83,7 @@ npx wrangler login
 # Stripe products/prices (idempotent; writes STRIPE_PRICE_* into .env)
 node scripts/stripe-setup.mjs
 
-# Database: apply migrations to the hosted Supabase Postgres
+# Database: preview hosted migration state; remove --dry-run only after review
 npm run db:migrate:prod -- --dry-run
 
 # API worker (billing). Set secrets, then deploy.
