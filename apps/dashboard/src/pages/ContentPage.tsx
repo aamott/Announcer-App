@@ -1,96 +1,171 @@
 /**
- * Content hub (WP-08): the primary Phase 1 workspace. A centralized,
- * cross-widget announcement management view with filter-by-widget (and
- * published-state) plus role-gated create / edit / delete.
+ * Content hub (`/content`): the cross-widget sweeping surface
+ * (`plan:overview-content-refresh`; visual spec: mockup/content-*.html).
  *
- * Announcement CRUD goes through the browser Supabase client (see
- * `announcementsApi`); RLS enforces authorization. Role gating here is UX only.
- * The create + filter structure is generic so future widget content types reuse
- * it. There are intentionally no drafts/scheduling controls (out of Phase 1).
+ * A unified list of every announcement across all widgets: recently-edited
+ * default sort, widget select, canonical status segmented filters (Live /
+ * Scheduled / Draft / Ended — never "Unpublished"), debounced search, and
+ * per-row role-aware actions. Widget cells carry health markers (verified /
+ * not embedded / ⚠ cap restricted). Filters are URL-synced so attention items
+ * deep-link (`/content?status=draft`) and views are shareable.
+ *
+ * Editing stays in the shared `AnnouncementEditorSheet` for now, but editor
+ * state is structured (create/edit dialog state + `?edit=<id>` deep links) so
+ * a later master-detail editor can replace the sheet without rewriting the
+ * list. Role gating hides, never disables, and fails closed; RLS and the API
+ * worker remain the authorization boundary.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
-import { Button, EmptyState, Select, Spinner, StatusMessage } from '@announceit/ui';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  FilterChips,
+  SearchInput,
+  Select,
+  Spinner,
+  StatusMessage,
+} from '@announceit/ui';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
+import { useBillingStatus } from '../api/billing.js';
+import { useSession } from '../auth/SessionContext.js';
+import { useAccountWidgetRoles } from '../auth/WidgetRoleContext.js';
 import { useAnnouncements, useAnnouncementActions } from '../content/useAnnouncements.js';
 import { usePublishableWidgets } from '../content/usePublishableWidgets.js';
-import { AnnouncementList } from '../content/AnnouncementList.js';
-import { AnnouncementEditorDialog } from '../content/AnnouncementEditorDialog.js';
+import { AnnouncementEditorSheet } from '../content/AnnouncementEditorSheet.js';
 import type { AnnouncementFormValues } from '../content/AnnouncementEditor.js';
+import {
+  DEFAULT_CONTENT_LIST_QUERY,
+  filterContentRows,
+  parseContentListQuery,
+  statusFilterNoun,
+  writeContentListQuery,
+  type ContentListQuery,
+  type ContentStatusFilter,
+} from '../content/contentListModel.js';
+import { buildContentRows, type ContentRow } from '../content/contentRows.js';
+import { ContentTableView } from '../content/ContentTableView.js';
+import { ContentCardsView } from '../content/ContentCardsView.js';
 
-/** Published-state filter options. */
-type PublishedFilter = 'all' | 'published' | 'unpublished';
-
-/** Open-dialog intent: create a new item or edit an existing one. */
+/** Editor intent: create a new item or edit an existing one. */
 type DialogState =
   | { readonly mode: 'create' }
   | { readonly mode: 'edit'; readonly announcement: Announcement }
   | null;
 
+const STATUS_CHIP_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'live', label: 'Live' },
+  { value: 'scheduled', label: 'Scheduled' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'ended', label: 'Ended' },
+];
+
 export function ContentPage() {
+  const { user } = useSession();
   const { widgets, loading: widgetsLoading } = useWidgets();
   const { announcements, loading, error, reload } = useAnnouncements();
   const actions = useAnnouncementActions(reload);
-  // Cross-widget publishability: which of the user's widgets grant
-  // `announcement.create` under their per-widget role. Fails closed while the
-  // batched account role map is loading or errored.
   const { publishable, canPublishAnywhere, rolesStatus } = usePublishableWidgets(widgets);
+  const accountRoles = useAccountWidgetRoles();
 
-  const [widgetFilter, setWidgetFilter] = useState('all');
-  const [publishedFilter, setPublishedFilter] = useState<PublishedFilter>('all');
-  const [dialog, setDialog] = useState<DialogState>(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const query = useMemo(() => parseContentListQuery(searchParams), [searchParams]);
 
-  // Deep-link support: /content?create=1 opens the create dialog once, then
-  // consumes the param so closing the dialog doesn't reopen it on re-renders.
-  // Resolution waits for the role map: opening early could offer widgets the
-  // user cannot publish to, and a viewer-only deep link must silently no-op.
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [pendingDelete, setPendingDelete] = useState<ContentRow | null>(null);
+
+  const ownsAnyWidget = Boolean(user) && widgets.some((widget) => widget.ownerId === user?.id);
+  // Owner-only billing, fail-open: absent data simply means no cap markers.
+  const billing = useBillingStatus(ownsAnyWidget);
+  const billableUsageBlocked = Boolean(billing.status?.spending.billableUsageBlocked);
+
+  const updateQuery = useCallback(
+    (patch: Partial<ContentListQuery>) => {
+      setSearchParams((prev) => {
+        const merged = { ...parseContentListQuery(prev), ...patch };
+        return writeContentListQuery(prev, merged);
+      });
+    },
+    [setSearchParams],
+  );
+
+  const clearFilters = useCallback(() => {
+    setSearchParams((prev) => writeContentListQuery(prev, DEFAULT_CONTENT_LIST_QUERY));
+  }, [setSearchParams]);
+
+  const rows = useMemo(
+    () =>
+      buildContentRows({
+        announcements,
+        widgets,
+        roles: accountRoles.roles,
+        billableUsageBlocked,
+      }),
+    [announcements, widgets, accountRoles.roles, billableUsageBlocked],
+  );
+
+  const rowById = useMemo(() => {
+    const map = new Map(rows.map((row) => [row.announcement.id, row]));
+    return map;
+  }, [rows]);
+
+  const visibleRows = useMemo(() => {
+    // Single reference instant per derivation so canonical status grouping
+    // never straddles a boundary within one pass.
+    const filtered = filterContentRows(announcements, query, Date.now());
+    const order = new Map(filtered.map((announcement, index) => [announcement.id, index]));
+    return rows
+      .filter((row) => order.has(row.announcement.id))
+      .sort((a, b) => (order.get(a.announcement.id) ?? 0) - (order.get(b.announcement.id) ?? 0));
+  }, [announcements, query, rows]);
+  // Reference instant for status badge derivation in the views.
+  const now = Date.now();
+
+  // Deep links: /content?create=1 opens the create editor once publishability
+  // is known; /content?edit=<id> opens the row's editor when the role allows.
+  // Both consume their param so closing the editor doesn't reopen it, and
+  // unauthorized deep links silently no-op (fail closed).
   useEffect(() => {
-    if (searchParams.get('create') !== '1' || rolesStatus !== 'ready') return;
-    if (canPublishAnywhere) {
+    if (rolesStatus !== 'ready') return;
+    const createParam = searchParams.get('create');
+    const editParam = searchParams.get('edit');
+    if (createParam !== '1' && !editParam) return;
+
+    if (createParam === '1' && canPublishAnywhere) {
       setDialog({ mode: 'create' });
+    }
+    if (editParam) {
+      const row = rowById.get(editParam);
+      if (row?.canEdit) {
+        setDialog({ mode: 'edit', announcement: row.announcement });
+      }
     }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.delete('create');
+        next.delete('edit');
         return next;
       },
       { replace: true },
     );
-  }, [searchParams, setSearchParams, rolesStatus, canPublishAnywhere]);
+  }, [searchParams, setSearchParams, rolesStatus, canPublishAnywhere, rowById]);
 
-  // widgetId -> display name + link into the owning widget's Content tab.
   const widgetMap = useMemo(() => {
-    const map = new Map<string, { name: string; href: string }>();
-    for (const w of widgets) {
-      map.set(w.id, { name: w.name, href: `/widgets/${w.id}/content` });
-    }
+    const map = new Map<string, string>();
+    for (const widget of widgets) map.set(widget.id, widget.name);
     return map;
   }, [widgets]);
 
-  const filtered = useMemo(
-    () =>
-      announcements.filter((a) => {
-        if (widgetFilter !== 'all' && a.widgetId !== widgetFilter) return false;
-        if (publishedFilter === 'published' && !a.published) return false;
-        if (publishedFilter === 'unpublished' && a.published) return false;
-        return true;
-      }),
-    [announcements, widgetFilter, publishedFilter],
-  );
-
   const hasWidgets = widgets.length > 0;
-  // The create dialog's picker offers only widgets the user can actually
-  // publish to — offering a viewer-only widget would produce an RLS failure.
   const widgetOptions = useMemo(
-    () => publishable.map((w) => ({ id: w.id, name: w.name })),
+    () => publishable.map((widget) => ({ id: widget.id, name: widget.name })),
     [publishable],
   );
-  // Roles resolved, widgets exist, but none are publishable: the user is a
-  // viewer (or unassigned) everywhere. Entry points hide and guidance explains.
   const viewerOnly = rolesStatus === 'ready' && hasWidgets && !canPublishAnywhere;
 
   function openCreate() {
@@ -98,9 +173,9 @@ export function ContentPage() {
     setDialog({ mode: 'create' });
   }
 
-  function openEdit(announcement: Announcement) {
+  function openEditRow(row: ContentRow) {
     actions.clear();
-    setDialog({ mode: 'edit', announcement });
+    setDialog({ mode: 'edit', announcement: row.announcement });
   }
 
   async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
@@ -110,30 +185,50 @@ export function ContentPage() {
             title: values.title,
             content: values.content,
             published: values.published,
+            startsAt: values.startsAt,
+            endsAt: values.endsAt,
             sortOrder: values.sortOrder,
           })
         : await actions.create({
-            // The create dialog always renders the widget picker, so widgetId is set.
             widgetId: values.widgetId ?? '',
             title: values.title,
             content: values.content,
             published: values.published,
+            startsAt: values.startsAt,
+            endsAt: values.endsAt,
             sortOrder: values.sortOrder,
           });
     if (ok) setDialog(null);
   }
 
+  async function confirmDelete(): Promise<void> {
+    if (!pendingDelete) return;
+    const ok = await actions.remove(pendingDelete.announcement);
+    if (ok) setPendingDelete(null);
+  }
+
   const editing = dialog?.mode === 'edit' ? dialog.announcement : null;
+  const totalCount = announcements.length;
+  const widgetCount = widgets.length;
+
+  const viewProps = {
+    rows: visibleRows,
+    now,
+    busy: actions.busy,
+    onEdit: openEditRow,
+    onRequestDelete: setPendingDelete,
+  };
 
   return (
     <Page
       title="Content"
       subtitle="Manage announcements across all of your widgets."
       actions={
-        // Cross-widget create is available only when at least one widget grants
-        // `announcement.create` under the user's role on THAT widget. There is
-        // no global role to check here; hidden while roles resolve (fail closed).
-        canPublishAnywhere ? <Button onClick={openCreate}>+ Create Content</Button> : null
+        canPublishAnywhere ? (
+          <Button onClick={openCreate} className="whitespace-nowrap">
+            + New<span className="max-md:hidden">&nbsp;announcement</span>
+          </Button>
+        ) : null
       }
     >
       {viewerOnly ? (
@@ -143,37 +238,8 @@ export function ContentPage() {
         </StatusMessage>
       ) : null}
       {actions.notice ? <StatusMessage tone="success">{actions.notice}</StatusMessage> : null}
-      {/* Mutation errors not tied to the dialog (e.g. a failed delete). */}
       {!dialog && actions.error ? (
         <StatusMessage tone="error">{actions.error}</StatusMessage>
-      ) : null}
-
-      {hasWidgets ? (
-        <div className="mt-4 flex flex-wrap gap-4" role="group" aria-label="Filters">
-          <label className="flex flex-col gap-2 text-caption text-muted">
-            <span>Widget</span>
-            <Select value={widgetFilter} onChange={(e) => setWidgetFilter(e.target.value)}>
-              <option value="all">All widgets</option>
-              {widgets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-
-          <label className="flex flex-col gap-2 text-caption text-muted">
-            <span>Status</span>
-            <Select
-              value={publishedFilter}
-              onChange={(e) => setPublishedFilter(e.target.value as PublishedFilter)}
-            >
-              <option value="all">All</option>
-              <option value="published">Published</option>
-              <option value="unpublished">Unpublished</option>
-            </Select>
-          </label>
-        </div>
       ) : null}
 
       {loading || widgetsLoading ? (
@@ -182,39 +248,139 @@ export function ContentPage() {
         <StatusMessage tone="error">{error}</StatusMessage>
       ) : !hasWidgets ? (
         <EmptyState
-          title="No widgets yet"
-          description="Create an announcement widget first, then publish announcements to it."
+          title="Content needs somewhere to live."
+          description="Announcements are published into widgets. Create your first widget to get started."
           action={
-            <Link to="/widgets">
-              <Button variant="secondary">Go to Widgets</Button>
-            </Link>
+            <div className="flex flex-col items-center gap-2">
+              <Link to="/widgets">
+                <Button>+ Create a widget</Button>
+              </Link>
+              <Link to="/" className="text-caption font-semibold text-primary">
+                or follow the setup checklist →
+              </Link>
+            </div>
           }
         />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No announcements yet"
-          description={
-            canPublishAnywhere
-              ? 'Select a widget and publish your first announcement.'
-              : 'There is nothing to publish to yet — content you can access will appear here.'
-          }
-          action={
-            canPublishAnywhere ? (
-              <Button onClick={openCreate}>Create your first announcement</Button>
-            ) : undefined
-          }
-        />
+      ) : totalCount === 0 ? (
+        <section className="mt-2 flex justify-center" aria-label="Empty content state">
+          <div
+            className="
+              flex w-full max-w-copy flex-col items-center rounded-card border border-dashed
+              border-border bg-surface px-5 py-10 text-center text-muted
+              md:px-8
+            "
+            role="status"
+          >
+            <h2 className="m-0 text-title font-semibold text-foreground">No announcements yet</h2>
+            <p className="m-0 mt-2 max-w-copy text-body">
+              Your widgets are ready — write your first announcement and it will appear here, then
+              publish into the widget you choose.
+            </p>
+            {canPublishAnywhere ? (
+              <div className="mt-5">
+                <Button onClick={openCreate}>+ Create your first announcement</Button>
+              </div>
+            ) : null}
+            <p className="m-0 mt-4 text-caption">
+              {widgets.map((widget) => widget.name).join(', ')}{' '}
+              {widgets.length === 1 ? 'is' : 'are'} available as{' '}
+              {widgets.length === 1 ? 'a destination' : 'destinations'}.
+            </p>
+          </div>
+        </section>
       ) : (
-        <AnnouncementList
-          announcements={filtered}
-          onEdit={openEdit}
-          onDelete={actions.remove}
-          busy={actions.busy}
-          widgetInfo={(id) => widgetMap.get(id)}
-        />
+        <>
+          <section
+            className="rounded-card border border-border bg-surface p-3 shadow-card"
+            aria-label="Content filters"
+          >
+            <div className="grid gap-3 lg:grid-cols-content-filters lg:items-center">
+              <SearchInput
+                label="Search announcements"
+                placeholder="Search announcements…"
+                value={query.q}
+                onValueChange={(value) => updateQuery({ q: value })}
+              />
+              <Select
+                aria-label="Filter by widget"
+                value={query.widget}
+                onChange={(event) => updateQuery({ widget: event.target.value })}
+              >
+                <option value="all">All widgets</option>
+                {widgets.map((widget) => (
+                  <option key={widget.id} value={widget.id}>
+                    {widget.name}
+                  </option>
+                ))}
+              </Select>
+              <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+                <FilterChips
+                  label="Status filter"
+                  value={query.status}
+                  onValueChange={(value) => updateQuery({ status: value as ContentStatusFilter })}
+                  options={STATUS_CHIP_OPTIONS}
+                />
+                <span className="hidden text-micro text-muted xl:inline">
+                  Sorted by recently edited
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {visibleRows.length === 0 ? (
+            <section
+              className="
+                mt-5 rounded-card border border-border bg-surface px-5 py-7 text-center shadow-card
+              "
+              aria-label="No filtered results"
+            >
+              <div className="mx-auto flex max-w-copy flex-col items-center">
+                <span
+                  className="
+                    flex size-10 items-center justify-center rounded-full border border-border
+                    bg-canvas text-body font-bold text-info
+                  "
+                >
+                  i
+                </span>
+                <h2 className="m-0 mt-3 text-title font-semibold text-foreground">
+                  No {statusFilterNoun(query.status)} match these filters.
+                </h2>
+                <p className="m-0 mt-1 text-body text-muted">
+                  {filterDescription(query, widgetMap, totalCount)}
+                </p>
+                <div className="mt-4">
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <>
+              <div className="mt-5 hidden md:block">
+                <ContentTableView
+                  {...viewProps}
+                  sortDir={query.dir}
+                  onSortDirChange={(dir) => updateQuery({ dir })}
+                />
+              </div>
+              <ContentCardsView {...viewProps} />
+            </>
+          )}
+
+          <div className="mt-3 flex items-center justify-between gap-3 text-caption text-muted">
+            <span>
+              {visibleRows.length === totalCount
+                ? `${totalCount} ${totalCount === 1 ? 'announcement' : 'announcements'} across ${widgetCount} ${widgetCount === 1 ? 'widget' : 'widgets'}`
+                : `${visibleRows.length} of ${totalCount} announcements shown`}
+            </span>
+            <span className="hidden sm:inline">Row click opens the editor</span>
+          </div>
+        </>
       )}
 
-      <AnnouncementEditorDialog
+      <AnnouncementEditorSheet
         isOpen={dialog !== null}
         onClose={() => setDialog(null)}
         onSubmit={handleSubmit}
@@ -227,16 +393,53 @@ export function ContentPage() {
                 title: editing.title,
                 content: editing.content,
                 published: editing.published,
+                startsAt: editing.startsAt,
+                endsAt: editing.endsAt,
                 sortOrder: editing.sortOrder,
                 widgetId: editing.widgetId,
               }
             : null
         }
-        // Create renders a picker; edit shows the (fixed) owning widget as context.
         widgetOptions={editing ? undefined : widgetOptions}
-        widgetLabel={editing ? widgetMap.get(editing.widgetId)?.name : undefined}
+        widgetLabel={editing ? widgetMap.get(editing.widgetId) : undefined}
         announcementId={editing?.id}
+        onDelete={
+          editing && rowById.get(editing.id)?.canDelete
+            ? () => {
+                void actions.remove(editing).then((ok) => {
+                  if (ok) setDialog(null);
+                });
+              }
+            : undefined
+        }
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={`Delete “${pendingDelete?.announcement.title ?? ''}”?`}
+        description="This cannot be undone."
+        confirmLabel="Delete announcement"
+        destructive
+        loading={actions.busy}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
       />
     </Page>
   );
+}
+
+/** Composes the empty-results guidance sentence from whichever filters are active. */
+function filterDescription(
+  query: ContentListQuery,
+  widgetMap: ReadonlyMap<string, string>,
+  totalCount: number,
+): string {
+  const parts: string[] = [];
+  if (query.status !== 'all') parts.push(statusFilterNoun(query.status));
+  else parts.push('announcements');
+  if (query.widget !== 'all') {
+    parts.push(`in ${widgetMap.get(query.widget) ?? 'this widget'}`);
+  }
+  if (query.q.trim()) parts.push(`that match “${query.q.trim()}”`);
+  return `You’re viewing ${parts.join(' ')}. Clear the filters to see all ${totalCount} announcements again.`;
 }

@@ -1,49 +1,65 @@
 /**
  * Critical Path 3 — Announcement Publishing (WP-17).
  *
- * Uses a pre-authenticated owner context to create a new announcement on the
- * seeded widget and verifies it appears in the content list.
+ * Uses a pre-authenticated owner context to create a new announcement through
+ * the cross-widget Content hub — the primary creation surface since
+ * `plan:overview-content-refresh` — and verifies it appears in the unified
+ * list with canonical status language.
  */
 import { test, expect, isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
-import { navigateToWidgetTab } from './helpers/utils.js';
 
 test.describe('Critical Path 3 — Announcement Publishing', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('creates and publishes an announcement on the seeded widget', async ({
+  test('creates and publishes an announcement from the Content hub', async ({
     authedPage: page,
   }) => {
     const title = `E2E Announcement ${Date.now().toString(36)}`;
     const content = 'This announcement was created by an E2E test.';
 
-    // Navigate to the seeded widget's content tab.
-    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'content');
+    // The unified cross-widget list is the sweeping surface for content work.
+    await page.goto('/content');
 
-    // Click the "New Announcement" or "Create Announcement" button.
-    await page
-      .getByRole('button', { name: /new announcement|create announcement|add announcement/i })
-      .click();
+    // Header creation affordance opens the editor sheet.
+    await page.getByRole('button', { name: /new announcement/i }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
 
-    // Fill the announcement form.
-    // Title input — look for a labeled input or the first visible text input.
-    const titleInput = page
+    // Fill the announcement form inside the editor.
+    const titleInput = dialog
       .getByRole('textbox', { name: /title/i })
-      .or(page.locator('input[placeholder*="title" i]'));
+      .or(dialog.locator('input[placeholder*="title" i]'));
     await titleInput.fill(title);
 
-    // Content — could be a textarea or rich text editor.
-    const contentInput = page
-      .getByRole('textbox', { name: /content/i })
-      .or(page.locator('textarea').first());
+    const contentInput = dialog
+      .getByRole('textbox', { name: /message|content/i })
+      .or(dialog.locator('textarea').first());
     await contentInput.fill(content);
 
-    // Save / publish.
-    await page
-      .getByRole('button', { name: /save|publish|create/i })
-      .first()
-      .click();
+    // Publish through the editor's submit action.
+    await dialog.getByRole('button', { name: /publish announcement|save|create/i }).click();
 
-    // Verify the announcement appears in the list.
-    await expect(page.getByText(title)).toBeVisible({ timeout: 10_000 });
+    // Verify the announcement appears in the unified list with canonical
+    // status language (never the retired "Unpublished" vocabulary).
+    await expect(page.getByText(title).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/unpublished/i)).toHaveCount(0);
+  });
+
+  test('deep-links straight into the create editor', async ({ authedPage: page }) => {
+    await page.goto('/content?create=1');
+
+    // The checklist and attention items hand users this exact URL; the editor
+    // must open without any further clicks.
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('seeded widget content is manageable from its widget page too', async ({
+    authedPage: page,
+  }) => {
+    // Widget-scoped management still exists; the hub is additive, not a move.
+    await page.goto(`/widgets/${SEEDED_WIDGET_ID}`);
+    await expect(
+      page.getByRole('button', { name: /new announcement|create announcement|add announcement/i }),
+    ).toBeVisible({ timeout: 10_000 });
   });
 });

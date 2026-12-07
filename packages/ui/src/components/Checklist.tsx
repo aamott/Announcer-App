@@ -32,7 +32,7 @@ const indicatorVariants = cva(
     variants: {
       status: {
         complete: 'border-success bg-success text-success-contrast',
-        current: 'border-primary bg-surface text-primary',
+        current: 'border-primary-solid bg-surface text-primary',
         incomplete: 'border-border bg-canvas text-muted',
       },
     },

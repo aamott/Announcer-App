@@ -1,0 +1,375 @@
+/**
+ * Routed, full-screen Widget Designer shell (plan:designer-route).
+ *
+ * This is the modal-less successor to the retired designer dialog: a normal
+ * dedicated page with the control column and preview stage side-by-side on desktop and
+ * honestly stacked/horizontally-scrollable on phones. It preserves the proven
+ * internals — shared draft state, code/token sync, sandboxed renderer preview —
+ * while making Save a single design-config persistence call. Settings-owned
+ * behavior fields are carried through untouched and are not editable here.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
+import type { WidgetConfig } from '@announceit/types';
+import { Button, ConfirmDialog, StatusMessage, cn } from '@announceit/ui';
+import { useAnnouncements } from '../../content/useAnnouncements.js';
+import { useSession } from '../../auth/SessionContext.js';
+import { DesignerNav, type EditorMode } from './DesignerNav.js';
+import { DesignerEditor } from './DesignerEditor.js';
+import { CodeEditor } from './CodeEditor.js';
+import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
+import { useDesignerState } from './useDesignerState.js';
+import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
+import { usePreviewPreferences } from './previewPreferences.js';
+import { cssIssueSummary } from './cssValidation.js';
+
+export interface WidgetDesignerProps {
+  readonly widgetId: string;
+  readonly widgetName: string;
+  readonly config: WidgetConfig;
+  /** Editors/owners receive edit controls; other deep-linked roles get read-only. */
+  readonly canEdit: boolean;
+  /** Persists the complete config in exactly one write; rejects to surface an error. */
+  readonly onSave: (config: WidgetConfig) => Promise<void>;
+}
+
+const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
+
+function sessionStorageOrNull(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readCodeWarningDismissed(): boolean {
+  try {
+    return sessionStorageOrNull()?.getItem(CODE_WARNING_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function persistCodeWarningDismissed(): void {
+  try {
+    sessionStorageOrNull()?.setItem(CODE_WARNING_STORAGE_KEY, 'true');
+  } catch (error) {
+    console.warn('Unable to remember designer CSS warning dismissal.', error);
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : 'Failed to save changes.';
+}
+
+/** The complete designer surface for one loaded widget. */
+export function WidgetDesigner({
+  widgetId,
+  widgetName,
+  config,
+  canEdit,
+  onSave,
+}: WidgetDesignerProps) {
+  const designer = useDesignerState(config);
+  const { user } = useSession();
+  const {
+    announcements,
+    loading: announcementsLoading,
+    error: announcementsError,
+    reload: reloadAnnouncements,
+  } = useAnnouncements(widgetId);
+
+  const [viewport, setViewport] = useState<PreviewViewport>('desktop');
+  const [mode, setMode] = useState<EditorMode>('design');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [previewWithoutCustomCss, setPreviewWithoutCustomCss] = useState(false);
+  const [codeWarningDismissed, setCodeWarningDismissed] = useState(readCodeWarningDismissed);
+  const preferences = usePreviewPreferences(user?.id ?? null);
+
+  const dirty = designer.dirty;
+  const blocker = useBlocker(canEdit && dirty);
+
+  const previewContent = useMemo<PreviewContent>(() => {
+    if (announcementsLoading) return { status: 'loading' };
+    if (announcementsError) {
+      return {
+        status: 'error',
+        message: announcementsError,
+        onRetry: reloadAnnouncements,
+      };
+    }
+    return {
+      status: 'ready',
+      // The cap is Settings-owned. The preview applies the SAVED cap; it is no
+      // longer an in-progress designer field.
+      announcements: selectPreviewAnnouncements(announcements, config.maxItems),
+    };
+  }, [
+    announcements,
+    announcementsError,
+    announcementsLoading,
+    config.maxItems,
+    reloadAnnouncements,
+  ]);
+
+  const previewConfig = useMemo<WidgetConfig>(
+    () => (previewWithoutCustomCss ? { ...designer.draft, customCss: null } : designer.draft),
+    [designer.draft, previewWithoutCustomCss],
+  );
+  const cssIssue = useMemo(() => cssIssueSummary(designer.cssText), [designer.cssText]);
+
+  const handleSave = useCallback(async () => {
+    if (!canEdit || saving || !designer.dirty) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const persisted = designer.toPersisted();
+    try {
+      // One whole-config write: design fields change while Settings-owned fields
+      // are preserved verbatim in the same document.
+      await onSave(persisted);
+      designer.commit(persisted);
+      setNotice('Saved — your live embed now uses this design.');
+    } catch (saveError) {
+      setError(messageOf(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }, [canEdit, designer, onSave, saving]);
+
+  // Ctrl/Cmd+S is global to the routed designer. Monaco additionally registers
+  // the same command internally because it can swallow key events before bubbling.
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void handleSave();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [canEdit, handleSave]);
+
+  // Browser/tab close guard. Router navigation uses useBlocker below; this is
+  // the separate unload boundary React Router cannot intercept.
+  useEffect(() => {
+    if (!canEdit || !dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [canEdit, dirty]);
+
+  const requestDiscard = useCallback(() => {
+    if (dirty) setDiscardOpen(true);
+  }, [dirty]);
+
+  const confirmDiscard = useCallback(() => {
+    designer.reset();
+    setDiscardOpen(false);
+    setError(null);
+    setNotice(null);
+  }, [designer]);
+
+  const dismissCodeWarning = useCallback(() => {
+    persistCodeWarningDismissed();
+    setCodeWarningDismissed(true);
+  }, []);
+
+  const asideWidth = mode === 'code' ? 'lg:w-120' : 'lg:w-84 xl:w-90';
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas text-foreground lg:h-screen">
+      <DesignerNav
+        widgetId={widgetId}
+        widgetName={widgetName}
+        mode={mode}
+        onModeChange={setMode}
+        dirty={dirty}
+        saving={saving}
+        canEdit={canEdit}
+        onSave={() => void handleSave()}
+        onDiscard={requestDiscard}
+      />
+
+      {error ? (
+        <div className="border-b border-border bg-canvas px-3 py-2 md:px-4">
+          <StatusMessage tone="error">{error}</StatusMessage>
+        </div>
+      ) : null}
+      {notice && !dirty ? (
+        <div className="border-b border-border bg-canvas px-3 py-2 md:px-4">
+          <StatusMessage tone="success">{notice}</StatusMessage>
+        </div>
+      ) : null}
+
+      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+        {canEdit ? (
+          <aside
+            className={cn(
+              `
+                order-2 flex w-full shrink-0 flex-col border-t border-border bg-surface
+                lg:order-1 lg:min-h-0 lg:overflow-hidden lg:border-t-0 lg:border-r
+              `,
+              asideWidth,
+            )}
+            aria-label={mode === 'code' ? 'Custom CSS editor' : 'Design controls'}
+          >
+            {mode === 'design' ? (
+              <DesignerEditor
+                config={designer.draft}
+                widgetId={widgetId}
+                onSelectTheme={designer.setThemeId}
+                onSetToken={designer.setToken}
+                onResetToken={designer.resetToken}
+                onResetTokens={designer.resetTokens}
+                onOpenCode={() => setMode('code')}
+              />
+            ) : (
+              <>
+                {!codeWarningDismissed ? (
+                  <div
+                    className="
+                      flex items-start gap-2 border-b border-warning bg-surface px-3 py-2.5
+                    "
+                  >
+                    <span className="mt-0.5 font-semibold text-warning" aria-hidden="true">
+                      ⚠
+                    </span>
+                    <p className="m-0 flex-1 text-micro text-muted">
+                      <strong className="font-semibold text-foreground">
+                        Custom CSS applies to your live embed after save.
+                      </strong>{' '}
+                      It is sanitized server-side, but broken CSS can hide your widget. The token
+                      block at the top is generated — editing the Design controls rewrites it.
+                    </p>
+                    <button
+                      type="button"
+                      className="
+                        shrink-0 cursor-pointer rounded-control px-1 text-caption text-muted
+                        hover:text-foreground
+                      "
+                      aria-label="Dismiss custom CSS warning"
+                      onClick={dismissCodeWarning}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ) : null}
+                <div className="border-b border-border px-3 py-2 md:hidden">
+                  <Button variant="secondary" className="w-full" onClick={() => setMode('design')}>
+                    Back to Design controls
+                  </Button>
+                </div>
+                <div className="flex min-h-96 flex-1 flex-col lg:min-h-0">
+                  <CodeEditor
+                    cssText={designer.cssText}
+                    onCssChange={designer.setCssText}
+                    onSave={() => void handleSave()}
+                  />
+                </div>
+                <div className="border-t border-border bg-surface px-3 py-2.5">
+                  {cssIssue ? (
+                    <div className="flex items-center gap-2 text-micro" role="status">
+                      <span className="font-semibold text-danger" aria-hidden="true">
+                        ⚠
+                      </span>
+                      <span className="font-semibold text-danger">{cssIssue.split(' — ')[0]}</span>
+                      <span className="text-muted">
+                        — browsers will ignore the broken parts. Save is not blocked.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-micro text-muted">
+                      CSS checked locally — save is never blocked by this advisory check.
+                    </div>
+                  )}
+                  <label
+                    className="
+                      mt-2 flex cursor-pointer items-center gap-2 text-caption text-foreground
+                    "
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      checked={previewWithoutCustomCss}
+                      onChange={(event) => setPreviewWithoutCustomCss(event.target.checked)}
+                    />
+                    Preview without custom CSS
+                    <span className="text-micro text-muted">— bisect CSS vs content</span>
+                  </label>
+                </div>
+              </>
+            )}
+          </aside>
+        ) : (
+          <aside
+            className="
+              order-2 flex w-full shrink-0 flex-col border-t border-border bg-surface
+              lg:order-1 lg:min-h-0 lg:w-84 lg:border-t-0 lg:border-r
+              xl:w-preview-mobile
+            "
+            aria-label="Read-only design information"
+          >
+            <div className="grid gap-3 p-4 text-caption text-muted">
+              <h2 className="m-0 text-caption font-semibold text-foreground">Design preview</h2>
+              <p className="m-0">
+                You can inspect this widget&apos;s design, but only the widget owner or an editor
+                can change it. Editing controls and Save are hidden for your role.
+              </p>
+              <p className="m-0 text-micro">
+                Device and page-context controls are preview-only and never change the widget.
+              </p>
+            </div>
+          </aside>
+        )}
+
+        <main
+          className="order-1 flex min-w-0 flex-1 flex-col lg:order-2 lg:min-h-0"
+          aria-label="Preview"
+        >
+          <WidgetPreview
+            config={previewConfig}
+            content={previewContent}
+            viewport={viewport}
+            onViewportChange={setViewport}
+            pageContext={preferences.context}
+            onPageContextChange={preferences.setContext}
+            customColor={preferences.customColor}
+            onCustomColorChange={preferences.setCustomColor}
+            onReloadContent={reloadAnnouncements}
+          />
+        </main>
+      </div>
+
+      <ConfirmDialog
+        open={discardOpen}
+        title="Discard unsaved design changes?"
+        description="Your theme, token, and custom-CSS edits since the last save will be lost. The live embed is unchanged until you save."
+        confirmLabel="Yes, discard"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={confirmDiscard}
+        onCancel={() => setDiscardOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        title="Leave without saving?"
+        description="You have unsaved design changes. Leaving the designer now will lose them; the live embed will keep the last saved design."
+        confirmLabel="Leave without saving"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={() => blocker.proceed?.()}
+        onCancel={() => blocker.reset?.()}
+      />
+    </div>
+  );
+}

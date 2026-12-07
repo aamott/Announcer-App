@@ -1,25 +1,48 @@
 /**
- * Overview: the canonical signed-in landing page (/overview). Gives immediate
- * access to content creation and preserves the cross-widget "Recent Activity"
- * model (plans/ui-design-core.md) while Phase 1 populates it with announcements only.
+ * Overview (`/`): the signed-in home base, repositioned as attention triage
+ * (`plan:overview-content-refresh`; visual spec: mockup/overview-*.html).
  *
- * Owned by the shell (UI-A); WP-08 (Content) wires real recent activity, WP-11
- * wires billing warnings. Per plans/phase-1-ui-pages.md this surface
- * must avoid chatty API usage — prefer already-loaded summaries over per-widget
- * requests. Content creation is cross-widget: it is offered only when at least
- * one widget grants `announcement.create` under the user's role on THAT widget
- * (never a global role), resolved through the single batched account role query.
+ * Two mutually exclusive faces:
+ *
+ * - **First-run** — while the activation checklist is incomplete it IS the
+ *   page: no title chrome, no stat tiles, no empty activity feeds. Install and
+ *   verification deep-link into guided setup rather than duplicating its UI.
+ * - **Established** — a needs-attention triage list first (cap/restricted
+ *   widgets, never-served widgets, aging drafts), then recently edited content
+ *   and one compact usage panel. When nothing needs attention a positive
+ *   one-line all-clear renders instead of a void; there are no vanity stat
+ *   cards. Pending-invitation items slot in once `plan:collaboration-inbox`
+ *   exists — they are deliberately absent until then.
+ *
+ * Everything derives from already-loaded account data (one widgets query, one
+ * announcements query, the batched role map, one bounded usage rollup, and
+ * owner-only billing status) — never per-widget fanout. Billing enforcement
+ * fails open: no billing data, no cap alarm.
  */
-import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState } from '@announceit/ui';
+import { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Announcement, Widget } from '@announceit/types';
+import { Button, Spinner, StatusMessage } from '@announceit/ui';
 import { Page } from '../components/Page.js';
+import { useSession } from '../auth/SessionContext.js';
 import { useWidgets } from '../widgets/useWidgets.js';
+import { useWidgetViews } from '../widgets/useWidgetViews.js';
+import { createWidget } from '../widgets/widgetsApi.js';
 import { useAnnouncements } from '../content/useAnnouncements.js';
 import { usePublishableWidgets } from '../content/usePublishableWidgets.js';
 import { OnboardingChecklist } from '../widgets/OnboardingChecklist.js';
+import { deriveOnboardingProgress } from '../widgets/onboardingProgress.js';
+import { useEmbedProgress } from '../widgets/useEmbedProgress.js';
+import { useBillingStatus } from '../api/billing.js';
+import { deriveAttentionItems } from '../overview/attention.js';
+import { AttentionList } from '../overview/AttentionList.js';
+import { RecentlyEditedPanel } from '../overview/RecentlyEditedPanel.js';
+import { UsagePanel, type UsagePanelRow } from '../overview/UsagePanel.js';
+
+const RECENTLY_EDITED_LIMIT = 5;
 
 export function OverviewPage() {
-  const navigate = useNavigate();
+  const { user } = useSession();
   const {
     widgets,
     loading: widgetsLoading,
@@ -31,52 +54,184 @@ export function OverviewPage() {
     loading: announcementsLoading,
     error: announcementsError,
   } = useAnnouncements();
-  // Fails closed while the batched role map resolves: the create entry points
-  // simply stay hidden until publishability is known.
   const { canPublishAnywhere } = usePublishableWidgets(widgets);
-  const hasWidgets = widgets.length > 0;
+  const { copiedWidgetIds } = useEmbedProgress();
 
-  const primaryAction = widgetsLoading ? null : !hasWidgets ? (
-    <Button onClick={() => navigate('/widgets')}>+ New Widget</Button>
-  ) : canPublishAnywhere ? (
-    <Button onClick={() => navigate('/content?create=1')}>+ Create Content</Button>
-  ) : null;
+  const loading = widgetsLoading || announcementsLoading;
+  const error = widgetsError ?? announcementsError;
+
+  const progress = deriveOnboardingProgress({ widgets, announcements, copiedWidgetIds });
+  const firstRun = !progress.complete;
+
+  if (loading && widgets.length === 0) {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner label="Loading overview" />
+      </div>
+    );
+  }
+
+  if (firstRun) {
+    return (
+      <div className="pt-2 md:pt-4">
+        <OnboardingChecklist
+          widgets={widgets}
+          announcements={announcements}
+          loading={loading}
+          error={error}
+          canPublishAnywhere={canPublishAnywhere}
+          onCreateWidget={(name) => {
+            // The page renders only behind RequireAuth; a missing user rejects
+            // loudly rather than silently dropping the creation.
+            if (!user) {
+              return Promise.reject(new Error('You must be signed in to create a widget.'));
+            }
+            return createWidget({ ownerId: user.id, name, type: 'announcement' });
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <EstablishedOverview
+      widgets={widgets}
+      announcements={announcements}
+      error={error}
+      canPublishAnywhere={canPublishAnywhere}
+      onRetry={reloadWidgets}
+    />
+  );
+}
+
+interface EstablishedOverviewProps {
+  readonly widgets: readonly Widget[];
+  readonly announcements: readonly Announcement[];
+  readonly error: string | null;
+  readonly canPublishAnywhere: boolean;
+  readonly onRetry: () => void;
+}
+
+function EstablishedOverview({
+  widgets,
+  announcements,
+  error,
+  canPublishAnywhere,
+  onRetry,
+}: EstablishedOverviewProps) {
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const ownsAnyWidget = Boolean(user) && widgets.some((widget) => widget.ownerId === user?.id);
+  // Owner-only billing, fail-open: loading/error states yield null and simply
+  // suppress cap lines — never a false alarm.
+  const billing = useBillingStatus(ownsAnyWidget);
+  const billingStatus = ownsAnyWidget ? billing.status : null;
+
+  // Second-pass monthly rollup; skipped entirely when there is nothing to show.
+  const { viewsByWidgetId } = useWidgetViews(widgets.length > 0);
+
+  // Single reference instant per render so group derivations never straddle
+  // a boundary within one paint.
+  const now = Date.now();
+
+  const attentionItems = deriveAttentionItems({
+    widgets,
+    announcements,
+    billing: billingStatus
+      ? { billableUsageBlocked: billingStatus.spending.billableUsageBlocked }
+      : null,
+    now,
+  });
+
+  const recentlyEdited = useMemo(
+    () =>
+      [...announcements]
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+        .slice(0, RECENTLY_EDITED_LIMIT),
+    [announcements],
+  );
+
+  const widgetNameOf = useMemo(() => {
+    const names = new Map(widgets.map((widget) => [widget.id, widget.name]));
+    return (widgetId: string) => names.get(widgetId);
+  }, [widgets]);
+
+  const usageRows: readonly UsagePanelRow[] | null = useMemo(() => {
+    if (!viewsByWidgetId) return null;
+    const restricted = Boolean(billingStatus?.spending.billableUsageBlocked);
+    return widgets
+      .map((widget) => ({
+        widgetId: widget.id,
+        name: widget.name,
+        views: viewsByWidgetId.get(widget.id) ?? 0,
+        restricted: restricted && widget.status === 'active',
+      }))
+      .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name));
+  }, [widgets, viewsByWidgetId, billingStatus]);
+
+  const monthlyViews =
+    billingStatus?.viewsThisPeriod ??
+    (viewsByWidgetId ? [...viewsByWidgetId.values()].reduce((sum, views) => sum + views, 0) : null);
 
   return (
     <Page
       title="Overview"
-      subtitle="Set up your widget, publish content, and review recent activity."
-      actions={primaryAction}
+      subtitle="What needs your attention, plus the fastest route back to recent work."
+      actions={
+        canPublishAnywhere ? (
+          <Button onClick={() => navigate('/content?create=1')}>+ Create</Button>
+        ) : null
+      }
     >
-      <OnboardingChecklist
-        widgets={widgets}
-        announcements={announcements}
-        loading={widgetsLoading || announcementsLoading}
-        error={widgetsError ?? announcementsError}
-        canPublishAnywhere={canPublishAnywhere}
-        onRefresh={reloadWidgets}
-      />
+      {error ? (
+        <StatusMessage tone="error">
+          {error}{' '}
+          <button type="button" className="font-semibold underline" onClick={onRetry}>
+            Try again
+          </button>
+        </StatusMessage>
+      ) : null}
 
-      {/* TODO(WP-08): recent announcement activity; TODO(WP-11): billing warnings. */}
-      <EmptyState
-        title="No recent activity yet"
-        description={
-          hasWidgets
-            ? 'Create your first announcement to see it appear here.'
-            : 'Create your first widget, then publish announcements to see activity here.'
-        }
-        action={
-          widgetsLoading ? undefined : !hasWidgets ? (
-            <Button variant="secondary" onClick={() => navigate('/widgets')}>
-              Create your first widget
-            </Button>
-          ) : canPublishAnywhere ? (
-            <Button variant="secondary" onClick={() => navigate('/content?create=1')}>
-              New Announcement
-            </Button>
-          ) : undefined
-        }
-      />
+      {attentionItems.length > 0 ? (
+        <AttentionList items={attentionItems} />
+      ) : (
+        <section aria-label="Account health">
+          <div
+            className="
+              flex flex-col gap-3 rounded-card border border-success bg-surface px-4 py-3
+              text-caption text-foreground
+              sm:flex-row sm:items-center
+            "
+            role="status"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span
+                className="mt-1.5 size-2.5 shrink-0 rounded-full bg-success"
+                aria-hidden="true"
+              />
+              <p className="m-0 min-w-0">
+                <strong className="font-semibold">Everything is live and serving.</strong>{' '}
+                <span className="text-muted">
+                  {monthlyViews === null
+                    ? 'No setup blockers or stale drafts.'
+                    : `${monthlyViews.toLocaleString('en-US')} views this month · no setup blockers or stale drafts.`}
+                </span>
+              </p>
+            </div>
+            <Link to="/analytics" className="shrink-0 font-semibold text-primary">
+              View analytics →
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section
+        className="grid gap-5 lg:grid-cols-overview-body"
+        aria-label="Recent content and monthly usage"
+      >
+        <RecentlyEditedPanel announcements={recentlyEdited} widgetNameOf={widgetNameOf} now={now} />
+        <UsagePanel billing={billingStatus} rows={usageRows} />
+      </section>
     </Page>
   );
 }

@@ -5,46 +5,49 @@
  * on the seeded widget. This tests the UI flow — the actual transfer completes
  * via the API (covered by the `verify:auth` suite).
  *
+ * Ownership transfer lives on the widget Settings page (`/widgets/:id/settings`)
+ * as a dedicated confirmed dialog — moved out of the people list in
+ * `plan:widget-settings-page`.
+ *
  * NOTE: This spec only tests that the transfer UI is accessible and functional.
  * It does NOT complete the transfer (which would break other specs that depend
- * on the seeded owner), unless the UI allows cancellation.
+ * on the seeded owner); the dialog is dismissed instead.
  */
 import { test, expect, isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
-import { navigateToWidgetTab, autoDismissDialogs } from './helpers/utils.js';
+import { navigateToWidgetTab } from './helpers/utils.js';
 
 test.describe('Critical Path 6 — Ownership Transfer', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('shows ownership transfer option in sharing tab', async ({ authedPage: page }) => {
-    // Navigate to the seeded widget's sharing tab.
-    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
+  test('shows the transfer ownership flow in widget settings', async ({ authedPage: page }) => {
+    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'settings');
 
-    // The sharing tab should show the current collaborators.
-    // The seeded editor should be visible.
-    await expect(
-      page.getByText(/editor@example\.com/i).or(page.getByText(/Demo Editor/i)),
-    ).toBeVisible({ timeout: 10_000 });
+    // The Lifecycle & danger section is owner-only; the transfer row lives there.
+    const transferButton = page.getByRole('button', { name: /transfer ownership/i });
+    await expect(transferButton).toBeVisible({ timeout: 10_000 });
 
-    // Look for a transfer ownership button/link.
-    const transferButton = page.getByRole('button', { name: /transfer.*owner|change.*owner/i });
-
-    // Transfer ownership UI should be present for the owner.
-    await expect(transferButton).toBeVisible();
+    // Opening the dialog presents the dedicated confirmed flow.
+    await transferButton.click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(/billing stays on your account/i);
   });
 
-  test('ownership transfer dialog can be dismissed', async ({ authedPage: page }) => {
-    // Auto-dismiss confirm dialogs to avoid actually transferring.
-    autoDismissDialogs(page);
+  test('ownership transfer dialog can be dismissed without transferring', async ({
+    authedPage: page,
+  }) => {
+    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'settings');
 
-    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
+    const transferButton = page.getByRole('button', { name: /transfer ownership/i });
+    await expect(transferButton).toBeVisible({ timeout: 10_000 });
+    await transferButton.click();
 
-    // Click the transfer button.
-    const transferButton = page.getByRole('button', { name: /transfer.*owner|change.*owner/i });
-    if (await transferButton.isVisible().catch(() => false)) {
-      await transferButton.click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
 
-      // After dismissing, the page should remain on the sharing tab.
-      await expect(page).toHaveURL(new RegExp(`widgets/${SEEDED_WIDGET_ID}/sharing`));
-    }
+    // Cancel leaves ownership untouched and keeps the user on the settings page.
+    await dialog.getByRole('button', { name: /cancel/i }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`widgets/${SEEDED_WIDGET_ID}/settings`));
   });
 });

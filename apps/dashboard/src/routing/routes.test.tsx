@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, useRoutes } from 'react-router-dom';
+import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import { StaticSessionProvider } from '../auth/SessionContext.js';
 import { makeSession } from '../test/session.js';
 import { routes } from './routes.js';
@@ -9,12 +9,22 @@ function TestRoutes() {
   return useRoutes(routes);
 }
 
+// Captures the final location after redirects so tests can assert the target
+// URL precisely (MemoryRouter never touches window.location).
+let lastLocation = '';
+function LocationProbe() {
+  const loc = useLocation();
+  lastLocation = loc.pathname + loc.search;
+  return null;
+}
+
 /** Renders the app at `path` with an explicit session (authenticated by default). */
 function renderAt(path: string, sessionOverrides = {}) {
   return render(
     <StaticSessionProvider value={makeSession(sessionOverrides)}>
       <MemoryRouter initialEntries={[path]}>
         <TestRoutes />
+        <LocationProbe />
       </MemoryRouter>
     </StaticSessionProvider>,
   );
@@ -32,25 +42,53 @@ describe('dashboard routing', () => {
 
   it('redirects index to /overview', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    // Assert the redirect target, not page content: a first-run account sees
+    // the activation checklist instead of the established-account heading.
+    expect(lastLocation).toBe('/overview');
   });
 
   it('redirects the legacy /home route to /overview', () => {
     renderAt('/home');
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(lastLocation).toBe('/overview');
   });
 
-  it('renders the generic widget-detail tabs', () => {
-    renderAt('/widgets/demo/content');
-    for (const tab of ['Overview', 'Content', 'Design', 'Analytics', 'Sharing', 'Settings']) {
-      expect(screen.getAllByText(tab).length).toBeGreaterThan(0);
-    }
-  });
-
-  it('redirects the widget-detail index to the Overview tab', () => {
+  it('serves the tab-less widget management page at the canonical route', () => {
     renderAt('/widgets/demo');
-    // The Overview tab renders its embed-status card regardless of data load.
-    expect(screen.getByText('Embed status')).toBeInTheDocument();
+    expect(lastLocation).toBe('/widgets/demo');
+    // No tab navigation exists on the widget detail surface anymore.
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it.each(['overview', 'content', 'analytics'])(
+    'permanently redirects the retired /widgets/:id/%s tab to the widget page',
+    (tab) => {
+      renderAt(`/widgets/demo/${tab}`);
+      expect(lastLocation).toBe('/widgets/demo');
+    },
+  );
+
+  it('redirects the retired sharing tab to the widget page with the share sheet armed', () => {
+    renderAt('/widgets/demo/sharing');
+    expect(lastLocation).toBe('/widgets/demo?share=1');
+  });
+
+  it.each(['design', 'settings'])(
+    'keeps /widgets/:id/%s as its own canonical route (no redirect)',
+    (tab) => {
+      renderAt(`/widgets/demo/${tab}`);
+      expect(lastLocation).toBe(`/widgets/demo/${tab}`);
+    },
+  );
+
+  it('serves guided setup outside the app shell', () => {
+    renderAt('/widgets/demo/setup');
+
+    expect(lastLocation).toBe('/widgets/demo/setup');
+    expect(screen.getByRole('status', { name: 'Loading widget setup' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /exit setup/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Mobile primary' })).not.toBeInTheDocument();
   });
 
   it('shows a not-found page for unknown routes', () => {
@@ -65,6 +103,6 @@ describe('dashboard routing', () => {
 
   it('sends an unverified session to the verify-email screen', () => {
     renderAt('/overview', { status: 'unverified', emailVerified: false });
-    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
   });
 });

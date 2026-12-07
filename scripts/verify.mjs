@@ -9,6 +9,7 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const checks = [
   { name: 'format', args: ['run', 'format:check'] },
   { name: 'lint', args: ['run', 'lint'] },
+  { name: 'contrast', args: ['run', 'check:contrast'] },
   { name: 'typecheck', args: ['run', 'typecheck'] },
   {
     name: 'tests',

@@ -1,34 +1,46 @@
 /**
- * Widgets page (WP-07): a responsive grid of widget cards with create / clone /
- * delete actions and quick entry into each widget's detail sections. Loading,
- * error, and empty states use the shared UI primitives. Widget creation is an
- * account-level action gated only by the per-tier owned-widget cap; per-card
- * mutations stay role-gated via `PermissionGate` inside each card's own widget
- * scope. Both are UX only — RLS enforces authorization server-side.
+ * Widgets page (`plan:widgets-table`): the approved responsive hybrid — a real
+ * sortable table at ≥768px and purpose-built stacked row-cards below 768px,
+ * both powered by the same row model (`widgetListModel`). Search, filters,
+ * sort, and page are URL-synced; setup-incomplete widgets pin to the top with
+ * a warning tint; monthly views load as a second-pass rollup that degrades to
+ * `–` without ever blocking the base table.
  *
- * Widget CRUD goes through the browser Supabase client (see `widgetsApi`); the
- * API worker is reserved for Stripe secret operations.
+ * Tier-cap creation behavior and soft-deleted-widget exclusion are unchanged.
+ * Per-row mutations stay role-gated (hide, never disable) — advisory only, RLS
+ * and the API worker enforce authorization server-side.
  */
 import { useMemo, useState } from 'react';
 import type { Widget, WidgetLifecycleAction, WidgetType } from '@announceit/types';
 import { TIER_LIMITS } from '@announceit/types';
 import { canCreateWidget } from '@announceit/permissions';
-import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
+import { Button, EmptyState, Skeleton, StatusMessage } from '@announceit/ui';
 import { useSession } from '../auth/SessionContext.js';
+import { useAccountWidgetRoles } from '../auth/WidgetRoleContext.js';
 import { Page } from '../components/Page.js';
 import { useWidgets } from '../widgets/useWidgets.js';
+import { useWidgetViews } from '../widgets/useWidgetViews.js';
+import { useWidgetListState } from '../widgets/useWidgetListState.js';
+import { WidgetFilterBar } from '../widgets/WidgetFilterBar.js';
+import { WidgetsTableView } from '../widgets/WidgetsTableView.js';
+import { WidgetCardsView } from '../widgets/WidgetCardsView.js';
+import { WidgetPagination } from '../widgets/WidgetPagination.js';
 import {
   createWidget,
   cloneWidget,
   deleteWidget,
   changeWidgetLifecycle,
 } from '../widgets/widgetsApi.js';
-import { WidgetCard } from '../widgets/WidgetCard.js';
 import { CreateWidgetWizard } from '../widgets/CreateWidgetWizard.js';
 
 export function WidgetsPage() {
   const { user, tier } = useSession();
   const { widgets, loading, error, reload } = useWidgets();
+  // Second-pass rollup: only worth the round-trip when there are rows to fill.
+  const { viewsByWidgetId } = useWidgetViews(!loading && widgets.length > 0);
+  const accountRoles = useAccountWidgetRoles();
+  const list = useWidgetListState(widgets, viewsByWidgetId);
+
   const [wizardOpen, setWizardOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -43,6 +55,12 @@ export function WidgetsPage() {
   );
   const atCap = !canCreateWidget(tier, ownedCount);
   const capMessage = `You have reached the ${tier} plan limit of ${TIER_LIMITS[tier].maxWidgets} widgets. Delete a widget or upgrade your plan to add more.`;
+
+  /** Advisory per-widget role lookup — fails closed (null) until the account map resolves. */
+  const roleFor = useMemo(
+    () => (widget: Widget) => accountRoles.roles?.get(widget.id) ?? null,
+    [accountRoles.roles],
+  );
 
   async function handleCreate(input: { name: string; type: WidgetType }): Promise<Widget> {
     const widget = await createWidget({ ownerId, name: input.name, type: input.type });
@@ -106,6 +124,54 @@ export function WidgetsPage() {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Rendered states
+  // -------------------------------------------------------------------------
+
+  const rowViewProps = {
+    roleFor,
+    busyId,
+    onClone: handleClone,
+    onDelete: handleDelete,
+    onLifecycle: handleLifecycle,
+  };
+
+  /** In-context empty-results state: filter chrome stays interactive above it. */
+  const emptyResultsContent = (
+    <div className="px-4 py-10 text-center">
+      <h2 className="m-0 text-title font-semibold text-foreground">
+        {list.query.q.trim() !== ''
+          ? `No widgets match “${list.query.q.trim()}”.`
+          : 'No widgets match these filters.'}
+      </h2>
+      <p className="mx-auto mt-1 max-w-copy text-body text-muted">
+        Try different keywords or clear the search and filters to see all your widgets.
+      </p>
+      <Button variant="secondary" className="mt-4" onClick={list.clearAll}>
+        Clear search and filters
+      </Button>
+    </div>
+  );
+
+  const loadingSkeletons = (
+    <div className="flex flex-col gap-3 py-2" role="status" aria-label="Loading widgets">
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton key={index} className="h-8" />
+      ))}
+    </div>
+  );
+
+  const mobileLoadingSkeletons = (
+    <div className="flex flex-col gap-2.5 md:hidden" role="status" aria-label="Loading widgets">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Skeleton key={index} className="h-24 rounded-card" />
+      ))}
+    </div>
+  );
+
+  const hasWidgets = widgets.length > 0;
+  const showListChrome = !loading && !error && hasWidgets;
+
   return (
     <Page
       title="Widgets"
@@ -116,8 +182,13 @@ export function WidgetsPage() {
         // even when they are only a viewer on someone else's widget. The only
         // client-side constraint is the owned-widget tier cap; RLS/server enforce
         // the real boundary.
-        <Button disabled={atCap} onClick={() => setWizardOpen(true)}>
-          + New Widget
+        <Button disabled={atCap} onClick={() => setWizardOpen(true)} aria-label="New widget">
+          <span aria-hidden="true" className="md:hidden">
+            + New
+          </span>
+          <span aria-hidden="true" className="hidden md:inline">
+            + New Widget
+          </span>
         </Button>
       }
     >
@@ -125,14 +196,37 @@ export function WidgetsPage() {
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {actionError ? <StatusMessage tone="error">{actionError}</StatusMessage> : null}
 
+      {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+
+      {showListChrome ? (
+        <WidgetFilterBar
+          query={list.query}
+          onQueryChange={list.updateQuery}
+          onClearAll={list.clearAll}
+          resultCount={list.filteredRows.length}
+          totalCount={widgets.length}
+          hasActiveFilters={list.hasActiveFilters}
+        />
+      ) : null}
+
       {loading ? (
-        <Spinner label="Loading widgets" />
-      ) : error ? (
-        <StatusMessage tone="error">{error}</StatusMessage>
-      ) : widgets.length === 0 ? (
+        <>
+          <WidgetsTableView
+            rows={[]}
+            sort={{ key: list.query.sort, dir: list.query.dir }}
+            onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
+            loading
+            loadingContent={loadingSkeletons}
+            {...rowViewProps}
+          />
+          {mobileLoadingSkeletons}
+        </>
+      ) : error ? null : !hasWidgets ? (
+        // No widgets at all: the filter bar is intentionally absent — there is
+        // nothing to filter.
         <EmptyState
           title="No widgets yet"
-          description="Create a widget, customize it, and copy the embed code to add it to your site."
+          description="Create a widget, customize it, and copy the embed code to add it to your site — then update the content anytime from your phone."
           action={
             <Button disabled={atCap} onClick={() => setWizardOpen(true)}>
               Create your first widget
@@ -140,18 +234,26 @@ export function WidgetsPage() {
           }
         />
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {widgets.map((widget) => (
-            <WidgetCard
-              key={widget.id}
-              widget={widget}
-              busy={busyId === widget.id}
-              onClone={handleClone}
-              onDelete={handleDelete}
-              onLifecycle={handleLifecycle}
-            />
-          ))}
-        </div>
+        <>
+          <WidgetsTableView
+            rows={list.pageSlice.rows}
+            sort={{ key: list.query.sort, dir: list.query.dir }}
+            onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
+            emptyContent={emptyResultsContent}
+            {...rowViewProps}
+          />
+          <WidgetCardsView
+            rows={list.pageSlice.rows}
+            emptyContent={emptyResultsContent}
+            {...rowViewProps}
+          />
+          <WidgetPagination
+            page={list.pageSlice.page}
+            pageCount={list.pageSlice.pageCount}
+            total={list.pageSlice.total}
+            onPageChange={(page) => list.updateQuery({ page })}
+          />
+        </>
       )}
 
       <CreateWidgetWizard

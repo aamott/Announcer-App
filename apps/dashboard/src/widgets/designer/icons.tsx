@@ -102,6 +102,15 @@ export function KebabIcon(props: IconProps) {
   );
 }
 
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M16.5 8A6.5 6.5 0 1 0 17 11.5" />
+      <path d="M16.5 3.5v4h-4" />
+    </Svg>
+  );
+}
+
 /** Decorative "filler" icons placed at the start of the desktop control row. */
 export function GridIcon(props: IconProps) {
   return (

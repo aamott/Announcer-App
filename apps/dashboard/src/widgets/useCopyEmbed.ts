@@ -2,11 +2,10 @@
  * Shared copy-to-clipboard hook for a widget's embed snippet (UI-C).
  *
  * Centralizes the copy behavior used by the widget card kebab, the widget
- * detail header, and the widget Overview tab so the logic and "Copied!" feedback
+ * page, and the settings Install section so the logic and "Copied!" feedback
  * stay consistent and are not duplicated across surfaces. Successful copies are
  * also recorded in browser-local onboarding progress; there is deliberately no
- * backend click schema. The full, selectable snippet remains available on the
- * Settings tab as a no-clipboard fallback.
+ * backend click schema.
  */
 import { useCallback, useState } from 'react';
 import { writeTextToClipboard } from './clipboard.js';

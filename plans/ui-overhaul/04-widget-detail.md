@@ -167,3 +167,7 @@ Files in `plans/ui-overhaul/mockup/` (created in parallel — plain names, not l
 - `widget-setup-stale.html` — stale-escalation variant
 - `widget-setup-done.html` — "It's live" success moment
 - `designer-desktop.html` — the designer route with page-context canvas
+
+## Announcement editor (decided)
+
+New/Edit open a `Sheet` (bottom sheet on phones, centered dialog on desktop), never inline expansion or a dedicated route. Fixed-position action row keeps Save reachable over the phone keyboard; one modal grammar shared with the Share dialog and filter sheet. Mockup: `mockup/editor-b-sheet.html`; scheduling fields imply a start/end timestamp model extension owned by the widget-page story.

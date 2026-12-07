@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theme foundation — token gallery</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+<main class="mx-auto max-w-app px-4 py-8 pb-24 md:px-8">
+  <h1 class="m-0 text-heading font-semibold">Semantic color &amp; elevation foundation</h1>
+  <p class="m-0 mt-2 max-w-copy text-body text-muted">
+    Every semantic color has exactly five slots: <strong>solid</strong> fill, <strong>contrast</strong> text-on-fill,
+    <strong>subtle</strong> tinted background, <strong>text</strong> readable shade, <strong>border</strong> mid-strength
+    border. Pair solid+contrast, subtle+text, subtle+border. All pairs pass WCAG AA 4.5:1 in both modes
+    (<code>node packages/ui/scripts/check-contrast.mjs</code>). The dark column renders through the
+    <code>.dark</code> class — the same mechanism a future toggle will use.
+  </p>
+
+  <!-- Gallery authored once here and cloned into both mode columns below so the
+       two modes can never drift. All classes are static so Tailwind scans them. -->
+  <template id="gallery">
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Neutrals</h2>
+      <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <div class="text-caption font-semibold text-foreground">canvas</div>
+          <div class="text-micro text-muted">--ai-color-bg</div>
+        </div>
+        <div class="rounded-card border border-border bg-surface p-3">
+          <div class="text-caption font-semibold text-foreground">surface</div>
+          <div class="text-micro text-muted">--ai-color-surface</div>
+        </div>
+        <div class="rounded-card border border-border bg-surface-hover p-3">
+          <div class="text-caption font-semibold text-foreground">surface-hover</div>
+          <div class="text-micro text-muted">row/menu hover</div>
+        </div>
+        <div class="rounded-card border-2 border-border bg-canvas p-3">
+          <div class="text-caption font-semibold text-foreground">border</div>
+          <div class="text-micro text-muted">--ai-color-border</div>
+        </div>
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <div class="text-caption font-semibold text-foreground">foreground text</div>
+          <div class="text-micro text-muted">--ai-color-text</div>
+        </div>
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <div class="text-caption font-semibold text-muted">muted text</div>
+          <div class="text-micro text-muted">AA on canvas+surface</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Semantic colors — five slots each</h2>
+      <div class="mt-3 flex flex-col gap-4">
+
+        <div class="rounded-card border border-border bg-surface p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold text-foreground">primary</h3>
+            <span class="text-micro text-muted">brand/actions</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-control bg-primary px-3 py-2 text-micro font-semibold text-primary-contrast">bg-primary + contrast</div>
+            <div class="rounded-control bg-primary-subtle px-3 py-2 text-micro font-semibold text-primary">bg-primary-subtle + text</div>
+            <div class="rounded-control border border-primary bg-canvas px-3 py-2 text-micro text-foreground">border-primary (border slot)</div>
+            <div class="rounded-control bg-canvas px-3 py-2 text-micro font-semibold text-primary">text-primary on canvas</div>
+          </div>
+          <div class="mt-2 rounded-control border border-primary bg-primary-subtle px-3 py-2 text-micro text-primary">tinted banner: subtle + border + text</div>
+        </div>
+
+        <div class="rounded-card border border-border bg-surface p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold text-foreground">danger</h3>
+            <span class="text-micro text-muted">destructive + errors</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-control bg-danger px-3 py-2 text-micro font-semibold text-danger-contrast">bg-danger + contrast</div>
+            <div class="rounded-control bg-danger-subtle px-3 py-2 text-micro font-semibold text-danger">bg-danger-subtle + text</div>
+            <div class="rounded-control border border-danger bg-canvas px-3 py-2 text-micro text-foreground">border-danger (border slot)</div>
+            <div class="rounded-control bg-canvas px-3 py-2 text-micro font-semibold text-danger">text-danger on canvas</div>
+          </div>
+          <div class="mt-2 rounded-control border border-danger bg-danger-subtle px-3 py-2 text-micro text-danger">tinted banner: subtle + border + text</div>
+        </div>
+
+        <div class="rounded-card border border-border bg-surface p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold text-foreground">warning</h3>
+            <span class="text-micro text-muted">text shade darker than fill (light)</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-control bg-warning px-3 py-2 text-micro font-semibold text-warning-contrast">bg-warning + contrast</div>
+            <div class="rounded-control bg-warning-subtle px-3 py-2 text-micro font-semibold text-warning">bg-warning-subtle + text</div>
+            <div class="rounded-control border border-warning bg-canvas px-3 py-2 text-micro text-foreground">border-warning (border slot)</div>
+            <div class="rounded-control bg-canvas px-3 py-2 text-micro font-semibold text-warning">text-warning on canvas</div>
+          </div>
+          <div class="mt-2 rounded-control border border-warning bg-warning-subtle px-3 py-2 text-micro text-warning">tinted banner: subtle + border + text</div>
+        </div>
+
+        <div class="rounded-card border border-border bg-surface p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold text-foreground">success</h3>
+            <span class="text-micro text-muted">positive states</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-control bg-success px-3 py-2 text-micro font-semibold text-success-contrast">bg-success + contrast</div>
+            <div class="rounded-control bg-success-subtle px-3 py-2 text-micro font-semibold text-success">bg-success-subtle + text</div>
+            <div class="rounded-control border border-success bg-canvas px-3 py-2 text-micro text-foreground">border-success (border slot)</div>
+            <div class="rounded-control bg-canvas px-3 py-2 text-micro font-semibold text-success">text-success on canvas</div>
+          </div>
+          <div class="mt-2 rounded-control border border-success bg-success-subtle px-3 py-2 text-micro text-success">tinted banner: subtle + border + text</div>
+        </div>
+
+        <div class="rounded-card border border-border bg-surface p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold text-foreground">info</h3>
+            <span class="text-micro text-muted">neutral information</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-control bg-info px-3 py-2 text-micro font-semibold text-info-contrast">bg-info + contrast</div>
+            <div class="rounded-control bg-info-subtle px-3 py-2 text-micro font-semibold text-info">bg-info-subtle + text</div>
+            <div class="rounded-control border border-info bg-canvas px-3 py-2 text-micro text-foreground">border-info (border slot)</div>
+            <div class="rounded-control bg-canvas px-3 py-2 text-micro font-semibold text-info">text-info on canvas</div>
+          </div>
+          <div class="mt-2 rounded-control border border-info bg-info-subtle px-3 py-2 text-micro text-info">tinted banner: subtle + border + text</div>
+        </div>
+
+      </div>
+    </section>
+
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Interactive &amp; focus</h2>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" class="rounded-control bg-primary px-4 py-2 text-caption font-semibold text-primary-contrast">bg-primary</button>
+        <button type="button" class="rounded-control bg-primary-hover px-4 py-2 text-caption font-semibold text-primary-contrast">bg-primary-hover</button>
+        <button type="button" class="rounded-control bg-primary-active px-4 py-2 text-caption font-semibold text-primary-contrast">bg-primary-active</button>
+        <span class="rounded-control px-4 py-2 text-caption text-foreground outline-2 outline-offset-1 outline-focus">outline-focus ring</span>
+      </div>
+      <p class="mt-2 text-micro text-muted">Hover/active are explicit tokens — no opacity improvisation on the primary button.</p>
+    </section>
+
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Elevation</h2>
+      <div class="mt-3 grid grid-cols-2 gap-3">
+        <div class="rounded-card bg-canvas p-4 shadow-card">
+          <div class="text-caption font-semibold">shadow-card</div>
+          <div class="text-micro text-muted">--ai-shadow-1 · cards</div>
+        </div>
+        <div class="rounded-card bg-canvas p-4 shadow-raised">
+          <div class="text-caption font-semibold">shadow-raised</div>
+          <div class="text-micro text-muted">--ai-shadow-2 · dialogs/menus/popovers</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Correct pairings</h2>
+      <div class="mt-3 flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" class="rounded-control bg-primary px-4 py-2 text-caption font-semibold text-primary-contrast">Save changes</button>
+          <span class="rounded-full bg-success-subtle px-2.5 py-0.5 text-micro font-semibold text-success">Live</span>
+          <span class="rounded-full bg-warning-subtle px-2.5 py-0.5 text-micro font-semibold text-warning">Near cap</span>
+          <span class="rounded-full bg-danger-subtle px-2.5 py-0.5 text-micro font-semibold text-danger">Restricted</span>
+          <span class="text-micro text-muted">solid+contrast button · subtle+text badges</span>
+        </div>
+        <div class="rounded-card border border-warning bg-warning-subtle px-4 py-3 text-caption text-warning">
+          <strong>Approaching view cap.</strong> This banner is subtle+border+text — no opacity hacks.
+        </div>
+        <div class="rounded-card border border-danger bg-danger-subtle px-4 py-3 text-caption text-danger">
+          <strong>Payment failed.</strong> Attention state uses the danger slots the same way.
+        </div>
+        <div class="rounded-card border border-info bg-info-subtle px-4 py-3 text-caption text-info">
+          <strong>Embed tip.</strong> Passive info banner, same construction.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="m-0 mt-8 text-title font-semibold">Do / don't</h2>
+      <div class="mt-3 grid gap-3 md:grid-cols-2">
+        <div class="rounded-card border border-success bg-surface p-4">
+          <div class="text-caption font-semibold text-success">Do</div>
+          <ul class="m-0 mt-2 flex list-none flex-col gap-2 p-0 text-caption text-foreground">
+            <li>Badge: <span class="rounded-full bg-primary-subtle px-2 py-0.5 text-micro font-semibold text-primary">subtle + text</span></li>
+            <li>Text links/accents: <span class="font-semibold text-primary">text-primary</span> (readable shade)</li>
+            <li>Tinted banner border: <span class="rounded-control border border-primary bg-primary-subtle px-2 py-0.5 text-micro text-primary">border-primary</span></li>
+            <li>Warning text: <span class="font-semibold text-warning">text-warning</span> — darker shade, AA-passing</li>
+          </ul>
+        </div>
+        <div class="rounded-card border border-danger bg-surface p-4">
+          <div class="text-caption font-semibold text-danger">Don't</div>
+          <ul class="m-0 mt-2 flex list-none flex-col gap-2 p-0 text-caption text-foreground">
+            <li>No opacity hacks: <code class="text-micro">bg-primary/10</code>, <code class="text-micro">border-danger/40</code> — use subtle/border slots</li>
+            <li>
+              No solid fills as text color — the bright warning solid fails AA on canvas:
+              <span class="font-semibold outline-1 outline-dashed outline-danger" style="color: var(--ai-color-warning)">illegible (2.5:1)</span>
+              vs <span class="font-semibold text-warning">text-warning (5.8:1)</span>
+            </li>
+            <li>No raw palette hexes — every shade is a token</li>
+            <li>No muted-on-subtle text: pair <strong>{c}-text</strong> with <strong>{c}-subtle</strong>, never neutral muted</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <div class="mt-8 grid gap-6 xl:grid-cols-2">
+    <div data-mode class="rounded-card border border-border bg-canvas p-4 text-foreground md:p-6">
+      <div class="text-caption font-semibold text-muted">LIGHT — system default</div>
+    </div>
+    <div data-mode class="dark rounded-card border border-border bg-canvas p-4 text-foreground md:p-6">
+      <div class="text-caption font-semibold text-muted">DARK — forced via .dark class</div>
+    </div>
+  </div>
+</main>
+
+<script>
+  // Clone the template into both mode columns so light/dark can never drift (6 lines).
+  const tpl = document.getElementById('gallery');
+  document.querySelectorAll('[data-mode]').forEach((col) => {
+    col.appendChild(tpl.content.cloneNode(true));
+  });
+</script>
+
+<div id="mockup-bar" class="fixed bottom-3 right-3 z-50 rounded-control border border-border bg-surface/90 px-3 py-1.5 text-micro text-muted shadow-card">
+  theme gallery · <a class="text-primary" href="index.html">index</a> · <a class="text-primary" href="widget.html">widget</a> · <a class="text-primary" href="shell-desktop.html">shell</a>
+</div>
+</body>
+</html>

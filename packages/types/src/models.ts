@@ -94,8 +94,22 @@ export interface Announcement {
   readonly widgetId: string;
   readonly title: string;
   readonly content: string;
-  /** Whether the announcement is currently served by the widget runtime. */
+  /**
+   * Draft-vs-live INTENT flag. Effective serving is derived:
+   * `published` AND now within [`startsAt`, `endsAt`).
+   */
   readonly published: boolean;
+  /**
+   * Optional scheduling window start (half-open, inclusive). `null` means
+   * "started": a published announcement with no start is live immediately.
+   */
+  readonly startsAt: IsoTimestamp | null;
+  /**
+   * Optional scheduling window end (half-open, exclusive). `null` means no
+   * automatic end. When both bounds are set, `endsAt` must be after
+   * `startsAt` (enforced by the database CHECK constraint and API validation).
+   */
+  readonly endsAt: IsoTimestamp | null;
   /** Manual ordering within the widget feed; lower sorts first. */
   readonly sortOrder: number;
   readonly createdAt: IsoTimestamp;

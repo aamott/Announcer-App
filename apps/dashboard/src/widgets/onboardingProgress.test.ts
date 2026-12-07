@@ -14,40 +14,36 @@ describe('deriveOnboardingProgress', () => {
         widgets: [],
         announcements: [],
         copiedWidgetIds: [],
-        installedWidgetIds: [],
       }),
     ).toEqual({
       'create-widget': 'current',
       'publish-announcement': 'incomplete',
-      'copy-embed': 'incomplete',
       'install-embed': 'incomplete',
       'verify-embed': 'incomplete',
     });
   });
 
-  it('requires a published announcement before copy/install become current', () => {
+  it('makes publish and install parallel current tracks once a widget exists', () => {
     const statuses = stepStatuses({
       widgets: [{ id: 'w1', firstServedAt: null }],
-      announcements: [{ widgetId: 'w1', published: false }],
+      announcements: [],
       copiedWidgetIds: [],
-      installedWidgetIds: [],
     });
 
     expect(statuses['create-widget']).toBe('complete');
     expect(statuses['publish-announcement']).toBe('current');
-    expect(statuses['copy-embed']).toBe('incomplete');
+    expect(statuses['install-embed']).toBe('current');
+    expect(statuses['verify-embed']).toBe('incomplete');
   });
 
-  it('uses browser-local copy/install progress without treating it as verification', () => {
+  it('treats browser-local copy as honest install progress but never verification', () => {
     const result = deriveOnboardingProgress({
       widgets: [{ id: 'w1', firstServedAt: null }],
       announcements: [{ widgetId: 'w1', published: true }],
       copiedWidgetIds: ['w1'],
-      installedWidgetIds: ['w1'],
     });
     const statuses = Object.fromEntries(result.steps.map((step) => [step.id, step.status]));
 
-    expect(statuses['copy-embed']).toBe('complete');
     expect(statuses['install-embed']).toBe('complete');
     expect(statuses['verify-embed']).toBe('current');
     expect(result.complete).toBe(false);
@@ -58,7 +54,6 @@ describe('deriveOnboardingProgress', () => {
       widgets: [{ id: 'w1', firstServedAt: '2026-02-01T12:00:00Z' }],
       announcements: [{ widgetId: 'w1', published: true }],
       copiedWidgetIds: [],
-      installedWidgetIds: [],
     });
 
     expect(result.complete).toBe(true);
@@ -71,12 +66,21 @@ describe('deriveOnboardingProgress', () => {
       widgets: [{ id: 'w1', firstServedAt: '2026-02-01T12:00:00Z' }],
       announcements: [],
       copiedWidgetIds: [],
-      installedWidgetIds: [],
     });
     const statuses = Object.fromEntries(result.steps.map((step) => [step.id, step.status]));
 
     expect(result.complete).toBe(false);
     expect(statuses['publish-announcement']).toBe('current');
     expect(statuses['verify-embed']).toBe('complete');
+  });
+
+  it('verification alone completes the install track even without a local copy mark', () => {
+    const statuses = stepStatuses({
+      widgets: [{ id: 'w1', firstServedAt: '2026-02-01T12:00:00Z' }],
+      announcements: [{ widgetId: 'w1', published: true }],
+      copiedWidgetIds: [],
+    });
+
+    expect(statuses['install-embed']).toBe('complete');
   });
 });

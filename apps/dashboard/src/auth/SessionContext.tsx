@@ -37,8 +37,8 @@ export interface SessionState {
 export interface SessionContextValue extends SessionState {
   /** Signs the user out and clears the session. */
   readonly signOut: () => Promise<void>;
-  /** Re-reads the current Supabase session (e.g. after verification). */
-  readonly refresh: () => Promise<void>;
+  /** Re-reads the current Supabase session/user (e.g. after verification). */
+  readonly refresh: () => Promise<SessionStatus>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -65,29 +65,49 @@ const SIGNED_OUT: BootstrapState = {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [boot, setBoot] = useState<BootstrapState>({ ...SIGNED_OUT, status: 'loading' });
 
-  const applySession = useCallback(async (session: Session | null): Promise<void> => {
+  const applySession = useCallback(async (session: Session | null): Promise<SessionStatus> => {
     const client = getDashboardSupabase();
     if (!session || !client) {
       setBoot(SIGNED_OUT);
-      return;
+      return 'unauthenticated';
     }
     const resolved = await resolveSession(client, session);
+    const status: SessionStatus = resolved.emailVerified ? 'authenticated' : 'unverified';
     setBoot({
-      status: resolved.emailVerified ? 'authenticated' : 'unverified',
+      status,
       user: resolved.user,
       tier: resolved.tier,
       emailVerified: resolved.emailVerified,
     });
+    return status;
   }, []);
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<SessionStatus> => {
     const client = getDashboardSupabase();
     if (!client) {
       setBoot(SIGNED_OUT);
-      return;
+      return 'unauthenticated';
     }
-    const { data } = await client.auth.getSession();
-    await applySession(data.session);
+
+    const { data, error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!data.session) {
+      setBoot(SIGNED_OUT);
+      return 'unauthenticated';
+    }
+
+    // `getSession()` intentionally reads local storage and can retain stale
+    // user metadata after another tab/device completes verification. `getUser()`
+    // is the server-backed read; merge its fresh user into the current session
+    // before deriving the verification state.
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError) throw userError;
+    if (!userData.user) {
+      setBoot(SIGNED_OUT);
+      return 'unauthenticated';
+    }
+
+    return applySession({ ...data.session, user: userData.user });
   }, [applySession]);
 
   const signOut = useCallback(async (): Promise<void> => {

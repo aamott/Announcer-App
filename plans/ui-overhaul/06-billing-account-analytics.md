@@ -1635,7 +1635,7 @@ Recommended v1 scope:
 | **StatCard** | P0 | Billing, Analytics, Overview | Promote `analytics/MetricCard.tsx`; add optional meter/progress/footer slots. |
 | **UsageMeter / CapMeter** | P0 | Billing, Overview | Text-first accessible meter. Must support normal/warning/danger state, explicit current/max/remaining text, and threshold semantics. Do not rely on width/color alone. |
 | **AlertBanner with actions** | P0 | All three + widget surfaces | Existing component needs a standard action slot or composition pattern. Canonical copy from §2. |
-| **SegmentedControl / FixedRangePicker** | P1 | Analytics | Keyboard-accessible radio-group-like behavior, roving tabindex, token-driven selected state. Not a calendar picker. |
+| **SegmentedControl / FixedRangePicker** | P1 | Analytics | Native same-name radio inputs with styled labels (the FilterChips construction — the browser owns keyboard behavior; never scripted roving tabindex), token-driven selected state. Not a calendar picker. |
 | **CssBarChart / ChartFrame** | P1 | Analytics, possibly Overview later | Dependency-free responsive bars, no animation under reduced motion, paired data-table disclosure. |
 | **DataTable** | P1 | Analytics invoices/widgets; already needed elsewhere | Should be coordinated with widgets/content table work rather than duplicated. |
 | **DescriptionList / KeyValue** | P1 | Billing, Account | Reliable label/value rows that wrap cleanly on mobile. |

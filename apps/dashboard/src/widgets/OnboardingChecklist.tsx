@@ -1,28 +1,34 @@
 /**
- * First-run onboarding checklist for the signed-in Overview.
+ * First-run activation checklist for the signed-in Overview — the compact
+ * action-first header that IS the page until activation completes
+ * (`plan:overview-content-refresh`; visual spec: mockup/overview-first-run.html
+ * and mockup/onboarding-create-inline.html).
  *
- * The sequence is factual where durable data exists: widget creation, published
- * content, and browser-embed serve verification come from product data.
- * Copy/install clicks have no backend schema, so they are explicit local
- * progress signals and are never treated as evidence of a working embed.
+ * Four steps: create widget → publish → install → verify. Publishing and
+ * installing are independent parallel tracks. Install/verify never duplicate
+ * snippet-copy or verification UI here — they deep-link into guided setup
+ * (`/widgets/:id/setup`), which owns platform-tailored paste steps, copying,
+ * and passive serve verification. Copy clicks remain honest browser-local
+ * progress; completion evidence comes from `firstServedAt` alone.
+ *
+ * In the true zero state, step 1 is an inline creation form — one real input
+ * (name), type stated as a caption — so creation never hides behind a modal.
  */
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Announcement, Widget } from '@announceit/types';
 import {
   AlertBanner,
+  Badge,
   Button,
-  Checklist,
-  ChecklistItem,
+  Input,
   Spinner,
-  cardVariants,
+  StatusMessage,
   cn,
+  type ChecklistItemStatus,
 } from '@announceit/ui';
-import { EmbedCode } from './EmbedCode.js';
-import { EmbedInstallGuide } from './EmbedInstallGuide.js';
-import { EmbedVerificationStatus } from './EmbedVerificationStatus.js';
 import { deriveOnboardingProgress, type OnboardingStepId } from './onboardingProgress.js';
-import { markEmbedInstalled, useEmbedProgress } from './useEmbedProgress.js';
+import { useEmbedProgress } from './useEmbedProgress.js';
 
 export interface OnboardingChecklistProps {
   readonly widgets: readonly Widget[];
@@ -30,21 +36,34 @@ export interface OnboardingChecklistProps {
   readonly loading?: boolean;
   readonly error?: string | null;
   readonly canPublishAnywhere: boolean;
-  readonly onRefresh?: () => void;
+  /**
+   * Persists a widget created through the inline zero-state form and resolves
+   * with the created row. Injected so the checklist stays testable; the
+   * Overview page wires the real mutation and cap rules.
+   */
+  readonly onCreateWidget: (name: string) => Promise<Widget>;
 }
 
 const STEP_TITLES: Record<OnboardingStepId, string> = {
   'create-widget': 'Create a widget',
   'publish-announcement': 'Publish your first announcement',
-  'copy-embed': 'Copy the embed code',
-  'install-embed': 'Install it on your website',
-  'verify-embed': 'Confirm the first browser serve',
+  'install-embed': 'Put it on your website',
+  'verify-embed': 'Confirm it’s live',
 };
 
-/** Compact card action wrapper shared by the actionable current steps. */
-function StepActions({ children }: { readonly children: ReactNode }) {
-  return <div className="mt-2 flex flex-wrap items-center gap-2">{children}</div>;
-}
+/** Collapsed-preview captions for steps the user cannot act on yet. */
+const STEP_PREVIEW_CAPTIONS: Record<OnboardingStepId, string> = {
+  'create-widget': 'One input — type is Announcement.',
+  'publish-announcement': 'The first message your visitors will see.',
+  'install-embed': 'Copy one snippet, paste it in your site builder.',
+  'verify-embed': 'We detect the first real page visit automatically.',
+};
+
+const actionLinkClasses = cn(
+  'inline-flex shrink-0 items-center justify-center rounded-control px-3 py-1.5 text-caption',
+  'font-semibold transition-feedback',
+  'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+);
 
 export function OnboardingChecklist({
   widgets,
@@ -52,128 +71,364 @@ export function OnboardingChecklist({
   loading = false,
   error = null,
   canPublishAnywhere,
-  onRefresh,
+  onCreateWidget,
 }: OnboardingChecklistProps) {
-  const { copiedWidgetIds, installedWidgetIds } = useEmbedProgress();
-  const progress = deriveOnboardingProgress({
-    widgets,
-    announcements,
-    copiedWidgetIds,
-    installedWidgetIds,
-  });
+  const { copiedWidgetIds } = useEmbedProgress();
+  const progress = deriveOnboardingProgress({ widgets, announcements, copiedWidgetIds });
 
   if (loading) {
     return (
-      <section className={cn(cardVariants(), 'flex flex-col gap-3')} aria-label="Onboarding">
+      <div className="mx-auto flex w-full max-w-narrow justify-center py-8">
         <Spinner label="Loading onboarding checklist" />
-      </section>
+      </div>
     );
   }
 
   // Once content is published and a widget has been served, first-run onboarding
-  // has done its job. Verification remains available on each widget's Overview tab.
+  // has done its job. Verification remains available on each widget's page.
   if (progress.complete) return null;
 
-  const targetWidgetId = progress.targetWidgetId;
-  const targetWidget = widgets.find((widget) => widget.id === targetWidgetId) ?? null;
+  const hasWidgets = widgets.length > 0;
+  const targetWidget = widgets.find((widget) => widget.id === progress.targetWidgetId) ?? null;
+  const targetWidgetName = targetWidget?.name ?? widgets[0]?.name ?? null;
+  const widgetIds = new Set(widgets.map((widget) => widget.id));
+  const firstPublished = announcements.find(
+    (announcement) => announcement.published && widgetIds.has(announcement.widgetId),
+  );
+  const completedCount = progress.steps.filter((step) => step.status === 'complete').length;
+  const totalSteps = progress.steps.length;
+  const percent = Math.round((completedCount / totalSteps) * 100);
+  const publishCurrent = progress.steps.some(
+    (step) => step.id === 'publish-announcement' && step.status === 'current',
+  );
 
-  function actionsFor(stepId: OnboardingStepId): ReactNode {
-    switch (stepId) {
-      case 'create-widget':
-        return (
-          <StepActions>
-            <Link to="/widgets">
-              <Button>Create a widget</Button>
-            </Link>
-          </StepActions>
-        );
-      case 'publish-announcement':
-        return canPublishAnywhere ? (
-          <StepActions>
-            <Link to="/content?create=1">
-              <Button>Publish an announcement</Button>
-            </Link>
-          </StepActions>
-        ) : (
-          <p className="mt-2 text-caption text-muted">
-            You need a widget you can publish to before creating content.
+  return (
+    <div className="mx-auto w-full max-w-narrow">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="text-title font-semibold text-foreground">
+            {targetWidgetName ? `Let’s get ${targetWidgetName} live` : 'Get your widget live'}
+          </h1>
+          <p className="mt-0.5 text-caption text-muted">
+            {hasWidgets
+              ? 'Publish content and install the embed in either order — verification completes activation.'
+              : 'Four steps, about 5 minutes. You’ll need access to your site’s editor or builder.'}
           </p>
-        );
-      case 'copy-embed':
-        return targetWidgetId ? (
-          <div className="mt-2 flex flex-col gap-2">
-            <EmbedCode widgetId={targetWidgetId} />
-            <p className="text-caption text-muted">
-              Copy progress is remembered on this device only; verification below uses real runtime
-              data.
-            </p>
-          </div>
-        ) : null;
-      case 'install-embed':
-        return targetWidgetId ? (
-          <div className="mt-2 flex flex-col gap-3">
-            <EmbedInstallGuide />
-            <StepActions>
-              <Button variant="secondary" onClick={() => markEmbedInstalled(targetWidgetId)}>
-                Mark as installed
-              </Button>
-            </StepActions>
-            <p className="text-caption text-muted">
-              This is a self-reported progress step. The final verification happens automatically.
-            </p>
-          </div>
-        ) : null;
-      case 'verify-embed':
-        return (
-          <div className="mt-2 flex flex-col gap-2">
-            {targetWidget ? (
-              <EmbedVerificationStatus firstServedAt={targetWidget.firstServedAt} />
-            ) : null}
-            <p className="text-caption text-muted">
-              Visit the published page where you installed the widget, then check again.
-            </p>
-            {onRefresh ? (
-              <div>
-                <Button variant="secondary" onClick={onRefresh}>
-                  Check again
-                </Button>
+        </div>
+        <div className="flex items-center gap-2.5 text-caption">
+          <span className="font-semibold text-foreground">
+            {completedCount} of {totalSteps}
+          </span>
+          <progress className="h-2 w-20 progress-primary sm:w-28" value={percent} max={100}>
+            {percent}%
+          </progress>
+          <span className="hidden text-micro text-muted sm:inline">usually 5–8 min</span>
+        </div>
+      </div>
+
+      {error ? (
+        <div className="mt-4">
+          <AlertBanner tone="warning" title="Some onboarding data could not be loaded">
+            {error} The checklist below uses the latest data available.
+          </AlertBanner>
+        </div>
+      ) : null}
+
+      <section className="mt-4" aria-label="Your setup journey">
+        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+          {progress.steps.map((step, index) => (
+            <StepCard key={step.id} stepNumber={index + 1} status={step.status}>
+              {step.status === 'complete' ? (
+                <CompletedStepBody
+                  stepId={step.id}
+                  widgets={widgets}
+                  firstPublishedTitle={firstPublished?.title ?? null}
+                />
+              ) : step.status === 'incomplete' ? (
+                <div className="flex min-h-8 items-center">
+                  <div className="min-w-0">
+                    <h3 className="text-body font-semibold text-foreground">
+                      {STEP_TITLES[step.id]}
+                    </h3>
+                    <p className="mt-0.5 text-caption text-muted">
+                      {step.id === 'verify-embed'
+                        ? 'Guided setup verifies the first browser serve automatically when a visitor loads your site.'
+                        : STEP_PREVIEW_CAPTIONS[step.id]}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <CurrentStepBody
+                  stepId={step.id}
+                  targetWidget={targetWidget}
+                  canPublishAnywhere={canPublishAnywhere}
+                  onCreateWidget={onCreateWidget}
+                  parallel={step.id === 'install-embed' && publishCurrent}
+                />
+              )}
+            </StepCard>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+interface StepCardProps {
+  readonly stepNumber: number;
+  readonly status: ChecklistItemStatus;
+  readonly children: ReactNode;
+}
+
+/** One numbered step row: complete = success check, current = primary, incomplete = muted. */
+function StepCard({ stepNumber, status, children }: StepCardProps) {
+  return (
+    <li
+      aria-current={status === 'current' ? 'step' : undefined}
+      className={cn(
+        'rounded-card border bg-surface p-4 shadow-card',
+        status === 'current' ? 'border-primary' : 'border-border',
+        status === 'incomplete' && 'opacity-75',
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-full text-body font-bold',
+            status === 'complete' && 'bg-success text-success-contrast',
+            status === 'current' && 'bg-primary text-primary-contrast',
+            status === 'incomplete' && 'border border-border bg-canvas text-muted',
+          )}
+        >
+          {status === 'complete' ? '✓' : stepNumber}
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="sr-only">
+            {`${status === 'complete' ? 'Done' : status === 'current' ? 'Current' : 'Incomplete'}: `}
+          </span>
+          {children}
+        </div>
+        {status === 'complete' ? (
+          <span className="text-micro font-semibold text-success">Done</span>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Collapsed one-line summary for a finished step. */
+function CompletedStepBody({
+  stepId,
+  widgets,
+  firstPublishedTitle,
+}: {
+  readonly stepId: OnboardingStepId;
+  readonly widgets: readonly Widget[];
+  readonly firstPublishedTitle: string | null;
+}) {
+  const detail =
+    stepId === 'create-widget'
+      ? (widgets[0]?.name ?? null)
+      : stepId === 'publish-announcement' && firstPublishedTitle
+        ? `“${firstPublishedTitle}”`
+        : null;
+  return (
+    <div className="flex min-h-8 items-center">
+      <div className="min-w-0">
+        <h3 className="text-body font-semibold text-foreground">{STEP_TITLES[stepId]}</h3>
+        {detail ? <p className="mt-0.5 truncate text-caption text-muted">{detail}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+interface CurrentStepBodyProps {
+  readonly stepId: OnboardingStepId;
+  readonly targetWidget: Widget | null;
+  readonly canPublishAnywhere: boolean;
+  readonly onCreateWidget: (name: string) => Promise<Widget>;
+  /** True while the publish step is also current — install is a parallel track. */
+  readonly parallel: boolean;
+}
+
+function CurrentStepBody({
+  stepId,
+  targetWidget,
+  canPublishAnywhere,
+  onCreateWidget,
+  parallel,
+}: CurrentStepBodyProps) {
+  switch (stepId) {
+    case 'create-widget':
+      return <InlineCreateForm onCreateWidget={onCreateWidget} />;
+    case 'publish-announcement':
+      return (
+        <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-body font-semibold text-foreground">
+                  {STEP_TITLES['publish-announcement']}
+                </h3>
+                <Badge tone="info">Current</Badge>
               </div>
+              <p className="mt-0.5 text-caption text-muted">
+                Write the message visitors should see first. You can do this before or after
+                installing the embed.
+              </p>
+            </div>
+            {canPublishAnywhere ? (
+              <Link
+                to="/content?create=1"
+                className={cn(actionLinkClasses, 'border border-border bg-canvas text-foreground')}
+              >
+                Write announcement
+              </Link>
             ) : null}
           </div>
-        );
-      default:
-        return null;
+          {!canPublishAnywhere ? (
+            <p className="mt-2 text-caption text-muted">
+              You need a widget you can publish to before creating content.
+            </p>
+          ) : null}
+        </div>
+      );
+    case 'install-embed':
+      return targetWidget ? (
+        <InstallCurrentBody targetWidget={targetWidget} parallel={parallel} />
+      ) : null;
+    case 'verify-embed':
+      // Passive step: no user action ever lives here — guided setup watches
+      // for the first serve. Shown as current only while verification is the
+      // sole remaining fact.
+      return (
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-body font-semibold text-foreground">
+              {STEP_TITLES['verify-embed']}
+            </h3>
+            <Badge tone="info">Current</Badge>
+          </div>
+          <p className="mt-0.5 text-caption text-muted">
+            Guided setup verifies the first browser serve automatically when a visitor loads your
+            site.
+          </p>
+        </div>
+      );
+  }
+}
+
+/** Zero-state inline creation: one real input, type stated as a caption. */
+function InlineCreateForm({
+  onCreateWidget,
+}: {
+  readonly onCreateWidget: (name: string) => Promise<Widget>;
+}) {
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleCreate(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const widget = await onCreateWidget(trimmed);
+      // Activation funnel: the install track is the long pole (it needs the
+      // customer's own website), so creation hands straight into guided setup.
+      // The publish track stays open in parallel whenever they return here.
+      navigate(`/widgets/${widget.id}/setup`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to create widget.');
+      setBusy(false);
     }
   }
 
   return (
-    <section
-      className={cn(cardVariants(), 'flex flex-col gap-4')}
-      aria-labelledby="onboarding-checklist-heading"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="onboarding-checklist-heading" className="text-title">
-          Get your first widget live
-        </h2>
-        <p className="text-caption text-muted">
-          Follow these steps to publish content, install the embed, and confirm the runtime serves
-          it to a browser-originated embed request.
-        </p>
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-body font-semibold text-foreground">Create your widget</h3>
+        <Badge tone="info">Current</Badge>
       </div>
+      <form className="mt-3" onSubmit={(event) => void handleCreate(event)}>
+        <label htmlFor="onboarding-widget-name" className="block text-caption font-semibold">
+          What should we call it?
+        </label>
+        <Input
+          id="onboarding-widget-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="e.g. Product updates"
+          autoComplete="off"
+          enterKeyHint="go"
+          className="mt-1.5"
+        />
+        <p className="mt-1.5 text-micro text-muted">
+          This name is just for you — visitors never see it.
+        </p>
+        <p className="mt-3 text-caption text-muted">
+          Type: <span className="font-semibold text-foreground">Announcement</span> · You can design
+          it after it’s created.
+        </p>
+        {error ? (
+          <div className="mt-2">
+            <StatusMessage tone="error">{error}</StatusMessage>
+          </div>
+        ) : null}
+        <Button
+          type="submit"
+          disabled={busy || name.trim().length === 0}
+          className="mt-3 w-full sm:w-auto"
+        >
+          {busy ? 'Creating…' : 'Create widget'}
+        </Button>
+      </form>
+    </div>
+  );
+}
 
-      {error ? (
-        <AlertBanner tone="warning" title="Some onboarding data could not be loaded">
-          {error} The checklist below uses the latest data available.
-        </AlertBanner>
-      ) : null}
+/**
+ * The current install step: a deep link into guided setup only. Copying,
+ * platform-tailored paste steps, snippet display, and verification all live
+ * inside `/widgets/:id/setup` — nothing here duplicates those affordances.
+ */
+function InstallCurrentBody({
+  targetWidget,
+  parallel,
+}: {
+  readonly targetWidget: Widget;
+  readonly parallel: boolean;
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-body font-semibold text-foreground">{STEP_TITLES['install-embed']}</h3>
+        <Badge tone="info">Current</Badge>
+        {parallel ? <Badge>Parallel with step 2</Badge> : null}
+      </div>
+      <p className="mt-1 text-caption text-muted">
+        Guided setup asks where your site is built, shows the exact paste step for that platform,
+        and watches for the first real page visit.
+      </p>
 
-      <Checklist aria-label="First widget setup progress">
-        {progress.steps.map((step) => (
-          <ChecklistItem key={step.id} status={step.status} title={STEP_TITLES[step.id]}>
-            {step.status === 'current' ? actionsFor(step.id) : null}
-          </ChecklistItem>
-        ))}
-      </Checklist>
-    </section>
+      <div className="mt-3 rounded-card border border-border bg-canvas p-3">
+        <p className="m-0 text-caption font-semibold text-foreground">Ready to install it?</p>
+        <p className="m-0 mt-0.5 text-caption text-muted">
+          The setup mode resumes at the furthest unfinished step if you leave and come back.
+        </p>
+        <div className="mt-2">
+          <Link
+            to={`/widgets/${targetWidget.id}/setup`}
+            className={cn(actionLinkClasses, 'bg-primary text-primary-contrast')}
+          >
+            Open guided setup
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }

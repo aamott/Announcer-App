@@ -20,7 +20,7 @@ export default tseslint.config(
   },
   {
     // Node scripts (plain JS) run in the Node runtime; declare its globals.
-    files: ['scripts/**/*.{js,mjs,cjs}'],
+    files: ['scripts/**/*.{js,mjs,cjs}', 'packages/*/scripts/**/*.{js,mjs,cjs}'],
     languageOptions: {
       globals: { process: 'readonly', console: 'readonly', fetch: 'readonly', URL: 'readonly' },
     },

@@ -10,6 +10,7 @@
 import type { PublicAnnouncement, WidgetConfig, WidgetStatus } from '@announceit/types';
 import type { Env } from './env.js';
 import { normalizeMaxItemsLimit } from './maxItems.js';
+import { isWithinScheduleWindow } from './scheduling.js';
 
 interface SupabaseCreds {
   readonly url: string;
@@ -95,34 +96,113 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
   return rows[0] ?? null;
 }
 
-/** Loads published announcements for a widget, ordered by sort order. */
+interface AnnouncementServingRow {
+  readonly id: string;
+  readonly title: string;
+  readonly content: string;
+  readonly sort_order: number;
+  /** Window columns; absent when serving through the pre-0010 fallback. */
+  readonly starts_at?: string | null;
+  readonly ends_at?: string | null;
+}
+
+/**
+ * Builds the announcement feed query.
+ *
+ * Serving rule (plan:announcement-scheduling): published AND now within the
+ * half-open window [starts_at, ends_at), with NULL start = started and NULL
+ * end = no automatic end. The window filter is encoded in the query — a pure
+ * time comparison against the worker's clock — so the `maxItems` limit applies
+ * to eligible rows only (a scheduled/ended row can never crowd a live one out
+ * of a capped feed). The nested and(or(),or()) expresses the two independent
+ * null-or-compare clauses in one PostgREST logical-operator parameter.
+ */
+function buildAnnouncementsQuery(
+  base: string,
+  widgetId: string,
+  maxItems: number | null,
+  nowIso: string,
+  withWindows: boolean,
+): string {
+  const select = withWindows
+    ? 'id,title,content,sort_order,starts_at,ends_at'
+    : 'id,title,content,sort_order';
+  let url =
+    `${base}/rest/v1/announcements?widget_id=eq.${encodeURIComponent(widgetId)}` +
+    `&published=eq.true&select=${select}&order=sort_order.asc,created_at.desc`;
+  if (withWindows) {
+    const now = encodeURIComponent(nowIso);
+    url +=
+      `&and=(or(starts_at.is.null,starts_at.lte.${now}),` +
+      `or(ends_at.is.null,ends_at.gt.${now}))`;
+  }
+  const limit = normalizeMaxItemsLimit(maxItems);
+  if (limit !== null) {
+    url += `&limit=${limit}`;
+  }
+  return url;
+}
+
+/**
+ * True when PostgREST rejected the window projection/filter because migration
+ * 0010 has not been applied yet (same 42703 contract as the lifecycle columns).
+ */
+async function isUnknownWindowColumnError(res: Response): Promise<boolean> {
+  if (res.status !== 400) return false;
+  try {
+    const body = (await res.json()) as { code?: unknown; message?: unknown };
+    const message = typeof body.message === 'string' ? body.message.toLowerCase() : '';
+    return (
+      body.code === '42703' ||
+      (/column/.test(message) &&
+        /does not exist/.test(message) &&
+        /(starts_at|ends_at)/.test(message))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Loads published announcements for a widget, ordered by sort order.
+ *
+ * Rows outside their scheduling window are excluded twice on purpose, mirroring
+ * the `capAnnouncements` belt-and-braces pattern: the query filter keeps the
+ * limit correct, and the pure in-worker predicate (`isWithinScheduleWindow`)
+ * re-checks every returned row so the serving contract holds even if the query
+ * path changes. Deploy-order fallback: if migration 0010 has not been applied
+ * when this runtime ships, the window projection is retried as the legacy
+ * pre-scheduling query — semantically exact, because pre-migration rows all
+ * have NULL windows and therefore serve on `published` alone.
+ */
 export async function fetchPublishedAnnouncements(
   env: Env,
   widgetId: string,
   maxItems: number | null = null,
 ): Promise<PublicAnnouncement[]> {
   const c = creds(env);
-  let url =
-    `${c.url}/rest/v1/announcements?widget_id=eq.${encodeURIComponent(widgetId)}` +
-    `&published=eq.true&select=id,title,content,sort_order&order=sort_order.asc,created_at.desc`;
-  const limit = normalizeMaxItemsLimit(maxItems);
-  if (limit !== null) {
-    url += `&limit=${limit}`;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const url = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, true);
+  let res = await fetch(url, { headers: headers(c) });
+
+  if (!res.ok && (await isUnknownWindowColumnError(res))) {
+    const legacyUrl = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, false);
+    res = await fetch(legacyUrl, { headers: headers(c) });
   }
-  const res = await fetch(url, { headers: headers(c) });
   if (!res.ok) throw new Error(`fetchPublishedAnnouncements failed: ${res.status}`);
-  const rows = (await res.json()) as Array<{
-    id: string;
-    title: string;
-    content: string;
-    sort_order: number;
-  }>;
-  return rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    content: r.content,
-    sortOrder: r.sort_order,
-  }));
+
+  const rows = (await res.json()) as AnnouncementServingRow[];
+  // Defensive pure-time re-filter: legacy rows without window fields pass
+  // through unchanged (undefined windows are unbounded by contract).
+  return rows
+    .filter((r) => isWithinScheduleWindow(r.starts_at, r.ends_at, nowMs))
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      content: r.content,
+      sortOrder: r.sort_order,
+    }));
 }
 
 /** Inserts a usage event (billable view) for analytics + billing reporting. */

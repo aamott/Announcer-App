@@ -1,9 +1,9 @@
 /**
- * Browser-local copy/install progress for onboarding.
+ * Browser-local copy progress for onboarding.
  *
- * There is intentionally no backend schema for these clicks. Persistence is a
- * convenience on the current device only; serve verification still comes from
- * `Widget.firstServedAt` in the checklist derivation.
+ * There is intentionally no backend schema for copy clicks. Persistence is a
+ * convenience on the current device only; install/verification facts still
+ * come from `Widget.firstServedAt` in the checklist derivation.
  *
  * The write path is a plain read-modify-write storage function — most surfaces
  * only record progress and never read it, so they must not pay for React state.
@@ -21,12 +21,10 @@ const PROGRESS_CHANGED_EVENT = 'announceit:embed-progress-changed';
 
 export interface EmbedProgress {
   readonly copiedWidgetIds: readonly string[];
-  readonly installedWidgetIds: readonly string[];
 }
 
 const EMPTY_PROGRESS: EmbedProgress = {
   copiedWidgetIds: [],
-  installedWidgetIds: [],
 };
 
 function stringArray(value: unknown): readonly string[] {
@@ -35,7 +33,12 @@ function stringArray(value: unknown): readonly string[] {
     : [];
 }
 
-/** Reads and validates stored progress, falling back to empty progress when absent/corrupt. */
+/**
+ * Reads and validates stored progress, falling back to empty progress when
+ * absent/corrupt. Historical `installedWidgetIds` entries (self-reported
+ * progress, retired with the checklist redesign) are ignored rather than
+ * migrated: they were never install evidence.
+ */
 export function readEmbedProgress(storage?: Pick<Storage, 'getItem'> | null): EmbedProgress {
   try {
     const source = storage === undefined ? window.localStorage : storage;
@@ -44,7 +47,6 @@ export function readEmbedProgress(storage?: Pick<Storage, 'getItem'> | null): Em
     const parsed = JSON.parse(raw) as Partial<EmbedProgress>;
     return {
       copiedWidgetIds: stringArray(parsed.copiedWidgetIds),
-      installedWidgetIds: stringArray(parsed.installedWidgetIds),
     };
   } catch (error) {
     console.warn('Unable to read onboarding embed progress.', error);
@@ -61,33 +63,18 @@ function persist(progress: EmbedProgress): void {
   }
 }
 
-function addId(ids: readonly string[], id: string): readonly string[] {
-  return ids.includes(id) ? ids : [...ids, id];
-}
-
-/** Idempotently records `widgetId` under `field` in stored progress (no React state). */
-function markProgress(field: keyof EmbedProgress, widgetId: string): void {
-  const current = readEmbedProgress();
-  const nextIds = addId(current[field], widgetId);
-  if (nextIds === current[field]) return;
-  persist({ ...current, [field]: nextIds });
-  window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT));
-}
-
 /** Records that the embed snippet for `widgetId` was copied on this device. */
 export function markEmbedCopied(widgetId: string): void {
-  markProgress('copiedWidgetIds', widgetId);
-}
-
-/** Records that the embed for `widgetId` was self-reported as installed on this device. */
-export function markEmbedInstalled(widgetId: string): void {
-  markProgress('installedWidgetIds', widgetId);
+  const current = readEmbedProgress();
+  if (current.copiedWidgetIds.includes(widgetId)) return;
+  persist({ copiedWidgetIds: [...current.copiedWidgetIds, widgetId] });
+  window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT));
 }
 
 /**
  * Reactive read access to browser-local embed progress. Only for consumers that
  * actually render the values (the onboarding checklist); writers should use the
- * plain {@link markEmbedCopied} / {@link markEmbedInstalled} functions instead.
+ * plain {@link markEmbedCopied} function instead.
  */
 export function useEmbedProgress(): EmbedProgress {
   const [progress, setProgress] = useState<EmbedProgress>(() => readEmbedProgress());

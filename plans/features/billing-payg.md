@@ -6,7 +6,9 @@ Principles and tiers: `features/billing.md`.
 
 **Launch model: flat tiers + hard monthly view caps** (restricted state at cap). PAYG is the first post-launch release — see `plan:release-1.1-payg`. Design below is the target 1.1 spec; metering (`usage_events`) already records from day one so 1.1 is a small delta.
 
-Disabled by default. User must: enable PAYG → configure spending cap → confirm.
+**Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship because hard caps are the launch model. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
+
+When 1.1 ships: disabled by default. User must: enable PAYG → configure spending cap → confirm.
 
 ## Spending cap
 

@@ -59,6 +59,7 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 - Fail loudly at appropriate boundaries and return typed results rather than silently swallowing errors.
 - Build accessible, mobile-first, reusable UI. Follow the detailed rules in the `ui-development` skill.
 - Validate inputs and enforce authorization server-side (RLS + API/worker).
+- Prefer native browser elements over scripted ARIA widgets: same-name radio inputs for single-select groups, real buttons for actions, semantic tables for tabular data. Reserve scripted roving-tabindex/managed-focus patterns for widgets with no native equivalent (menus, tab lists) — they are easy to get wrong, and single-select in particular is never one of them.
 - Search for existing implementations before adding new systems.
 
 ## Development and verification
@@ -75,7 +76,7 @@ npm run dev:admin      # operator SPA
 
 Most integration verification requires `.env`, hosted Supabase, and often Stripe test mode. Do not commit secrets or use production credentials for local verification.
 
-Before declaring work complete, run `npm run verify`.
+Before declaring work complete, run `npm run verify`. It must pass completely green — never make it pass by adding ignores, disabling rules, suppressing warnings, or weakening checks, and never ignore an error without explicit owner authorization. SonarQube findings on open PRs are part of acceptance: fix real findings; triage as false positive only with owner sign-off. Implementing subagents are held to this same bar: their work is not accepted until the lead re-runs verify green and inspects the diff for suppression comments.
 
 Run relevant integration checks:
 

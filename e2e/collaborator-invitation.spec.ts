@@ -1,8 +1,11 @@
 /**
- * Critical Path 5 — Collaborator Invitation (WP-17).
+ * Critical Path 5 — Collaborator Invitation.
  *
- * Uses a pre-authenticated owner context to invite a collaborator on the
- * seeded widget via the Sharing tab and verifies the invitation appears.
+ * Uses a pre-authenticated owner context and the Share dialog on the seeded
+ * widget. The current backend can invite only an email that already belongs to
+ * an AnnounceIt account, so the success path first creates a real invitee
+ * account through the public signup flow. The invited row is removed afterward
+ * to keep the seeded widget under its collaborator quota.
  */
 import { test, expect, isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
 import { navigateToWidgetTab, uniqueEmail } from './helpers/utils.js';
@@ -10,31 +13,68 @@ import { navigateToWidgetTab, uniqueEmail } from './helpers/utils.js';
 test.describe('Critical Path 5 — Collaborator Invitation', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('invites a collaborator and sees them in the sharing list', async ({ authedPage: page }) => {
+  test('invites an existing-account collaborator and shows the pending row honestly', async ({
+    authedPage: page,
+    browser,
+  }) => {
     const inviteEmail = uniqueEmail('collab');
 
-    // Navigate to the seeded widget's sharing tab.
-    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
-
-    // Find the invite form — look for an email input and invite button.
-    const emailInput = page
-      .getByRole('textbox', { name: /email/i })
-      .or(page.locator('input[type="email"]').first())
-      .or(page.locator('input[placeholder*="email" i]'));
-    await emailInput.fill(inviteEmail);
-
-    // Select a role if a selector is present (default is fine).
-    const roleSelect = page.getByRole('combobox', { name: /role/i });
-    if (await roleSelect.isVisible().catch(() => false)) {
-      await roleSelect.selectOption('editor');
+    // The endpoint deliberately 404s for unknown email addresses. Create a real
+    // account first rather than pretending token invitations already exist.
+    const inviteeContext = await browser.newContext();
+    try {
+      const inviteePage = await inviteeContext.newPage();
+      await inviteePage.goto('/signup');
+      await inviteePage.locator('#displayName').fill('E2E Collaborator');
+      await inviteePage.locator('#email').fill(inviteEmail);
+      await inviteePage.locator('#password').fill('TestPassword123!');
+      await inviteePage.locator('#confirm').fill('TestPassword123!');
+      await inviteePage.getByRole('button', { name: /create account/i }).click();
+      await expect(inviteePage).toHaveURL(/verify-email|overview/, { timeout: 15_000 });
+    } finally {
+      await inviteeContext.close();
     }
 
-    // Click invite.
-    await page.getByRole('button', { name: /invite|send/i }).click();
+    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
 
-    // Verify the invitation appears (may show as pending or invited).
-    await expect(page.getByText(inviteEmail).or(page.getByText(/invited|pending/i))).toBeVisible({
+    // Least-privilege plain-language default, with no fabricated token controls.
+    await expect(dialog.getByRole('combobox', { name: 'Role', exact: true })).toHaveValue(
+      'announcement_manager',
+    );
+    await expect(dialog.getByRole('button', { name: /resend/i })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /copy invite link/i })).toHaveCount(0);
+    await expect(dialog.getByText(/expires/i)).toHaveCount(0);
+
+    await dialog.getByRole('textbox', { name: 'Email address' }).fill(inviteEmail);
+    await dialog.getByRole('button', { name: 'Invite', exact: true }).click();
+
+    await expect(dialog.getByText(inviteEmail).first()).toBeVisible({ timeout: 10_000 });
+    await expect(dialog.getByText(/Pending invitation/)).toBeVisible();
+
+    // Cleanup through the existing remove endpoint so repeated runs do not consume seats.
+    const invitedRow = dialog.locator('li').filter({ hasText: inviteEmail });
+    await invitedRow.getByRole('button', { name: 'Remove', exact: true }).click();
+    await invitedRow.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(dialog.getByText(inviteEmail)).toHaveCount(0);
+  });
+
+  test('shows the server limitation when the invitee has no account', async ({
+    authedPage: page,
+  }) => {
+    const inviteEmail = uniqueEmail('no-account');
+
+    await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+    await dialog.getByRole('textbox', { name: 'Email address' }).fill(inviteEmail);
+    await dialog.getByRole('button', { name: 'Invite', exact: true }).click();
+
+    await expect(dialog.getByText(/No AnnounceIt account was found for that email/)).toBeVisible({
       timeout: 10_000,
     });
+    await expect(dialog.getByRole('textbox', { name: 'Email address' })).toHaveValue(inviteEmail);
   });
 });

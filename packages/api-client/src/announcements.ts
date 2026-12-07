@@ -19,7 +19,7 @@ import { mapAnnouncement, type AnnouncementRow } from './mappers.js';
 /** Table + column list reused by every query so the row shape stays in sync. */
 const ANNOUNCEMENTS_TABLE = 'announcements';
 const ANNOUNCEMENT_COLUMNS =
-  'id, widget_id, title, content, published, sort_order, created_at, updated_at';
+  'id, widget_id, title, content, published, starts_at, ends_at, sort_order, created_at, updated_at';
 
 /** Fields required to create an announcement. */
 export interface CreateAnnouncementInput {
@@ -29,18 +29,29 @@ export interface CreateAnnouncementInput {
   readonly content: string;
   /** Defaults to the DB default (`true`) when omitted. No drafts in Phase 1. */
   readonly published?: boolean;
+  /**
+   * Optional scheduling window start (ISO-8601). `null`/omitted = started.
+   * When both bounds are set the end must be after the start — the database
+   * CHECK constraint rejects inverted windows.
+   */
+  readonly startsAt?: string | null;
+  /** Optional scheduling window end (ISO-8601). `null`/omitted = no automatic end. */
+  readonly endsAt?: string | null;
   /** Manual feed ordering; lower sorts first. Defaults to the DB default (0). */
   readonly sortOrder?: number;
 }
 
 /**
  * Partial update for an announcement. Only provided fields are written; the
- * `updated_at` column is always refreshed.
+ * `updated_at` column is always refreshed. For the nullable scheduling window
+ * fields, `null` CLEARS the bound while omitting the key leaves it untouched.
  */
 export interface UpdateAnnouncementInput {
   readonly title?: string;
   readonly content?: string;
   readonly published?: boolean;
+  readonly startsAt?: string | null;
+  readonly endsAt?: string | null;
   readonly sortOrder?: number;
 }
 
@@ -108,6 +119,8 @@ export async function createAnnouncement(
     content: input.content,
   };
   if (input.published !== undefined) row['published'] = input.published;
+  if (input.startsAt !== undefined) row['starts_at'] = input.startsAt;
+  if (input.endsAt !== undefined) row['ends_at'] = input.endsAt;
   if (input.sortOrder !== undefined) row['sort_order'] = input.sortOrder;
 
   const { data, error } = await client
@@ -135,6 +148,8 @@ export async function updateAnnouncement(
   if (patch.title !== undefined) row['title'] = patch.title;
   if (patch.content !== undefined) row['content'] = patch.content;
   if (patch.published !== undefined) row['published'] = patch.published;
+  if (patch.startsAt !== undefined) row['starts_at'] = patch.startsAt;
+  if (patch.endsAt !== undefined) row['ends_at'] = patch.endsAt;
   if (patch.sortOrder !== undefined) row['sort_order'] = patch.sortOrder;
 
   const { data, error } = await client

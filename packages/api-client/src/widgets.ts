@@ -179,7 +179,7 @@ export async function createWidget(
 }
 
 /**
- * Persists a widget's visual {@link WidgetConfig} (Design tab / WP-16) and
+ * Persists a widget's visual {@link WidgetConfig} (routed designer / WP-16) and
  * returns the updated row.
  *
  * The config object is written verbatim to the `widgets.config` JSONB column;

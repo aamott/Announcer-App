@@ -1,11 +1,17 @@
 /**
  * Pure derivation for the first-run onboarding checklist.
  *
+ * Four steps in display order: create widget → publish → install → verify.
  * Server-backed facts (widgets, published announcements, browser-embed serve
- * verification) always win over browser-local progress. For checklist
- * progression, a verified browser-embed serve is stronger evidence than local
- * copy/install click state, while still not proving installation on a
- * particular page or successful client-side rendering.
+ * verification) always win over browser-local progress. Copy clicks are honest
+ * local progress only: they advance the install step so the checklist reflects
+ * movement, but they are never treated as evidence of a working embed — only
+ * `firstServedAt` is (and even that is serve-path evidence, not proof of
+ * installation or rendering on a particular page).
+ *
+ * Ordering is deliberately relaxed where facts allow: publishing content and
+ * installing the embed are independent, so both can be current in parallel
+ * once a widget exists. Only widget creation is a hard serial gate.
  */
 import type { Announcement, Widget } from '@announceit/types';
 import type { ChecklistItemStatus } from '@announceit/ui';
@@ -13,7 +19,6 @@ import type { ChecklistItemStatus } from '@announceit/ui';
 export type OnboardingStepId =
   | 'create-widget'
   | 'publish-announcement'
-  | 'copy-embed'
   | 'install-embed'
   | 'verify-embed';
 
@@ -25,12 +30,16 @@ export interface OnboardingStepState {
 export interface OnboardingProgressInput {
   readonly widgets: readonly Pick<Widget, 'id' | 'firstServedAt'>[];
   readonly announcements: readonly Pick<Announcement, 'widgetId' | 'published'>[];
+  /**
+   * Browser-local copy signals (see `useEmbedProgress`). Copying inside guided
+   * setup counts: it is the same honest local-progress evidence the checklist
+   * has always used, never proof of installation.
+   */
   readonly copiedWidgetIds: readonly string[];
-  readonly installedWidgetIds: readonly string[];
 }
 
 export interface OnboardingProgressState {
-  /** Widget used for copy/install guidance. Newest unverified widget first. */
+  /** Widget used for install guidance. Newest unverified widget first. */
   readonly targetWidgetId: string | null;
   /** First widget factually served by the runtime, when one exists. */
   readonly verifiedWidgetId: string | null;
@@ -41,7 +50,6 @@ export interface OnboardingProgressState {
 const STEP_ORDER: readonly OnboardingStepId[] = [
   'create-widget',
   'publish-announcement',
-  'copy-embed',
   'install-embed',
   'verify-embed',
 ];
@@ -49,9 +57,11 @@ const STEP_ORDER: readonly OnboardingStepId[] = [
 /**
  * Derives ordered checklist state from real product data plus honest local progress.
  *
- * @param input - Widgets, announcements, and browser-local copy/install marks.
- * @returns Step states in display order. The first incomplete step is current;
- *   later steps stay incomplete so the sequence is explicit.
+ * @param input - Widgets, announcements, and browser-local copy marks.
+ * @returns Step states in display order. Publish and install are independent
+ *   parallel tracks: both are current at once once a widget exists. Verify is
+ *   passive — it only becomes current once the install step has local or
+ *   verified progress, and completes solely on a verified serve.
  */
 export function deriveOnboardingProgress(input: OnboardingProgressInput): OnboardingProgressState {
   const target = input.widgets.find((widget) => widget.firstServedAt === null) ?? input.widgets[0];
@@ -63,26 +73,40 @@ export function deriveOnboardingProgress(input: OnboardingProgressInput): Onboar
   );
   const isVerified = verified !== null;
   const copied = target ? input.copiedWidgetIds.includes(target.id) : false;
-  const installed = target ? input.installedWidgetIds.includes(target.id) : false;
 
   const completion: Record<OnboardingStepId, boolean> = {
     'create-widget': hasWidget,
     'publish-announcement': hasPublishedAnnouncement,
-    // Verification is stronger checklist evidence than local click state. It
+    // Verification is stronger checklist evidence than local copy state. It
     // means the runtime served an active payload to a browser-originated embed
     // request, not that a particular desired page is certainly installed.
-    'copy-embed': isVerified || copied,
-    'install-embed': isVerified || installed,
+    'install-embed': isVerified || copied,
     'verify-embed': isVerified,
   };
 
-  let blocked = false;
-  const steps = STEP_ORDER.map((id) => {
-    const complete = completion[id];
-    const status: ChecklistItemStatus = complete ? 'complete' : blocked ? 'incomplete' : 'current';
-    if (!complete) blocked = true;
-    return { id, status };
-  });
+  const statuses: Record<OnboardingStepId, ChecklistItemStatus> = {
+    // Creation is the one serial gate: nothing else is actionable before it.
+    'create-widget': completion['create-widget'] ? 'complete' : 'current',
+    'publish-announcement': completion['publish-announcement']
+      ? 'complete'
+      : hasWidget
+        ? 'current'
+        : 'incomplete',
+    'install-embed': completion['install-embed']
+      ? 'complete'
+      : hasWidget
+        ? 'current'
+        : 'incomplete',
+    // Passive step: no user action lives here, so it is never "current" until
+    // the install step shows progress and only verification remains.
+    'verify-embed': completion['verify-embed']
+      ? 'complete'
+      : completion['install-embed']
+        ? 'current'
+        : 'incomplete',
+  };
+
+  const steps = STEP_ORDER.map((id) => ({ id, status: statuses[id] }));
 
   return {
     targetWidgetId: target?.id ?? null,

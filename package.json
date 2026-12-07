@@ -34,9 +34,12 @@
     "dev:worker": "npm run dev --workspace @announceit/widget-runtime",
     "dev:tunnel": "bash scripts/dev-tunnel.sh",
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
+    "db:migrate:prod": "node --env-file=.env.prod scripts/db-migrate.mjs",
     "build": "npm run build --workspaces --if-present",
     "lint:docs": "node scripts/lint-docs-links.mjs",
-    "db:verify": "node --env-file=.env scripts/db-verify.mjs"
+    "check:contrast": "node packages/ui/scripts/check-contrast.mjs",
+    "db:verify": "node --env-file=.env scripts/db-verify.mjs",
+    "db:verify:prod": "node --env-file=.env.prod scripts/db-verify.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

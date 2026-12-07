@@ -1,29 +1,25 @@
 /**
- * Shared analytics data hook (WP-10).
+ * Account analytics data hook.
  *
- * Powers BOTH analytics placements from one code path so they behave like a
- * single system rather than two:
- *   - top-level `/analytics`  → `useAnalytics({})`            (all widgets)
- *   - widget Analytics tab    → `useAnalytics({ widgetId })`  (one widget)
+ * Loads the widgets the signed-in user can access plus their raw `usage_events`
+ * in one round-trip pair. Range aggregation is pure client-side work in
+ * `metrics.ts` (`computeRangeReport`), so switching the fixed range never
+ * refetches. Fetching all events is acceptable at MVP volume; when volume
+ * demands server-side aggregation, this hook is the single swap point and the
+ * range state model does not change.
  *
- * It loads the relevant widgets + their `usage_events` and folds them into the
- * pure {@link computeAnalyticsSummary} aggregation. The summary is
- * informational only and is never used for billing (Stripe is the source of
- * truth).
+ * The data is informational only and is never used for billing (Stripe is the
+ * source of truth).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { getWidget, listWidgets } from '../widgets/widgetsApi.js';
+import type { UsageView } from '@announceit/api-client';
+import { listWidgets } from '../widgets/widgetsApi.js';
 import { listUsage } from './analyticsApi.js';
-import { computeAnalyticsSummary, type AnalyticsSummary, type WidgetRef } from './metrics.js';
-
-/** Options selecting the analytics scope. */
-export interface UseAnalyticsOptions {
-  /** When set, scope to a single widget (the widget-detail Analytics tab). */
-  readonly widgetId?: string;
-}
+import type { WidgetRef } from './metrics.js';
 
 export interface AnalyticsState {
-  readonly summary: AnalyticsSummary | null;
+  readonly events: readonly UsageView[];
+  readonly widgets: readonly WidgetRef[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly reload: () => void;
@@ -34,15 +30,14 @@ function messageOf(error: unknown, fallback: string): string {
 }
 
 /**
- * Loads and aggregates analytics for the requested scope.
+ * Loads account-wide analytics inputs: every widget the user can see plus all
+ * usage events visible to them (RLS-scoped upstream).
  *
- * @param options - Pass `{ widgetId }` to scope to a single widget; `{}` for
- *   the account-wide view across every widget the user can see.
- * @returns Loading/error/summary state plus a `reload` helper.
+ * @returns Loading/error state plus raw events, widget refs, and a `reload`.
  */
-export function useAnalytics(options: UseAnalyticsOptions = {}): AnalyticsState {
-  const { widgetId } = options;
-  const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
+export function useAnalytics(): AnalyticsState {
+  const [events, setEvents] = useState<readonly UsageView[]>([]);
+  const [widgets, setWidgets] = useState<readonly WidgetRef[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,23 +45,18 @@ export function useAnalytics(options: UseAnalyticsOptions = {}): AnalyticsState 
     setLoading(true);
     setError(null);
 
-    // Resolve the widget set being measured: one widget for the tab, all
-    // visible widgets for the top-level page.
-    const widgetsPromise: Promise<WidgetRef[]> = widgetId
-      ? getWidget(widgetId).then((widget) => (widget ? [{ id: widget.id, name: widget.name }] : []))
-      : listWidgets().then((widgets) => widgets.map((w) => ({ id: w.id, name: w.name })));
-
-    Promise.all([widgetsPromise, listUsage(widgetId ? { widgetId } : {})])
-      .then(([widgets, events]) => {
-        setSummary(computeAnalyticsSummary(events, widgets, new Date()));
+    Promise.all([listWidgets(), listUsage()])
+      .then(([widgetRows, usageEvents]) => {
+        setWidgets(widgetRows.map((widget) => ({ id: widget.id, name: widget.name })));
+        setEvents(usageEvents);
       })
       .catch((e: unknown) => setError(messageOf(e, 'Failed to load analytics')))
       .finally(() => setLoading(false));
-  }, [widgetId]);
+  }, []);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { summary, loading, error, reload };
+  return { events, widgets, loading, error, reload };
 }

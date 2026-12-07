@@ -2,6 +2,19 @@
  * Compile-time Tailwind theme bridge for the runtime --ai-* tokens.
  * The default color palette is intentionally removed: product UI should use
  * semantic tokens, not raw palette utilities.
+ *
+ * Semantic color mapping (per color c in primary/danger/warning/success/info):
+ *   bg-{c}      -> solid fill        (--ai-color-{c}, pair with text-{c}-contrast)
+ *   text-{c}    -> readable text     (--ai-color-{c}-text)
+ *   border-{c}  -> tinted border     (--ai-color-{c}-border)
+ *   bg-{c}-subtle / text-{c}-contrast -> theme keys below
+ *
+ * `--color-{c}` stays mapped to the SOLID so every other color utility
+ * (ring-{c}, outline-{c}, fill-{c}, opacity modifiers on solid fills) keeps its
+ * long-standing meaning. text-{c}/border-{c} are overridden at the bottom of
+ * this file with plain-CSS doubled-class selectors in the utilities layer —
+ * specificity (0,2,0) beats the generated single-class rules at (0,1,0) —
+ * keeping one class name per concept without forking the color namespace.
  */
 @theme {
   --color-*: initial;
@@ -10,24 +23,46 @@
 @theme inline {
   --color-canvas: var(--ai-color-bg);
   --color-surface: var(--ai-color-surface);
+  --color-surface-hover: var(--ai-color-surface-hover);
   --color-border: var(--ai-color-border);
   --color-foreground: var(--ai-color-text);
   --color-muted: var(--ai-color-text-muted);
   --color-primary: var(--ai-color-primary);
   --color-primary-contrast: var(--ai-color-primary-contrast);
+  --color-primary-subtle: var(--ai-color-primary-subtle);
+  --color-primary-hover: var(--ai-color-primary-hover);
+  --color-primary-active: var(--ai-color-primary-active);
   --color-danger: var(--ai-color-danger);
   --color-danger-contrast: var(--ai-color-danger-contrast);
+  --color-danger-subtle: var(--ai-color-danger-subtle);
   --color-warning: var(--ai-color-warning);
   --color-warning-contrast: var(--ai-color-warning-contrast);
+  --color-warning-subtle: var(--ai-color-warning-subtle);
   --color-success: var(--ai-color-success);
   --color-success-contrast: var(--ai-color-success-contrast);
+  --color-success-subtle: var(--ai-color-success-subtle);
   --color-info: var(--ai-color-info);
   --color-info-contrast: var(--ai-color-info-contrast);
+  --color-info-subtle: var(--ai-color-info-subtle);
+  --color-focus: var(--ai-color-focus);
   --color-overlay: var(--ai-color-overlay);
+
+  /*
+   * Aliases of the SAME solid slot (no extra runtime tokens). `border-{c}` resolves
+   * to the mid-strength border slot, so these exist for the cases that legitimately
+   * need a full-strength border of the solid shade: emphasis/selection indicators
+   * such as active-tab underlines and selected-card outlines (border-{c}-solid).
+   */
+  --color-primary-solid: var(--ai-color-primary);
+  --color-danger-solid: var(--ai-color-danger);
+  --color-warning-solid: var(--ai-color-warning);
+  --color-success-solid: var(--ai-color-success);
+  --color-info-solid: var(--ai-color-info);
 
   --radius-card: var(--ai-radius);
   --radius-control: var(--ai-radius);
   --shadow-card: var(--ai-shadow-1);
+  --shadow-raised: var(--ai-shadow-2);
   --font-sans: var(--ai-font-sans);
   --font-mono: var(--ai-font-mono);
   --text-micro: var(--ai-font-size-micro);
@@ -35,12 +70,37 @@
   --text-body: var(--ai-font-size-base);
   --text-title: var(--ai-font-size-lg);
   --text-heading: var(--ai-font-size-xl);
+  /*
+   * App-shell dimensions (plans/ui-overhaul/01-app-shell.md): the collapsible
+   * sidebar is 264px expanded and 76px as an icon rail; the active-navigation
+   * leading/underline indicator is a 3px primary bar in both postures.
+   */
+  --spacing-shell-sidebar: 16.5rem;
+  --spacing-shell-rail: 4.75rem;
+  --spacing-nav-indicator: 0.1875rem;
+
+  /*
+   * Wide-screen breakpoint (1440px, between xl and 2xl): data tables use it to
+   * reveal secondary columns (e.g. widgets table `Created`) once the curated
+   * base set no longer fills the width — plans/ui-overhaul/02-widgets-page.md.
+   */
+  --breakpoint-wide: 90rem;
+
   --container-copy: 42ch;
+  /* Guided setup focus mode: narrow reading column plus a slightly wider sticky header grid. */
+  --container-setup: 35rem;
+  --container-setup-header: 47.5rem;
   --container-app: 67.5rem;
   --container-designer: 75rem;
   --container-preview-desktop: 60rem;
   --container-preview-tablet: 40rem;
   --container-preview-mobile: 22.5rem;
+  /*
+   * Narrow single-column reading/configuration layouts (760px) — settings and
+   * other low-chrome form pages cap their content column here so fields and
+   * consequence copy stay scannable (plans/ui-overhaul/mockup/widget-settings.html).
+   */
+  --container-narrow: 47.5rem;
 
   --animate-spinner: ai-spin 0.7s linear infinite;
   --animate-spinner-reduced: ai-spin 2s linear infinite;
@@ -50,6 +110,97 @@
       transform: rotate(360deg);
     }
   }
+}
+
+/*
+ * Slot overrides: text-{c} resolves to the readable text shade and border-{c}
+ * to the mid-strength border shade, while bg-{c} (and ring/outline/fill/etc.)
+ * keep the solid fill from the theme keys above. These are plain standard CSS
+ * in the utilities layer — the literal doubled selectors give specificity
+ * (0,2,0), which beats the theme-generated single-class utilities at (0,1,0)
+ * regardless of source order. (Tailwind's `&&` nesting idiom compiles to
+ * exactly this; writing it literally keeps the file valid input CSS.)
+ * Edge note: variant usages like hover:text-{c} tie at (0,2,0) and resolve by
+ * source order — acceptable today because the only divergent shade (warning
+ * text) has no variant usages; light-mode primary text and solid are identical.
+ */
+@layer utilities {
+  .text-primary.text-primary {
+    color: var(--ai-color-primary-text);
+  }
+  .border-primary.border-primary {
+    border-color: var(--ai-color-primary-border);
+  }
+  .text-danger.text-danger {
+    color: var(--ai-color-danger-text);
+  }
+  .border-danger.border-danger {
+    border-color: var(--ai-color-danger-border);
+  }
+  .text-warning.text-warning {
+    color: var(--ai-color-warning-text);
+  }
+  .border-warning.border-warning {
+    border-color: var(--ai-color-warning-border);
+  }
+  .text-success.text-success {
+    color: var(--ai-color-success-text);
+  }
+  .border-success.border-success {
+    border-color: var(--ai-color-success-border);
+  }
+  .text-info.text-info {
+    color: var(--ai-color-info-text);
+  }
+  .border-info.border-info {
+    border-color: var(--ai-color-info-border);
+  }
+}
+
+/**
+ * Widget page body layout (plan:widget-page): the announcement list fluidly
+ * fills the row while the "On your site now" preview rail pins at 280px.
+ * Applied responsively (`lg:grid-cols-widget-body`) — single column below.
+ */
+@utility grid-cols-widget-body {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+
+/** Guided setup top bar: exit action, fluid centered widget name, step position. */
+@utility grid-cols-setup-header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+/**
+ * Established-account Overview body layout (plan:overview-content-refresh):
+ * the recently-edited column fluidly fills the row while the compact
+ * "This month" usage rail pins at 320px. Applied responsively.
+ */
+@utility grid-cols-overview-body {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+/**
+ * Content hub filter bar: fluid search, fixed-width widget select, auto-width
+ * segmented status control. Applied responsively — controls stack below.
+ */
+@utility grid-cols-content-filters {
+  grid-template-columns: minmax(220px, 1fr) 220px auto;
+}
+
+/** Needs-attention row: severity icon plus fluid content column (mobile base). */
+@utility grid-cols-attention-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/**
+ * Billing console body layout (plan:billing-analytics-account-refresh): usage,
+ * invoices, and overage controls fluidly fill the 2fr column while plan and
+ * payment management pin to the 1fr rail. Applied responsively — single
+ * column below `lg`.
+ */
+@utility grid-cols-billing-body {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 
 @utility transition-feedback {
@@ -78,6 +229,15 @@
     border-radius: 999px;
     background: var(--ai-color-primary);
   }
+}
+
+/*
+ * iOS/Android safe-area bottom inset padding. Used by fixed bottom chrome
+ * (mobile bottom navigation) so targets stay clear of the home-indicator area.
+ * Centralized because `env()` cannot be expressed as a themed utility value.
+ */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @utility bg-checkerboard {

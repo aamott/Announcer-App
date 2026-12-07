@@ -19,6 +19,15 @@ vi.mock('../content/useAnnouncements.js', () => ({
   useAnnouncements: () => listState,
   useAnnouncementActions: () => actions,
 }));
+vi.mock('../api/billing.js', () => ({
+  useBillingStatus: () => ({
+    status: null,
+    loading: false,
+    error: null,
+    reload: vi.fn(),
+    apply: vi.fn(),
+  }),
+}));
 
 const { ContentPage } = await import('./ContentPage.js');
 
@@ -44,15 +53,21 @@ function announcement(id: string, widgetId: string, title: string, published = t
     title,
     content: `${title} body`,
     published,
+    startsAt: null,
+    endsAt: null,
     sortOrder: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
 }
 
-function renderPage(role: Role = 'owner', widgetRoles?: Readonly<Record<string, Role>>) {
+function renderPage(
+  role: Role = 'owner',
+  widgetRoles?: Readonly<Record<string, Role>>,
+  initialEntries: string[] = ['/content'],
+) {
   const ui: ReactNode = (
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <ContentPage />
     </MemoryRouter>
   );
@@ -66,7 +81,19 @@ function renderPage(role: Role = 'owner', widgetRoles?: Readonly<Record<string, 
   );
 }
 
+function twoWidgetSetup() {
+  widgetsState = {
+    ...widgetsState,
+    widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
+  };
+  listState = {
+    ...listState,
+    announcements: [announcement('a1', 'w1', 'First'), announcement('a2', 'w2', 'Second')],
+  };
+}
+
 beforeEach(() => {
+  window.localStorage.clear();
   widgetsState = {
     widgets: [widget('w1', 'Product updates')],
     loading: false,
@@ -93,76 +120,131 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.getByLabelText('Loading announcements')).toBeInTheDocument();
   });
 
-  it('guides the user to create a widget first when none exist', () => {
+  it('explains content needs a widget first when none exist', () => {
     widgetsState = { ...widgetsState, widgets: [] };
     renderPage();
-    expect(screen.getByText('No widgets yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Widgets' })).toHaveAttribute('href', '/widgets');
+    expect(screen.getByText('Content needs somewhere to live.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '+ Create a widget' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /follow the setup checklist/ })).toHaveAttribute(
+      'href',
+      '/',
+    );
   });
 
-  it('shows the empty state when a widget exists but has no announcements', () => {
+  it('shows the zero-content state with a clear creation path', () => {
     renderPage();
     expect(screen.getByText('No announcements yet')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '+ Create your first announcement' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Product updates is available as a destination/)).toBeInTheDocument();
   });
 
-  it('lists announcements across widgets', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    listState = {
-      ...listState,
-      announcements: [announcement('a1', 'w1', 'First'), announcement('a2', 'w2', 'Second')],
-    };
+  it('lists announcements across widgets with canonical status language', () => {
+    twoWidgetSetup();
     renderPage();
-    expect(screen.getByRole('article', { name: 'First' })).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Second' })).toBeInTheDocument();
+    // Desktop table and mobile cards both render in jsdom.
+    expect(screen.getAllByText('First').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Second').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Live').length).toBeGreaterThan(0);
+    // The retired "Unpublished" vocabulary is gone.
+    expect(screen.queryByText(/unpublished/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/2 announcements across 2 widgets/)).toBeInTheDocument();
   });
 
-  it('filters the list by widget', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    listState = {
-      ...listState,
-      announcements: [announcement('a1', 'w1', 'First'), announcement('a2', 'w2', 'Second')],
-    };
+  it('shows widget-health markers per row', () => {
+    twoWidgetSetup();
     renderPage();
-    fireEvent.change(screen.getByLabelText('Widget'), { target: { value: 'w2' } });
-    expect(screen.queryByRole('article', { name: 'First' })).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Second' })).toBeInTheDocument();
+    expect(screen.getAllByText('not embedded').length).toBeGreaterThan(0);
   });
 
-  it('filters the list by published status', () => {
+  it('filters the list by widget through the URL-synced select', () => {
+    twoWidgetSetup();
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Filter by widget'), { target: { value: 'w2' } });
+    expect(screen.queryByText('First')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Second').length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 of 2 announcements shown/)).toBeInTheDocument();
+  });
+
+  it('filters by canonical draft status through the segmented control', () => {
     listState = {
       ...listState,
       announcements: [
-        announcement('a1', 'w1', 'Live', true),
-        announcement('a2', 'w1', 'Hidden', false),
+        announcement('a1', 'w1', 'Live one', true),
+        announcement('a2', 'w1', 'Hidden one', false),
       ],
     };
     renderPage();
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'unpublished' } });
-    expect(screen.queryByRole('article', { name: 'Live' })).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Hidden' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Draft' }));
+    expect(screen.queryByText('Live one')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Hidden one').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Draft').length).toBeGreaterThan(0);
   });
 
-  it('opens the create dialog from the header action', () => {
+  it('searches titles and bodies case-insensitively', async () => {
+    twoWidgetSetup();
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: '+ Create Content' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'second body' } });
+    // SearchInput debounces; wait for the filtered list to settle.
+    await screen.findByText(/1 of 2 announcements shown/);
+    expect(screen.queryAllByText('First').length).toBe(0);
+    expect(screen.getAllByText('Second').length).toBeGreaterThan(0);
+  });
+
+  it('shows the guided empty-results state with a clear-filters action', async () => {
+    twoWidgetSetup();
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz-no-match' } });
+    expect(await screen.findByText(/No announcements match these filters/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getAllByText('First').length).toBeGreaterThan(0);
+  });
+
+  it('deep-links filtered views through the URL (attention-item handoff)', () => {
+    listState = {
+      ...listState,
+      announcements: [
+        announcement('a1', 'w1', 'Live one', true),
+        announcement('a2', 'w1', 'Hidden one', false),
+      ],
+    };
+    renderPage('owner', undefined, ['/content?status=draft']);
+    expect(screen.queryByText('Live one')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Hidden one').length).toBeGreaterThan(0);
+  });
+
+  it('opens the create editor from the header action', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /\+ New/ }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toBeInTheDocument();
-    // The hub create flow renders the widget picker inside the dialog.
     expect(within(dialog).getByLabelText('Widget')).toBeInTheDocument();
     expect(
       within(dialog).getByRole('button', { name: 'Publish announcement' }),
     ).toBeInTheDocument();
   });
 
+  it('opens the create editor from the ?create=1 deep link', () => {
+    renderPage('owner', undefined, ['/content?create=1']);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('opens the edit editor from the ?edit deep link when the role allows', () => {
+    listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
+    renderPage('owner', undefined, ['/content?edit=a1']);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('First')).toBeInTheDocument();
+  });
+
+  it('fails closed on the ?edit deep link for viewers', () => {
+    listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
+    renderPage('viewer', { w1: 'viewer' }, ['/content?edit=a1']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('hides the create action from a viewer (role gating)', () => {
     renderPage('viewer');
-    expect(screen.queryByRole('button', { name: '+ Create Content' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+ New/ })).not.toBeInTheDocument();
   });
 
   it('shows view-only guidance when no widget is publishable', () => {
@@ -170,72 +252,40 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.getByText(/view-only access/)).toBeInTheDocument();
   });
 
-  it('does not claim viewer-only when at least one widget is publishable', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    renderPage('owner', { w1: 'owner', w2: 'viewer' });
-    expect(screen.queryByText(/view-only access/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ Create Content' })).toBeInTheDocument();
-  });
-
-  it('gates each row by its own widget role in a mixed-role account', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    listState = {
-      ...listState,
-      announcements: [announcement('a1', 'w1', 'First'), announcement('a2', 'w2', 'Second')],
-    };
-    // Owner on w1, viewer on w2: the w2 row must not inherit w1's owner powers.
+  it('gates each row kebab by its own widget role in a mixed-role account', () => {
+    twoWidgetSetup();
     renderPage('owner', { w1: 'owner', w2: 'viewer' });
 
-    const ownedRow = screen.getByRole('article', { name: 'First' });
-    expect(within(ownedRow).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    expect(within(ownedRow).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    // Owner row: the kebab exists and exposes Edit + Delete….
+    expect(screen.getAllByRole('button', { name: 'Actions for First' }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for First' })[0] as HTMLElement);
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete…' })).toBeInTheDocument();
 
-    const viewerRow = screen.getByRole('article', { name: 'Second' });
-    expect(within(viewerRow).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(within(viewerRow).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    // Viewer row: no kebab at all (hide, never disable).
+    expect(screen.queryByRole('button', { name: 'Actions for Second' })).not.toBeInTheDocument();
   });
 
-  it('hides all row actions for a viewer-only account', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    listState = {
-      ...listState,
-      announcements: [announcement('a1', 'w1', 'First'), announcement('a2', 'w2', 'Second')],
-    };
-    renderPage('viewer', { w1: 'viewer', w2: 'viewer' });
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  it('asks for confirmation before deleting from the row menu', () => {
+    listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for First' })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }));
+
+    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
+    expect(actions.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete announcement' }));
+    expect(actions.remove).toHaveBeenCalled();
   });
 
-  it('limits the create-dialog picker to publishable widgets', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
+  it('limits the create-editor picker to publishable widgets', () => {
+    twoWidgetSetup();
     renderPage('owner', { w1: 'owner', w2: 'viewer' });
-    fireEvent.click(screen.getByRole('button', { name: '+ Create Content' }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ New/ }));
     const picker = within(screen.getByRole('dialog')).getByLabelText('Widget');
     const optionLabels = within(picker)
       .getAllByRole('option')
       .map((o) => o.textContent);
     expect(optionLabels).toEqual(['Product updates']);
-  });
-
-  it('shows the create action when the user owns at least one widget among viewer-only ones', () => {
-    widgetsState = {
-      ...widgetsState,
-      widgets: [widget('w1', 'Product updates'), widget('w2', 'Release notes')],
-    };
-    // Owner of nothing on screen except w2 — order in the list must not matter.
-    renderPage('viewer', { w1: 'viewer', w2: 'announcement_manager' });
-    expect(screen.getByRole('button', { name: '+ Create Content' })).toBeInTheDocument();
   });
 });

@@ -1,0 +1,296 @@
+/**
+ * Routed Widget Designer tests (plan:designer-route).
+ *
+ * These tests exercise the shell at the interaction-contract level: explicit
+ * design-only save, dirty/discard/navigation protection, progressive controls,
+ * preview context preference, read-only degradation, and Code-mode validation.
+ * Data hooks and Monaco are controlled test seams; React Router remains real
+ * through a data router because `useBlocker` is part of the production contract.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import type { Announcement, WidgetConfig } from '@announceit/types';
+import { withSession } from '../../test/session.js';
+import type { AnnouncementsListState } from '../../content/useAnnouncements.js';
+
+let announcementsState: AnnouncementsListState;
+let reloadAnnouncements: () => void;
+vi.mock('../../content/useAnnouncements.js', () => ({
+  useAnnouncements: () => announcementsState,
+}));
+
+vi.mock('@monaco-editor/react', () => ({
+  default: ({
+    value,
+    onChange,
+  }: {
+    readonly value: string;
+    readonly onChange?: (value: string | undefined) => void;
+  }) => (
+    <textarea
+      aria-label="CSS editor"
+      value={value}
+      onChange={(event) => onChange?.(event.target.value)}
+    />
+  ),
+  useMonaco: () => null,
+}));
+
+const { WidgetDesigner } = await import('./WidgetDesigner.js');
+
+const OWNER_ID = '00000000-0000-0000-0000-000000000001';
+
+function makeConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
+  return {
+    themeId: 'default',
+    tokens: {},
+    customCss: null,
+    maxItems: 7,
+    restrictedMessage: 'Temporarily unavailable',
+    ...overrides,
+  };
+}
+
+function makeAnnouncement(id: string): Announcement {
+  return {
+    id,
+    widgetId: 'w1',
+    title: `Published ${id}`,
+    content: `Body ${id}`,
+    published: true,
+    startsAt: null,
+    endsAt: null,
+    sortOrder: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+}
+
+function renderDesigner({
+  canEdit = true,
+  onSave = vi.fn(async () => {}),
+  config = makeConfig(),
+}: {
+  readonly canEdit?: boolean;
+  readonly onSave?: (config: WidgetConfig) => Promise<void>;
+  readonly config?: WidgetConfig;
+} = {}) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/widgets/:widgetId/design',
+        element: (
+          <WidgetDesigner
+            widgetId="w1"
+            widgetName="Homepage bar"
+            config={config}
+            canEdit={canEdit}
+            onSave={onSave}
+          />
+        ),
+      },
+      { path: '/widgets/:widgetId', element: <div>widget management route</div> },
+    ],
+    { initialEntries: ['/widgets/w1/design'] },
+  );
+  render(withSession(<RouterProvider router={router} />));
+  return { onSave, router };
+}
+
+function chooseMidnightTheme(): void {
+  fireEvent.click(screen.getByRole('radio', { name: 'Midnight' }));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  reloadAnnouncements = vi.fn();
+  announcementsState = {
+    announcements: [makeAnnouncement('a1'), makeAnnouncement('a2')],
+    loading: false,
+    error: null,
+    reload: reloadAnnouncements,
+  };
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
+
+describe('routed WidgetDesigner shell', () => {
+  it('renders labeled design controls, preview controls, and no Settings-owned inputs', async () => {
+    renderDesigner();
+
+    expect(await screen.findByRole('heading', { name: /customize/i })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Editor mode' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Preview device width' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload preview' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Back to Homepage bar' })).toBeInTheDocument();
+    expect(screen.getByText(/2 announcements/)).toBeInTheDocument();
+
+    // Settings-owned behavior fields are deliberately absent from this surface.
+    expect(screen.queryByLabelText(/widget name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/items shown|max items/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/restricted message/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'widget Settings' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/settings',
+    );
+  });
+
+  it('saves exactly one complete config write, preserving Settings-owned fields', async () => {
+    const onSave = vi.fn(async () => {});
+    renderDesigner({ onSave });
+
+    chooseMidnightTheme();
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        themeId: 'midnight',
+        maxItems: 7,
+        restrictedMessage: 'Temporarily unavailable',
+      }),
+    );
+    expect(await screen.findByText(/live embed now uses this design/i)).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+  });
+
+  it('Ctrl+S uses the same explicit save path', async () => {
+    const onSave = vi.fn(async () => {});
+    renderDesigner({ onSave });
+
+    chooseMidnightTheme();
+    fireEvent.keyDown(document, { key: 's', ctrlKey: true });
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  });
+
+  it('confirms Discard and restores the saved theme without saving', async () => {
+    const onSave = vi.fn(async () => {});
+    renderDesigner({ onSave });
+
+    chooseMidnightTheme();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByText('Discard unsaved design changes?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, discard' }));
+
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
+    expect(screen.getByRole('radio', { name: 'Default' })).toBeChecked();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('blocks in-app navigation while dirty and can proceed after confirmation', async () => {
+    renderDesigner();
+
+    chooseMidnightTheme();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Homepage bar' }));
+    expect(await screen.findByText('Leave without saving?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('heading', { name: /customize/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Homepage bar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    expect(await screen.findByText('widget management route')).toBeInTheDocument();
+  });
+
+  it('uses a read-only variant for roles without widget.design.edit', async () => {
+    renderDesigner({ canEdit: false });
+
+    expect(await screen.findByText('Read-only')).toBeInTheDocument();
+    expect(
+      screen.getByText(/only the widget owner or an editor can change it/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Editor mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Theme' })).not.toBeInTheDocument();
+    // Preview-only device/page controls remain available because they mutate nothing.
+    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
+  });
+
+  it('persists page context per user and exposes the custom color only for custom context', async () => {
+    renderDesigner();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark page preview context' }));
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(`announceit.designer.preview-preferences:${OWNER_ID}`),
+      ).toContain('"context":"dark"');
+    });
+
+    expect(screen.queryByLabelText('Custom page background color')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom page background' }));
+    expect(screen.getByLabelText('Custom page background color')).toBeInTheDocument();
+  });
+
+  it('reloads the frame and underlying content from the stage toolbar', async () => {
+    renderDesigner();
+    const frame = await screen.findByTitle('Widget preview');
+    const originalSrcdoc = frame.getAttribute('srcdoc');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload preview' }));
+
+    expect(reloadAnnouncements).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toBe(originalSrcdoc);
+    });
+  });
+
+  it('shows a non-blocking invalid-CSS status and supports the CSS bisect preview', async () => {
+    renderDesigner();
+
+    fireEvent.click(await screen.findByRole('radio', { name: '</> Code' }));
+    fireEvent.change(screen.getByLabelText('CSS editor'), {
+      target: { value: '.announceit-feed { display }' },
+    });
+
+    expect(await screen.findByText(/1 invalid declaration/)).toBeInTheDocument();
+    expect(screen.getByText(/save is not blocked/i)).toBeInTheDocument();
+    expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain(
+      '.announceit-feed { display }',
+    );
+
+    fireEvent.click(screen.getByLabelText(/preview without custom css/i));
+    await waitFor(() => {
+      expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).not.toContain(
+        '.announceit-feed { display }',
+      );
+    });
+  });
+
+  it('shows a real content error with retry instead of substituting sample content', async () => {
+    announcementsState = {
+      announcements: [],
+      loading: false,
+      error: 'network unavailable',
+      reload: reloadAnnouncements,
+    };
+    renderDesigner();
+
+    expect(await screen.findByText(/Unable to load published announcements/)).toBeInTheDocument();
+    expect(screen.queryByText(/sample content/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
+    expect(reloadAnnouncements).toHaveBeenCalledTimes(1);
+  });
+});

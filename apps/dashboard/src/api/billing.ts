@@ -29,24 +29,32 @@ export interface BillingState {
   readonly apply: (next: BillingStatus) => void;
 }
 
-/** Loads billing status on mount and exposes reload/apply helpers. */
-export function useBillingStatus(): BillingState {
+/**
+ * Loads billing status on mount and exposes reload/apply helpers.
+ *
+ * @param enabled - Pass false to skip the fetch entirely (the widget page only
+ *   loads billing for owners: the spending cap that restricts a widget is the
+ *   OWNER's, and a collaborator's own billing says nothing about the widget
+ *   they are viewing). State stays null and consumers fail open.
+ */
+export function useBillingStatus(enabled = true): BillingState {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
+    if (!enabled) return;
     setLoading(true);
     setError(null);
     fetchBillingStatus()
       .then(setStatus)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed to load billing'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { status, loading, error, reload, apply: setStatus };
+  return { status: enabled ? status : null, loading, error, reload, apply: setStatus };
 }
