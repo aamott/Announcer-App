@@ -134,10 +134,10 @@ describe('routed WidgetDesigner shell', () => {
     renderDesigner();
 
     expect(await screen.findByRole('heading', { name: /customize/i })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Editor mode' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Preview device width' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Preview page context' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Editor mode' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Preview device width' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload preview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Back to Homepage bar' })).toBeInTheDocument();
@@ -223,10 +223,10 @@ describe('routed WidgetDesigner shell', () => {
       screen.getByText(/only the widget owner or an editor can change it/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'Editor mode' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'Theme' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Editor mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Theme' })).not.toBeInTheDocument();
     // Preview-only device/page controls remain available because they mutate nothing.
-    expect(screen.getByRole('radiogroup', { name: 'Preview page context' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
   });
 
   it('persists page context per user and exposes the custom color only for custom context', async () => {

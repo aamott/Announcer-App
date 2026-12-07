@@ -166,11 +166,12 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
     (announcement) => announcementGroupOf(announcement, input.now) === 'draft',
   );
   if (drafts.length > 0) {
-    const oldest = drafts.reduce((acc, draft) =>
-      Date.parse(draft.updatedAt) < Date.parse(acc.updatedAt) ? draft : acc,
-    );
-    const oldestAgeMs = input.now - Date.parse(oldest.updatedAt);
-    if (oldestAgeMs >= STALE_DRAFT_AGE_MS) {
+    let oldest: (typeof drafts)[number] | null = null;
+    for (const draft of drafts) {
+      if (!oldest || Date.parse(draft.updatedAt) < Date.parse(oldest.updatedAt)) oldest = draft;
+    }
+    const oldestAgeMs = oldest ? input.now - Date.parse(oldest.updatedAt) : 0;
+    if (oldest && oldestAgeMs >= STALE_DRAFT_AGE_MS) {
       const days = wholeDays(oldestAgeMs);
       const widgetName = widgetNameOf.get(oldest.widgetId);
       const location = widgetName ? ` in ${widgetName}` : '';

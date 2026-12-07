@@ -231,8 +231,6 @@ function ThemeGallery({
           mt-2 flex snap-x gap-2 overflow-x-auto pb-1
           lg:grid lg:grid-cols-2 lg:overflow-visible lg:pb-0
         "
-        role="radiogroup"
-        aria-label="Theme"
       >
         {THEMES.map((theme) => {
           const selected = config.themeId === theme.id;
