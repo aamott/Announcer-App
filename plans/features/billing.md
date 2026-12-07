@@ -4,11 +4,11 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 
 ## Subscription tiers
 
-| Tier     | Widgets | Collaborators | PAYG |
-| -------- | ------- | ------------- | ---- |
-| Free     | 2       | 1             | No   |
-| Standard | 5       | 5             | Yes  |
-| Premium  | 10      | Unlimited     | Yes  |
+| Tier     | Widgets | Collaborators | PAYG (1.1 — hidden at launch) |
+| -------- | ------- | ------------- | ----------------------------- |
+| Free     | 2       | 1             | No                            |
+| Standard | 5       | 5             | Yes                           |
+| Premium  | 10      | Unlimited     | Yes                           |
 
 Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change.
 
@@ -27,6 +27,10 @@ At spending cap: do not serve additional billable content and do not count the v
 ## Implementation
 
 Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/src/stripe.ts` (used by `apps/api`, incl. the webhook route). Dashboard analytics must not drive billing.
+
+## Launch billing UI
+
+The dashboard billing page is a cost-control console: current-period accrued estimate, spending-cap meter, usage, spending-cap controls, and plan selection. At launch, PAYG is invisible (see `features/billing-payg.md`); the user-adjustable spending cap is the exposed control. Copy honesty: cap enforcement is best-effort and fails open, never a guarantee; accrued figures are informational estimates and Stripe determines final charges. On the Free plan there are no monthly charges, so the spending-controls section says there is nothing to cap.
 
 ## Related
 

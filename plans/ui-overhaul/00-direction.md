@@ -35,7 +35,7 @@ Dedicated full-screen **route** `/widgets/:id/design` (decision point 3: approve
 
 ### 06 Billing + Account + Analytics — `06-billing-account-analytics.md` — DECIDED
 
-Billing = cost-control console; account stays a real page and **gains a "Sharing" section** (pending invitations + widgets shared with me + Leave — see `08-sharing.md`); analytics = fixed ranges + dependency-free CSS bars + strong per-widget table, no chart library in v1. **Decision point 4 (PAYG spec inconsistency: `billing-payg.md` says postponed to 1.1, dashboard/API already expose PAYG controls) remains OPEN** — resolve before billing copy.
+Billing = cost-control console; account stays a real page and **gains a "Sharing" section** (pending invitations + widgets shared with me + Leave — see `08-sharing.md`); analytics = fixed ranges + dependency-free CSS bars + strong per-widget table, no chart library in v1. Decision point 4 **ruled: PAYG postponed to 1.1** — the launch model is flat tiers + hard caps, and already-built PAYG controls stay hidden until `plan:payg-execution-loop` makes them real.
 
 ### 07 Auth + Onboarding — `07-auth-onboarding.md` — DECIDED
 
@@ -59,7 +59,7 @@ Named email invitations, recipient-bound single-use links, plain-language capabi
 | 1 | Widgets: hybrid table/cards vs spec's cards-default? | **Approved** — hybrid |
 | 2 | Widget detail: consolidate 6→4 tabs? | **Superseded** by Layout 2 — no tabs at all |
 | 3 | Designer: dedicated route vs spec'd full-screen modal? | **Approved** — route |
-| 4 | PAYG spec inconsistency (1.1 vs already-shipped controls)? | **OPEN** — resolve before billing copy |
+| 4 | PAYG spec inconsistency (1.1 vs already-shipped controls)? | **Ruled: postpone PAYG to 1.1** — flat tiers + hard caps at launch; PAYG controls hidden until the execution loop exists |
 | 5 | Shell drill-in section: build or defer? | **Approved** — defer |
 | 6 | Widget page layout | **Layout 2 (toolbar)** — status line, Share(faces)/Customize/⚙, grouped list, no tabs |
 | 7 | Unverified-widget setup | **Guided setup focus mode**, platform-first, replaces checklist/install/verify pages |

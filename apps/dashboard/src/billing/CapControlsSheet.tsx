@@ -5,10 +5,11 @@
  * implemented with the shared `Sheet` primitive (focus trap, Escape/backdrop
  * dismissal, focus return — bottom sheet on phones).
  *
- * DECISION 4: all copy flows from `OVERAGE_CONTROLS_COPY` in billingCopy.ts.
- * The layout (explainer → readouts → cap input → PAYG switch → validation →
- * save) is copy-independent, so the final copy pass after the owner rules on
- * launch PAYG visibility edits the copy module only.
+ * DECISION 4 (ruled): the PAYG switch is HIDDEN at launch behind
+ * `PAYG_CONTROLS_VISIBLE` — the cap input is the launch model and always
+ * renders. While the switch is hidden the `enabled` state simply round-trips
+ * the server value, so saving a cap never silently mutates PAYG state.
+ * Reactivation: flip the flag; the layout already contains the seam.
  *
  * Mutation honesty: saving posts to `/billing/payg` and the page applies the
  * server-returned billing status — no local optimistic fabrication.
@@ -17,7 +18,7 @@ import { useEffect, useState } from 'react';
 import type { BillingStatus } from '@announceit/types';
 import { Button, FormField, Input, Sheet, StatusMessage, Switch } from '@announceit/ui';
 import { formatUsdCents } from '../format.js';
-import { OVERAGE_CONTROLS_COPY as COPY } from './billingCopy.js';
+import { PAYG_CONTROLS_VISIBLE, SPENDING_CONTROLS_COPY as COPY } from './billingCopy.js';
 
 export interface CapControlsSheetProps {
   readonly open: boolean;
@@ -118,15 +119,20 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
         )}
       </FormField>
 
-      <div className="flex flex-col gap-1">
-        <Switch
-          label={COPY.dialogPaygLabel}
-          checked={enabled}
-          onCheckedChange={setEnabled}
-          disabled={!status.paygAvailable}
-        />
-        <p className="m-0 text-caption text-muted">{COPY.dialogPaygHelp(status.includedViews)}</p>
-      </div>
+      {/* Decision-4 seam: the PAYG switch is hidden (not disabled) until the
+          1.1 execution loop exists — see PAYG_CONTROLS_VISIBLE. While hidden,
+          `enabled` round-trips the server value unchanged on save. */}
+      {PAYG_CONTROLS_VISIBLE ? (
+        <div className="flex flex-col gap-1">
+          <Switch
+            label={COPY.dialogPaygLabel}
+            checked={enabled}
+            onCheckedChange={setEnabled}
+            disabled={!status.paygAvailable}
+          />
+          <p className="m-0 text-caption text-muted">{COPY.dialogPaygHelp(status.includedViews)}</p>
+        </div>
+      ) : null}
 
       {alreadyExceeded && valid && capCents !== null ? (
         <StatusMessage tone="warning">{COPY.dialogExceededWarning}</StatusMessage>

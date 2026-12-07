@@ -28,7 +28,14 @@ test.describe('Billing / Analytics / Account consoles', () => {
     // The console structure exists for any billing state.
     await expect(authedPage.getByRole('heading', { name: 'Usage this period' })).toBeVisible();
     await expect(authedPage.getByRole('heading', { name: 'Plan', level: 2 })).toBeVisible();
-    await expect(authedPage.getByRole('heading', { name: 'Overage controls' })).toBeVisible();
+    await expect(authedPage.getByRole('heading', { name: 'Spending controls' })).toBeVisible();
+
+    // Decision 4 (ruled): PAYG is postponed to 1.1 and simply is not visible —
+    // no controls, no estimate rows, no copy. The spending-cap surface stays
+    // because hard caps are the launch model; the hero cap block renders for
+    // every tier and billing state.
+    await expect(authedPage.getByText(/pay as you go/i)).toHaveCount(0);
+    await expect(authedPage.getByRole('heading', { name: 'Spending cap' })).toBeVisible();
   });
 
   test('analytics defaults to 30D and syncs the range into the URL', async ({ authedPage }) => {

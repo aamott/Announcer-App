@@ -19,10 +19,12 @@
  * - Cap enforcement is best-effort and fails open; copy never calls it a
  *   guarantee.
  *
- * DECISION 4: whether launch exposes PAYG controls is unresolved
- * (plans/ui-overhaul/00-direction.md). The overage-controls layout is complete
- * and functional against today's API, and all PAYG-adjacent copy lives in
- * `billing/billingCopy.ts` so the final copy pass does not touch layout.
+ * DECISION 4 — RULED (plans/ui-overhaul/00-direction.md): PAYG is postponed
+ * to release 1.1; the launch model is flat tiers + hard caps. Every PAYG
+ * control and PAYG figure is HIDDEN behind the single `PAYG_CONTROLS_VISIBLE`
+ * seam in `billing/billingCopy.ts` — the spending-cap controls stay, because
+ * hard caps are the launch model. Reactivation: `plan:release-1.1-payg` /
+ * `plan:payg-execution-loop`.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -44,7 +46,8 @@ import { formatShortDateUtc, formatUsdCents } from '../format.js';
 import { formatViews } from '../analytics/metrics.js';
 import {
   billingBanner,
-  OVERAGE_CONTROLS_COPY,
+  PAYG_CONTROLS_VISIBLE,
+  SPENDING_CONTROLS_COPY,
   TIER_DISPLAY_NAMES,
 } from '../billing/billingCopy.js';
 import { CapControlsSheet } from '../billing/CapControlsSheet.js';
@@ -182,12 +185,15 @@ function BillingPanel() {
                   {formatUsdCents(status.baseCents)}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt>Est. pay as you go</dt>
-                <dd className="m-0 text-foreground tabular-nums">
-                  {formatUsdCents(status.paygCents)}
-                </dd>
-              </div>
+              {/* Decision-4 seam: the PAYG estimate is hidden at launch. */}
+              {PAYG_CONTROLS_VISIBLE ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt>Est. pay as you go</dt>
+                  <dd className="m-0 text-foreground tabular-nums">
+                    {formatUsdCents(status.paygCents)}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
             <p className="m-0 mt-2 text-micro text-muted">
               Estimate only — Stripe determines final charges.
@@ -280,12 +286,15 @@ function BillingPanel() {
                   {formatViews(Math.max(0, status.viewsThisPeriod - status.includedViews))}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt>Est. pay as you go</dt>
-                <dd className="m-0 text-foreground tabular-nums">
-                  {formatUsdCents(status.paygCents)}
-                </dd>
-              </div>
+              {/* Decision-4 seam: the PAYG estimate is hidden at launch. */}
+              {PAYG_CONTROLS_VISIBLE ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt>Est. pay as you go</dt>
+                  <dd className="m-0 text-foreground tabular-nums">
+                    {formatUsdCents(status.paygCents)}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
             {capped ? (
               <p
@@ -312,8 +321,9 @@ function BillingPanel() {
           {/* Reserved invoice slot — renders nothing until a real endpoint exists. */}
           <InvoicesSection />
 
-          {/* Overage controls — DECISION 4 copy zone (see billingCopy.ts). */}
-          <OverageControlsSection status={status} onEdit={() => setCapSheetOpen(true)} />
+          {/* Spending controls — cap stays at launch; PAYG rows are hidden
+              behind the decision-4 seam inside the section. */}
+          <SpendingControlsSection status={status} onEdit={() => setCapSheetOpen(true)} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
@@ -328,10 +338,12 @@ function BillingPanel() {
           {/* Reserved payment-method slot — renders nothing until Stripe support exists. */}
           <PaymentMethodSection />
 
+          {/* Launch-final copy (decision 4). 1.1 reactivation: restore the
+              pay-as-you-go mention alongside the estimate rows. */}
           <p className="m-0 px-1 text-micro text-muted">
-            Final charges are determined by Stripe — the billing source of truth. Accrued and
-            pay-as-you-go figures on this page are informational estimates, and spending-cap
-            enforcement is best-effort: it fails open if billing data cannot be loaded.
+            Final charges are determined by Stripe — the billing source of truth. Accrued figures on
+            this page are informational estimates, and spending-cap enforcement is best-effort: it
+            fails open if billing data cannot be loaded.
           </p>
         </div>
       </div>
@@ -352,11 +364,13 @@ function BillingPanel() {
 }
 
 /**
- * Overage controls readout (DECISION 4 copy zone). The layout is complete and
- * every string flows from `OVERAGE_CONTROLS_COPY`, so the final copy pass
- * after the launch-PAYG ruling does not touch structure.
+ * Spending-controls readout. The cap row and edit action always render for
+ * tiers with possible monthly charges — hard caps are the launch model. The
+ * PAYG row is hidden (not disabled) behind the decision-4 seam
+ * (`PAYG_CONTROLS_VISIBLE`) until the 1.1 execution loop exists; every string
+ * flows from `SPENDING_CONTROLS_COPY`, so reactivation touches no structure.
  */
-function OverageControlsSection({
+function SpendingControlsSection({
   status,
   onEdit,
 }: {
@@ -367,13 +381,15 @@ function OverageControlsSection({
     return (
       <section
         className="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
-        aria-label={OVERAGE_CONTROLS_COPY.sectionTitle}
+        aria-label={SPENDING_CONTROLS_COPY.sectionTitle}
       >
         <h2 className="m-0 text-title font-semibold text-foreground">
-          {OVERAGE_CONTROLS_COPY.sectionTitle}
+          {SPENDING_CONTROLS_COPY.sectionTitle}
         </h2>
         <p className="m-0 mt-3 text-caption text-muted">
-          {OVERAGE_CONTROLS_COPY.paygUnavailable(status.tier)}
+          {PAYG_CONTROLS_VISIBLE
+            ? SPENDING_CONTROLS_COPY.paygUnavailable(status.tier)
+            : SPENDING_CONTROLS_COPY.capUnavailable(status.tier)}
         </p>
       </section>
     );
@@ -382,30 +398,32 @@ function OverageControlsSection({
   return (
     <section
       className="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
-      aria-label={OVERAGE_CONTROLS_COPY.sectionTitle}
+      aria-label={SPENDING_CONTROLS_COPY.sectionTitle}
     >
       <h2 className="m-0 text-title font-semibold text-foreground">
-        {OVERAGE_CONTROLS_COPY.sectionTitle}
+        {SPENDING_CONTROLS_COPY.sectionTitle}
       </h2>
       <dl className="m-0 mt-3 flex flex-col gap-2.5 text-caption">
+        {PAYG_CONTROLS_VISIBLE ? (
+          <div className="flex items-center justify-between gap-4">
+            <dt className="text-muted">{SPENDING_CONTROLS_COPY.paygRowLabel}</dt>
+            <dd className="m-0 font-semibold text-foreground">
+              {status.paygEnabled ? SPENDING_CONTROLS_COPY.paygOn : SPENDING_CONTROLS_COPY.paygOff}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-4">
-          <dt className="text-muted">{OVERAGE_CONTROLS_COPY.paygRowLabel}</dt>
-          <dd className="m-0 font-semibold text-foreground">
-            {status.paygEnabled ? OVERAGE_CONTROLS_COPY.paygOn : OVERAGE_CONTROLS_COPY.paygOff}
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <dt className="text-muted">{OVERAGE_CONTROLS_COPY.capRowLabel}</dt>
+          <dt className="text-muted">{SPENDING_CONTROLS_COPY.capRowLabel}</dt>
           <dd className="m-0 font-semibold text-foreground tabular-nums">
             {status.spendingCapCents !== null
               ? formatUsdCents(status.spendingCapCents)
-              : OVERAGE_CONTROLS_COPY.capUnset}
+              : SPENDING_CONTROLS_COPY.capUnset}
           </dd>
         </div>
       </dl>
       <div className="mt-4">
         <Button variant="secondary" className="px-3 py-1.5 text-caption" onClick={onEdit}>
-          {OVERAGE_CONTROLS_COPY.editControls}
+          {SPENDING_CONTROLS_COPY.editControls}
         </Button>
       </div>
     </section>

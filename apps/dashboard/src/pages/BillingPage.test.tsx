@@ -92,7 +92,7 @@ describe('BillingPage', () => {
     expect(await screen.findByRole('heading', { name: 'Current period' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Usage this period' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Plan', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Overage controls' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Spending controls' })).toBeInTheDocument();
     expect(screen.getByText('48,912')).toBeInTheDocument();
     expect(screen.getAllByText('$9.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Current plan')).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/[Pp]rojected/)).not.toBeInTheDocument();
   });
 
-  it('keeps PAYG copy factual on the free tier without upsell or flat-cap claims', async () => {
+  it('explains factually on the free tier why there is nothing to cap, without PAYG or upsell copy', async () => {
     mockFetchOnceWith({
       ...healthyStatus,
       tier: 'free',
@@ -201,10 +201,42 @@ describe('BillingPage', () => {
     });
     renderPage();
     expect(
-      await screen.findByText('Pay as you go is not available on the free plan.'),
+      await screen.findByText('The Free plan has no monthly charges, so there is nothing to cap.'),
     ).toBeInTheDocument();
-    // Decision-4 constraint: neither a PAYG upsell nor launch flat-cap copy.
+    // Decision 4 (ruled): PAYG simply is not visible — no references, no upsell.
+    expect(screen.queryByText(/pay as you go/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Upgrade to .* continue serving/i)).not.toBeInTheDocument();
+  });
+
+  it('hides every PAYG control and figure at launch while cap controls stay (decision 4)', async () => {
+    // Even when the API reports PAYG state (as it does today), launch hides it:
+    // no on/off row, no estimate rows, no switch — but the cap row, the edit
+    // action, and the hero cap button all render because hard caps are the
+    // launch model.
+    renderPage();
+    await screen.findByRole('heading', { name: 'Spending controls' });
+    expect(screen.queryByText(/pay as you go/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    // Cap controls are present: readout row, section action, hero action.
+    expect(screen.getByText('Monthly spending cap')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit controls' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Adjust spending cap' }).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('keeps the cap sheet PAYG-free: cap input present, no PAYG switch', async () => {
+    renderPage();
+    const adjust = await screen.findAllByRole('button', { name: 'Adjust spending cap' });
+    const first = adjust[0];
+    if (!first) throw new Error('expected an Adjust spending cap button');
+    fireEvent.click(first);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    // Cap input is the launch model and always renders.
+    expect(screen.getByLabelText('Monthly spending cap')).toBeInTheDocument();
+    // No PAYG anywhere inside the sheet — hidden, not disabled.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/pay as you go/i)).not.toBeInTheDocument();
   });
 
   it('confirms plan changes in a real dialog, never window.confirm', async () => {
