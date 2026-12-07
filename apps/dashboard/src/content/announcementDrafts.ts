@@ -18,6 +18,16 @@
  * to a no-op rather than breaking the editor.
  */
 
+/**
+ * Editor timing mode — the "When should it show?" radio. Persisted in the
+ * draft so a half-entered schedule (mode chosen, date not yet picked) survives
+ * an accidental close even though it has no derivable timestamp yet.
+ */
+export type DraftTiming = 'live' | 'schedule' | 'draft';
+
+/** Editor end mode — the "Ends" radio. */
+export type DraftEndsMode = 'manual' | 'auto';
+
 /** The editable snapshot persisted as a draft. */
 export interface AnnouncementDraftSnapshot {
   readonly title: string;
@@ -25,6 +35,15 @@ export interface AnnouncementDraftSnapshot {
   readonly published: boolean;
   readonly sortOrder: number;
   readonly widgetId: string;
+  /**
+   * Raw scheduling UI state (input values, not ISO instants). Optional because
+   * drafts written before scheduling existed carry no such fields — loaders
+   * default them and the editor derives timing/endsMode when absent.
+   */
+  readonly timing?: DraftTiming;
+  readonly startInput?: string;
+  readonly endsMode?: DraftEndsMode;
+  readonly endInput?: string;
 }
 
 /** A persisted draft plus the timestamp it was last written. */
@@ -45,7 +64,11 @@ export function snapshotsEqual(
     a.content === b.content &&
     a.published === b.published &&
     a.sortOrder === b.sortOrder &&
-    a.widgetId === b.widgetId
+    a.widgetId === b.widgetId &&
+    (a.timing ?? undefined) === (b.timing ?? undefined) &&
+    (a.startInput ?? '') === (b.startInput ?? '') &&
+    (a.endsMode ?? undefined) === (b.endsMode ?? undefined) &&
+    (a.endInput ?? '') === (b.endInput ?? '')
   );
 }
 
@@ -74,12 +97,27 @@ export function loadDraft(key: string): StoredAnnouncementDraft | null {
     if (typeof candidate.title !== 'string' || typeof candidate.content !== 'string') {
       return null;
     }
+    const timing = candidate.timing;
+    const endsMode = candidate.endsMode;
+    const published = candidate.published !== false;
     return {
       title: candidate.title,
       content: candidate.content,
-      published: candidate.published !== false,
+      published,
       sortOrder: typeof candidate.sortOrder === 'number' ? candidate.sortOrder : 0,
       widgetId: typeof candidate.widgetId === 'string' ? candidate.widgetId : '',
+      // Drafts written before scheduling existed carry no timing fields: derive
+      // the equivalent mode from the legacy `published` flag so an unchanged
+      // restore still matches the baseline and is dropped silently.
+      timing:
+        timing === 'live' || timing === 'schedule' || timing === 'draft'
+          ? timing
+          : published
+            ? 'live'
+            : 'draft',
+      startInput: typeof candidate.startInput === 'string' ? candidate.startInput : '',
+      endsMode: endsMode === 'manual' || endsMode === 'auto' ? endsMode : 'manual',
+      endInput: typeof candidate.endInput === 'string' ? candidate.endInput : '',
       savedAt: typeof candidate.savedAt === 'number' ? candidate.savedAt : 0,
     };
   } catch {

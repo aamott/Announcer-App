@@ -44,10 +44,10 @@ describe('AnalyticsDashboard (shared by both placements)', () => {
     expect(screen.getByText(/not by these dashboard figures/i)).toBeInTheDocument();
   });
 
-  it('links widget names to their Analytics tab on the top-level page', () => {
+  it('links widget names to their widget management page on the top-level page', () => {
     renderDashboard({ perWidgetLinks: true });
     const link = screen.getByRole('link', { name: 'Product updates' });
-    expect(link).toHaveAttribute('href', '/widgets/w1/analytics');
+    expect(link).toHaveAttribute('href', '/widgets/w1');
   });
 
   it('renders widget names as plain text on the widget tab (no links)', () => {

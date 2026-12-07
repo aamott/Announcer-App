@@ -371,7 +371,7 @@ describe('WidgetsPage row actions', () => {
     renderPage({ widgetRoles: { w1: 'owner' } });
     const menu = openMenu('Fresh widget');
     const finishSetup = within(menu).getByText('Finish setup');
-    expect(finishSetup.closest('a')).toHaveAttribute('href', '/widgets/w1/overview');
+    expect(finishSetup.closest('a')).toHaveAttribute('href', '/widgets/w1/settings');
   });
 
   it('hides role-gated actions for a viewer (never merely disabled)', () => {

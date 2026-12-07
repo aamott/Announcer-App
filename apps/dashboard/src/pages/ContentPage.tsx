@@ -17,7 +17,7 @@ import { useWidgets } from '../widgets/useWidgets.js';
 import { useAnnouncements, useAnnouncementActions } from '../content/useAnnouncements.js';
 import { usePublishableWidgets } from '../content/usePublishableWidgets.js';
 import { AnnouncementList } from '../content/AnnouncementList.js';
-import { AnnouncementEditorDialog } from '../content/AnnouncementEditorDialog.js';
+import { AnnouncementEditorSheet } from '../content/AnnouncementEditorSheet.js';
 import type { AnnouncementFormValues } from '../content/AnnouncementEditor.js';
 
 /** Published-state filter options. */
@@ -66,7 +66,7 @@ export function ContentPage() {
   const widgetMap = useMemo(() => {
     const map = new Map<string, { name: string; href: string }>();
     for (const w of widgets) {
-      map.set(w.id, { name: w.name, href: `/widgets/${w.id}/content` });
+      map.set(w.id, { name: w.name, href: `/widgets/${w.id}` });
     }
     return map;
   }, [widgets]);
@@ -110,14 +110,18 @@ export function ContentPage() {
             title: values.title,
             content: values.content,
             published: values.published,
+            startsAt: values.startsAt,
+            endsAt: values.endsAt,
             sortOrder: values.sortOrder,
           })
         : await actions.create({
-            // The create dialog always renders the widget picker, so widgetId is set.
+            // The create sheet always renders the widget picker, so widgetId is set.
             widgetId: values.widgetId ?? '',
             title: values.title,
             content: values.content,
             published: values.published,
+            startsAt: values.startsAt,
+            endsAt: values.endsAt,
             sortOrder: values.sortOrder,
           });
     if (ok) setDialog(null);
@@ -214,7 +218,7 @@ export function ContentPage() {
         />
       )}
 
-      <AnnouncementEditorDialog
+      <AnnouncementEditorSheet
         isOpen={dialog !== null}
         onClose={() => setDialog(null)}
         onSubmit={handleSubmit}
@@ -227,6 +231,8 @@ export function ContentPage() {
                 title: editing.title,
                 content: editing.content,
                 published: editing.published,
+                startsAt: editing.startsAt,
+                endsAt: editing.endsAt,
                 sortOrder: editing.sortOrder,
                 widgetId: editing.widgetId,
               }
@@ -236,6 +242,15 @@ export function ContentPage() {
         widgetOptions={editing ? undefined : widgetOptions}
         widgetLabel={editing ? widgetMap.get(editing.widgetId)?.name : undefined}
         announcementId={editing?.id}
+        onDelete={
+          editing
+            ? () => {
+                void actions.remove(editing).then((ok) => {
+                  if (ok) setDialog(null);
+                });
+              }
+            : undefined
+        }
       />
     </Page>
   );

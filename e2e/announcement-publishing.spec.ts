@@ -16,7 +16,7 @@ test.describe('Critical Path 3 — Announcement Publishing', () => {
     const title = `E2E Announcement ${Date.now().toString(36)}`;
     const content = 'This announcement was created by an E2E test.';
 
-    // Navigate to the seeded widget's content tab.
+    // Navigate to the seeded widget's page (announcements live on the page body now).
     await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'content');
 
     // Click the "New Announcement" or "Create Announcement" button.
@@ -33,7 +33,7 @@ test.describe('Critical Path 3 — Announcement Publishing', () => {
 
     // Content — could be a textarea or rich text editor.
     const contentInput = page
-      .getByRole('textbox', { name: /content/i })
+      .getByRole('textbox', { name: /message|content/i })
       .or(page.locator('textarea').first());
     await contentInput.fill(content);
 

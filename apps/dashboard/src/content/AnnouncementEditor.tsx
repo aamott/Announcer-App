@@ -1,25 +1,30 @@
 /**
- * Reusable announcement editor shell (WP-08).
+ * Reusable announcement editor (evolved for plan:widget-page).
  *
  * This is the single editor surface reused by BOTH the cross-widget Content hub
- * and the widget-detail Content tab. It is presentational: validation lives here,
- * but persistence is injected via `onSubmit` so the component stays testable and
- * free of data-access concerns.
+ * and the widget page. It is presentational: validation lives here, but
+ * persistence is injected via `onSubmit`/`onDelete` so the component stays
+ * testable and free of data-access concerns.
  *
- * Phase 1 scope (see `plans/phase-1-ui-pages.md`): Title + Content
- * are required; Published and Sort order are optional controls backed by columns
- * the schema already has. There is intentionally NO server-side draft,
- * scheduling, or revision UI — but in-progress values ARE persisted locally
- * (see `announcementDrafts.ts`) so an accidental close never loses them.
+ * Field layout follows the approved Sheet editor (mockup/editor-b-sheet.html):
+ * Title, Message, "When should it show?" (Live now / Schedule / Draft), and
+ * "Ends" (until-I-end-it / automatically on a date). The scheduling fields map
+ * onto the `startsAt`/`endsAt` half-open serving window
+ * (plans/features/database.md); `published` remains the draft-vs-live intent
+ * flag. The action row is sticky-bottom inside the scrolling sheet body so
+ * Save stays reachable when the phone keyboard compresses the viewport.
+ *
+ * In-progress values ARE persisted locally (see `announcementDrafts.ts`) so an
+ * accidental close never loses them.
  *
  * Widget selection is editor-optional:
  *   - Pass `widgetOptions` (hub "create") to render a required widget picker;
  *     the chosen id is returned in the submitted values.
- *   - Pass `widgetLabel` (widget tab, or any edit) to show the fixed widget as
+ *   - Pass `widgetLabel` (widget page, or any edit) to show the fixed widget as
  *     read-only context with no picker.
  */
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { Button, Input, Select, StatusMessage, Textarea } from '@announceit/ui';
+import { Button, Input, Select, StatusMessage, Textarea, cn } from '@announceit/ui';
 import {
   DRAFT_KEY_PREFIX,
   clearDraft,
@@ -27,7 +32,15 @@ import {
   saveDraft,
   snapshotsEqual,
   type AnnouncementDraftSnapshot,
+  type DraftEndsMode,
+  type DraftTiming,
 } from './announcementDrafts.js';
+import {
+  dateInputToEndOfDayIso,
+  isoToDateInput,
+  isoToLocalDateTimeInput,
+  localDateTimeInputToIso,
+} from './scheduleInputs.js';
 
 /** Shared field stack + label spacing inside the editor form. */
 const fieldClass = 'flex flex-col gap-2';
@@ -37,6 +50,10 @@ export interface AnnouncementFormValues {
   readonly title: string;
   readonly content: string;
   readonly published: boolean;
+  /** Scheduling window start (ISO) or null for "live immediately". */
+  readonly startsAt: string | null;
+  /** Scheduling window end (ISO, exclusive) or null for "until I end it". */
+  readonly endsAt: string | null;
   readonly sortOrder: number;
   /** Present only when the editor rendered a widget picker (hub create flow). */
   readonly widgetId?: string;
@@ -69,7 +86,33 @@ export interface AnnouncementEditorProps {
   /** Persists the values. The component does not close itself. */
   readonly onSubmit: (values: AnnouncementFormValues) => void;
   readonly onCancel?: () => void;
+  /**
+   * When provided (edit mode), renders a destructive "Delete…" action in the
+   * fixed action row with a two-step inline confirmation.
+   */
+  readonly onDelete?: (() => void) | undefined;
 }
+
+/** Derives the initial timing radio from existing values. */
+function timingOf(initial: Partial<AnnouncementFormValues> | null | undefined): DraftTiming {
+  if (initial?.published === false) return 'draft';
+  if (initial?.startsAt) {
+    const start = Date.parse(initial.startsAt);
+    if (!Number.isNaN(start) && start > Date.now()) return 'schedule';
+  }
+  return 'live';
+}
+
+/** Derives timing for a restored draft written before scheduling existed. */
+function legacyTimingOf(snapshot: AnnouncementDraftSnapshot): DraftTiming {
+  return snapshot.published === false ? 'draft' : 'live';
+}
+
+const TIMING_OPTIONS: readonly { value: DraftTiming; label: string }[] = [
+  { value: 'live', label: 'Live now' },
+  { value: 'schedule', label: 'Schedule' },
+  { value: 'draft', label: 'Draft' },
+];
 
 export function AnnouncementEditor({
   initial,
@@ -81,6 +124,7 @@ export function AnnouncementEditor({
   error,
   onSubmit,
   onCancel,
+  onDelete,
 }: AnnouncementEditorProps) {
   const ids = useId();
   const fieldId = (name: string) => `${ids}-${name}`;
@@ -97,6 +141,10 @@ export function AnnouncementEditor({
     published: initial?.published ?? true,
     sortOrder: initial?.sortOrder ?? 0,
     widgetId: initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+    timing: timingOf(initial),
+    startInput: isoToLocalDateTimeInput(initial?.startsAt ?? null),
+    endsMode: initial?.endsAt ? 'auto' : 'manual',
+    endInput: isoToDateInput(initial?.endsAt ?? null),
   }));
 
   // The draft key never changes for the lifetime of one editor mount: edit
@@ -127,17 +175,41 @@ export function AnnouncementEditor({
 
   const [title, setTitle] = useState(restoredDraft?.title ?? initial?.title ?? '');
   const [content, setContent] = useState(restoredDraft?.content ?? initial?.content ?? '');
-  const [published, setPublished] = useState(
-    restoredDraft?.published ?? initial?.published ?? true,
-  );
-  const [sortOrder, setSortOrder] = useState(restoredDraft?.sortOrder ?? initial?.sortOrder ?? 0);
+  const [sortOrder] = useState(initial?.sortOrder ?? 0);
   const [widgetId, setWidgetId] = useState(
     restoredDraft?.widgetId ?? initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
   );
 
+  // Scheduling UI state. Restored drafts written before scheduling existed
+  // derive their timing from the legacy `published` flag.
+  const [timing, setTiming] = useState<DraftTiming>(
+    restoredDraft?.timing ?? (restoredDraft ? legacyTimingOf(restoredDraft) : timingOf(initial)),
+  );
+  const [startInput, setStartInput] = useState(
+    restoredDraft?.startInput ?? isoToLocalDateTimeInput(initial?.startsAt ?? null),
+  );
+  const [endsMode, setEndsMode] = useState<DraftEndsMode>(
+    restoredDraft?.endsMode ?? (initial?.endsAt ? 'auto' : 'manual'),
+  );
+  const [endInput, setEndInput] = useState(
+    restoredDraft?.endInput ?? isoToDateInput(initial?.endsAt ?? null),
+  );
+
+  const published = timing !== 'draft';
+
   const currentSnapshot: AnnouncementDraftSnapshot = useMemo(
-    () => ({ title, content, published, sortOrder, widgetId }),
-    [title, content, published, sortOrder, widgetId],
+    () => ({
+      title,
+      content,
+      published,
+      sortOrder,
+      widgetId,
+      timing,
+      startInput,
+      endsMode,
+      endInput,
+    }),
+    [title, content, published, sortOrder, widgetId, timing, startInput, endsMode, endInput],
   );
   const dirty = !snapshotsEqual(currentSnapshot, baseline);
 
@@ -147,7 +219,7 @@ export function AnnouncementEditor({
     else clearDraft(draftKey);
   }, [dirty, draftKey, currentSnapshot]);
 
-  // A failed save keeps the dialog open: the optimistic submit-time clear must
+  // A failed save keeps the sheet open: the optimistic submit-time clear must
   // be undone so the unsaved work survives a later accidental close.
   useEffect(() => {
     if (error && !busy && dirty) saveDraft(draftKey, currentSnapshot);
@@ -159,20 +231,44 @@ export function AnnouncementEditor({
     setDraftRestored(false);
     setTitle(baseline.title);
     setContent(baseline.content);
-    setPublished(baseline.published);
-    setSortOrder(baseline.sortOrder);
     setWidgetId(baseline.widgetId);
+    setTiming(baseline.timing ?? 'live');
+    setStartInput(baseline.startInput ?? '');
+    setEndsMode(baseline.endsMode ?? 'manual');
+    setEndInput(baseline.endInput ?? '');
+    setDeleteArmed(false);
   }
 
   const showPicker = Boolean(widgetOptions && widgetOptions.length > 0);
   const trimmedTitle = title.trim();
   const trimmedContent = content.trim();
 
-  // Submit is gated on required fields: title, content, and (when shown) a widget.
-  const valid = useMemo(
-    () => trimmedTitle.length > 0 && trimmedContent.length > 0 && (!showPicker || widgetId !== ''),
-    [trimmedTitle, trimmedContent, showPicker, widgetId],
+  // --- Scheduling derivation + validation ------------------------------------
+  const startsAtIso = timing === 'schedule' ? localDateTimeInputToIso(startInput) : null;
+  const endsAtIso = endsMode === 'auto' ? dateInputToEndOfDayIso(endInput) : null;
+
+  const startMissing = timing === 'schedule' && startsAtIso === null;
+  const endMissing = endsMode === 'auto' && endsAtIso === null;
+  // Inverted windows are rejected by the database CHECK/API — catch them here
+  // with a plain-language inline error instead of a failed save round-trip.
+  const windowInverted = Boolean(
+    startsAtIso && endsAtIso && Date.parse(endsAtIso) <= Date.parse(startsAtIso),
   );
+
+  // Submit is gated on required fields: title, content, a widget when the
+  // picker renders, and a complete/consistent scheduling window.
+  const valid = useMemo(
+    () =>
+      trimmedTitle.length > 0 &&
+      trimmedContent.length > 0 &&
+      (!showPicker || widgetId !== '') &&
+      !startMissing &&
+      !endMissing &&
+      !windowInverted,
+    [trimmedTitle, trimmedContent, showPicker, widgetId, startMissing, endMissing, windowInverted],
+  );
+
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -185,6 +281,8 @@ export function AnnouncementEditor({
       title: trimmedTitle,
       content: trimmedContent,
       published,
+      startsAt: startsAtIso,
+      endsAt: endsAtIso,
       sortOrder,
       ...(showPicker ? { widgetId } : {}),
     });
@@ -238,60 +336,185 @@ export function AnnouncementEditor({
           value={title}
           required
           disabled={busy}
-          placeholder="e.g. We just shipped dark mode"
+          placeholder="e.g. Holiday sale: 25% off everything"
           onChange={(e) => setTitle(e.target.value)}
         />
       </div>
 
       <div className={fieldClass}>
-        <label htmlFor={fieldId('content')}>Content</label>
+        <label htmlFor={fieldId('content')}>Message</label>
         <Textarea
           id={fieldId('content')}
           className="min-h-30 resize-y"
           value={content}
           required
-          rows={6}
+          rows={4}
           disabled={busy}
           placeholder="Write your announcement…"
           onChange={(e) => setContent(e.target.value)}
         />
+        <p className="m-0 text-micro text-muted">
+          Shown under the title. Keep it short — a sentence or two.
+        </p>
       </div>
 
-      {/* Side-by-side publish toggle + sort order on wider screens (mobile-first). */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <label className="flex items-center gap-2 text-caption" htmlFor={fieldId('published')}>
-          <input
-            id={fieldId('published')}
-            type="checkbox"
-            checked={published}
-            disabled={busy}
-            onChange={(e) => setPublished(e.target.checked)}
-          />
-          <span>Published (visible in the embedded widget)</span>
-        </label>
-
-        <div className={fieldClass}>
-          <label htmlFor={fieldId('sort')}>Sort order</label>
-          <Input
-            id={fieldId('sort')}
-            className="w-24"
-            type="number"
-            value={sortOrder}
-            disabled={busy}
-            onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
-          />
+      {/*
+       * "When should it show?" — visually-hidden native radios (keyboard
+       * arrow-key behavior comes free) with state-driven segment styling.
+       */}
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-1 text-caption font-semibold text-foreground">
+          When should it show?
+        </legend>
+        <div
+          className="grid grid-cols-3 gap-1 rounded-control border border-border bg-canvas p-1"
+          role="presentation"
+        >
+          {TIMING_OPTIONS.map((option) => {
+            const checked = timing === option.value;
+            return (
+              <label key={option.value} className="block cursor-pointer">
+                <input
+                  type="radio"
+                  name={fieldId('timing')}
+                  value={option.value}
+                  checked={checked}
+                  disabled={busy}
+                  className="sr-only"
+                  onChange={() => setTiming(option.value)}
+                />
+                <span
+                  className={cn(
+                    `
+                      block rounded-control px-2 py-1.5 text-center text-caption font-semibold
+                      transition-feedback
+                    `,
+                    checked
+                      ? 'border border-primary bg-primary-subtle text-primary'
+                      : 'border border-transparent text-muted',
+                  )}
+                >
+                  {option.label}
+                </span>
+              </label>
+            );
+          })}
         </div>
-      </div>
+      </fieldset>
 
-      <div className="flex justify-end gap-3">
+      {timing === 'schedule' ? (
+        <div className={fieldClass}>
+          <label htmlFor={fieldId('starts')}>Starts</label>
+          <Input
+            id={fieldId('starts')}
+            type="datetime-local"
+            value={startInput}
+            disabled={busy}
+            onChange={(e) => setStartInput(e.target.value)}
+          />
+          {startMissing ? (
+            <p className="m-0 text-micro text-danger">Pick a start date and time.</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <fieldset className="m-0 rounded-control border border-border px-3 py-2.5">
+        <legend className="px-1 text-caption font-semibold text-foreground">Ends</legend>
+        <label className="flex items-center gap-2 py-0.5 text-caption text-foreground">
+          <input
+            type="radio"
+            name={fieldId('ends')}
+            checked={endsMode === 'manual'}
+            disabled={busy}
+            className="accent-current"
+            onChange={() => setEndsMode('manual')}
+          />
+          Until I end it
+        </label>
+        <label className="flex flex-wrap items-center gap-2 py-0.5 text-caption text-foreground">
+          <input
+            type="radio"
+            name={fieldId('ends')}
+            checked={endsMode === 'auto'}
+            disabled={busy}
+            className="accent-current"
+            onChange={() => setEndsMode('auto')}
+          />
+          Automatically on
+          <input
+            type="date"
+            aria-label="End date"
+            value={endInput}
+            disabled={busy || endsMode !== 'auto'}
+            className="
+              rounded-control border border-border bg-surface px-2 py-1 text-micro text-foreground
+            "
+            onChange={(e) => setEndInput(e.target.value)}
+          />
+        </label>
+        {endsMode === 'auto' ? (
+          <p className="m-0 mt-1 text-micro text-muted">
+            It shows through the end of that day, then comes down.
+          </p>
+        ) : null}
+        {endMissing ? <p className="m-0 mt-1 text-micro text-danger">Pick an end date.</p> : null}
+        {windowInverted ? (
+          <p className="m-0 mt-1 text-micro text-danger">The end must be after the start.</p>
+        ) : null}
+      </fieldset>
+
+      {/*
+       * Fixed action row: sticky-bottom inside the sheet's scrolling body so
+       * Save stays reachable over the phone keyboard and on long forms.
+       */}
+      <div
+        className="
+          sticky bottom-0 mt-2 flex items-center gap-2 border-t border-border bg-surface pt-3 pb-1
+        "
+      >
+        <Button type="submit" disabled={!valid || busy}>
+          {busy ? 'Saving…' : submitLabel}
+        </Button>
         {onCancel ? (
           <Button variant="secondary" type="button" disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" disabled={!valid || busy}>
-          {busy ? 'Saving…' : submitLabel}
-        </Button>
+        {onDelete ? (
+          deleteArmed ? (
+            <span className="ml-auto flex items-center gap-2">
+              <span className="text-micro font-semibold text-danger">Delete this?</span>
+              <button
+                type="button"
+                className="cursor-pointer text-caption font-semibold text-danger underline"
+                disabled={busy}
+                onClick={() => {
+                  clearDraft(draftKey);
+                  onDelete();
+                }}
+              >
+                Yes, delete
+              </button>
+              <button
+                type="button"
+                className="cursor-pointer text-caption font-semibold text-foreground underline"
+                disabled={busy}
+                onClick={() => setDeleteArmed(false)}
+              >
+                Keep
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="ml-auto cursor-pointer text-caption font-semibold text-danger"
+              disabled={busy}
+              onClick={() => setDeleteArmed(true)}
+            >
+              Delete…
+            </button>
+          )
+        ) : null}
       </div>
     </form>
   );

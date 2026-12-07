@@ -25,6 +25,11 @@ export interface SheetProps {
   /** Accessible label for the close button. */
   readonly closeLabel?: string;
   readonly children: ReactNode;
+  /**
+   * Optional fixed action row pinned below the scrolling body (e.g.
+   * Save/Cancel/Delete). Stays reachable while the body scrolls and when the
+   * phone keyboard compresses the viewport.
+   */
   /** Optional extra class on the panel for width/composition overrides. */
   readonly className?: string | undefined;
 }
@@ -131,8 +136,7 @@ export function Sheet({
         tabIndex={-1}
         className={cn(
           `
-            flex max-h-modal w-full flex-col overflow-y-auto border border-border bg-surface
-            shadow-card
+            flex max-h-modal w-full flex-col border border-border bg-surface shadow-card
             focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
             max-md:rounded-t-card max-md:border-x-0 max-md:border-b-0
             md:max-w-lg md:rounded-card
@@ -141,7 +145,11 @@ export function Sheet({
         )}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div
+          className="
+            flex flex-none items-center justify-between gap-3 border-b border-border px-4 py-3
+          "
+        >
           <h2 id={titleId} className="m-0 text-title font-semibold text-foreground">
             {title}
           </h2>
@@ -160,7 +168,7 @@ export function Sheet({
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <div className="flex flex-col gap-4 p-4">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">{children}</div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, useRoutes } from 'react-router-dom';
+import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import { StaticSessionProvider } from '../auth/SessionContext.js';
 import { makeSession } from '../test/session.js';
 import { routes } from './routes.js';
@@ -9,12 +9,22 @@ function TestRoutes() {
   return useRoutes(routes);
 }
 
+// Captures the final location after redirects so tests can assert the target
+// URL precisely (MemoryRouter never touches window.location).
+let lastLocation = '';
+function LocationProbe() {
+  const loc = useLocation();
+  lastLocation = loc.pathname + loc.search;
+  return null;
+}
+
 /** Renders the app at `path` with an explicit session (authenticated by default). */
 function renderAt(path: string, sessionOverrides = {}) {
   return render(
     <StaticSessionProvider value={makeSession(sessionOverrides)}>
       <MemoryRouter initialEntries={[path]}>
         <TestRoutes />
+        <LocationProbe />
       </MemoryRouter>
     </StaticSessionProvider>,
   );
@@ -40,18 +50,34 @@ describe('dashboard routing', () => {
     expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
   });
 
-  it('renders the generic widget-detail tabs', () => {
-    renderAt('/widgets/demo/content');
-    for (const tab of ['Overview', 'Content', 'Design', 'Analytics', 'Sharing', 'Settings']) {
-      expect(screen.getAllByText(tab).length).toBeGreaterThan(0);
-    }
+  it('serves the tab-less widget management page at the canonical route', () => {
+    renderAt('/widgets/demo');
+    expect(lastLocation).toBe('/widgets/demo');
+    // No tab navigation exists on the widget detail surface anymore.
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
-  it('redirects the widget-detail index to the Overview tab', () => {
-    renderAt('/widgets/demo');
-    // The Overview tab renders its embed-status card regardless of data load.
-    expect(screen.getByText('Embed status')).toBeInTheDocument();
+  it.each(['overview', 'content', 'analytics'])(
+    'permanently redirects the retired /widgets/:id/%s tab to the widget page',
+    (tab) => {
+      renderAt(`/widgets/demo/${tab}`);
+      expect(lastLocation).toBe('/widgets/demo');
+    },
+  );
+
+  it('redirects the retired sharing tab to the widget page with the share sheet armed', () => {
+    renderAt('/widgets/demo/sharing');
+    expect(lastLocation).toBe('/widgets/demo?share=1');
   });
+
+  it.each(['design', 'settings'])(
+    'keeps /widgets/:id/%s as its own canonical route (no redirect)',
+    (tab) => {
+      renderAt(`/widgets/demo/${tab}`);
+      expect(lastLocation).toBe(`/widgets/demo/${tab}`);
+    },
+  );
 
   it('shows a not-found page for unknown routes', () => {
     renderAt('/totally-unknown');

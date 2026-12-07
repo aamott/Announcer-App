@@ -62,7 +62,7 @@ export function WidgetRowMenu({
                 role="menuitem"
                 tabIndex={-1}
                 className={dropdownMenuItemVariants()}
-                to={`${base}/overview`}
+                to={`${base}/settings`}
                 onClick={close}
               >
                 <span className="text-primary">Finish setup</span>
@@ -76,7 +76,7 @@ export function WidgetRowMenu({
               role="menuitem"
               tabIndex={-1}
               className={dropdownMenuItemVariants()}
-              to={`${base}/content`}
+              to={`${base}`}
               onClick={close}
             >
               New announcement
@@ -108,7 +108,7 @@ export function WidgetRowMenu({
             role="menuitem"
             tabIndex={-1}
             className={dropdownMenuItemVariants()}
-            to={`${base}/sharing`}
+            to={`${base}?share=1`}
             onClick={close}
           >
             Share

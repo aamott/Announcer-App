@@ -62,7 +62,7 @@ describe('AnalyticsPage (top-level)', () => {
     expect(screen.getByText('Views by widget')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Product updates' })).toHaveAttribute(
       'href',
-      '/widgets/w1/analytics',
+      '/widgets/w1',
     );
   });
 });

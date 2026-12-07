@@ -21,14 +21,25 @@ export function uniqueWidgetName(prefix = 'E2E Widget'): string {
 }
 
 /**
- * Navigates to a widget detail tab and waits for the tab to load.
+ * Navigates to a widget detail surface and waits for it to load.
+ *
+ * The tabbed widget-detail layout was retired in plan:widget-page: content and
+ * analytics now live on the canonical widget page itself, and sharing is the
+ * Share sheet armed through the `share=1` deep link. Design and settings keep
+ * their own canonical routes.
  */
 export async function navigateToWidgetTab(
   page: Page,
   widgetId: string,
   tab: 'content' | 'design' | 'analytics' | 'sharing' | 'settings',
 ): Promise<void> {
-  await page.goto(`/widgets/${widgetId}/${tab}`);
+  const url =
+    tab === 'sharing'
+      ? `/widgets/${widgetId}?share=1`
+      : tab === 'design' || tab === 'settings'
+        ? `/widgets/${widgetId}/${tab}`
+        : `/widgets/${widgetId}`;
+  await page.goto(url);
   await page.waitForLoadState('networkidle');
 }
 

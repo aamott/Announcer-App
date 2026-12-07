@@ -50,16 +50,3 @@ export const NAV_GROUPS: readonly { key: NavGroupKey; label: string }[] = [
   { key: 'main', label: 'Main' },
   { key: 'workspace', label: 'Workspace' },
 ];
-
-/** Widget-detail sub-sections. Generic across widget types by design.
- * `overview` is the lightweight landing tab (UI-C) and the detail index target. */
-export const WIDGET_TABS = [
-  { label: 'Overview', segment: 'overview' },
-  { label: 'Content', segment: 'content' },
-  { label: 'Design', segment: 'design' },
-  { label: 'Analytics', segment: 'analytics' },
-  { label: 'Sharing', segment: 'sharing' },
-  { label: 'Settings', segment: 'settings' },
-] as const;
-
-export type WidgetTabSegment = (typeof WIDGET_TABS)[number]['segment'];

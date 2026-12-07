@@ -33,14 +33,14 @@ describe('AnnouncementEditor', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
     expect(submit).toBeDisabled(); // content still empty
 
-    fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'World' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'World' } });
     expect(submit).toBeEnabled();
   });
 
   it('treats whitespace-only fields as empty', () => {
     render(<AnnouncementEditor onSubmit={vi.fn()} submitLabel="Save announcement" />);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: '   ' } });
-    fireEvent.change(screen.getByLabelText('Content'), { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: '   ' } });
     expect(screen.getByRole('button', { name: 'Save announcement' })).toBeDisabled();
   });
 
@@ -48,13 +48,15 @@ describe('AnnouncementEditor', () => {
     const onSubmit = vi.fn();
     render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Save announcement" />);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: '  Launch  ' } });
-    fireEvent.change(screen.getByLabelText('Content'), { target: { value: '  Body  ' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: '  Body  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save announcement' }));
 
     expect(onSubmit).toHaveBeenCalledWith({
       title: 'Launch',
       content: 'Body',
       published: true,
+      startsAt: null,
+      endsAt: null,
       sortOrder: 0,
     });
   });
@@ -74,7 +76,7 @@ describe('AnnouncementEditor', () => {
     // First option is selected by default.
     fireEvent.change(screen.getByLabelText('Widget'), { target: { value: 'w2' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'T' } });
-    fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'C' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'C' } });
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -92,8 +94,7 @@ describe('AnnouncementEditor', () => {
       />,
     );
     expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Existing');
-    expect((screen.getByLabelText('Content') as HTMLTextAreaElement).value).toBe('Body');
-    expect((screen.getByLabelText('Sort order') as HTMLInputElement).value).toBe('3');
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Body');
     // Fixed-widget context is shown read-only (no picker).
     expect(screen.queryByLabelText('Widget')).not.toBeInTheDocument();
     expect(screen.getByText('Product updates')).toBeInTheDocument();
@@ -112,7 +113,7 @@ describe('AnnouncementEditor', () => {
       expect(draftKeys()).toHaveLength(0); // pristine form stores nothing
 
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
 
       const draft = storedDraft();
       expect(draft?.title).toBe('Draft title');
@@ -122,19 +123,19 @@ describe('AnnouncementEditor', () => {
     it('restores a stored draft on remount and announces it', () => {
       const first = render(<AnnouncementEditor onSubmit={vi.fn()} />);
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
       first.unmount(); // accidental close — no submit, no cancel
 
       render(<AnnouncementEditor onSubmit={vi.fn()} />);
       expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Draft title');
-      expect((screen.getByLabelText('Content') as HTMLTextAreaElement).value).toBe('Draft body');
+      expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Draft body');
       expect(screen.getByText('Unsaved draft restored.')).toBeInTheDocument();
     });
 
     it('discards a restored draft explicitly', () => {
       const first = render(<AnnouncementEditor onSubmit={vi.fn()} />);
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Draft title' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Draft body' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
       first.unmount();
 
       render(<AnnouncementEditor onSubmit={vi.fn()} />);
@@ -148,7 +149,7 @@ describe('AnnouncementEditor', () => {
     it('clears the draft on submit (successful save unmounts the editor)', () => {
       render(<AnnouncementEditor onSubmit={vi.fn()} submitLabel="Publish" />);
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'T' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'C' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'C' } });
       expect(draftKeys()).toHaveLength(1);
 
       fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
@@ -158,7 +159,7 @@ describe('AnnouncementEditor', () => {
     it('re-persists the draft when the save fails', () => {
       const { rerender } = render(<AnnouncementEditor onSubmit={vi.fn()} submitLabel="Publish" />);
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'T' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'C' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'C' } });
       fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
       expect(draftKeys()).toHaveLength(0); // optimistic clear
 
@@ -237,7 +238,7 @@ describe('AnnouncementEditor', () => {
     it('scopes create drafts per widget context', () => {
       const first = render(<AnnouncementEditor onSubmit={vi.fn()} widgetLabel="Widget A" />);
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'For A' } });
-      fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Body' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Body' } });
       first.unmount();
 
       // A different widget's create form must not pick up Widget A's draft.

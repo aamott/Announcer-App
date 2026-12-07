@@ -4,10 +4,11 @@
 - **Difficulty:** large
 - **Priority:** P1
 - **Depends on:** `plan:ui-primitives`, `plan:app-shell-rail`
+- **Status note:** completed — the tab-shell file paths below are historical references to files this story removed.
 
 ## Goal
 
-Replace `apps/dashboard/src/pages/widget/WidgetDetailLayout.tsx` and its tab children with the owner-approved Layout 2 widget page: status line, toolbar, grouped announcements, and side preview.
+Replace the WidgetDetailLayout tab shell (removed) and its tab children with the owner-approved Layout 2 widget page: status line, toolbar, grouped announcements, and side preview.
 
 ## Scope
 

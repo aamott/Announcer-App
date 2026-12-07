@@ -1,17 +1,24 @@
 /**
- * Widget Sharing tab (WP-09): collaborator management + invitations + ownership.
+ * Interim Share sheet (plan:widget-page): the pre-existing SharingTab logic
+ * re-homed into the shared `Sheet` primitive, opened from the widget page
+ * toolbar or the `?share=1` deep link (the permanent redirect target of the
+ * retired `/widgets/:id/sharing` tab URL).
  *
- * Owners get the full management UI (invite, role changes, transfer ownership).
- * Non-owners get a read-only message, plus an "accept invitation" affordance when
- * they have a pending invite (accept-before-active). Client gating is UX only —
- * the API worker re-enforces ownership server-side and writes immutable audit
- * logs; RLS is the final guard.
+ * This is deliberately a LIFT of the WP-09 surface, not the redesign — the
+ * approved Share dialog internals (plain-language roles, pending-invitation
+ * resend/revoke) are a separate story (`plan:share-dialog`). What is preserved
+ * exactly: owner management (invite, role changes, remove, ownership transfer)
+ * and the non-owner explanatory/pending-invite acceptance variant. No resend,
+ * cancel-invite, or copy-link capabilities are invented here because the
+ * backend does not expose them yet.
+ *
+ * Client gating is UX only — the API worker re-enforces ownership server-side
+ * and writes immutable audit logs; RLS is the final guard.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
 import type { AssignableCollaboratorRole, MembershipView } from '@announceit/types';
-import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
-import { PermissionGate } from '../../auth/PermissionGate.js';
+import { Button, EmptyState, Sheet, Spinner, StatusMessage } from '@announceit/ui';
+import { useCan } from '../../auth/PermissionGate.js';
 import { Sharing } from '../../sharing/Sharing.js';
 import {
   acceptInvite,
@@ -27,15 +34,18 @@ function messageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
-export function SharingTab() {
-  const { widgetId = '' } = useParams();
+export interface ShareSheetProps {
+  readonly widgetId: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
+}
+
+export function ShareSheet({ widgetId, open, onClose }: ShareSheetProps) {
+  const canManage = useCan('collaborator.manage');
   return (
-    <PermissionGate
-      capability="collaborator.manage"
-      fallback={<NonOwnerSharing widgetId={widgetId} />}
-    >
-      <OwnerSharing widgetId={widgetId} />
-    </PermissionGate>
+    <Sheet open={open} onClose={onClose} title="Share" closeLabel="Close sharing">
+      {canManage ? <OwnerSharing widgetId={widgetId} /> : <NonOwnerSharing widgetId={widgetId} />}
+    </Sheet>
   );
 }
 
@@ -99,8 +109,9 @@ function OwnerSharing({ widgetId }: { readonly widgetId: string }) {
 }
 
 /**
- * Non-owner view. Shows an "accept invitation" panel when the user has a pending
- * invite, otherwise a read-only explanation.
+ * Non-owner variant. Shows an "accept invitation" panel when the user has a
+ * pending invite, otherwise a read-only explanation — deep links to sharing
+ * never 404 solely because of role.
  */
 function NonOwnerSharing({ widgetId }: { readonly widgetId: string }) {
   const [membership, setMembership] = useState<MembershipView | null>(null);

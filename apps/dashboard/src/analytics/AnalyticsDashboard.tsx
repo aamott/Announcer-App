@@ -55,7 +55,7 @@ export function AnalyticsDashboard({
               <span className="min-w-32 flex-1 text-caption wrap-anywhere">
                 {perWidgetLinks ? (
                   <Link
-                    to={`/widgets/${widget.widgetId}/analytics`}
+                    to={`/widgets/${widget.widgetId}`}
                     className="text-foreground no-underline hover:text-primary"
                   >
                     {widget.widgetName}

@@ -1,13 +1,18 @@
 /**
- * Phase 1 route model (plans/phase-1-ui-nav.md). Generic route groups — NOT
- * announcement-specific — so later widget types reuse the same structure.
+ * Route model. Generic route groups — NOT announcement-specific — so later
+ * widget types reuse the same structure.
  *
  * SHARED shell file. Feature WPs add page bodies, not new top-level route shapes.
  *
- * WP-06 additions: public auth routes (sign in/up, password reset, verify email)
- * and an authenticated boundary (`RequireAuth`) gating the app shell.
+ * Widget detail (plan:widget-page): `/widgets/:id` is the single tab-less
+ * management page; `/widgets/:id/design` and `/widgets/:id/settings` are
+ * standalone routes. The retired tab URLs redirect PERMANENTLY — old links
+ * live in emails and docs:
+ *   overview|content|analytics → /widgets/:id
+ *   sharing                  → /widgets/:id?share=1 (opens the Share sheet)
+ *   (design/settings keep their URLs — they ARE the canonical routes)
  */
-import { Navigate, type RouteObject } from 'react-router-dom';
+import { Navigate, useParams, type RouteObject } from 'react-router-dom';
 import { AppShell } from '../components/AppShell.js';
 import { RequireAuth, RedirectAuthed } from '../auth/RequireAuth.js';
 import { SignInPage } from '../pages/auth/SignInPage.js';
@@ -22,13 +27,9 @@ import { AnalyticsPage } from '../pages/AnalyticsPage.js';
 import { BillingPage } from '../pages/BillingPage.js';
 import { AccountPage } from '../pages/AccountPage.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
-import { WidgetDetailLayout } from '../pages/widget/WidgetDetailLayout.js';
-import { OverviewTab } from '../pages/widget/OverviewTab.js';
-import { ContentTab } from '../pages/widget/ContentTab.js';
-import { DesignTab } from '../pages/widget/DesignTab.js';
-import { AnalyticsTab } from '../pages/widget/AnalyticsTab.js';
-import { SharingTab } from '../pages/widget/SharingTab.js';
-import { SettingsTab } from '../pages/widget/SettingsTab.js';
+import { WidgetPage } from '../pages/widget/WidgetPage.js';
+import { WidgetDesignPage } from '../pages/widget/WidgetDesignPage.js';
+import { WidgetSettingsPage } from '../pages/widget/WidgetSettingsPage.js';
 
 export const routes: RouteObject[] = [
   // Public auth routes (no shell). Already-authenticated users are redirected away
@@ -74,18 +75,26 @@ export const routes: RouteObject[] = [
       { path: 'home', element: <Navigate to="/overview" replace /> },
       { path: 'content', element: <ContentPage /> },
       { path: 'widgets', element: <WidgetsPage /> },
+      // Widget detail: canonical routes first, then the permanent redirects
+      // from the retired tab URLs (kept forever — old links live in emails).
+      { path: 'widgets/:widgetId', element: <WidgetPage /> },
+      { path: 'widgets/:widgetId/design', element: <WidgetDesignPage /> },
+      { path: 'widgets/:widgetId/settings', element: <WidgetSettingsPage /> },
       {
-        path: 'widgets/:widgetId',
-        element: <WidgetDetailLayout />,
-        children: [
-          { index: true, element: <Navigate to="overview" replace /> },
-          { path: 'overview', element: <OverviewTab /> },
-          { path: 'content', element: <ContentTab /> },
-          { path: 'design', element: <DesignTab /> },
-          { path: 'analytics', element: <AnalyticsTab /> },
-          { path: 'sharing', element: <SharingTab /> },
-          { path: 'settings', element: <SettingsTab /> },
-        ],
+        path: 'widgets/:widgetId/overview',
+        element: <NavigateToWidgetBase segment="overview" />,
+      },
+      {
+        path: 'widgets/:widgetId/content',
+        element: <NavigateToWidgetBase segment="content" />,
+      },
+      {
+        path: 'widgets/:widgetId/analytics',
+        element: <NavigateToWidgetBase segment="analytics" />,
+      },
+      {
+        path: 'widgets/:widgetId/sharing',
+        element: <NavigateToWidgetBase segment="sharing" />,
       },
       { path: 'analytics', element: <AnalyticsPage /> },
       { path: 'billing', element: <BillingPage /> },
@@ -94,3 +103,14 @@ export const routes: RouteObject[] = [
     ],
   },
 ];
+
+/**
+ * Permanent redirect component for the retired widget-detail tab URLs.
+ * `sharing` lands on `?share=1` so the Share sheet opens; the rest land on the
+ * widget page itself. `replace` keeps the dead URL out of history.
+ */
+function NavigateToWidgetBase({ segment }: { readonly segment: string }) {
+  const { widgetId = '' } = useParams();
+  const base = `/widgets/${widgetId}`;
+  return <Navigate to={segment === 'sharing' ? `${base}?share=1` : base} replace />;
+}

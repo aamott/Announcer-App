@@ -139,6 +139,17 @@
     border-color: var(--ai-color-primary-border);
   }
 }
+
+/**
+ * Widget page body layout (plan:widget-page): the announcement list fluidly
+ * fills the row while the "On your site now" preview rail pins at 280px.
+ * Applied responsively (`lg:grid-cols-widget-body`) — single column below.
+ */
+@utility grid-cols-widget-body {
+  && {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
 @utility border-danger {
   && {
     border-color: var(--ai-color-danger-border);

@@ -15,11 +15,11 @@ import { navigateToWidgetTab, autoDismissDialogs } from './helpers/utils.js';
 test.describe('Critical Path 6 — Ownership Transfer', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('shows ownership transfer option in sharing tab', async ({ authedPage: page }) => {
-    // Navigate to the seeded widget's sharing tab.
+  test('shows ownership transfer option in the share sheet', async ({ authedPage: page }) => {
+    // Open the seeded widget's share sheet.
     await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
 
-    // The sharing tab should show the current collaborators.
+    // The share sheet should show the current collaborators.
     // The seeded editor should be visible.
     await expect(
       page.getByText(/editor@example\.com/i).or(page.getByText(/Demo Editor/i)),
@@ -43,8 +43,8 @@ test.describe('Critical Path 6 — Ownership Transfer', () => {
     if (await transferButton.isVisible().catch(() => false)) {
       await transferButton.click();
 
-      // After dismissing, the page should remain on the sharing tab.
-      await expect(page).toHaveURL(new RegExp(`widgets/${SEEDED_WIDGET_ID}/sharing`));
+      // After dismissing, the share sheet should remain open.
+      await expect(page).toHaveURL(new RegExp(`widgets/${SEEDED_WIDGET_ID}\\?share=1`));
     }
   });
 });
