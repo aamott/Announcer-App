@@ -1,0 +1,5 @@
+- name: Separate manually invoked tools from genuinely dead files
+- file: /media/adam/extex/projects/Announcer-App/scripts and /media/adam/extex/projects/Announcer-App/plans/ui-overhaul/mockup
+- lines: 10 additional files flagged as unused
+- description: Knip's initial report includes scripts used by documented commands (`seed-test-data.mjs`, `stripe-setup.mjs`, `db-migrate.mjs`, and the `ensure-e2e-users.test.mjs` test), plus the generated mockup CSS/input and screenshot helper scripts. `@tailwindcss/cli` is also used by the mockup README's rebuild command. Keep these while their manual/documented workflows remain; either add explicit package scripts/entrypoints where appropriate or leave these findings as reviewed manual-entry exceptions. The three mockup screenshot helpers and `stripe-check.mjs` merit a separate usage decision.
+- verification: `npm run knip` reports these paths; `rg` confirms the documented references for the named seed, Stripe setup, migration refusal guard, test, and CSS rebuild workflow.
