@@ -8,7 +8,7 @@
  * The functions are pure/defensive and must never throw for malformed input.
  */
 
-export interface CssValidationResult {
+interface CssValidationResult {
   /** Declaration-like entries that are malformed or unsupported by the browser. */
   readonly invalidDeclarations: number;
   /** Unclosed `{` blocks at end of input. */
@@ -112,7 +112,7 @@ function declarationIsInvalid(declaration: string): boolean {
  * Nested-rule bodies are handled because only innermost braced blocks are
  * inspected; selectors and at-rule preludes are never mistaken for declarations.
  */
-export function analyzeCss(source: string): CssValidationResult {
+function analyzeCss(source: string): CssValidationResult {
   try {
     const withoutComments = stripComments(source);
     const opens = (withoutComments.match(/\{/g) ?? []).length;

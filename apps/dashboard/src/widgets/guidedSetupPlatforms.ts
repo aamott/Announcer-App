@@ -16,7 +16,7 @@ export type SetupPlatformId =
   | 'html'
   | 'other';
 
-export interface PlatformInstallStep {
+interface PlatformInstallStep {
   readonly title: string;
   readonly body: string;
   /** True only for the step where the customer pastes the embed snippet. */

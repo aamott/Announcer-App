@@ -69,7 +69,7 @@ export function mapSupabaseUser(u: SupabaseAuthUser): User {
 }
 
 /** Reads the user's subscription tier, defaulting to `free` when unavailable. */
-export async function fetchTier(client: SupabaseClient, userId: string): Promise<Tier> {
+async function fetchTier(client: SupabaseClient, userId: string): Promise<Tier> {
   const { data, error } = await client
     .from('subscriptions')
     .select('tier')
@@ -87,7 +87,7 @@ export async function fetchTier(client: SupabaseClient, userId: string): Promise
  * (e.g. for accounts that predate the trigger) without clobbering existing data
  * — it relies on `ON CONFLICT DO NOTHING` via `ignoreDuplicates`.
  */
-export async function ensureProfile(client: SupabaseClient, user: User): Promise<void> {
+async function ensureProfile(client: SupabaseClient, user: User): Promise<void> {
   await client.from('users').upsert(
     {
       id: user.id,

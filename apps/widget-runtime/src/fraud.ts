@@ -33,7 +33,7 @@ export interface ViewSignal {
 }
 
 /** Why a view was flagged. A billable view has an empty reason list. */
-export type FraudReason = 'rapid_repeat' | 'spike' | 'bot_signature';
+type FraudReason = 'rapid_repeat' | 'spike' | 'bot_signature';
 
 /** Outcome of screening a single view. */
 export interface FraudDecision {

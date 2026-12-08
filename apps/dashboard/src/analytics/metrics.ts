@@ -23,10 +23,10 @@ export interface WidgetRef {
 }
 
 /** Fixed analytics ranges. `month` is the current UTC calendar month to date. */
-export const ANALYTICS_RANGES = ['7d', '30d', 'month', 'all'] as const;
+const ANALYTICS_RANGES = ['7d', '30d', 'month', 'all'] as const;
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
 
-export const DEFAULT_ANALYTICS_RANGE: AnalyticsRange = '30d';
+const DEFAULT_ANALYTICS_RANGE: AnalyticsRange = '30d';
 
 /**
  * Parses a URL query value into a range, falling back to the default.
@@ -71,7 +71,7 @@ export function rangeColumnLabel(range: AnalyticsRange): string {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Returns the UTC midnight instant of the day containing `date`. */
-export function startOfDayUtc(date: Date): Date {
+function startOfDayUtc(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
@@ -120,7 +120,7 @@ export interface WidgetRangeViews {
 }
 
 /** Peak day inside the range; null when the range has no views at all. */
-export interface PeakDay {
+interface PeakDay {
   readonly key: string;
   readonly views: number;
 }

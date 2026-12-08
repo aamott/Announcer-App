@@ -11,9 +11,9 @@ Give collaborators one honest account-level Sharing section for pending invitati
 
 ## Scope
 
-- Build the Account page "Sharing" section reserved by `plan:billing-analytics-account-refresh`: pending invitations with Accept/Decline, plus widgets shared with me showing widget, owner, my plain-language role, and Leave.
-- Add the Overview needs-attention invitation item hook used by `plan:overview-content-refresh`; no persistent nav badge or separate notification inbox.
-- Provide the account-wide data needed by `plan:widgets-table` for owner/access sublines such as "Maya Rivera's widget · you can manage announcements"; until this endpoint exists the table renders role-only context.
+- Build the Account page "Sharing" section reserved by the UI overhaul billing/account refresh: pending invitations with Accept/Decline, plus widgets shared with me showing widget, owner, my plain-language role, and Leave.
+- Add the Overview needs-attention invitation item hook the refreshed Overview page is designed to consume; no persistent nav badge or separate notification inbox.
+- Provide the account-wide data the widgets table needs for owner/access sublines such as "Maya Rivera's widget · you can manage announcements"; until this endpoint exists the table renders role-only context.
 - Close backend gaps through the API worker/service role: account-wide pending invitations and memberships endpoints returning widget name, owner name/email, role, status, timestamps, and expiry; leave/self-remove for non-owners; and member identity data the browser cannot read under `users_select_self` RLS.
 - Owners cannot leave through this flow; ownership transfer remains the only owner exit and lives in Settings → Lifecycle & danger.
 - Add the missing membership-state emails this story needs, especially owner notification when a collaborator leaves/removes themselves and collaborator-facing removal/role-change mail where those transitions are not already owned by `plan:collaboration-invitation-flow`.

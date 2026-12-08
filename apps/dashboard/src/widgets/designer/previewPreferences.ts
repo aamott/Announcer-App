@@ -11,13 +11,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 /** Supported simulated page contexts behind the widget preview. */
 export type PreviewPageContext = 'light' | 'dark' | 'checkerboard' | 'custom';
 
-export interface PreviewPreferences {
+interface PreviewPreferences {
   readonly context: PreviewPageContext;
   /** Hex color used when `context` is `custom`. */
   readonly customColor: string;
 }
 
-export const DEFAULT_PREVIEW_PREFERENCES: PreviewPreferences = {
+const DEFAULT_PREVIEW_PREFERENCES: PreviewPreferences = {
   context: 'light',
   customColor: '#ffffff',
 };
@@ -44,7 +44,7 @@ function normalizeHex(value: unknown): string | null {
 }
 
 /** Reads and validates persisted preferences, falling back field-by-field. */
-export function readPreviewPreferences(storageKeyValue: string): PreviewPreferences {
+function readPreviewPreferences(storageKeyValue: string): PreviewPreferences {
   const storage = localStorageOrNull();
   if (!storage) return DEFAULT_PREVIEW_PREFERENCES;
   try {

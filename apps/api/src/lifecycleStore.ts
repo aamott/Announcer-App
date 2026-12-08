@@ -13,7 +13,7 @@ import type { Env } from './env.js';
 import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
 
 /** The lifecycle-relevant shape of a widget row. */
-export interface LifecycleWidgetRecord {
+interface LifecycleWidgetRecord {
   readonly id: string;
   readonly ownerId: string;
   readonly status: WidgetStatus;

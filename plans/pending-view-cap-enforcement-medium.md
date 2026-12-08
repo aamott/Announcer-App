@@ -2,7 +2,7 @@
 
 - **Difficulty:** medium
 - **Priority:** P0 — launch-blocking
-- **Found during:** `plan:billing-analytics-account-refresh` (UI overhaul, PR #8)
+- **Found during:** the UI overhaul billing/analytics/account refresh story (PR #8)
 
 ## Problem
 

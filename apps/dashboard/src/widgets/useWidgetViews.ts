@@ -17,7 +17,7 @@ import type { UsageView } from '@announceit/api-client';
 import { listUsage } from '../analytics/analyticsApi.js';
 import { startOfMonthUtc } from '../analytics/metrics.js';
 
-export type WidgetViewsStatus = 'idle' | 'loading' | 'ready' | 'error';
+type WidgetViewsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface WidgetViewsState {
   /** Per-widget views for the current calendar month; `null` unless `ready`. */

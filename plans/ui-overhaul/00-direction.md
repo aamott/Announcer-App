@@ -49,7 +49,7 @@ Named email invitations, recipient-bound single-use links, plain-language capabi
 
 1. ~~Decision points resolved + spec updates in same commit~~ — **done** (this file, the specs in `plans/features/`, and the per-surface docs).
 2. ~~HTML mockups of approved layouts~~ — **done** in `plans/ui-overhaul/mockup/`.
-3. Epic + stories per plan-management: the epic `plan:ui-overhaul` will hold the stories. Suggested story order: a. Primitives (Table/SearchInput/DropdownMenu/chips/LinkTabs/meters) b. App shell (rail + bottom nav + user menu) c. Widgets table page d. Widget page (Layout 2) + guided setup mode e. Designer route migration f. Overview + Content g. Sharing surfaces + invite journey h. Billing/Account/Analytics i. Auth states matrix
+3. ~~Epic + stories per plan-management~~ — **done**. The UI overhaul epic held the stories, landed in roughly this order: a. Primitives (Table/SearchInput/DropdownMenu/chips/LinkTabs/meters) b. App shell (rail + bottom nav + user menu) c. Widgets table page d. Widget page (Layout 2) + guided setup mode e. Designer route migration f. Overview + Content g. Sharing surfaces + invite journey h. Billing/Account/Analytics i. Auth states matrix
 4. `npm run verify` + dashboard build per story; update feature specs as stories land.
 
 ## Decisions

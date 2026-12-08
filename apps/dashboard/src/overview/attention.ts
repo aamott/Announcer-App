@@ -29,23 +29,19 @@ import type { Announcement, Widget } from '@announceit/types';
 import { announcementGroupOf, type GroupableAnnouncement } from '../content/announcementGroups.js';
 
 /** How long an active widget may go unserved before it is an activation blocker. */
-export const NEVER_SERVED_ATTENTION_AGE_MS = 24 * 60 * 60 * 1000;
+const NEVER_SERVED_ATTENTION_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** How long a draft may wait before it surfaces as aging work. */
-export const STALE_DRAFT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const STALE_DRAFT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** Maximum visible attention items; the rest collapse into an overflow count. */
 export const ATTENTION_VISIBLE_LIMIT = 4;
 
-export type AttentionItemKind =
-  | 'spending-capped'
-  | 'pending-invitation'
-  | 'never-served'
-  | 'stale-drafts';
+type AttentionItemKind = 'spending-capped' | 'pending-invitation' | 'never-served' | 'stale-drafts';
 
 export type AttentionSeverity = 'warning' | 'info' | 'neutral';
 
-export interface AttentionAction {
+interface AttentionAction {
   readonly label: string;
   readonly href: string;
   readonly primary?: boolean;
@@ -62,7 +58,7 @@ export interface AttentionItem {
 }
 
 /** Minimal billing facts the derivation consumes. `null` means fail open. */
-export interface AttentionBillingInput {
+interface AttentionBillingInput {
   readonly billableUsageBlocked: boolean;
 }
 
@@ -70,7 +66,7 @@ export interface AttentionBillingInput {
  * EXTENSION SEAM shape for `plan:collaboration-inbox`. Not produced today —
  * the account-wide invitation query does not exist yet.
  */
-export interface AttentionInvitationInput {
+interface AttentionInvitationInput {
   readonly id: string;
   readonly widgetName: string;
   readonly inviterLabel: string;
