@@ -153,14 +153,18 @@ const childOptions = {
   detached: process.platform !== 'win32',
 };
 const children = [
-  spawn(process.execPath, [wranglerCli, 'dev', '--env-file', apiEnvFile], {
+  spawn(process.execPath, [wranglerCli, 'dev', '--env-file', apiEnvFile, '--inspector-port', '0'], {
     ...childOptions,
     cwd: path.join(repoRoot, 'apps', 'api'),
   }),
-  spawn(process.execPath, [wranglerCli, 'dev', '--env-file', runtimeEnvFile], {
-    ...childOptions,
-    cwd: path.join(repoRoot, 'apps', 'widget-runtime'),
-  }),
+  spawn(
+    process.execPath,
+    [wranglerCli, 'dev', '--env-file', runtimeEnvFile, '--inspector-port', '0'],
+    {
+      ...childOptions,
+      cwd: path.join(repoRoot, 'apps', 'widget-runtime'),
+    },
+  ),
   spawn(process.execPath, [viteCli, '--host', '127.0.0.1'], {
     ...childOptions,
     cwd: path.join(repoRoot, 'apps', 'dashboard'),
