@@ -37,7 +37,7 @@ Permanent redirects from the old tab URLs: `overview|content|analytics` → `/wi
 | 9 | Account | `pages/AccountPage.tsx` | P3 |
 | 10 | Analytics | `pages/AnalyticsPage.tsx` + `analytics/*` | P2 |
 | 11 | Auth pages | `pages/auth/*` | P3 — already simple centered cards |
-| 12 | Onboarding (wizard, checklist, embed verification) | `widgets/CreateWidgetWizard.tsx`, `OnboardingChecklist.tsx`, `EmbedInstallGuide.tsx`, `EmbedVerificationStatus.tsx` | P2 |
+| 12 | Onboarding (wizard, checklist, embed verification) | `widgets/CreateWidgetWizard.tsx`, `OnboardingChecklist.tsx`, `EmbedVerificationStatus.tsx` | P2 |
 
 ## Shared primitives inventory (packages/ui/src/components)
 

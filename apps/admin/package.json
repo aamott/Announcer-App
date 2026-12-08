@@ -10,7 +10,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@announceit/api-client": "*",
     "@announceit/types": "*",
     "@announceit/ui": "*",
     "@supabase/supabase-js": "^2.47.10",

@@ -1,5 +1,0 @@
-- name: Reconcile workspace dependency declarations
-- file: /media/adam/extex/projects/Announcer-App/apps/admin/package.json, /media/adam/extex/projects/Announcer-App/apps/dashboard/package.json, and /media/adam/extex/projects/Announcer-App/packages/ui/package.json
-- lines: package manifests (`apps/admin/package.json:13`, `apps/dashboard/package.json:20`, `packages/ui/package.json`)
-- description: Knip reports `@announceit/api-client` unused in the admin workspace and `class-variance-authority` unused in the dashboard workspace. It also reports `@testing-library/react` as unlisted in nine `packages/ui` tests. Confirm the two direct dependencies have no runtime or build-time consumers, then remove them; declare `@testing-library/react` as a UI package dev dependency so the test package owns its import.
-- verification: `npm run knip` reports two unused dependencies and nine occurrences of the unlisted UI test dependency.
