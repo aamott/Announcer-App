@@ -23,6 +23,7 @@ import {
 import { usePassiveEmbedVerification } from '../../widgets/usePassiveEmbedVerification.js';
 import {
   DeveloperHandoff,
+  LocalEmbedTestLink,
   PlatformInstallSteps,
   PlatformPicker,
   SetupFocusShell,
@@ -146,6 +147,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
               Email instructions to a developer
             </a>
           </div>
+          <LocalEmbedTestLink widgetId={widgetId} />
           <StaleTroubleshooting platform={platform} widgetId={widgetId} />
           <DeveloperHandoff widgetId={widgetId} widgetName={widget.name} platform={platform} />
         </>
@@ -156,6 +158,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
             <>
               <DeveloperHandoff widgetId={widgetId} widgetName={widget.name} platform={platform} />
               <PlatformInstallSteps platform={platform} widgetId={widgetId} />
+              <LocalEmbedTestLink widgetId={widgetId} />
               <div className="mt-10">
                 <EmbedVerificationStatus
                   variant="setup"

@@ -39,7 +39,7 @@ npm install
 cp .env.example .env        # fill in values
 
 npm run dev:dashboard       # dashboard using root .env -> http://localhost:5173
-npm run dev:dashboard:local # local Supabase + API; Mailpit captures Auth email
+npm run dev:dashboard:local # local Supabase + API + widget runtime; Mailpit captures Auth email
 npm run dev:api             # billing API worker   -> http://localhost:8787
 npm run dev:worker          # widget runtime worker -> http://localhost:8788
 
@@ -48,7 +48,9 @@ npm run lint
 npm run test:run            # offline unit/component suite
 ```
 
-The local dashboard command starts Supabase and the API with local settings. Local Auth emails are captured at [http://127.0.0.1:54324](http://127.0.0.1:54324); they are not sent to a real mailbox. The regular dashboard command uses the Supabase URL and public key from the root `.env`.
+The local dashboard command starts Supabase, the API, and the widget runtime with local settings so all three use the same database. Local Auth emails are captured at [http://127.0.0.1:54324](http://127.0.0.1:54324); they are not sent to a real mailbox. The regular dashboard command uses the Supabase URL and public key from the root `.env`.
+
+During dashboard development, guided setup includes a development-only **Open local embed test page** shortcut (`/dev/embed-test/:widgetId`). It loads the real embed loader from the configured runtime and verifies the browser serve path without publishing a website. It is excluded from production routes and does not replace testing the snippet on the real site. When the runtime origin is localhost, run `npm run dev:worker` or use `npm run dev:dashboard:local`, which starts it automatically.
 
 To deliver verification emails from hosted development, verify a sending domain in Resend and create an API key. In the `announceit-dev` Supabase project, open **Authentication → SMTP Settings** and enable custom SMTP with host `smtp.resend.com`, port `465`, username `resend`, the Resend API key as the password, and a sender address on that verified domain. In **Authentication → URL Configuration**, allow the dashboard origin used for signup redirects (for local browser testing: `http://localhost:5173/**`). Supabase Auth SMTP is separate from the Resend API key used by the API worker; keep credentials in the Supabase dashboard or server-side environment, never in a `VITE_` variable.
 
