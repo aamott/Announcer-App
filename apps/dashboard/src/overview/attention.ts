@@ -29,23 +29,19 @@ import type { Announcement, Widget } from '@announceit/types';
 import { announcementGroupOf, type GroupableAnnouncement } from '../content/announcementGroups.js';
 
 /** How long an active widget may go unserved before it is an activation blocker. */
-export const NEVER_SERVED_ATTENTION_AGE_MS = 24 * 60 * 60 * 1000;
+const NEVER_SERVED_ATTENTION_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** How long a draft may wait before it surfaces as aging work. */
-export const STALE_DRAFT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const STALE_DRAFT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** Maximum visible attention items; the rest collapse into an overflow count. */
 export const ATTENTION_VISIBLE_LIMIT = 4;
 
-export type AttentionItemKind =
-  | 'spending-capped'
-  | 'pending-invitation'
-  | 'never-served'
-  | 'stale-drafts';
+type AttentionItemKind = 'spending-capped' | 'pending-invitation' | 'never-served' | 'stale-drafts';
 
 export type AttentionSeverity = 'warning' | 'info' | 'neutral';
 
-export interface AttentionAction {
+interface AttentionAction {
   readonly label: string;
   readonly href: string;
   readonly primary?: boolean;
@@ -62,15 +58,17 @@ export interface AttentionItem {
 }
 
 /** Minimal billing facts the derivation consumes. `null` means fail open. */
-export interface AttentionBillingInput {
+interface AttentionBillingInput {
   readonly billableUsageBlocked: boolean;
+  readonly allowanceRestricted: boolean;
+  readonly spendingCapBlocked: boolean;
 }
 
 /**
  * EXTENSION SEAM shape for `plan:collaboration-inbox`. Not produced today —
  * the account-wide invitation query does not exist yet.
  */
-export interface AttentionInvitationInput {
+interface AttentionInvitationInput {
   readonly id: string;
   readonly widgetName: string;
   readonly inviterLabel: string;
@@ -106,20 +104,30 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
   const items: AttentionItem[] = [];
   const widgetNameOf = new Map(input.widgets.map((widget) => [widget.id, widget.name]));
 
-  // 1. Visitor impact: the account is over its spending cap and active widgets
-  //    may be hidden. Account-level enforcement (billing.md), so the item is
-  //    account-level too — naming one widget would be a fabrication.
+  // 1. Visitor impact: the account is over a serving boundary and active
+  //    widgets may be hidden. Account-level enforcement (billing.md), so the
+  //    item is account-level too — naming one widget would be a fabrication.
   if (input.billing?.billableUsageBlocked) {
+    const allowance = input.billing.allowanceRestricted;
+    const moneyCap = input.billing.spendingCapBlocked;
     items.push({
       id: 'spending-capped',
       kind: 'spending-capped',
       severity: 'warning',
-      title: 'Your widgets are hidden — spending cap reached',
-      body: 'Visitors may not see your content while enforcement is active. Usage enforcement is best-effort, but the account is currently over cap.',
-      actions: [
-        { label: 'Raise cap', href: '/billing', primary: true },
-        { label: 'Review billing', href: '/billing' },
-      ],
+      title: allowance
+        ? moneyCap
+          ? 'Your widgets are hidden — view allowance and spending cap reached'
+          : 'Your widgets are hidden — monthly view allowance reached'
+        : 'Your widgets are hidden — spending cap reached',
+      body: allowance
+        ? 'Visitors may not see your content while enforcement is active. The included monthly view allowance is exhausted; usage enforcement is best-effort.'
+        : 'Visitors may not see your content while enforcement is active. Usage enforcement is best-effort, but the account is currently over cap.',
+      actions: allowance
+        ? [{ label: 'Review billing', href: '/billing', primary: true }]
+        : [
+            { label: 'Raise cap', href: '/billing', primary: true },
+            { label: 'Review billing', href: '/billing' },
+          ],
     });
   }
 

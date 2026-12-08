@@ -4,7 +4,7 @@
  * they must never be rendered directly in auth cards.
  */
 
-export type AuthErrorKind =
+type AuthErrorKind =
   | 'invalid-credentials'
   | 'unverified-email'
   | 'rate-limited'
@@ -16,7 +16,7 @@ export type AuthErrorKind =
   | 'invalid-email'
   | 'generic';
 
-export type AuthErrorAction = 'verify-email' | 'reset-password' | 'signin';
+type AuthErrorAction = 'verify-email' | 'reset-password' | 'signin';
 
 export interface AuthErrorCopy {
   readonly kind: AuthErrorKind;

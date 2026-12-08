@@ -22,12 +22,12 @@ Responsive hybrid: a real table at ≥768px (Name/Status/Embed/Views/Updated, so
 
 **Announcement editor:** a `Sheet` — bottom-anchored on phones, centered dialog on desktop — shared by New and Edit. Fields: Title, Message, When-should-it-show (Live now / Schedule / Draft), Ends (manual / automatic date). Save/Cancel/Delete row is fixed-position inside the sheet so actions stay reachable when the phone keyboard is open. Scheduling uses the `startsAt`/`endsAt` half-open window on top of the `published` intent flag — the same serving rule the runtime applies. Rejected containers: inline row expansion (Save stranded off-screen once the phone keyboard opens; needs one-open-at-a-time rules) and a dedicated route (navigation too heavy for a two-field form; browser-back is the worst cancel path).
 
-- **Side column ≥1024px:** read-only "On your site now" preview card (live content only), linking to the designer.
+- **Side column ≥1024px:** read-only "On your site now" preview card (live content only), linking to the designer. Its top aligns with the announcement body below the section heading, not with the heading row.
 - **No hero, no badges row, no stat tiles.** Analytics is not a page section — the status-line views link carries it. House style is low-chrome and action-first.
 
 **Roles degrade by hiding, never disabling:** editors keep Customize + limited Settings; announcement managers lose Customize/gear and get a read-only faces chip plus an access line under the status line; viewers get a read-only list. Deep links to hidden surfaces render read-only/explanatory variants, never 404s.
 
-**Restricted state** (spending cap reached): the status line becomes the warning, linking to Billing. Enforcement is best-effort and fails open — no billing data, no warning.
+**Restricted state** (included-view allowance or spending cap reached): the status line becomes the warning, linking to Billing and naming the active boundary. Enforcement is best-effort and fails open — no billing data, no warning.
 
 ## Guided setup mode
 

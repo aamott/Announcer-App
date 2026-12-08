@@ -51,7 +51,7 @@ export interface AnnouncementsSectionProps {
 }
 
 /** The primary New action — full label collapses to "New" on phones. */
-export function NewAnnouncementButton({
+function NewAnnouncementButton({
   onCreate,
   busy,
 }: {

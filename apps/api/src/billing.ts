@@ -13,7 +13,15 @@ import type {
   UpdatePaygRequest,
 } from '@announceit/types';
 import { DEFAULT_TIER_PRICE_CENTS, TIER_LIMITS, TIERS } from '@announceit/types';
-import { evaluateSpending, overageViews, paygChargeCents } from '@announceit/billing';
+import {
+  entitledPaygEnabled,
+  entitledTier,
+  evaluateServing,
+  evaluateSpending,
+  overageViews,
+  paygActiveForTier,
+  paygChargeCents,
+} from '@announceit/billing';
 import {
   attachTestCard,
   changeSubscriptionTier,
@@ -50,7 +58,11 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
   const viewsThisPeriod = await sumViewsSince(env, widgetIds, periodStart);
 
   const overage = overageViews(tier, viewsThisPeriod);
-  const paygCents = sub?.payg_enabled ? paygChargeCents(overage, paygCentsPerView(env)) : 0;
+  const paygEnabled = sub?.payg_enabled ?? false;
+  const rateCentsPerView = paygCentsPerView(env);
+  const paygCents = paygActiveForTier(tier, paygEnabled)
+    ? paygChargeCents(overage, rateCentsPerView)
+    : 0;
   const baseCents = baseCentsForTier(tier);
   const accruedCents = baseCents + paygCents;
 
@@ -59,11 +71,21 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     sub?.spending_cap_cents ?? null,
     paygCents,
   );
+  // Display figures mirror the subscription row, but the serving verdict must
+  // match the edge: re-apply subscription-status entitlement before composing
+  // the allowance and money-cap boundaries.
+  const servingRestriction = evaluateServing({
+    tier: entitledTier(tier, sub?.status),
+    viewsThisPeriod,
+    paygEnabled: entitledPaygEnabled(paygEnabled, sub?.status),
+    paygCentsPerView: rateCentsPerView,
+    spendingCapCents: sub?.spending_cap_cents ?? null,
+  }).restriction;
 
   return {
     tier,
     status: sub?.status ?? 'active',
-    paygEnabled: sub?.payg_enabled ?? false,
+    paygEnabled,
     paygAvailable: TIER_LIMITS[tier].paygAvailable,
     spendingCapCents: sub?.spending_cap_cents ?? null,
     includedViews: TIER_LIMITS[tier].includedMonthlyViews,
@@ -72,6 +94,7 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     paygCents,
     accruedCents,
     spending,
+    servingRestriction,
     currentPeriodEnd: sub?.current_period_end ?? new Date().toISOString(),
   };
 }

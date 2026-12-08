@@ -39,7 +39,7 @@ function stringArray(value: unknown): readonly string[] {
  * progress, retired with the checklist redesign) are ignored rather than
  * migrated: they were never install evidence.
  */
-export function readEmbedProgress(storage?: Pick<Storage, 'getItem'> | null): EmbedProgress {
+function readEmbedProgress(storage?: Pick<Storage, 'getItem'> | null): EmbedProgress {
   try {
     const source = storage === undefined ? window.localStorage : storage;
     const raw = source?.getItem(STORAGE_KEY);

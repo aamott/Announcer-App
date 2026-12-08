@@ -25,7 +25,7 @@ import { resolveSession, signOut as signOutApi } from './authApi.js';
 /** Lifecycle of the authentication bootstrap. */
 export type SessionStatus = 'loading' | 'authenticated' | 'unverified' | 'unauthenticated';
 
-export interface SessionState {
+interface SessionState {
   readonly user: User | null;
   readonly tier: Tier;
   /** True only for a fully authenticated AND email-verified session. */

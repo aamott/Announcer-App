@@ -169,11 +169,6 @@ export function themeById(id: string): ThemeDef {
   return THEMES.find((theme) => theme.id === id) ?? DEFAULT_THEME_DEF;
 }
 
-/** Returns the theme id used for brand-new widgets. */
-export function defaultThemeId(): ThemeId {
-  return DEFAULT_THEME;
-}
-
 /** Resolves theme defaults with the config's token overrides. */
 export function resolveTokens(config: WidgetConfig): Record<string, string> {
   return { ...themeById(config.themeId).tokens, ...config.tokens };

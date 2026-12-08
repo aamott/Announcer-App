@@ -9,7 +9,7 @@ Complete the two-sided sharing lifecycle: owners invite specific people to help 
 
 ## Sequence
 
-1. `plan:share-dialog` in `plan:ui-overhaul` lands first as the owner-facing surface built on today's collaborator endpoints; it must not fake token invites or recovery actions.
+1. The Share dialog shipped in the completed UI overhaul is the owner-facing surface built on today's collaborator endpoints; it must not fake token invites or recovery actions.
 2. `plan:collaboration-invitation-flow` closes the token/email/inviter/expiry backend gaps, extends that Share dialog with truthful recovery actions, and builds the `/invite/:token`, invite email, invite-signup, and shared-widget landing surfaces.
 3. `plan:collaboration-inbox` adds the account "Sharing" section, Overview invitation attention data, widgets-table owner/access subline data, and leave/self-remove behavior.
 

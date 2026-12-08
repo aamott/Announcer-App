@@ -42,18 +42,3 @@ export async function navigateToWidgetTab(
   await page.goto(url);
   await page.waitForLoadState('networkidle');
 }
-
-/**
- * Auto-accepts `window.confirm()` dialogs on the page.
- * Call before triggering an action that uses `confirm()`.
- */
-export function autoAcceptDialogs(page: Page): void {
-  page.on('dialog', (dialog) => void dialog.accept());
-}
-
-/**
- * Auto-dismisses `window.confirm()` dialogs on the page.
- */
-export function autoDismissDialogs(page: Page): void {
-  page.on('dialog', (dialog) => void dialog.dismiss());
-}

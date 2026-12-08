@@ -81,7 +81,7 @@ export function ContentPage() {
   const ownsAnyWidget = Boolean(user) && widgets.some((widget) => widget.ownerId === user?.id);
   // Owner-only billing, fail-open: absent data simply means no cap markers.
   const billing = useBillingStatus(ownsAnyWidget);
-  const billableUsageBlocked = Boolean(billing.status?.spending.billableUsageBlocked);
+  const billableUsageBlocked = Boolean(billing.status?.servingRestriction.billableUsageBlocked);
 
   const updateQuery = useCallback(
     (patch: Partial<ContentListQuery>) => {

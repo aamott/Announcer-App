@@ -37,7 +37,7 @@ Permanent redirects from the old tab URLs: `overview|content|analytics` → `/wi
 | 9 | Account | `pages/AccountPage.tsx` | P3 |
 | 10 | Analytics | `pages/AnalyticsPage.tsx` + `analytics/*` | P2 |
 | 11 | Auth pages | `pages/auth/*` | P3 — already simple centered cards |
-| 12 | Onboarding (wizard, checklist, embed verification) | `widgets/CreateWidgetWizard.tsx`, `OnboardingChecklist.tsx`, `EmbedInstallGuide.tsx`, `EmbedVerificationStatus.tsx` | P2 |
+| 12 | Onboarding (wizard, checklist, embed verification) | `widgets/CreateWidgetWizard.tsx`, `OnboardingChecklist.tsx`, `EmbedVerificationStatus.tsx` | P2 |
 
 ## Shared primitives inventory (packages/ui/src/components)
 
@@ -69,5 +69,5 @@ Missing / needed for overhaul:
 
 1. ~~ASCII layout exploration — multiple approaches per surface, all viewports~~ — done
 2. ~~Review + pick direction per surface~~ — done (owner-approved, `00-direction.md`)
-3. ~~HTML mockups of the chosen direction~~ — done/in progress in `mockup/`
+3. ~~HTML mockups of the chosen direction~~ — done in `mockup/`
 4. Epic + stories in plans/ per plan-management, then implementation

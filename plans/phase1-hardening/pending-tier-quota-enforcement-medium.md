@@ -15,6 +15,10 @@ Enforce widget and collaborator tier limits at the trusted API boundary, not onl
 - Prevent concurrent requests from exceeding a limit; do not prescribe a database mechanism before reviewing the current write paths.
 - Return a typed limit result without weakening existing authorization checks.
 
+## UI reference
+
+`plans/ui-overhaul/mockup/sharing-invite-dialog.html` shows the collaborator-seat count and that pending invitations consume seats. Keep that disclosure aligned with the server-side invite and acceptance limits in this story.
+
 ## Acceptance
 
 - Direct API calls and concurrent requests cannot exceed configured tier quotas.

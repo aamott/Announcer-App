@@ -55,17 +55,17 @@ Reference mockups (in `plans/ui-overhaul/mockup/`): `widget.html` (owner, live),
 │ ● Live on riverstonebakery.com · 2 showing, 1 scheduled ·                │
 │   1,204 views this month →                                               │
 ├──────────────────────────────────────────────────┬───────────────────────┤
-│ Announcements              [ + New announcement ]│ On your site now      │
-│                                                  │ ┌───────────────────┐ │
-│ LIVE NOW                                         │ │ (read-only live   │ │
-│ ┌──────────────────────────────────────────────┐ │ │  widget preview — │ │
-│ │ Holiday hours — closed Dec 25   ✎ Edit  [⋮]  │ │ │  live content     │ │
-│ │ Live now · edited 2h ago      [End now]      │ │ │  only)            │ │
-│ └──────────────────────────────────────────────┘ │ └───────────────────┘ │
-│ ┌──────────────────────────────────────────────┐ │ Customize →           │
-│ │ Winter menu launch              ✎ Edit  [⋮]  │ │                       │
-│ │ Live now · edited 3d ago      [End now]      │ │                       │
-│ └──────────────────────────────────────────────┘ │                       │
+│ Announcements              [ + New announcement ]│                       │
+│                                                  │                       │
+│ LIVE NOW                                         │                       │
+│ ┌──────────────────────────────────────────────┐ │ On your site now      │
+│ │ Holiday hours — closed Dec 25   ✎ Edit  [⋮]  │ │ ┌───────────────────┐ │
+│ │ Live now · edited 2h ago      [End now]      │ │ │ (read-only live   │ │
+│ └──────────────────────────────────────────────┘ │ │  widget preview — │ │
+│ ┌──────────────────────────────────────────────┐ │ │  live content     │ │
+│ │ Winter menu launch              ✎ Edit  [⋮]  │ │ │  only)            │ │
+│ │ Live now · edited 3d ago      [End now]      │ │ └───────────────────┘ │
+│ └──────────────────────────────────────────────┘ │ Customize →           │
 │ SCHEDULED                                        │                       │
 │ ┌──────────────────────────────────────────────┐ │                       │
 │ │ New Year's opening times        ✎ Edit  [⋮]  │ │                       │
@@ -85,7 +85,7 @@ Reference mockups (in `plans/ui-overhaul/mockup/`): `widget.html` (owner, live),
   3. **⚙ gear** — opens the Settings page `/widgets/:id/settings`.
 - On phones (<640px) the Share/Customize labels collapse to icons; the faces stay.
 - **Body:** "Announcements" heading + **New announcement** primary button ("New" on phones). List grouped **Live now / Scheduled / Drafts / Ended**, Ended collapsed. Each row: Edit, one contextual verb (End now / Publish now / Publish / Republish, hidden <640px), and a kebab.
-- **Side column ≥1024px:** "On your site now" preview card — live content only, read-only, links to Customize. Below 1024px it is dropped or collapsed.
+- **Side column ≥1024px:** "On your site now" preview card — live content only, read-only, links to Customize. Its top aligns with the announcement body below the section heading, not with the heading row. Below 1024px it is dropped or collapsed.
 
 ## Capability map (old tab/section → new home)
 
@@ -170,4 +170,4 @@ Files in `plans/ui-overhaul/mockup/` (created in parallel — plain names, not l
 
 ## Announcement editor (decided)
 
-New/Edit open a `Sheet` (bottom sheet on phones, centered dialog on desktop), never inline expansion or a dedicated route. Fixed-position action row keeps Save reachable over the phone keyboard; one modal grammar shared with the Share dialog and filter sheet. Mockup: `mockup/editor-b-sheet.html`; scheduling fields imply a start/end timestamp model extension owned by the widget-page story.
+New/Edit open a `Sheet` (bottom sheet on phones, centered dialog on desktop), never inline expansion or a dedicated route. Fixed-position action row keeps Save reachable over the phone keyboard; one modal grammar shared with the Share dialog and filter sheet. Mockup: `mockup/editor-sheet.html`; scheduling fields imply a start/end timestamp model extension owned by the widget-page story.

@@ -22,6 +22,10 @@ Anyone who knows a widget ID can embed it anywhere or script traffic against it,
 - `apps/dashboard` — widget Settings → General input (comma-separated domains; never the designer), with honest helper text about the Referer limitation
 - Fraud interaction: blocked requests should not count toward per-IP fraud signals in a way that punishes legitimate owners
 
+## UI reference
+
+`plans/ui-overhaul/mockup/widget-settings.html` shows the existing “Allowed websites” control and domain-lock copy. Align the implemented settings copy with the server-side behavior in this story.
+
 ## Acceptance
 
 - Empty/unset allowlist → open behavior unchanged (backward compatible)

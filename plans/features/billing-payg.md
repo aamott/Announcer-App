@@ -4,15 +4,15 @@ Principles and tiers: `features/billing.md`.
 
 ## PAYG — POSTPONED to release 1.1
 
-**Launch model: flat tiers + hard monthly view caps** (restricted state at cap). PAYG is the first post-launch release — see `plan:release-1.1-payg`. Design below is the target 1.1 spec; metering (`usage_events`) already records from day one so 1.1 is a small delta.
+**Launch model: flat tiers + monthly view-allowance serving caps** (restricted state at the allowance while PAYG is inactive). PAYG is the first post-launch release — see `plan:release-1.1-payg`. While PAYG is not enabled for an account, allowance exhaustion restricts serving; once PAYG is validly enabled, overage views may serve and accrue subject to the money spending cap. Enforcement remains best-effort and fails open when billing data cannot load. Design below is the target 1.1 spec; metering (`usage_events`) already records from day one so 1.1 is a small delta.
 
-**Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship because hard caps are the launch model. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
+**Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship as an independent cost-control boundary alongside the launch view-allowance cap. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
 
 When 1.1 ships: disabled by default. User must: enable PAYG → configure spending cap → confirm.
 
 ## Spending cap
 
-User-defined max monthly spend. Includes subscription fees + PAYG charges.
+User-defined max monthly spend. Includes subscription fees + PAYG charges. This money cap is independent of the included-view allowance boundary; either cap can restrict serving first.
 
 ## Notifications
 

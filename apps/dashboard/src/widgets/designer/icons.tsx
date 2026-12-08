@@ -57,15 +57,6 @@ export function MobileIcon(props: IconProps) {
   );
 }
 
-export function DesignIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M3 17l3.5-1 8-8a2 2 0 0 0-2.8-2.8l-8 8L3 17z" />
-      <path d="M11.5 5.5l3 3" />
-    </Svg>
-  );
-}
-
 export function CodeIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -92,41 +83,11 @@ export function DiscardIcon(props: IconProps) {
   );
 }
 
-export function KebabIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="10" cy="4.5" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="10" cy="15.5" r="1.1" fill="currentColor" stroke="none" />
-    </Svg>
-  );
-}
-
 export function RefreshIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M16.5 8A6.5 6.5 0 1 0 17 11.5" />
       <path d="M16.5 3.5v4h-4" />
-    </Svg>
-  );
-}
-
-/** Decorative "filler" icons placed at the start of the desktop control row. */
-export function GridIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <rect x="3" y="3" width="5.5" height="5.5" rx="1" />
-      <rect x="11.5" y="3" width="5.5" height="5.5" rx="1" />
-      <rect x="3" y="11.5" width="5.5" height="5.5" rx="1" />
-      <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" />
-    </Svg>
-  );
-}
-
-export function SparkleIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z" />
     </Svg>
   );
 }

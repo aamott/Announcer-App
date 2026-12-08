@@ -15,7 +15,7 @@ import { Button, cn } from '@announceit/ui';
  * auth form call sites (`signup`/`signin`/`password_reset`) plus `public` for
  * future public surfaces. The value is passed to Cloudflare for analytics only.
  */
-export type TurnstileAction = 'signup' | 'signin' | 'password_reset' | 'public';
+type TurnstileAction = 'signup' | 'signin' | 'password_reset' | 'public';
 
 /** Sentinel token emitted only by the explicitly non-production development bypass. */
 export const TURNSTILE_BYPASS_TOKEN = 'dev-bypass-token';

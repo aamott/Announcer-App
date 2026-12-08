@@ -11,7 +11,6 @@ import type { Announcement } from '@announceit/types';
 import {
   createAnnouncement as createAnnouncementRow,
   deleteAnnouncement as deleteAnnouncementRow,
-  getAnnouncement as getAnnouncementRow,
   listAnnouncements as listAnnouncementRows,
   updateAnnouncement as updateAnnouncementRow,
   type CreateAnnouncementInput,
@@ -20,7 +19,7 @@ import {
 import { getDashboardSupabase } from '../auth/supabaseClient.js';
 
 /** Error thrown when the dashboard has no configured Supabase client. */
-export class AnnouncementsUnavailableError extends Error {
+class AnnouncementsUnavailableError extends Error {
   constructor() {
     super(
       'Announcement storage is not configured. Set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.',
@@ -38,10 +37,6 @@ function requireClient() {
 
 export function listAnnouncements(widgetId?: string): Promise<Announcement[]> {
   return listAnnouncementRows(requireClient(), widgetId);
-}
-
-export function getAnnouncement(id: string): Promise<Announcement | null> {
-  return getAnnouncementRow(requireClient(), id);
 }
 
 export function createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {

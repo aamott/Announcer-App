@@ -32,23 +32,3 @@ export async function signIn(
   if (error) return { session: null, error: error.message };
   return { session: data.session, error: null };
 }
-
-/** Signs the current user out. */
-export async function signOut(): Promise<void> {
-  const client = getAdminSupabase();
-  if (client) await client.auth.signOut();
-}
-
-/** Returns the current Supabase session (if any). */
-export async function getSession(): Promise<Session | null> {
-  const client = getAdminSupabase();
-  if (!client) return null;
-  const { data } = await client.auth.getSession();
-  return data.session;
-}
-
-/** Returns the bearer token for authenticated API calls. */
-export async function getAccessToken(): Promise<string | null> {
-  const session = await getSession();
-  return session?.access_token ?? null;
-}

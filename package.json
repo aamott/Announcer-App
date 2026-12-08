@@ -14,6 +14,7 @@
   "scripts": {
     "typecheck": "tsc --build --verbose",
     "lint": "eslint . --max-warnings=0 && node scripts/lint-docs-links.mjs",
+    "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "node scripts/verify.mjs",
@@ -30,8 +31,12 @@
     "verify:content": "vitest run --config apps/dashboard/vitest.integration.config.ts announcements",
     "dev:api": "npm run dev --workspace @announceit/api",
     "dev:dashboard": "npm run dev --workspace @announceit/dashboard",
+    "dev:dashboard:local": "node scripts/dev-dashboard-local.mjs",
     "dev:admin": "npm run dev --workspace @announceit/admin",
     "dev:worker": "npm run dev --workspace @announceit/widget-runtime",
+    "dev:mockup": "python3 -m http.server --bind 127.0.0.1 --directory plans/ui-overhaul/mockup 8471",
+    "mockup:css": "node node_modules/@tailwindcss/cli/dist/index.mjs -i plans/ui-overhaul/mockup/input.css -o plans/ui-overhaul/mockup/assets/app.css",
+    "mockup:shoot": "node plans/ui-overhaul/mockup/shootmock.mjs && node plans/ui-overhaul/mockup/shoot-invites.mjs && node plans/ui-overhaul/mockup/shot_designer.mjs",
     "dev:tunnel": "bash scripts/dev-tunnel.sh",
     "db:migrate": "supabase db push --remote=shxvcdyxphabegmtlsuh",
     "db:migrate:prod": "supabase db push --remote=crwwooqrhfpolyzrblfz",
@@ -51,6 +56,7 @@
     "eslint-plugin-better-tailwindcss": "4.11.0",
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-react-hooks": "^5.1.0",
+    "knip": "^6.53.0",
     "pg": "^8.13.1",
     "prettier": "^3.4.2",
     "supabase": "3.4.0",
@@ -60,6 +66,6 @@
     "vitest": "^2.1.8"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

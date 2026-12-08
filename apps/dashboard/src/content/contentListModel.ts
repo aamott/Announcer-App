@@ -12,7 +12,7 @@ import type { Announcement } from '@announceit/types';
 import { announcementGroupOf, type AnnouncementGroup } from './announcementGroups.js';
 
 export type ContentStatusFilter = 'all' | AnnouncementGroup;
-export type ContentSortDir = 'asc' | 'desc';
+type ContentSortDir = 'asc' | 'desc';
 
 export interface ContentListQuery {
   readonly q: string;
@@ -67,11 +67,6 @@ export function writeContentListQuery(
   write('status', query.status, 'all');
   write('dir', query.dir, 'desc');
   return next;
-}
-
-/** True when search/widget/status narrow the list (sort direction is not a filter). */
-export function hasActiveContentFilters(query: ContentListQuery): boolean {
-  return query.q.trim() !== '' || query.widget !== 'all' || query.status !== 'all';
 }
 
 /**

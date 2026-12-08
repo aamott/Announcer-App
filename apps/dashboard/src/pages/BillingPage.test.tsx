@@ -46,6 +46,12 @@ const healthyStatus: BillingStatus = {
     billableUsageBlocked: false,
     thresholdBillingDue: false,
   },
+  servingRestriction: {
+    allowanceExhausted: false,
+    allowanceRestricted: false,
+    spendingCapBlocked: false,
+    billableUsageBlocked: false,
+  },
   currentPeriodEnd: '2026-12-31T00:00:00Z',
 };
 
@@ -137,12 +143,39 @@ describe('BillingPage', () => {
         billableUsageBlocked: true,
         thresholdBillingDue: false,
       },
+      servingRestriction: {
+        allowanceExhausted: false,
+        allowanceRestricted: false,
+        spendingCapBlocked: true,
+        billableUsageBlocked: true,
+      },
     });
     renderPage();
     expect(await screen.findByText('Monthly spending cap reached')).toBeInTheDocument();
-    expect(screen.getByText(/Enforcement is best-effort/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Enforcement is best-effort/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'Raise spending cap' }).length).toBeGreaterThan(0);
     expect(screen.getByText(/not a guarantee/)).toBeInTheDocument();
+  });
+
+  it('explains allowance restriction without offering a money-cap raise as the fix', async () => {
+    mockFetchOnceWith({
+      ...healthyStatus,
+      paygEnabled: false,
+      viewsThisPeriod: 100_000,
+      servingRestriction: {
+        allowanceExhausted: true,
+        allowanceRestricted: true,
+        spendingCapBlocked: false,
+        billableUsageBlocked: true,
+      },
+    });
+    renderPage();
+    expect(await screen.findByText('Monthly view allowance reached')).toBeInTheDocument();
+    expect(screen.getByText(/100,000 included monthly views/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Reaching the included allowance pauses additional billable serving/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Raise spending cap' })).not.toBeInTheDocument();
   });
 
   it('NEVER renders a restricted or cap warning when billing fails to load', async () => {

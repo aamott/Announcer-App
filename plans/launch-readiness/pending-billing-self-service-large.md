@@ -18,6 +18,10 @@ PAYG is postponed to release 1.1 (`plan:release-1.1-payg`) — this story covers
 - Honest subscription status display (no raw Stripe status strings)
 - Hide PAYG settings UI at launch (or clearly mark "coming soon") — users must not enable metering that cannot bill
 
+## UI references
+
+`plans/ui-overhaul/mockup/billing-healthy.html` and `plans/ui-overhaul/mockup/billing-warning.html` show the billing page and current spending-warning treatment. They do not define subscription checkout, payment-method management, or failed-payment recovery; this story must design those states.
+
 ## Acceptance
 
 - Production user can subscribe end-to-end with a real card

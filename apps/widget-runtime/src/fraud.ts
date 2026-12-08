@@ -12,8 +12,9 @@
  *     it is trivially unit-testable with controlled inputs.
  *   - {@link FraudGuard} layers per-isolate, in-memory rate state on top of the
  *     pure logic. Cloudflare Worker isolates are short-lived, so this is a
- *     best-effort first line of defence; the spending cap (`@announceit/billing`)
- *     remains the authoritative billing protection (plans/features/billing-payg.md).
+ *     best-effort first line of defence; serving-cap enforcement
+ *     (`@announceit/billing`) remains the authoritative billing protection
+ *     (plans/features/billing-payg.md).
  *   - A blocked view is NOT counted as billable, but content is still served — we
  *     never punish a real visitor for a fraud signal, we only protect billing.
  *   - Phase 3 owns advanced fraud scoring / geo-anomaly detection; this module
@@ -33,7 +34,7 @@ export interface ViewSignal {
 }
 
 /** Why a view was flagged. A billable view has an empty reason list. */
-export type FraudReason = 'rapid_repeat' | 'spike' | 'bot_signature';
+type FraudReason = 'rapid_repeat' | 'spike' | 'bot_signature';
 
 /** Outcome of screening a single view. */
 export interface FraudDecision {

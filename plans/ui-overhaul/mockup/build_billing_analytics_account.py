@@ -8,8 +8,9 @@ frame consistently: hidden sidebar <768px, icon rail 768-1023, expanded
 
 import random
 from datetime import date, timedelta
+from pathlib import Path
 
-OUT = "/media/adam/extex/projects/Announcer-App/plans/ui-overhaul/mockup/"
+OUT = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------- shell ----
 
@@ -469,7 +470,7 @@ for state, suffix, desc in [
 ]:
     body = shell("billing", "Billing", billing_page(state))
     body += "\n\n" + mockup_bar("Billing:", billing_links)
-    with open(OUT + suffix, "w") as f:
+    with open(OUT / suffix, "w") as f:
         f.write(page(desc, body))
 
 print("billing pages written")
@@ -718,7 +719,7 @@ for mobile, fname, title in [
 ]:
     body = shell("analytics", "Analytics", analytics_page(mobile_notes=mobile))
     body += "\n\n" + mockup_bar("Analytics:", analytics_links)
-    with open(OUT + fname, "w") as f:
+    with open(OUT / fname, "w") as f:
         f.write(page(title, body))
 
 print("analytics pages written")
@@ -825,7 +826,7 @@ account_links = [
 
 body = shell("account", "Account", account_main, bottom_active="account")
 body += "\n\n" + mockup_bar("Account:", account_links)
-with open(OUT + "account.html", "w") as f:
+with open(OUT / "account.html", "w") as f:
     f.write(page("Account — profile and sign-in settings", body))
 
 print("account page written")

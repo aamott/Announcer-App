@@ -1,6 +1,8 @@
 node_modules/
 dist/
 build/
+.zvec-grep/
+.tools/zvec-grep/
 .wrangler/
 *.tsbuildinfo
 coverage/
@@ -25,3 +27,6 @@ test-results/
 playwright-report/
 blob-report/
 e2e/.auth/
+
+# Generated mockup review screenshots
+plans/ui-overhaul/mockup/shot-*.png

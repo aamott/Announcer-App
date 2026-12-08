@@ -46,7 +46,7 @@ export function jsonResponse(
   });
 }
 
-/** Restricted-state payload served when an account is at its spending cap. */
+/** Restricted-state payload served when an account reaches a serving cap. */
 export function restrictedPayload(
   widgetId: string,
   restrictedMessage: string | null | undefined,

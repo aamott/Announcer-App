@@ -17,8 +17,8 @@ import type { Widget, WidgetStatus } from '@announceit/types';
 // Query state
 // ---------------------------------------------------------------------------
 
-export type StatusFilter = 'all' | WidgetStatus;
-export type EmbedFilter = 'all' | 'verified' | 'unverified';
+type StatusFilter = 'all' | WidgetStatus;
+type EmbedFilter = 'all' | 'verified' | 'unverified';
 export type WidgetSortKey = 'name' | 'status' | 'embed' | 'views' | 'created' | 'updated';
 export type WidgetSortDir = 'asc' | 'desc';
 
@@ -43,7 +43,7 @@ export const DEFAULT_WIDGET_LIST_QUERY: WidgetListQuery = {
   page: 1,
 };
 
-export const WIDGETS_PAGE_SIZE = 25;
+const WIDGETS_PAGE_SIZE = 25;
 
 const SORT_KEYS: ReadonlySet<string> = new Set([
   'name',

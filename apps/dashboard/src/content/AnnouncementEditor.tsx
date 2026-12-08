@@ -6,7 +6,7 @@
  * persistence is injected via `onSubmit`/`onDelete` so the component stays
  * testable and free of data-access concerns.
  *
- * Field layout follows the approved Sheet editor (mockup/editor-b-sheet.html):
+ * Field layout follows the approved Sheet editor (mockup/editor-sheet.html):
  * Title, Message, "When should it show?" (Live now / Schedule / Draft), and
  * "Ends" (until-I-end-it / automatically on a date). The scheduling fields map
  * onto the `startsAt`/`endsAt` half-open serving window
@@ -60,7 +60,7 @@ export interface AnnouncementFormValues {
 }
 
 /** A selectable widget for the picker (id + display name). */
-export interface AnnouncementWidgetOption {
+interface AnnouncementWidgetOption {
   readonly id: string;
   readonly name: string;
 }

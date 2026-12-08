@@ -55,7 +55,7 @@ Use these settings:
 - Production branch: `main`
 - Root directory: repository root
 - Build command: `npm run build --workspace @announceit/dashboard`
-- Build output directory: `apps/dashboard/dist`
+- Build output directory: apps/dashboard/dist (generated)
 
 Set these environment variables in Cloudflare Pages:
 
@@ -71,7 +71,7 @@ Use these settings:
 - Production branch: `main`
 - Root directory: repository root
 - Build command: `npm run build --workspace @announceit/admin`
-- Build output directory: `apps/admin/dist`
+- Build output directory: apps/admin/dist (generated)
 
 Set these environment variables in Cloudflare Pages:
 
@@ -156,10 +156,10 @@ Worker application secrets remain stored in Cloudflare.
 CI/CD only validates code reliably if merges are forced through it. The active GitHub `protect` ruleset applies to both `main` and `develop` and:
 
 1. Requires a pull request before merging (no direct pushes).
-2. Requires the `validate` and `SonarCloud Code Analysis` checks to pass before merging.
+2. Requires the `validate`, `SonarCloud Code Analysis`, and both Cloudflare Pages checks (`announceit-admin` and `announceit-dashboard`) to pass before merging. Supabase Preview is intentionally not required while automatic preview branches are disabled and the check reports as skipped.
 3. Blocks branch deletion and non-fast-forward updates.
 
-Do not bypass the ruleset or direct-push to either deployment branch. With auto-merge enabled, a PR merges only after both required checks are green.
+Do not bypass the ruleset or direct-push to either deployment branch. With auto-merge enabled, a PR merges only after all required checks are green.
 
 ### Database migrations
 

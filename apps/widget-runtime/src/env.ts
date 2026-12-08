@@ -6,8 +6,8 @@ export interface Env {
   readonly SUPABASE_URL?: string;
   readonly SUPABASE_SERVICE_ROLE_KEY?: string;
   /**
-   * PAYG rate in cents per view (mirrors the API worker). Used by the spending-cap
-   * guard (WP-15) to estimate accrued PAYG spend when deciding restricted state.
+   * PAYG rate in cents per view (mirrors the API worker). Used by the
+   * serving-restriction guard (WP-15) to estimate accrued PAYG spend.
    * Optional: when unset, a safe default is used.
    */
   readonly PAYG_CENTS_PER_VIEW?: string;

@@ -12,7 +12,6 @@ import type { Widget, WidgetConfig, WidgetLifecycleAction } from '@announceit/ty
 import {
   cloneWidget as cloneWidgetRow,
   createWidget as createWidgetRow,
-  countOwnedWidgets as countOwnedWidgetRows,
   getWidget as getWidgetRow,
   listWidgets as listWidgetRows,
   renameWidget as renameWidgetRow,
@@ -44,10 +43,6 @@ export function listWidgets(): Promise<Widget[]> {
 
 export function getWidget(id: string): Promise<Widget | null> {
   return getWidgetRow(requireClient(), id);
-}
-
-export function countOwnedWidgets(ownerId: string): Promise<number> {
-  return countOwnedWidgetRows(requireClient(), ownerId);
 }
 
 export async function createWidget(input: Omit<CreateWidgetInput, never>): Promise<Widget> {
