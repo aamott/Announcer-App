@@ -68,7 +68,7 @@ function baseCentsForTier(tier: Tier): number {
  *   this treats the whole dunning window as grace.
  * - `canceled` and `incomplete` (never paid) are NOT entitled.
  */
-export const ENTITLED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(['active', 'past_due']);
+const ENTITLED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(['active', 'past_due']);
 
 /**
  * Defense-in-depth entitlement check: the effective tier for serving decisions.

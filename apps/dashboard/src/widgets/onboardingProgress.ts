@@ -22,7 +22,7 @@ export type OnboardingStepId =
   | 'install-embed'
   | 'verify-embed';
 
-export interface OnboardingStepState {
+interface OnboardingStepState {
   readonly id: OnboardingStepId;
   readonly status: ChecklistItemStatus;
 }

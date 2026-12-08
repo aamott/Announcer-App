@@ -22,7 +22,7 @@ import {
 } from '../components/navIcons.js';
 
 /** Icon components are decorative stroke svgs; labels always come from the item. */
-export type NavIconComponent = ComponentType<SVGProps<SVGSVGElement>>;
+type NavIconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 export type NavGroupKey = 'main' | 'workspace';
 

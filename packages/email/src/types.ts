@@ -7,7 +7,7 @@
  *
  * Source of truth for the notification catalogue: `plans/features/email.md`.
  */
-import type { NotificationStatus, Role } from '@announceit/types';
+import type { Role } from '@announceit/types';
 
 /**
  * Stable identifier for each Phase 1 email notification. Persisted to the
@@ -161,5 +161,3 @@ export interface OwnershipTransferredEmailInput {
    */
   readonly isNewOwner: boolean;
 }
-
-export type { NotificationStatus };

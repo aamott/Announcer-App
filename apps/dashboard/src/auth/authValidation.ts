@@ -4,7 +4,7 @@
  */
 
 /** Minimum password length enforced client-side (Supabase enforces its own too). */
-export const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 8;
 
 // Intentionally pragmatic rather than a complete RFC parser: it catches the
 // avoidable mistakes users make while leaving unusual-but-valid addresses to

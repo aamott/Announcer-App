@@ -28,7 +28,7 @@ export interface UserRecord {
 }
 
 /** A `widget_collaborators` row mapped to camelCase. */
-export interface CollaboratorRecord {
+interface CollaboratorRecord {
   readonly id: string;
   readonly widgetId: string;
   readonly userId: string;
@@ -39,7 +39,7 @@ export interface CollaboratorRecord {
 }
 
 /** Fields required to insert a collaborator (invite = `accepted: false`). */
-export interface InsertCollaboratorInput {
+interface InsertCollaboratorInput {
   readonly widgetId: string;
   readonly userId: string;
   readonly role: Role;

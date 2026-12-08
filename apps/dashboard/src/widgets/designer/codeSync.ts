@@ -17,7 +17,7 @@
  * outside the block is preserved verbatim as custom CSS. The two operations are
  * round-trip stable for recognised tokens.
  */
-import { CSS_VAR_BY_TOKEN, TOKEN_BY_CSS_VAR, TOKEN_DEFS } from './themes.js';
+import { TOKEN_BY_CSS_VAR, TOKEN_DEFS } from './themes.js';
 
 /** Opening sentinel for the managed token block. Must stay in sync with END. */
 export const TOKENS_START = '/* announceit:design-tokens — generated from the Design controls */';
@@ -114,9 +114,4 @@ export function decomposeCss(code: string): DecomposedCss {
 /** True when a CSS variable belongs to a known design token. */
 export function isManagedCssVar(cssVar: string): boolean {
   return cssVar in TOKEN_BY_CSS_VAR;
-}
-
-/** Returns the css variable for a token key (used by the Designer controls). */
-export function cssVarForToken(tokenKey: string): string | undefined {
-  return CSS_VAR_BY_TOKEN[tokenKey];
 }

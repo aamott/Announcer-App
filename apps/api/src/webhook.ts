@@ -83,7 +83,7 @@ function unixToIso(seconds: number | null | undefined): string | undefined {
  * previously mirrored tier; entitlement enforcement on non-active statuses is
  * downstream (widget-runtime) — see plans/features/billing.md.
  */
-export async function reconcileSubscription(
+async function reconcileSubscription(
   env: Env,
   sub: Stripe.Subscription,
 ): Promise<{ userId: string; patched: boolean }> {

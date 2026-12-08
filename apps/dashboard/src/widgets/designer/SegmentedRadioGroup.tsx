@@ -13,7 +13,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@announceit/ui';
 
-export interface SegmentedRadioOption<T extends string> {
+interface SegmentedRadioOption<T extends string> {
   readonly value: T;
   readonly label: ReactNode;
   readonly ariaLabel?: string;

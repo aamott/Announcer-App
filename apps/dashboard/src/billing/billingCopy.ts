@@ -30,14 +30,14 @@ import { formatUsdCents } from '../format.js';
 // Account-level banner (one banner, highest-precedence state only)
 // ---------------------------------------------------------------------------
 
-export type BannerTone = 'info' | 'warning' | 'danger';
+type BannerTone = 'info' | 'warning' | 'danger';
 
 /**
  * Which primary control the banner should surface. `cap` opens the spending
  * cap controls; `none` means no action renders — the payment-update endpoints
  * do not exist yet, so payment banners never get a dead button.
  */
-export type BannerAction = 'cap' | 'none';
+type BannerAction = 'cap' | 'none';
 
 export interface BillingBannerModel {
   readonly tone: BannerTone;

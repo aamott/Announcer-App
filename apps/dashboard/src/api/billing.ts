@@ -8,7 +8,7 @@ import type {
 } from '@announceit/types';
 import { api } from './client.js';
 
-export function fetchBillingStatus(): Promise<BillingStatus> {
+function fetchBillingStatus(): Promise<BillingStatus> {
   return api.get<BillingStatus>('/billing/status');
 }
 

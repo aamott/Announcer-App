@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { listUsage } from './analyticsApi.js';
 import { startOfMonthUtc } from './metrics.js';
 
-export type MonthlyViewsStatus = 'loading' | 'ready' | 'error';
+type MonthlyViewsStatus = 'loading' | 'ready' | 'error';
 
 export interface WidgetMonthlyViewsState {
   /** Views this calendar month; null unless successfully loaded. */

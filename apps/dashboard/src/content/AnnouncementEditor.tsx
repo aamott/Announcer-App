@@ -60,7 +60,7 @@ export interface AnnouncementFormValues {
 }
 
 /** A selectable widget for the picker (id + display name). */
-export interface AnnouncementWidgetOption {
+interface AnnouncementWidgetOption {
   readonly id: string;
   readonly name: string;
 }
