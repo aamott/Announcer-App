@@ -31,9 +31,9 @@ Replace the current dashboard UI with the decided low-chrome, action-first, phon
 - House style: low-chrome and action-first. No marketing heroes, repeated affordances, badge rows, or stat tiles as heroes.
 - Semantic design tokens only; keyboard access, visible focus, reduced motion, dark mode, and small-phone layout are acceptance requirements, not polish.
 
-## Open decision
+## Resolved decision
 
-Decision 4 remains open: `plans/features/billing-payg.md` says PAYG is postponed to release 1.1 while dashboard/API PAYG controls already exist. This blocks only the final billing copy in `plan:billing-analytics-account-refresh`; it does not block other surfaces.
+Decision 4 is ruled: PAYG is postponed to release 1.1. Launch billing copy hides PAYG controls and uses flat tiers plus hard monthly view caps; the billing mockups remain target 1.1 surfaces whose copy must be reconciled when that release activates.
 
 ## Stories
 

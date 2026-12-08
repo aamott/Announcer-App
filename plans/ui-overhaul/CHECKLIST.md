@@ -69,5 +69,5 @@ Missing / needed for overhaul:
 
 1. ~~ASCII layout exploration — multiple approaches per surface, all viewports~~ — done
 2. ~~Review + pick direction per surface~~ — done (owner-approved, `00-direction.md`)
-3. ~~HTML mockups of the chosen direction~~ — done/in progress in `mockup/`
+3. ~~HTML mockups of the chosen direction~~ — done in `mockup/`
 4. Epic + stories in plans/ per plan-management, then implementation
