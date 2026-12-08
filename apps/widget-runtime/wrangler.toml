@@ -19,3 +19,12 @@ PAYG_CENTS_PER_VIEW = "0.05"
 # [[kv_namespaces]]  # edge cache binding (configure before deploy)
 # binding = "WIDGET_CACHE"
 # id = ""
+
+# Hosted development environment backing the stable develop-branch Pages previews.
+# Secrets are environment-specific and must be set with `wrangler secret put --env dev`.
+[env.dev]
+name = "announceit-widget-runtime-dev"
+
+[env.dev.vars]
+DEFAULT_CACHE_TTL_SECONDS = "30"
+PAYG_CENTS_PER_VIEW = "0.05"

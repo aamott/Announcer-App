@@ -6,7 +6,7 @@ Supported: email/password, Google SSO. Email verification is required for email/
 
 Provider: Supabase Auth. Turnstile on signup/login/reset (`features/security.md`).
 
-Local Auth email is captured by the Supabase Mailpit inbox. Hosted development Auth needs custom SMTP configured in that Supabase project; the dashboard's Resend API transport does not configure Supabase Auth delivery.
+Local Auth email is captured by the Supabase Mailpit inbox. Hosted development Auth needs custom SMTP configured in that Supabase project; the dashboard's Resend API transport does not configure Supabase Auth delivery. Hosted development Auth redirect rules cover the stable `develop` Pages aliases and Pages preview hostnames, while production redirect rules stay exact; see `DEPLOYMENT.md`.
 
 ## Auth form states
 
