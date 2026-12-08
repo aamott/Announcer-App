@@ -159,8 +159,7 @@ CI/CD only validates code reliably if merges are forced through it. The active G
 
 1. Requires a pull request before merging (no direct pushes).
 2. Requires the `validate` and `SonarCloud Code Analysis` checks to pass before merging.
-3. Requires branches to be up to date before merging.
-4. Blocks branch deletion and non-fast-forward updates.
+3. Blocks branch deletion and non-fast-forward updates.
 
 Do not bypass the ruleset or direct-push to either deployment branch. With auto-merge enabled, a PR merges only after both required checks are green.
 
