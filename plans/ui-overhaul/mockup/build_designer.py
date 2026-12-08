@@ -3,11 +3,12 @@
 
 Shared fragments (widget preview render, theme gallery thumbs, token controls,
 header, stage chrome) are built once here so the four variant pages cannot drift
-apart. Run from repo root:  python3 plans/ui-overhaul/mockup/build_designer.py
+apart. Run from anywhere:  python3 plans/ui-overhaul/mockup/build_designer.py
 """
 import html as html_mod
+from pathlib import Path
 
-OUT = 'plans/ui-overhaul/mockup/'
+OUT = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
 # Real data: themes straight from packages/widget-renderer/src/index.ts
@@ -627,6 +628,6 @@ pages = {
     'designer-dark-context.html': page('Designer — dark page context', dark_body, 'dark context'),
 }
 for name, content in pages.items():
-    with open(OUT + name, 'w') as f:
+    with open(OUT / name, 'w') as f:
         f.write(content)
     print(f'wrote {name} ({len(content)} bytes)')

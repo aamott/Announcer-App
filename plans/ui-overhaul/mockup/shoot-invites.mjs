@@ -1,7 +1,10 @@
 // Screenshot invite-journey mockup pages for visual review.
-import { chromium } from 'playwright-core';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launchChromium } from './launch-chromium.mjs';
 
-const dir = '/media/adam/extex/projects/Announcer-App/plans/ui-overhaul/mockup/';
+const dir = fileURLToPath(new URL('.', import.meta.url));
+const baseUrl = new URL('.', import.meta.url);
 const shots = [
   ['invite-review.html', 1280, 'shot-invite-review.png'],
   ['invite-signup.html', 360, 'shot-invite-signup.png'],
@@ -12,12 +15,12 @@ const shots = [
   ['invite-email.html', 1280, 'shot-invite-email.png'],
 ];
 
-const browser = await chromium.launch();
+const browser = await launchChromium();
 for (const [file, width, out] of shots) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
-  await page.goto('file://' + dir + file);
+  await page.goto(new URL(file, baseUrl).href);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: dir + out, fullPage: true });
+  await page.screenshot({ path: join(dir, out), fullPage: true });
   console.log(out, 'ok');
   await page.close();
 }

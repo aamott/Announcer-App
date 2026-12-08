@@ -3,7 +3,7 @@
 - **Epic:** `plan:collaboration-lifecycle`
 - **Difficulty:** medium
 - **Priority:** P2
-- **Depends on:** `plan:email-enumeration`, `plan:tier-quota-enforcement`, `plan:share-dialog`
+- **Depends on:** `plan:email-enumeration`, `plan:tier-quota-enforcement`
 
 ## Goal
 
@@ -13,7 +13,7 @@ Let an owner invite a specific collaborator by email, including someone who has 
 
 - Close the invitation backend gaps in `apps/api/src/collaborators.ts` and migrations: email-keyed invitations for people without accounts, recipient-bound single-use tokens, expiry (30-day target), inviter identity, decline, resend/reissue, revoke-vs-remove audit distinction, and non-owner co-member visibility needed by read-only sharing faces.
 - Replace the current "ask them to sign up first" 404 for non-account invitees; preserve anti-enumeration behavior in every response.
-- Extend the Share dialog from `plan:share-dialog` with resend, cancel/revoke, copy recipient-bound link, pending age, and expiry display only when the corresponding backend truth exists.
+- Extend the existing Share dialog with resend, cancel/revoke, copy recipient-bound link, pending age, and expiry display only when the corresponding backend truth exists.
 - Build the invite email: inviter name, widget name, plain-language access and exclusions, recipient address, expiry, "if you weren't expecting this, ignore it", and one "Review invitation" CTA that never grants access by itself.
 - Build `/invite/:token` review: who invited me, which widget, what I can/cannot do, and which account I am accepting as, with explicit Accept/Decline. Handle wrong-account, signed-out resume, expired, revoked, declined, already-accepted, and already-a-member states distinctly.
 - Build invite-signup with the invited email locked, token carried through signup, no payment implication, owner onboarding skipped, and landing on the shared widget with one dismissible welcome/role-guidance banner.

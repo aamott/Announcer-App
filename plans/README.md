@@ -66,7 +66,7 @@ Refer to work items by stable slug in plan-reference form, never by statusful fi
 - Story: `plan:<story-slug>`
 - Task: `plan:<task-slug>`
 
-Keep slugs unique across epics, stories, and tasks. `npm run lint:docs` (part of `npm run lint`, CI, and the pre-push gate) validates file links and plan refs, and rejects references to statusful work-item filenames. Deliberate forward references need `<!-- docs-links-ignore -->` on the line.
+Keep slugs unique across epics, stories, and tasks. `npm run lint:docs` (part of `npm run lint` and CI) validates file links and plan refs, and rejects references to statusful work-item filenames. Deliberate forward references need `<!-- docs-links-ignore -->` on the line.
 
 ## Line limits
 
