@@ -11,7 +11,7 @@ End-state product direction: embed each widget once, then manage its content fro
 1. `architecture.md` — end-goal system blueprint, staged activation, invariants
 2. `plans/README.md` — plan layers, naming, workflow, and references
 3. The status-named story for your task and only the `plans/features/` specs it touches
-4. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, or production config
+4. `DEPLOYMENT.md` — when changing deploy units, env vars, secrets, database migrations, or production config
 
 This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change this file without explicit user direction, except to keep the File Map accurate after structural changes.
 
@@ -32,9 +32,10 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 │   ├── types/            # TypeScript Models (key: src/models.ts, src/roles.ts)
 │   └── ui/               # Components + design tokens (key: src/styles/tailwind-theme.css)
 ├── supabase/
-│   ├── migrations/       # SQL Migrations (sequenced, additive)
+│   ├── migrations/       # Supabase CLI timestamped migrations
+│   ├── config.jsonc      # Supabase CLI/local stack config
 │   └── seed.sql          # Local dev seed data
-├── scripts/              # Automation + validation (db-migrate.mjs, lint-docs-links.mjs)
+├── scripts/              # Automation + validation (verify.mjs, db-verify.mjs, lint-docs-links.mjs)
 ├── e2e/                  # Playwright Specs (*.spec.ts, fixtures/auth.fixture.ts)
 ├── plans/                # Living specs (features/) + status-named work items
 ├── AGENTS.md             # Agent entry point
@@ -64,6 +65,8 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 
 ## Development and verification
 
+- Use TDD, but avoid tests that overly complicate maintenance.
+
 Common commands (see root `package.json` for the current list):
 
 ```bash
@@ -74,9 +77,9 @@ npm run dev:worker     # widget runtime worker
 npm run dev:admin      # operator SPA
 ```
 
-Most integration verification requires `.env`, hosted Supabase, and often Stripe test mode. Do not commit secrets or use production credentials for local verification.
+Most integration verification requires `.env`, the dedicated dev Supabase project, and often Stripe test mode. Do not commit secrets or use production credentials for local verification.
 
-Before declaring work complete, run `npm run verify`. It must pass completely green — never make it pass by adding ignores, disabling rules, suppressing warnings, or weakening checks, and never ignore an error without explicit owner authorization. SonarQube findings on open PRs are part of acceptance: fix real findings; triage as false positive only with owner sign-off. Implementing subagents are held to this same bar: their work is not accepted until the lead re-runs verify green and inspects the diff for suppression comments.
+During development, before committing, and before declaring work complete, run `npm run verify`. It must pass completely green — never make it pass by adding ignores, disabling rules, suppressing warnings, or weakening checks, and never ignore an error without explicit owner authorization. SonarQube findings on open PRs are part of acceptance: fix real findings; triage as false positive only with owner sign-off. Implementing subagents are held to this same bar: their work is not accepted until the lead re-runs verify green and inspects the diff for suppression comments.
 
 Run relevant integration checks:
 
