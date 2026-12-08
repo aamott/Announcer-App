@@ -15,6 +15,10 @@ The launch billing model (`plans/features/billing-payg.md`, decision 4 ruled in 
 - Keep the seam honest for 1.1: when PAYG activates (`plan:release-1.1-payg`, `plan:payg-execution-loop`), views beyond the allowance convert to overage instead of restricting — structure the decision so this flip is small.
 - Dashboard copy must never claim stronger enforcement than exists; check the billing/analytics surfaces for copy that assumes allowance enforcement once implemented, and align `plans/features/billing.md`/`billing-payg.md` with the implemented truth.
 
+## UI references
+
+`plans/ui-overhaul/mockup/billing-capped.html` and `plans/ui-overhaul/mockup/widget-restricted.html` show the billing and public-widget cap states. They currently frame the cap around spending; this story must align the implemented copy with the included-view allowance and the documented best-effort behavior.
+
 ## Acceptance
 
 - Runtime tests prove restriction at the allowance boundary for a widget at its tier limit with no money cap set, non-restriction below it, and fails-open behavior when billing data cannot be loaded.

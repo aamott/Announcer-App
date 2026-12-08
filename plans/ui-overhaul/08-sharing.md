@@ -87,7 +87,7 @@ Facts about the current implementation (`apps/api/src/collaborators.ts`, `supaba
 
 ## Mockups
 
-Files in `plans/ui-overhaul/mockup/` (plain names, not links; sharing mockups are being revised in parallel):
+Files in `plans/ui-overhaul/mockup/` (plain names, not links):
 
 - `widget-share.html` — the Share dialog (people list, pending invites, invite form)
 - `widget-member.html` — widget page as an announcement manager sees it

@@ -31,4 +31,4 @@ Give announcements start/end scheduling windows so the approved editor (Live now
 
 ## Mockups
 
-`widget.html` (Scheduled/Ended groups), `editor-b-sheet.html` (the consuming editor)
+`widget.html` (Scheduled/Ended groups), `editor-sheet.html` (the consuming editor)

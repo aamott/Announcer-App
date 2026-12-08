@@ -1,0 +1,5 @@
+- name: Review unreachable internal exports and types
+- file: /media/adam/extex/projects/Announcer-App/apps/admin/src, /media/adam/extex/projects/Announcer-App/apps/api/src, /media/adam/extex/projects/Announcer-App/apps/dashboard/src, /media/adam/extex/projects/Announcer-App/apps/widget-runtime/src, and /media/adam/extex/projects/Announcer-App/packages/email/src
+- lines: 66 reported declarations across these modules
+- description: Knip reports 34 unused exported values and 32 unused exported types. These are mostly internal app modules rather than package entry points. Review in small groups and remove exports or declarations only after checking runtime/config-driven access. Do not run Knip auto-fix across the full report: external package APIs, dynamic loading, and configuration entry points require manual review.
+- verification: `npm run knip` reports 34 unused exports and 32 unused exported types.
