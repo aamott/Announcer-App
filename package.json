@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --build --verbose",
-    "lint": "eslint . && node scripts/lint-docs-links.mjs",
+    "lint": "eslint . --max-warnings=0 && node scripts/lint-docs-links.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "node scripts/verify.mjs",
