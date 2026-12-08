@@ -2,6 +2,8 @@
 
 Provider: Resend. Package: `packages/email`. API dispatch: `apps/api/src/email.ts`.
 
+Supabase Auth sends signup verification and password-reset email directly through its SMTP configuration. Local Auth routes messages to Mailpit; hosted Auth SMTP is configured independently from the Resend API transport used by the API worker.
+
 ## MVP notifications
 
 **Account:** email verification, password reset

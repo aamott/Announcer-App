@@ -6,6 +6,8 @@ Supported: email/password, Google SSO. Email verification is required for email/
 
 Provider: Supabase Auth. Turnstile on signup/login/reset (`features/security.md`).
 
+Local Auth email is captured by the Supabase Mailpit inbox. Hosted development Auth needs custom SMTP configured in that Supabase project; the dashboard's Resend API transport does not configure Supabase Auth delivery.
+
 ## Auth form states
 
 Sign-in, signup, password-reset request, password update, and verification forms validate locally before avoidable server calls. Inline field errors use human copy, `aria-invalid`, stable `aria-describedby` targets, and live regions without `role="alert"`; submitting invalid input focuses the first invalid field and preserves entered values. Email fields disable autocapitalization/spellcheck and use mobile `enterkeyhint` order; desktop-only autofocus never fires on coarse/mobile viewports.
