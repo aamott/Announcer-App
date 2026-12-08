@@ -47,10 +47,17 @@ vi.mock('../../analytics/useWidgetMonthlyViews.js', () => ({
 }));
 
 let usageBlocked = false;
+let allowanceBlocked = false;
 vi.mock('../../api/billing.js', () => ({
   useBillingStatus: () => ({
     status: {
-      spending: { billableUsageBlocked: usageBlocked },
+      spending: { billableUsageBlocked: usageBlocked && !allowanceBlocked },
+      servingRestriction: {
+        allowanceExhausted: allowanceBlocked,
+        allowanceRestricted: allowanceBlocked,
+        spendingCapBlocked: usageBlocked && !allowanceBlocked,
+        billableUsageBlocked: usageBlocked,
+      },
     },
     loading: false,
     error: null,
@@ -163,6 +170,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   monthlyViews = null;
   usageBlocked = false;
+  allowanceBlocked = false;
   shareSheetOpen = false;
   lastLocationSearch = '';
   setLoaded(makeWidget(), []);
@@ -203,6 +211,19 @@ describe('WidgetPage status line', () => {
     await screen.findByText(/monthly spending cap reached/i);
     expect(screen.getByText(/Paused/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /review cap/i })).toHaveAttribute('href', '/billing');
+  });
+
+  it('names the included view allowance when that boundary restricts serving', async () => {
+    usageBlocked = true;
+    allowanceBlocked = true;
+    renderPage('owner');
+    await screen.findByText(/monthly view allowance reached/i);
+    expect(screen.getByText(/Paused/)).toBeInTheDocument();
+    expect(screen.queryByText(/monthly spending cap reached/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /review billing/i })).toHaveAttribute(
+      'href',
+      '/billing',
+    );
   });
 
   it('fails open when billing data is missing — no restricted warning', async () => {

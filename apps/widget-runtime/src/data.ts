@@ -3,8 +3,8 @@
  *
  * Reads widget config + published announcements from Supabase and records
  * billable views. WP-15 adds fraud guards (see `fraud.ts`) around
- * `recordBillableView`, and the spending-cap guard (`billing-guard.ts`) gates
- * serving vs. the restricted state in `index.ts`.
+ * `recordBillableView`, and the serving-restriction guard (`billing-guard.ts`)
+ * gates serving vs. the restricted state in `index.ts`.
  */
 import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';

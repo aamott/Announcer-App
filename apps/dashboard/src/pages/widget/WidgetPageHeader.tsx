@@ -6,8 +6,9 @@
  * (plans/ui-overhaul/04-widget-detail.md).
  *
  * The status line is composed from pure helpers in `widgetPageCopy.ts`. The
- * restricted variant (spending cap reached) replaces the sentence with the
- * warning linking to Billing. Labels collapse to icons on phones; faces stay.
+ * restricted variant (view allowance or spending cap reached) replaces the
+ * sentence with the warning linking to Billing. Labels collapse to icons on
+ * phones; faces stay.
  */
 import { Link } from 'react-router-dom';
 import type { Role, Widget } from '@announceit/types';
@@ -24,8 +25,10 @@ export interface WidgetPageHeaderProps {
   readonly scheduledCount: number;
   /** Monthly views when loaded; null omits the segment (best-effort display). */
   readonly views: number | null;
-  /** Spending-cap restricted state (owner-visible only; fails open). */
+  /** Composite serving restriction (owner-visible only; fails open). */
   readonly restricted: boolean;
+  /** True when the included-view allowance is an active restriction. */
+  readonly allowanceRestricted: boolean;
   readonly onShareOpen: () => void;
 }
 
@@ -47,6 +50,7 @@ export function WidgetPageHeader({
   scheduledCount,
   views,
   restricted,
+  allowanceRestricted,
   onShareOpen,
 }: WidgetPageHeaderProps) {
   const headline = statusHeadline(widget.status, widget.firstServedAt);
@@ -79,10 +83,14 @@ export function WidgetPageHeader({
           {restricted ? (
             <p className="m-0 mt-1 text-caption text-muted">
               <span className="font-semibold text-warning">⚠ Paused</span>:{' '}
-              <span className="font-semibold text-danger">monthly spending cap reached</span>
+              <span className="font-semibold text-danger">
+                {allowanceRestricted
+                  ? 'monthly view allowance reached'
+                  : 'monthly spending cap reached'}
+              </span>
               {' · '}
               <Link to="/billing" className={cn(statusLinkClasses, 'font-semibold')}>
-                Review cap
+                {allowanceRestricted ? 'Review billing' : 'Review cap'}
               </Link>
             </p>
           ) : (

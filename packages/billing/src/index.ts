@@ -9,8 +9,16 @@
  * billing feature work package (WP-11). Never compute billable usage from
  * dashboard analytics; usage events originate from the widget runtime.
  */
-import type { SpendingEvaluation, SpendingState, Tier, UsageSnapshot } from '@announceit/types';
+import type {
+  ServingRestrictionStatus,
+  SpendingEvaluation,
+  SpendingState,
+  SubscriptionStatus,
+  Tier,
+  UsageSnapshot,
+} from '@announceit/types';
 import {
+  DEFAULT_TIER_PRICE_CENTS,
   SPENDING_WARNING_THRESHOLDS,
   THRESHOLD_BILLING_CENTS,
   TIER_LIMITS,
@@ -30,6 +38,147 @@ export function includedViews(tier: Tier): number {
  */
 export function overageViews(tier: Tier, viewsThisPeriod: number): number {
   return Math.max(0, viewsThisPeriod - includedViews(tier));
+}
+
+/**
+ * Whether recorded usage has reached the tier's included monthly allowance.
+ * The boundary is inclusive: usage already AT the allowance means the next
+ * billable payload is beyond the included entitlement.
+ */
+export function includedAllowanceExhausted(tier: Tier, viewsThisPeriod: number): boolean {
+  return viewsThisPeriod >= includedViews(tier);
+}
+
+/**
+ * Whether stored PAYG state is validly active for the tier. Tier availability
+ * is rechecked here so a malformed Free-tier row cannot activate an
+ * entitlement the tier does not carry.
+ */
+export function paygActiveForTier(tier: Tier, paygEnabled: boolean): boolean {
+  return paygEnabled && TIER_LIMITS[tier].paygAvailable;
+}
+
+/**
+ * Subscription statuses that carry tier entitlements at serve time.
+ *
+ * `past_due` receives the Stripe dunning window as a grace period; `canceled`
+ * and `incomplete` subscriptions do not retain paid-tier entitlement. A missing
+ * status fails open because the mirror may predate status tracking.
+ */
+const ENTITLED_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(['active', 'past_due']);
+
+/** Effective tier for serving decisions after subscription-status enforcement. */
+export function entitledTier(tier: Tier, status: SubscriptionStatus | null | undefined): Tier {
+  if (status === null || status === undefined) return tier;
+  return ENTITLED_STATUSES.has(status) ? tier : 'free';
+}
+
+/** PAYG is honored only for subscriptions whose status carries entitlement. */
+export function entitledPaygEnabled(
+  paygEnabled: boolean,
+  status: SubscriptionStatus | null | undefined,
+): boolean {
+  if (status === null || status === undefined) return paygEnabled;
+  return ENTITLED_STATUSES.has(status) ? paygEnabled : false;
+}
+
+/** Monthly subscription cost used by serving enforcement (free = 0). */
+function baseSubscriptionCents(tier: Tier): number {
+  if (tier === 'standard') return DEFAULT_TIER_PRICE_CENTS.standard;
+  if (tier === 'premium') return DEFAULT_TIER_PRICE_CENTS.premium;
+  return 0;
+}
+
+/**
+ * Whether the included-allowance boundary restricts serving for this account.
+ *
+ * Launch seam (plans/features/billing-payg.md): with PAYG disabled, allowance
+ * exhaustion restricts serving. Once PAYG is validly enabled for the account
+ * and tier, overage views may serve and accrue subject to the money spending
+ * cap.
+ */
+export function allowanceRestrictsServing(
+  tier: Tier,
+  viewsThisPeriod: number,
+  paygEnabled: boolean,
+): boolean {
+  return includedAllowanceExhausted(tier, viewsThisPeriod) && !paygActiveForTier(tier, paygEnabled);
+}
+
+/** Inputs for composing the two independent serving boundaries. */
+export interface ServingRestrictionInputs {
+  readonly tier: Tier;
+  readonly viewsThisPeriod: number;
+  readonly paygEnabled: boolean;
+  /** Money-cap verdict already derived by {@link evaluateSpending}. */
+  readonly spendingCapBlocked: boolean;
+}
+
+/**
+ * Composes the included-allowance boundary with the owner-set money cap.
+ * The boundaries are independent: either one blocks billable serving, and
+ * enabled PAYG only lifts the allowance boundary — never the money cap.
+ */
+export function evaluateServingRestriction(
+  inputs: ServingRestrictionInputs,
+): ServingRestrictionStatus {
+  const allowanceExhausted = includedAllowanceExhausted(inputs.tier, inputs.viewsThisPeriod);
+  const allowanceRestricted = allowanceRestrictsServing(
+    inputs.tier,
+    inputs.viewsThisPeriod,
+    inputs.paygEnabled,
+  );
+  return {
+    allowanceExhausted,
+    allowanceRestricted,
+    spendingCapBlocked: inputs.spendingCapBlocked,
+    billableUsageBlocked: allowanceRestricted || inputs.spendingCapBlocked,
+  };
+}
+
+/** Inputs for the complete serving decision shared by the API and runtime. */
+export interface ServingEvaluationInputs {
+  readonly tier: Tier;
+  readonly viewsThisPeriod: number;
+  readonly paygEnabled: boolean;
+  readonly paygCentsPerView: number;
+  readonly spendingCapCents: number | null;
+}
+
+/** Complete serving decision: money-cap evaluation plus composite restriction. */
+export interface ServingEvaluation {
+  readonly spending: SpendingEvaluation;
+  readonly restriction: ServingRestrictionStatus;
+  readonly canServe: boolean;
+}
+
+/**
+ * Derives accrued spend and composes both serving boundaries in one place.
+ * Callers must pass the already entitlement-adjusted tier and PAYG state;
+ * this function additionally prevents invalid Free-tier PAYG from accruing.
+ */
+export function evaluateServing(inputs: ServingEvaluationInputs): ServingEvaluation {
+  const overage = overageViews(inputs.tier, inputs.viewsThisPeriod);
+  const paygCents = paygActiveForTier(inputs.tier, inputs.paygEnabled)
+    ? paygChargeCents(overage, inputs.paygCentsPerView)
+    : 0;
+  const accruedCents = baseSubscriptionCents(inputs.tier) + paygCents;
+  const spending = evaluateSpending(
+    { viewsThisPeriod: inputs.viewsThisPeriod, accruedCents },
+    inputs.spendingCapCents,
+    paygCents,
+  );
+  const restriction = evaluateServingRestriction({
+    tier: inputs.tier,
+    viewsThisPeriod: inputs.viewsThisPeriod,
+    paygEnabled: inputs.paygEnabled,
+    spendingCapBlocked: spending.billableUsageBlocked,
+  });
+  return {
+    spending,
+    restriction,
+    canServe: !restriction.billableUsageBlocked,
+  };
 }
 
 /**
@@ -89,7 +238,9 @@ export function evaluateSpending(
 }
 
 /**
- * Whether the widget runtime should serve content for this account.
+ * Whether a money-cap evaluation alone permits billable content. Launch serving
+ * decisions must compose this with {@link evaluateServingRestriction}; this
+ * helper deliberately knows nothing about the included-view allowance.
  *
  * @returns `false` when the account is at its spending cap (serve restricted state).
  */

@@ -18,12 +18,28 @@ export interface UsageSnapshot {
 
 export interface SpendingEvaluation {
   readonly state: SpendingState;
-  /** Fraction of the cap consumed (0..1+), or `null` when no cap is set. */
+  /** Fraction of the money cap consumed (0..1+), or `null` when no cap is set. */
   readonly capFraction: number | null;
-  /** Whether the runtime should stop serving additional billable content. */
+  /** Whether the owner-set money spending cap blocks additional billable usage. */
   readonly billableUsageBlocked: boolean;
   /** Whether accrued unbilled spend has crossed the $5.00 threshold. */
   readonly thresholdBillingDue: boolean;
+}
+
+/**
+ * Composite serving restriction derived from the included-view allowance and
+ * the independent owner-set money spending cap. Either boundary can block;
+ * the composite boolean is the runtime/dashboard serving verdict.
+ */
+export interface ServingRestrictionStatus {
+  /** Whether usage has reached the tier's included monthly view allowance. */
+  readonly allowanceExhausted: boolean;
+  /** Whether allowance exhaustion blocks serving because PAYG is not active. */
+  readonly allowanceRestricted: boolean;
+  /** Whether the owner-set money spending cap blocks serving. */
+  readonly spendingCapBlocked: boolean;
+  /** Whether either independent boundary blocks additional billable serving. */
+  readonly billableUsageBlocked: boolean;
 }
 
 /**
@@ -46,6 +62,8 @@ export interface BillingStatus {
   /** baseCents + paygCents. */
   readonly accruedCents: number;
   readonly spending: SpendingEvaluation;
+  /** Composite serving verdict for the allowance and money-cap boundaries. */
+  readonly servingRestriction: ServingRestrictionStatus;
   readonly currentPeriodEnd: string;
 }
 

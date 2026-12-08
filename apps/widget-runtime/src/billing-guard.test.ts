@@ -39,22 +39,85 @@ describe('decideServing (pure cap enforcement)', () => {
     expect(decision.canServe).toBe(false);
   });
 
-  it('does not bill overage when PAYG is disabled (cap never reached on usage alone)', () => {
+  it('restricts exactly at the included allowance when PAYG is disabled and no money cap exists', () => {
     const decision = decideServing({
       tier: 'standard',
-      viewsThisPeriod: 10_000_000,
+      viewsThisPeriod: 100_000,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.evaluation.state).toBe('ok');
+    expect(decision.evaluation.billableUsageBlocked).toBe(false);
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('serves below the included allowance when PAYG is disabled and no money cap exists', () => {
+    const decision = decideServing({
+      tier: 'standard',
+      viewsThisPeriod: 99_999,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.canServe).toBe(true);
+  });
+
+  it('lets enabled PAYG serve beyond the allowance subject to the money cap', () => {
+    const decision = decideServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000,
+      paygEnabled: true,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.canServe).toBe(true);
+  });
+
+  it('never treats malformed Free-tier PAYG state as chargeable overage', () => {
+    const decision = decideServing({
+      tier: 'free',
+      viewsThisPeriod: 10_100,
+      paygEnabled: true,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 1,
+    });
+    expect(decision.evaluation.state).toBe('ok');
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('keeps the money cap independent below the included allowance', () => {
+    const decision = decideServing({
+      tier: 'standard',
+      viewsThisPeriod: 0,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 900,
+    });
+    expect(decision.evaluation.state).toBe('capped');
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('composes allowance and money caps as independent restrictions', () => {
+    const allowanceOnly = decideServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000,
       paygEnabled: false,
       paygCentsPerView: 0.05,
       spendingCapCents: 5_000,
     });
-    // Only the base subscription cost accrues; 900c < 5000c.
-    expect(decision.canServe).toBe(true);
-  });
+    expect(allowanceOnly.evaluation.state).not.toBe('capped');
+    expect(allowanceOnly.canServe).toBe(false);
 
-  it('treats a missing cap as unrestricted (ok state)', () => {
-    const decision = decideServing(inputs({ spendingCapCents: null, viewsThisPeriod: 10_000_000 }));
-    expect(decision.evaluation.state).toBe('ok');
-    expect(decision.canServe).toBe(true);
+    const moneyOnly = decideServing({
+      tier: 'standard',
+      viewsThisPeriod: 0,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 900,
+    });
+    expect(moneyOnly.evaluation.state).toBe('capped');
+    expect(moneyOnly.canServe).toBe(false);
   });
 });
 
@@ -83,7 +146,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
     expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
   });
 
-  it('returns null when the account has no spending cap', async () => {
+  it('serves below the allowance when the account has no spending cap', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string) => {
@@ -94,16 +157,49 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
           return jsonResponse([
             {
               tier: 'standard',
-              payg_enabled: true,
+              payg_enabled: false,
               spending_cap_cents: null,
               current_period_start: '2026-01-01T00:00:00Z',
             },
           ]);
         }
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([{ view_count: 99_999 }]);
         return jsonResponse([]);
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result).not.toBeNull();
+    expect(result?.canServe).toBe(true);
+  });
+
+  it('restricts at the included allowance when no spending cap exists', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) {
+          return jsonResponse([{ owner_id: 'owner-1' }]);
+        }
+        if (input.includes('/subscriptions?')) {
+          return jsonResponse([
+            {
+              tier: 'standard',
+              status: 'active',
+              payg_enabled: false,
+              spending_cap_cents: null,
+              current_period_start: '2026-01-01T00:00:00Z',
+            },
+          ]);
+        }
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([{ view_count: 100_000 }]);
+        return jsonResponse([]);
+      }),
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result).not.toBeNull();
+    expect(result?.canServe).toBe(false);
+    expect(result?.evaluation.state).toBe('ok');
   });
 
   it('blocks serving when recorded usage pushes the account over its cap', async () => {
@@ -259,7 +355,9 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
     expect(result).not.toBeNull();
     expect(result?.evaluation.state).toBe('ok');
     expect(result?.evaluation.capFraction).toBe(0);
-    expect(result?.canServe).toBe(true);
+    // PAYG is stripped, so the money cap is not reached; the free tier's
+    // included-allowance boundary still restricts serving independently.
+    expect(result?.canServe).toBe(false);
   });
 
   it('ignores a mirrored paid tier + PAYG for an incomplete (never paid) subscription', async () => {

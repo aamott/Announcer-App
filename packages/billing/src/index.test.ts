@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageSnapshot } from '@announceit/types';
 import {
+  allowanceRestrictsServing,
   canServeBillableContent,
+  evaluateServingRestriction,
   evaluateSpending,
+  includedAllowanceExhausted,
   includedViews,
   overageViews,
   paygChargeCents,
@@ -28,6 +31,73 @@ describe('usage calculations', () => {
   it('computes PAYG charge in whole cents', () => {
     expect(paygChargeCents(2_500, 0.1)).toBe(250);
     expect(paygChargeCents(333, 0.1)).toBe(33);
+  });
+});
+
+describe('included allowance serving restriction', () => {
+  it('is exhausted exactly at the tier allowance, not before it', () => {
+    expect(includedAllowanceExhausted('free', 9_999)).toBe(false);
+    expect(includedAllowanceExhausted('free', 10_000)).toBe(true);
+    expect(includedAllowanceExhausted('standard', 99_999)).toBe(false);
+    expect(includedAllowanceExhausted('standard', 100_000)).toBe(true);
+  });
+
+  it('restricts serving at exhaustion while PAYG is disabled for the account', () => {
+    expect(allowanceRestrictsServing('standard', 99_999, false)).toBe(false);
+    expect(allowanceRestrictsServing('standard', 100_000, false)).toBe(true);
+    expect(allowanceRestrictsServing('standard', 100_001, false)).toBe(true);
+  });
+
+  it('keeps the PAYG seam small: enabled PAYG converts overage to billable usage', () => {
+    expect(allowanceRestrictsServing('standard', 100_000, true)).toBe(false);
+    expect(allowanceRestrictsServing('premium', 1_500_000, true)).toBe(false);
+  });
+
+  it('always restricts at exhaustion on Free because PAYG is unavailable', () => {
+    expect(allowanceRestrictsServing('free', 10_000, false)).toBe(true);
+    expect(allowanceRestrictsServing('free', 10_000, true)).toBe(true);
+  });
+});
+
+describe('serving restriction composition', () => {
+  const restriction = (overrides: Partial<Parameters<typeof evaluateServingRestriction>[0]> = {}) =>
+    evaluateServingRestriction({
+      tier: 'standard',
+      viewsThisPeriod: 0,
+      paygEnabled: false,
+      spendingCapBlocked: false,
+      ...overrides,
+    });
+
+  it('does not restrict below either boundary', () => {
+    expect(restriction({ viewsThisPeriod: 99_999 }).billableUsageBlocked).toBe(false);
+  });
+
+  it('restricts at the allowance even when the money cap is not blocked', () => {
+    const result = restriction({ viewsThisPeriod: 100_000 });
+    expect(result.allowanceExhausted).toBe(true);
+    expect(result.allowanceRestricted).toBe(true);
+    expect(result.spendingCapBlocked).toBe(false);
+    expect(result.billableUsageBlocked).toBe(true);
+  });
+
+  it('restricts at the money cap even below the allowance', () => {
+    const result = restriction({ spendingCapBlocked: true });
+    expect(result.allowanceRestricted).toBe(false);
+    expect(result.spendingCapBlocked).toBe(true);
+    expect(result.billableUsageBlocked).toBe(true);
+  });
+
+  it('composes both boundaries without letting PAYG hide a money-cap restriction', () => {
+    const result = restriction({
+      viewsThisPeriod: 100_000,
+      paygEnabled: true,
+      spendingCapBlocked: true,
+    });
+    expect(result.allowanceExhausted).toBe(true);
+    expect(result.allowanceRestricted).toBe(false);
+    expect(result.spendingCapBlocked).toBe(true);
+    expect(result.billableUsageBlocked).toBe(true);
   });
 });
 

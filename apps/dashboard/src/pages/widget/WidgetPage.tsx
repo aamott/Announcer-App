@@ -79,11 +79,13 @@ function WidgetPageInner({
   // segment is simply absent otherwise.
   const monthlyViews = useWidgetMonthlyViews(widgetId, Boolean(widget));
 
-  // The spending cap that restricts a widget is the OWNER's cap — billing is
+  // The serving boundaries that restrict a widget are the OWNER's — billing is
   // only fetched for owners. Fail-open per architecture: missing/errored
   // billing data means no warning, never a false "paused".
   const billing = useBillingStatus(role === 'owner');
-  const restricted = Boolean(billing.status?.spending.billableUsageBlocked);
+  const servingRestriction = billing.status?.servingRestriction;
+  const restricted = Boolean(servingRestriction?.billableUsageBlocked);
+  const allowanceRestricted = Boolean(servingRestriction?.allowanceRestricted);
 
   const [editor, setEditor] = useState<EditorState>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -233,6 +235,7 @@ function WidgetPageInner({
         scheduledCount={counts.scheduled}
         views={monthlyViews.views}
         restricted={restricted}
+        allowanceRestricted={allowanceRestricted}
         onShareOpen={openShare}
       />
 

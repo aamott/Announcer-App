@@ -60,6 +60,8 @@ export interface AttentionItem {
 /** Minimal billing facts the derivation consumes. `null` means fail open. */
 interface AttentionBillingInput {
   readonly billableUsageBlocked: boolean;
+  readonly allowanceRestricted: boolean;
+  readonly spendingCapBlocked: boolean;
 }
 
 /**
@@ -102,20 +104,30 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
   const items: AttentionItem[] = [];
   const widgetNameOf = new Map(input.widgets.map((widget) => [widget.id, widget.name]));
 
-  // 1. Visitor impact: the account is over its spending cap and active widgets
-  //    may be hidden. Account-level enforcement (billing.md), so the item is
-  //    account-level too — naming one widget would be a fabrication.
+  // 1. Visitor impact: the account is over a serving boundary and active
+  //    widgets may be hidden. Account-level enforcement (billing.md), so the
+  //    item is account-level too — naming one widget would be a fabrication.
   if (input.billing?.billableUsageBlocked) {
+    const allowance = input.billing.allowanceRestricted;
+    const moneyCap = input.billing.spendingCapBlocked;
     items.push({
       id: 'spending-capped',
       kind: 'spending-capped',
       severity: 'warning',
-      title: 'Your widgets are hidden — spending cap reached',
-      body: 'Visitors may not see your content while enforcement is active. Usage enforcement is best-effort, but the account is currently over cap.',
-      actions: [
-        { label: 'Raise cap', href: '/billing', primary: true },
-        { label: 'Review billing', href: '/billing' },
-      ],
+      title: allowance
+        ? moneyCap
+          ? 'Your widgets are hidden — view allowance and spending cap reached'
+          : 'Your widgets are hidden — monthly view allowance reached'
+        : 'Your widgets are hidden — spending cap reached',
+      body: allowance
+        ? 'Visitors may not see your content while enforcement is active. The included monthly view allowance is exhausted; usage enforcement is best-effort.'
+        : 'Visitors may not see your content while enforcement is active. Usage enforcement is best-effort, but the account is currently over cap.',
+      actions: allowance
+        ? [{ label: 'Review billing', href: '/billing', primary: true }]
+        : [
+            { label: 'Raise cap', href: '/billing', primary: true },
+            { label: 'Review billing', href: '/billing' },
+          ],
     });
   }
 

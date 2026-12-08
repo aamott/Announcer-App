@@ -21,8 +21,8 @@ import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
 
-// Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; the spending
-// cap is the authoritative billing protection. See `fraud.ts`.
+// Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; serving-cap
+// enforcement remains the authoritative billing protection. See `fraud.ts`.
 const fraudGuard = new FraudGuard();
 
 /**
@@ -90,10 +90,11 @@ export default {
         const { payload } = result;
         const firstServedEvidence = appearsEmbedBrowserOriginated(request);
 
-        // WP-15: spending cap is the PRIMARY billing protection. If the owner is
-        // at/over their cap, serve the restricted state and do NOT count a view.
+        // WP-15: the included-view allowance (while PAYG is inactive) and the
+        // owner-set spending cap are independent billing protections. If either
+        // boundary is reached, serve the restricted state and do NOT count a view.
         // Fails open (serves content) when billing data is unavailable.
-        const spending = await evaluateWidgetSpending(env, route.widgetId);
+        const serving = await evaluateWidgetSpending(env, route.widgetId);
         // First-served instrumentation is shared by both active serve paths:
         // normal content and the restricted active payload. It is out-of-band,
         // idempotent, and requires the browser-embed origin signal; direct
@@ -101,7 +102,7 @@ export default {
         if (firstServedEvidence) {
           ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
         }
-        if (spending && !spending.canServe) {
+        if (serving && !serving.canServe) {
           return jsonResponse(
             restrictedPayload(route.widgetId, payload.config.restrictedMessage),
             payload.cacheTtlSeconds,

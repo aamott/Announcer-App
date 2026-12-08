@@ -179,7 +179,8 @@ export function GeneralSection({
           />
         </div>
         <p className="m-0 mt-1 text-micro text-muted">
-          Shown to visitors if usage is paused at the spending cap. Leave empty to render nothing.
+          Shown to visitors if usage is paused at a view or spending cap. Leave empty to render
+          nothing.
         </p>
       </div>
 

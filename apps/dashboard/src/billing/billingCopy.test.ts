@@ -25,6 +25,12 @@ const base: BillingStatus = {
     billableUsageBlocked: false,
     thresholdBillingDue: false,
   },
+  servingRestriction: {
+    allowanceExhausted: false,
+    allowanceRestricted: false,
+    spendingCapBlocked: false,
+    billableUsageBlocked: false,
+  },
   currentPeriodEnd: '2026-12-31T00:00:00Z',
 };
 
@@ -55,6 +61,41 @@ describe('billingBanner', () => {
     expect(banner?.body).toContain('Enforcement is best-effort');
     expect(banner?.body).not.toContain('guarantee.');
     expect(banner?.actionLabel).toBe('Raise spending cap');
+  });
+
+  it('uses allowance-specific capped copy when the included views boundary blocks serving', () => {
+    const banner = billingBanner({
+      ...base,
+      viewsThisPeriod: 100_000,
+      servingRestriction: {
+        allowanceExhausted: true,
+        allowanceRestricted: true,
+        spendingCapBlocked: false,
+        billableUsageBlocked: true,
+      },
+    });
+    expect(banner?.tone).toBe('danger');
+    expect(banner?.title).toBe('Monthly view allowance reached');
+    expect(banner?.body).toContain('100,000 included monthly views');
+    expect(banner?.body).toContain('Enforcement is best-effort');
+    expect(banner?.body).not.toContain('spending cap reached');
+    expect(banner?.action).toBe('none');
+  });
+
+  it('names both boundaries when allowance and money cap both block serving', () => {
+    const banner = billingBanner({
+      ...base,
+      viewsThisPeriod: 100_000,
+      spending: { ...base.spending, state: 'capped', capFraction: 1, billableUsageBlocked: true },
+      servingRestriction: {
+        allowanceExhausted: true,
+        allowanceRestricted: true,
+        spendingCapBlocked: true,
+        billableUsageBlocked: true,
+      },
+    });
+    expect(banner?.title).toBe('Monthly view allowance and spending cap reached');
+    expect(banner?.action).toBe('none');
   });
 
   it('prioritizes payment failure over cap state', () => {
