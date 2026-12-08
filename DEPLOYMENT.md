@@ -155,16 +155,13 @@ Worker application secrets remain stored in Cloudflare.
 
 ### Recommended branching process and branch protection
 
-CI/CD only validates code reliably if merges are forced through it. When available for the repository plan/visibility, configure GitHub rulesets or classic branch protection for both `main` and `develop`:
+CI/CD only validates code reliably if merges are forced through it. The active GitHub `protect` ruleset applies to both `main` and `develop` and:
 
-1. Require a pull request before merging (no direct pushes).
-2. Require status checks to pass before merging, and select the `validate` check from the `CI` workflow.
-3. Require branches to be up to date before merging.
-4. (Optional) Require conversation resolution before merging.
+1. Requires a pull request before merging (no direct pushes).
+2. Requires the `validate` and `SonarCloud Code Analysis` checks to pass before merging.
+3. Blocks branch deletion and non-fast-forward updates.
 
-The current private repository plan does not expose branch protection/rulesets, so PR-only flow and green `validate` checks are currently process requirements rather than GitHub-enforced controls. Do not direct-push to either deployment branch.
-
-With auto-merge enabled, a PR then merges only after `validate` is green.
+Do not bypass the ruleset or direct-push to either deployment branch. With auto-merge enabled, a PR merges only after both required checks are green.
 
 ### Database migrations
 
