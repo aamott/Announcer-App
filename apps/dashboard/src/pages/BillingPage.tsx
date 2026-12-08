@@ -20,11 +20,11 @@
  *   guarantee.
  *
  * DECISION 4 — RULED (plans/ui-overhaul/00-direction.md): PAYG is postponed
- * to release 1.1; the launch model is flat tiers + hard caps. Every PAYG
+ * to release 1.1; the launch model is flat tiers + view-allowance caps. Every PAYG
  * control and PAYG figure is HIDDEN behind the single `PAYG_CONTROLS_VISIBLE`
- * seam in `billing/billingCopy.ts` — the spending-cap controls stay, because
- * hard caps are the launch model. Reactivation: `plan:release-1.1-payg` /
- * `plan:payg-execution-loop`.
+ * seam in `billing/billingCopy.ts` — the spending-cap controls stay as an
+ * independent cost-control boundary alongside the launch view-allowance cap.
+ * Reactivation: `plan:release-1.1-payg` / `plan:payg-execution-loop`.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -128,7 +128,9 @@ function BillingPanel() {
   }
 
   const banner = billingBanner(status);
-  const capped = status.spending.state === 'capped';
+  const servingRestricted = status.servingRestriction.billableUsageBlocked;
+  const allowanceRestricted = status.servingRestriction.allowanceRestricted;
+  const moneyCapRestricted = status.servingRestriction.spendingCapBlocked;
   const resetDate = formatShortDateUtc(status.currentPeriodEnd);
   const capCents = status.spendingCapCents;
 
@@ -250,7 +252,9 @@ function BillingPanel() {
                 className="mt-1 px-3 py-1.5 text-caption"
                 onClick={() => setCapSheetOpen(true)}
               >
-                {capped ? 'Raise spending cap' : 'Adjust spending cap'}
+                {moneyCapRestricted && !allowanceRestricted
+                  ? 'Raise spending cap'
+                  : 'Adjust spending cap'}
               </Button>
             ) : null}
           </div>
@@ -296,15 +300,19 @@ function BillingPanel() {
                 </div>
               ) : null}
             </dl>
-            {capped ? (
+            {servingRestricted ? (
               <p
                 className="
                   m-0 mt-3 rounded-control border border-border bg-canvas px-3 py-2 text-micro
                   text-muted
                 "
               >
-                Usage after restriction is not billable. Public serving pauses on a best-effort
-                basis — enforcement fails open, so the cap is protection, not a guarantee.
+                Usage after restriction is not billable.{' '}
+                {allowanceRestricted
+                  ? 'Reaching the included allowance pauses additional billable serving.'
+                  : 'Reaching the spending cap pauses additional billable serving.'}{' '}
+                Enforcement is best-effort and fails open, so these caps are protection, not a
+                guarantee.
               </p>
             ) : null}
             <div className="mt-3">
@@ -314,6 +322,7 @@ function BillingPanel() {
             </div>
             <ul className="m-0 mt-3 list-disc pl-5 text-micro text-muted">
               <li>Included allowance resets {resetDate}.</li>
+              {!status.paygEnabled ? <li>The included allowance is a serving limit.</li> : null}
               <li>Analytics are informational, not the billing ledger.</li>
             </ul>
           </section>
@@ -342,7 +351,7 @@ function BillingPanel() {
               pay-as-you-go mention alongside the estimate rows. */}
           <p className="m-0 px-1 text-micro text-muted">
             Final charges are determined by Stripe — the billing source of truth. Accrued figures on
-            this page are informational estimates, and spending-cap enforcement is best-effort: it
+            this page are informational estimates, and serving-cap enforcement is best-effort: it
             fails open if billing data cannot be loaded.
           </p>
         </div>
@@ -365,8 +374,8 @@ function BillingPanel() {
 
 /**
  * Spending-controls readout. The cap row and edit action always render for
- * tiers with possible monthly charges — hard caps are the launch model. The
- * PAYG row is hidden (not disabled) behind the decision-4 seam
+ * tiers with possible monthly charges as an independent money-cap boundary.
+ * The PAYG row is hidden (not disabled) behind the decision-4 seam
  * (`PAYG_CONTROLS_VISIBLE`) until the 1.1 execution loop exists; every string
  * flows from `SPENDING_CONTROLS_COPY`, so reactivation touches no structure.
  */

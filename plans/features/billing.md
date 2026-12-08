@@ -14,15 +14,15 @@ Owned-widget caps count every live owned widget in any customer lifecycle state,
 
 ## Included usage
 
-Each tier includes a monthly view allowance (configurable constants in `packages/types`).
+Each tier includes a monthly view allowance (configurable constants in `packages/types`). At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
 
 ## Billable view
 
-Counts when: an active widget content payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served active payload = billable" is the honest definition. Draft, archived, and soft-deleted widgets serve only lifecycle-unavailable responses and are never billable; fraud-filtered and spending-cap-restricted responses are also unbillable.
+Counts when: an active widget content payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served active payload = billable" is the honest definition. Draft, archived, and soft-deleted widgets serve only lifecycle-unavailable responses and are never billable; fraud-filtered and serving-restricted responses are also unbillable.
 
 ## Restricted widget state
 
-At spending cap: do not serve additional billable content and do not count the view. The widget disappears by default so visitors never see billing problems; owners can opt into public `restrictedMessage` copy. Billing state is never exposed otherwise. A restricted active response may still record browser-embed first-serve evidence when the request passes the embed-origin check, but never usage. Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open when billing data cannot be loaded (availability tradeoff — see `architecture.md`). Product copy must not promise a hard cap.
+At either serving boundary (included-view allowance while PAYG is inactive, or the owner-set money spending cap): do not serve additional billable content and do not count the view. The widget disappears by default so visitors never see billing problems; owners can opt into public `restrictedMessage` copy. Billing state is never exposed otherwise. A restricted active response may still record browser-embed first-serve evidence when the request passes the embed-origin check, but never usage. Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open when billing data cannot be loaded (availability tradeoff — see `architecture.md`). Product copy must not promise a hard cap.
 
 ## Implementation
 
@@ -30,7 +30,7 @@ Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/sr
 
 ## Launch billing UI
 
-The dashboard billing page is a cost-control console: current-period accrued estimate, spending-cap meter, usage, spending-cap controls, and plan selection. At launch, PAYG is invisible (see `features/billing-payg.md`); the user-adjustable spending cap is the exposed control. Copy honesty: cap enforcement is best-effort and fails open, never a guarantee; accrued figures are informational estimates and Stripe determines final charges. On the Free plan there are no monthly charges, so the spending-controls section says there is nothing to cap.
+The dashboard billing page is a cost-control console: current-period accrued estimate, spending-cap meter, usage, spending-cap controls, and plan selection. At launch, PAYG is invisible (see `features/billing-payg.md`); the user-adjustable spending cap is the exposed money-cost control, while the included allowance is shown as the serving limit. Copy honesty: cap enforcement is best-effort and fails open, never a guarantee; accrued figures are informational estimates and Stripe determines final charges. On the Free plan there are no monthly charges, so the spending-controls section says there is nothing to cap.
 
 ## Related
 
@@ -38,4 +38,4 @@ PAYG, caps, thresholds: `features/billing-payg.md`
 
 ## Required tests
 
-Unit: usage calculations, spending caps. Integration: Stripe reporting, threshold billing.
+Unit: usage calculations, allowance/money-cap composition, spending caps. Integration: Stripe reporting, threshold billing, runtime serving restriction.

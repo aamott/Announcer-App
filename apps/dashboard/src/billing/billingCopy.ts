@@ -6,8 +6,8 @@
  * clock-free so the exact wording is unit-testable without rendering.
  *
  * DECISION 4 — RULED, FINAL (plans/ui-overhaul/00-direction.md): PAYG is
- * postponed to release 1.1. The launch model is flat tiers + hard monthly
- * caps, so every PAYG control is HIDDEN — not disabled — behind
+ * postponed to release 1.1. The launch model is flat tiers + monthly
+ * view-allowance serving caps, so every PAYG control is HIDDEN — not disabled — behind
  * {@link PAYG_CONTROLS_VISIBLE} and PAYG never appears in launch copy. The
  * reactivation work lives in `plan:release-1.1-payg` /
  * `plan:payg-execution-loop`: flip the flag, restore the PAYG mentions in the
@@ -94,6 +94,23 @@ export function billingBanner(status: BillingStatus): BillingBannerModel | null 
       actionLabel: null,
     };
   }
+  if (status.servingRestriction.allowanceRestricted) {
+    const bothBoundaries = status.servingRestriction.spendingCapBlocked;
+    const included = status.includedViews.toLocaleString('en-US');
+    return {
+      tone: 'danger',
+      title: bothBoundaries
+        ? 'Monthly view allowance and spending cap reached'
+        : 'Monthly view allowance reached',
+      body: bothBoundaries
+        ? `Additional billable widget usage is paused because you have used all ${included} included monthly views and reached your monthly spending cap. Visitors see each widget's restricted state (blank by default) until the next billing period or until a plan/control change allows serving again. Enforcement is best-effort.`
+        : `Additional billable widget usage is paused because you have used all ${included} included monthly views. Visitors see each widget's restricted state (blank by default) until the next billing period or until a plan with more included views is active. Enforcement is best-effort.`,
+      // Raising the money cap cannot resume serving while the launch allowance
+      // boundary is the active restriction, so the banner must not imply it can.
+      action: 'none',
+      actionLabel: null,
+    };
+  }
   if (status.spending.state === 'capped') {
     return {
       tone: 'danger',
@@ -126,8 +143,8 @@ export function billingBanner(status: BillingStatus): BillingBannerModel | null 
  *
  * PAYG is postponed to release 1.1, so every PAYG control (the on/off row,
  * the sheet switch, the PAYG estimate rows, the downgrade bullet) is hidden
- * behind this constant. The spending-cap controls are NOT gated: hard caps
- * are the launch model. Reactivation (`plan:release-1.1-payg` /
+ * behind this constant. The spending-cap controls are NOT gated: they are an
+ * independent launch cost-control boundary. Reactivation (`plan:release-1.1-payg` /
  * `plan:payg-execution-loop`) is intentionally small: flip this to `true`,
  * restore the PAYG mentions in `dialogExplainer`/`dialogCapInputHelp` (1.1
  * wording noted on each string), and re-add the PAYG mention to the footer
@@ -160,10 +177,11 @@ export const SPENDING_CONTROLS_COPY = {
   /**
    * Launch-final. 1.1 reactivation: restore the PAYG coverage mention —
    * "Your cap includes the monthly subscription and estimated pay-as-you-go
-   * charges. It is best-effort protection, not a guarantee."
+   * charges. It is best-effort protection, not a guarantee." — and revise the
+   * allowance sentence because enabled PAYG converts overage into billable usage.
    */
   dialogExplainer:
-    'Your cap limits your total monthly spend. When reached, additional billable widget usage pauses. It is best-effort protection, not a guarantee.',
+    "Your cap limits your total monthly spend. Your plan's included view allowance is a separate serving limit. When either boundary is reached, additional billable widget usage pauses. This is best-effort protection, not a guarantee.",
   dialogAccruedLabel: 'Current accrued this period',
   dialogCurrentCapLabel: 'Current cap',
   dialogCapInputLabel: 'Monthly spending cap',

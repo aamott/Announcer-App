@@ -138,7 +138,11 @@ function EstablishedOverview({
     widgets,
     announcements,
     billing: billingStatus
-      ? { billableUsageBlocked: billingStatus.spending.billableUsageBlocked }
+      ? {
+          billableUsageBlocked: billingStatus.servingRestriction.billableUsageBlocked,
+          allowanceRestricted: billingStatus.servingRestriction.allowanceRestricted,
+          spendingCapBlocked: billingStatus.servingRestriction.spendingCapBlocked,
+        }
       : null,
     now,
   });
@@ -158,7 +162,7 @@ function EstablishedOverview({
 
   const usageRows: readonly UsagePanelRow[] | null = useMemo(() => {
     if (!viewsByWidgetId) return null;
-    const restricted = Boolean(billingStatus?.spending.billableUsageBlocked);
+    const restricted = Boolean(billingStatus?.servingRestriction.billableUsageBlocked);
     return widgets
       .map((widget) => ({
         widgetId: widget.id,

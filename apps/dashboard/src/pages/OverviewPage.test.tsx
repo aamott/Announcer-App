@@ -11,6 +11,7 @@ import type { AnnouncementsListState } from '../content/useAnnouncements.js';
 let widgetsState: WidgetsListState;
 let listState: AnnouncementsListState;
 let billingBlocked = false;
+let allowanceBlocked = false;
 
 vi.mock('../widgets/useWidgets.js', () => ({
   useWidgets: () => widgetsState,
@@ -28,7 +29,17 @@ vi.mock('../api/billing.js', () => ({
           viewsThisPeriod: 100,
           accruedCents: 500,
           spendingCapCents: 500,
-          spending: { state: 'capped', billableUsageBlocked: true, capFraction: 1 },
+          spending: {
+            state: allowanceBlocked ? 'ok' : 'capped',
+            billableUsageBlocked: !allowanceBlocked,
+            capFraction: allowanceBlocked ? 0.5 : 1,
+          },
+          servingRestriction: {
+            allowanceExhausted: allowanceBlocked,
+            allowanceRestricted: allowanceBlocked,
+            spendingCapBlocked: !allowanceBlocked,
+            billableUsageBlocked: true,
+          },
         }
       : null,
     loading: false,
@@ -107,6 +118,7 @@ function useEstablishedAccount() {
 beforeEach(() => {
   window.localStorage.clear();
   billingBlocked = false;
+  allowanceBlocked = false;
   widgetsState = {
     widgets: [widget('w1', 'Product updates')],
     loading: false,
@@ -225,6 +237,21 @@ describe('OverviewPage established', () => {
     renderPage();
     expect(screen.getByText(/spending cap reached/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Raise cap' })).toHaveAttribute('href', '/billing');
+  });
+
+  it('names the view allowance when that boundary hides widgets', () => {
+    useEstablishedAccount();
+    billingBlocked = true;
+    allowanceBlocked = true;
+    renderPage();
+
+    expect(screen.getByText(/monthly view allowance reached/)).toBeInTheDocument();
+    expect(screen.queryByText(/spending cap reached/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Raise cap' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review billing' })).toHaveAttribute(
+      'href',
+      '/billing',
+    );
   });
 
   it('collapses attention overflow past four items into a count', () => {

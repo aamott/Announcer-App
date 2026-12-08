@@ -27,7 +27,7 @@ Responsive hybrid: a real table at ≥768px (Name/Status/Embed/Views/Updated, so
 
 **Roles degrade by hiding, never disabling:** editors keep Customize + limited Settings; announcement managers lose Customize/gear and get a read-only faces chip plus an access line under the status line; viewers get a read-only list. Deep links to hidden surfaces render read-only/explanatory variants, never 404s.
 
-**Restricted state** (spending cap reached): the status line becomes the warning, linking to Billing. Enforcement is best-effort and fails open — no billing data, no warning.
+**Restricted state** (included-view allowance or spending cap reached): the status line becomes the warning, linking to Billing and naming the active boundary. Enforcement is best-effort and fails open — no billing data, no warning.
 
 ## Guided setup mode
 
