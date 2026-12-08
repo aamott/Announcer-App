@@ -17,6 +17,10 @@ Execute the already-built billing machinery in production:
 
 - Subscription checkout/payment-method collection — that ships at launch, see `plan:billing-self-service`
 
+## UI references
+
+`plans/ui-overhaul/mockup/billing-healthy.html`, `plans/ui-overhaul/mockup/billing-warning.html`, and `plans/ui-overhaul/mockup/billing-capped.html` show the PAYG billing and threshold-warning surfaces to reactivate for 1.1. Reconcile their copy and controls with the final 1.1 billing spec before exposing them.
+
 ## Acceptance
 
 - Usage reporting executes on a production schedule; $5 threshold invoicing fires

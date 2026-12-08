@@ -21,6 +21,10 @@ Account page is sign-out + status + a TODO. No profile editing, email/password c
 - What can an email/password user access before confirming their address?
 - Does Google SSO satisfy verification, and must a changed email be verified again?
 
+## UI reference
+
+`plans/ui-overhaul/mockup/account.html` is the existing account-page layout reference. It does not define the profile, credential, notification, export, or deletion flows in this story.
+
 ## Acceptance
 
 - User can manage credentials/profile/notifications self-service
