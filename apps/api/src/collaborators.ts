@@ -11,7 +11,7 @@
  *
  * Authorization: the worker authenticates the caller and passes their user id as
  * `actorId`. Every handler re-checks ownership server-side; the dashboard's
- * role gating is UX only. RLS (`supabase/migrations/0002_rls.sql`) is the final
+ * role gating is UX only. RLS (`supabase/migrations/20261207230846_rls.sql`) is the final
  * guard for any direct database access.
  *
  * Source of truth for the rules: `plans/features/auth.md`.

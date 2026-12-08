@@ -144,7 +144,7 @@ Action references are pinned to full commit SHAs (with the version tag in a trai
 
 ### CD — `.github/workflows/deploy-workers.yml`
 
-Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and required status checks (below) guarantee every merge passed CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
+Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and branch protection (below) should require every merge to pass CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
 
 The workflow only needs GitHub secrets for Cloudflare deployment:
 
@@ -155,18 +155,20 @@ Worker application secrets remain stored in Cloudflare.
 
 ### Recommended branching process and branch protection
 
-CI/CD only validates code if merges are forced through it. Configure in GitHub under Settings -> Branches -> Add branch ruleset (or classic branch protection) for `main`:
+CI/CD only validates code reliably if merges are forced through it. When available for the repository plan/visibility, configure GitHub rulesets or classic branch protection for both `main` and `develop`:
 
 1. Require a pull request before merging (no direct pushes).
 2. Require status checks to pass before merging, and select the `validate` check from the `CI` workflow.
 3. Require branches to be up to date before merging.
 4. (Optional) Require conversation resolution before merging.
 
+The current private repository plan does not expose branch protection/rulesets, so PR-only flow and green `validate` checks are currently process requirements rather than GitHub-enforced controls. Do not direct-push to either deployment branch.
+
 With auto-merge enabled, a PR then merges only after `validate` is green.
 
 ### Database migrations
 
-Target workflow: Supabase's GitHub integration deploys `develop` to the separate dev project and `main` to production. **Do not enable automatic deployment on an existing database until its migration history has been reconciled.** No remote integration is enabled by repository changes alone.
+Supabase's GitHub integration deploys `develop` to the separate dev project and `main` to production. **Do not enable automatic deployment on an unreconciled existing database.** No remote integration is enabled by repository changes alone.
 
 - Install the pinned CLI with `npm ci`; authenticate privately using `npx supabase login`.
 - Linking is optional because npm scripts target explicit project refs. If linking, link this checkout to **dev only** and never relink the everyday checkout to production.
@@ -177,6 +179,8 @@ Target workflow: Supabase's GitHub integration deploys `develop` to the separate
 - `.env.prod` needs only `DATABASE_URL` for diagnostics. Production app secrets remain in Cloudflare/Supabase, not in this file. Review local `.env`, per-app env files, and `.dev.vars` separately so runtime apps also use dev credentials.
 
 #### One-time adoption of Supabase migration history
+
+Adoption was completed for the hosted dev and production projects on 2026-12-08. Retain this section as the authoritative mapping while the legacy table remains.
 
 The former runner tracked filenames in `public.schema_migrations`. Supabase tracks versions in `supabase_migrations.schema_migrations`; it cannot infer the old history. Existing SQL files were renamed, in order, without changing their contents. Historical comments may still use their original names.
 
