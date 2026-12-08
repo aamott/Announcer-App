@@ -31,6 +31,11 @@ const client = new Client({
 });
 
 async function main() {
+  if (readdirSync(MIGRATIONS_DIR).some((file) => /^\d{14}_.*\.sql$/.test(file))) {
+    throw new Error(
+      'Legacy migration runner retired. Use npm run db:migrate after baselining Supabase migration history; see DEPLOYMENT.md.',
+    );
+  }
   await client.connect();
 
   await client.query(`

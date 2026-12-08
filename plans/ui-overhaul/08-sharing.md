@@ -63,7 +63,7 @@ Custom roles and permission matrices; groups/inheritance; SSO/SCIM/directory syn
 
 ## Backend gaps (carried over from the codebase research)
 
-Facts about the current implementation (`apps/api/src/collaborators.ts`, `supabase/migrations/0001_init.sql`, `0002_rls.sql`, `0007_rls_hardening.sql`, `packages/email/src/templates/collaboration.ts`). The sharing direction above requires closing these:
+Facts about the current implementation (`apps/api/src/collaborators.ts`, `supabase/migrations/20261207230844_init.sql`, `20261207230846_rls.sql`, `20261207230855_rls_hardening.sql`, `packages/email/src/templates/collaboration.ts`). The sharing direction above requires closing these:
 
 **Missing endpoints / server capabilities:**
 
