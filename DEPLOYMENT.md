@@ -55,7 +55,7 @@ Use these settings:
 - Production branch: `main`
 - Root directory: repository root
 - Build command: `npm run build --workspace @announceit/dashboard`
-- Build output directory: `apps/dashboard/dist`
+- Build output directory: apps/dashboard/dist (generated)
 
 Set these environment variables in Cloudflare Pages:
 
@@ -71,7 +71,7 @@ Use these settings:
 - Production branch: `main`
 - Root directory: repository root
 - Build command: `npm run build --workspace @announceit/admin`
-- Build output directory: `apps/admin/dist`
+- Build output directory: apps/admin/dist (generated)
 
 Set these environment variables in Cloudflare Pages:
 
