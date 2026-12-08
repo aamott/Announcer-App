@@ -8,10 +8,6 @@
     "types": ["react", "react-dom", "vite/client"],
     "composite": true
   },
-  "references": [
-    { "path": "../../packages/types" },
-    { "path": "../../packages/api-client" },
-    { "path": "../../packages/ui" }
-  ],
+  "references": [{ "path": "../../packages/types" }, { "path": "../../packages/ui" }],
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

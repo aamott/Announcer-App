@@ -1,5 +1,0 @@
-- name: Remove retired embed guidance components
-- file: /media/adam/extex/projects/Announcer-App/apps/dashboard/src/widgets/EmbedCode.tsx and /media/adam/extex/projects/Announcer-App/apps/dashboard/src/widgets/EmbedInstallGuide.tsx
-- lines: `EmbedCode.tsx:1-45`; `EmbedInstallGuide.tsx:1-25`
-- description: Knip reports both files as unreachable. `EmbedInstallGuide` is explicitly marked for retirement in `plan:widget-guided-setup`; the new guided setup owns installation steps and verification. `EmbedCode` has no source imports, and its component comment still describes the replaced wizard/onboarding/settings placement. Review and remove these two files if no new implementation work depends on them (about 70 physical lines).
-- verification: `npm run knip` reports both as unused; `rg` finds no imports or JSX references in application source.
