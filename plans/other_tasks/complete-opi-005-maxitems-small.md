@@ -15,7 +15,7 @@ Cap the number of announcements rendered in a widget feed. Configurable per widg
 Spans three packages + one migration:
 
 1. `packages/types` — add `maxItems: number | null` to `WidgetConfig`
-2. `supabase/migrations/0006_widget_config_max_items.sql` — update column default + backfill existing rows
+2. `supabase/migrations/20261207230853_widget_config_max_items.sql` — update column default + backfill existing rows
 3. `apps/widget-runtime` — enforce cap in fetch + defensive slice + pure helper
 4. `apps/dashboard` designer — Basics tab numeric input + state + dirty-tracking
 
@@ -40,7 +40,7 @@ Spans three packages + one migration:
 ## Tasks
 
 - [x] Add `maxItems: number | null` to `WidgetConfig` in `packages/types/src/models.ts`
-- [x] Write `supabase/migrations/0006_widget_config_max_items.sql` (alter default + backfill)
+- [x] Write `supabase/migrations/20261207230853_widget_config_max_items.sql` (alter default + backfill)
 - [x] Add `capAnnouncements` pure helper in `apps/widget-runtime/src/data.ts`
 - [x] Pass `maxItems` into `fetchPublishedAnnouncements` (append `&limit=N` when non-null)
 - [x] Call `capAnnouncements` in `loadWidgetPayload` (defensive slice)

@@ -166,12 +166,59 @@ With auto-merge enabled, a PR then merges only after `validate` is green.
 
 ### Database migrations
 
-Migrations are deliberately NOT automated against production Supabase — a broken migration applied automatically on merge is unrecoverable damage. Recommended process:
+Target workflow: Supabase's GitHub integration deploys `develop` to the separate dev project and `main` to production. **Do not enable automatic deployment on an existing database until its migration history has been reconciled.** No remote integration is enabled by repository changes alone.
 
-1. Verify migrations locally first (`npm run db:migrate` against the dev `.env`).
-2. Apply additive migrations to production BEFORE merging or deploying code that depends on them: `npm run db:migrate:prod`, which loads `DATABASE_URL` from the ignored `.env.prod` file. In particular, additive migration `0009_widget_lifecycle.sql` (`widgets.status`, `deleted_at`, `first_served_at`) must be applied before merging/deploying the lifecycle branch. The widget runtime has a short-lived legacy-read fallback to reduce skew risk, but the API lifecycle/collaboration paths still require the columns and the fallback is not a substitute for correct ordering.
-3. Then merge/deploy the dependent code and verify the deploy workflow succeeds. Use `npm run db:verify` for the dev database or `npm run db:verify:prod` for production.
-4. For destructive or large migrations, use a separate change window. Prefer expand/migrate/contract: additive schema first, dependent code second, destructive cleanup only after the old and new paths are proven.
+- Install the pinned CLI with `npm ci`; authenticate privately using `npx supabase login`.
+- Linking is optional because npm scripts target explicit project refs. If linking, link this checkout to **dev only** and never relink the everyday checkout to production.
+- `npm run db:migrate -- --dry-run` previews migrations on the dev project; `npm run db:migrate` applies them after confirmation. For a local CLI stack use `npx supabase db push` without `--remote`.
+- `npm run db:migrate:prod -- --dry-run` explicitly targets the known production project. `npm run db:migrate:prod` is a manual fallback after history reconciliation and explicit owner approval; never add `--yes` as a default.
+- Migration commands use CLI authentication, not `DATABASE_URL`. Do not put passwords or connection strings in CLI arguments or enable debug logging around credentials. CLI hosted connections can use Supabase's shared pooler on IPv4-only networks.
+- The existing schema diagnostic commands still use `DATABASE_URL`: `npm run db:verify` reads dev `.env`, and `npm run db:verify:prod` reads `.env.prod`. These are basic schema diagnostics, not complete migration-history or policy verification.
+- `.env.prod` needs only `DATABASE_URL` for diagnostics. Production app secrets remain in Cloudflare/Supabase, not in this file. Review local `.env`, per-app env files, and `.dev.vars` separately so runtime apps also use dev credentials.
+
+#### One-time adoption of Supabase migration history
+
+The former runner tracked filenames in `public.schema_migrations`. Supabase tracks versions in `supabase_migrations.schema_migrations`; it cannot infer the old history. Existing SQL files were renamed, in order, without changing their contents. Historical comments may still use their original names.
+
+| Legacy version | Supabase version | Migration                      |
+| -------------- | ---------------- | ------------------------------ |
+| 0001           | 20261207230844   | init                           |
+| 0002           | 20261207230846   | rls                            |
+| 0003           | 20261207230848   | billing_customer               |
+| 0004           | 20261207230850   | auth_profile_provisioning      |
+| 0005           | 20261207230852   | widget_select_owner_policy     |
+| 0006           | 20261207230853   | widget_config_max_items        |
+| 0007           | 20261207230855   | rls_hardening                  |
+| 0008           | 20261207230857   | widget_config_drop_custom_html |
+| 0009           | 20261207230859   | widget_lifecycle               |
+| 0010           | 20261207230901   | announcement_scheduling        |
+
+1. Keep **Deploy to production** off for both projects during adoption. Confirm the production backup/recovery path before changing its history.
+2. On each existing database, inspect the legacy history, Supabase history (if present), and actual schema. Do not assume all ten migrations ran. A new empty dev project needs no repair: apply the repository migrations normally.
+3. For each migration verified as already applied, use `npx supabase migration repair <version> --status applied --remote=<project-ref>`. This changes tracking metadata only; it must not be used to conceal missing schema changes. Pause for owner confirmation before production repair.
+4. Run `npx supabase migration list --remote=<project-ref>` and `npx supabase db push --remote=<project-ref> --dry-run`. Stop on unexpected pending migrations, history mismatches, or schema drift. Never reset production or replay initialization SQL over existing tables.
+5. Apply any genuinely pending migrations only after review. The old `scripts/db-migrate.mjs` refuses the timestamp migrations; do not switch back to its independent history. Leave the old tracking table intact during cutover.
+
+#### GitHub integration setup
+
+In **Project Settings → Integrations → GitHub**, authorize only this repository (`aamott/Announcer-App`), use working directory `.`, and select the corresponding GitHub production branch:
+
+| Supabase project     | GitHub production branch |
+| -------------------- | ------------------------ |
+| Separate dev project | `develop`                |
+| Production project   | `main`                   |
+
+The integration calls the tracked branch "production" even for the dev project. GitHub deployment is available on all plans; automatic preview branching is optional and requires Pro. Leave automatic branching off initially. After dev validation and production history reconciliation, enable **Deploy to production** on each project. Confirm the selected branch before enabling it.
+
+Keep `db.seed.enabled` false and do not add `remotes` entries just to connect projects: configuration/seed sync on persistent projects is opt-in. This avoids applying local Auth URLs to production. GitHub deploys migrations; it does not copy production user data or provision app environment secrets. Fresh projects may also require explicit Data API grants; verify grants as well as RLS before treating dev as equivalent to production.
+
+#### Ongoing changes
+
+1. Create new migrations with `npx supabase migration new <name>`; never rename or edit an applied migration after this cutover.
+2. Merge a migration-only PR to `develop`, wait for Supabase deployment, then verify schema, RLS, Auth, and the affected app flows on dev.
+3. Promote the migration-only change to `main` and wait for the production Supabase deployment to succeed. Only then merge/deploy dependent application code. Cloudflare and Supabase deploy independently; same-commit ordering is not guaranteed.
+4. Require the existing CI checks. If preview branching is enabled later, also require its migration validation check. Watch Supabase deployment logs and subscribe to failure notifications; failed deployment is not a successful rollback of earlier migrations.
+5. Destructive or large migrations require a separate approved change window. Prefer expand/migrate/contract: additive schema, dependent code, then cleanup after old paths are retired.
 
 ## Recommended first deploy
 

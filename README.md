@@ -49,10 +49,10 @@ npm run test:run            # offline unit/component suite
 
 ### Verifying billing (live, test mode)
 
-The billing pipeline is provable end-to-end against Stripe **test mode** + your hosted Supabase. Requires a full `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`).
+The billing pipeline is provable end-to-end against Stripe **test mode** + your dedicated dev Supabase. Requires a dev `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`). Authenticate with `npx supabase login` before running migrations. See [Database migrations](DEPLOYMENT.md#database-migrations) before adopting CLI history on an existing database.
 
 ```bash
-npm run db:migrate          # apply SQL migrations (tracked, idempotent)
+npm run db:migrate          # apply pending SQL migrations to dev (tracked once)
 node scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
 
 npm run verify:billing-api  # API endpoints: status / PAYG+cap / tier change (real Stripe sub)
@@ -74,7 +74,7 @@ Then `npm run dev:api` + `npm run dev:dashboard` and open `/billing`. The dashbo
 
 ## Deploying
 
-Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds), all backed by the same hosted Supabase project and Stripe account.
+Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds), backed by the production Supabase project and Stripe account. Local development uses a separate Supabase project. The target database deployment workflow is GitHub `develop` → dev and `main` → production; complete the history reconciliation and integration steps in [Database migrations](DEPLOYMENT.md#database-migrations) before enabling automatic deployment.
 
 ```bash
 # One-time: authenticate wrangler
@@ -83,8 +83,8 @@ npx wrangler login
 # Stripe products/prices (idempotent; writes STRIPE_PRICE_* into .env)
 node scripts/stripe-setup.mjs
 
-# Database: apply migrations to the hosted Supabase Postgres
-npm run db:migrate
+# Database: preview hosted migration state; remove --dry-run only after review
+npm run db:migrate:prod -- --dry-run
 
 # API worker (billing). Set secrets, then deploy.
 cd apps/api
