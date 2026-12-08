@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +7,26 @@ import path from 'node:path';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Resolve repository-local CLI entrypoints so we never rely on PATH-based
+// resolution of 'npx'/'npm' (javascript:S4036). Running them through the
+// absolute node binary (process.execPath) is also cross-platform correct.
+function requireCliEntrypoint(...segments) {
+  const entrypoint = path.join(repoRoot, ...segments);
+  if (!fs.existsSync(entrypoint)) {
+    console.error(
+      `Required CLI entrypoint is missing: ${entrypoint}. Run 'npm install' at the repo root and retry.`,
+    );
+    process.exit(1);
+  }
+  return entrypoint;
+}
+
+const supabaseCli = requireCliEntrypoint('node_modules', 'supabase', 'dist', 'supabase.js');
+const wranglerCli = requireCliEntrypoint('node_modules', 'wrangler', 'bin', 'wrangler.js');
+const viteCli = requireCliEntrypoint('node_modules', 'vite', 'bin', 'vite.js');
+
 function runSupabase(args, action) {
-  const result = spawnSync('npx', ['supabase', ...args], {
+  const result = spawnSync(process.execPath, [supabaseCli, ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
     maxBuffer: 10 * 1024 * 1024,
@@ -85,25 +104,24 @@ if (occupiedPorts.length > 0) {
 }
 
 const childOptions = {
-  cwd: repoRoot,
   stdio: 'inherit',
   detached: process.platform !== 'win32',
 };
 const children = [
-  spawn('npm', ['run', 'dev:api'], childOptions),
-  spawn(
-    'npm',
-    ['run', 'dev', '--workspace', '@announceit/dashboard', '--', '--host', '127.0.0.1'],
-    {
-      ...childOptions,
-      env: {
-        ...process.env,
-        VITE_SUPABASE_URL: supabaseUrl,
-        VITE_SUPABASE_ANON_KEY: supabaseKey,
-        VITE_API_BASE_URL: 'http://127.0.0.1:8787',
-      },
+  spawn(process.execPath, [wranglerCli, 'dev'], {
+    ...childOptions,
+    cwd: path.join(repoRoot, 'apps', 'api'),
+  }),
+  spawn(process.execPath, [viteCli, '--host', '127.0.0.1'], {
+    ...childOptions,
+    cwd: path.join(repoRoot, 'apps', 'dashboard'),
+    env: {
+      ...process.env,
+      VITE_SUPABASE_URL: supabaseUrl,
+      VITE_SUPABASE_ANON_KEY: supabaseKey,
+      VITE_API_BASE_URL: 'http://127.0.0.1:8787',
     },
-  ),
+  }),
 ];
 
 let stopping = false;
