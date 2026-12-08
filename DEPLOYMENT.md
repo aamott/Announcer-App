@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This repository deploys to Cloudflare as four production units:
+This repository deploys to Cloudflare as four production units plus hosted development Workers:
 
 - Dashboard -> Cloudflare Pages
 - Admin -> Cloudflare Pages
@@ -11,19 +11,27 @@ Supabase remains the hosted database and auth provider. Stripe backs billing. Re
 
 ## Deployment model
 
-- Pushes to `main` auto-deploy the Workers through GitHub Actions.
-- Pushes to `main` auto-deploy the Pages apps through Cloudflare Pages Git integration.
-- Worker runtime secrets are stored in Cloudflare, not GitHub.
-- Pages build-time environment variables are stored in Cloudflare Pages, not in git.
+- `main` is production. Pushes to `main` auto-deploy production Workers through GitHub Actions and production Pages apps through Cloudflare Pages Git integration.
+- `develop` is hosted development. Pushes to `develop` auto-deploy the `dev` Worker environments through GitHub Actions; Cloudflare Pages serves the branch at stable preview aliases.
+- Production uses the production Supabase project. Hosted development uses the separate dev Supabase project. Do not point one at the other's database, Auth users, or service-role keys.
+- Worker runtime secrets are stored in Cloudflare, not GitHub, and are environment-specific.
+- Pages build-time environment variables are stored in Cloudflare Pages, not in git. Pages has separate Production and Preview variable sets; changing them requires a fresh deployment because Vite embeds them at build time.
 
-## Production domains
+## Current domains
 
-Current Cloudflare deployments:
+Current Cloudflare production deployments:
 
-- `https://announceit-dashboard.pages.dev/` -> dashboard Pages project
-- `https://announceit-admin.pages.dev/` -> admin Pages project
-- `https://announceit-api.adam-amott-bcb.workers.dev/` -> API Worker
-- `https://announceit-widget-runtime.adam-amott-bcb.workers.dev/` -> widget runtime Worker
+- `https://announceit-dashboard.pages.dev/` -> dashboard Pages project (`main`)
+- `https://announceit-admin.pages.dev/` -> admin Pages project (`main`)
+- `https://announceit-api.adam-amott-bcb.workers.dev/` -> production API Worker
+- `https://announceit-widget-runtime.adam-amott-bcb.workers.dev/` -> production widget runtime Worker
+
+Current hosted development deployments:
+
+- `https://develop.announceit-dashboard.pages.dev/` -> dashboard Pages preview alias (`develop`)
+- `https://develop.announceit-admin.pages.dev/` -> admin Pages preview alias (`develop`)
+- `https://announceit-api-dev.adam-amott-bcb.workers.dev/` -> dev API Worker
+- `https://announceit-widget-runtime-dev.adam-amott-bcb.workers.dev/` -> dev widget runtime Worker
 
 Recommended future custom-domain mapping:
 
@@ -42,7 +50,7 @@ Complete these steps before enabling auto-deploys:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
 4. Authenticate Wrangler locally if you want to do first-time manual deploys.
-5. Make sure Supabase production redirect URLs include the dashboard and admin domains.
+5. Make sure Supabase Auth redirect URLs are configured separately in the production and dev projects.
 
 ## Cloudflare Pages setup
 
@@ -57,12 +65,17 @@ Use these settings:
 - Build command: `npm run build --workspace @announceit/dashboard`
 - Build output directory: apps/dashboard/dist (generated)
 
-Set these environment variables in Cloudflare Pages:
+Set these environment variables in Cloudflare Pages. Production values use production infrastructure:
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — production Supabase project
 - `VITE_API_BASE_URL=https://announceit-api.adam-amott-bcb.workers.dev`
 - `VITE_WIDGET_RUNTIME_URL=https://announceit-widget-runtime.adam-amott-bcb.workers.dev`
+
+Preview values use hosted development infrastructure:
+
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — dev Supabase project
+- `VITE_API_BASE_URL=https://announceit-api-dev.adam-amott-bcb.workers.dev`
+- `VITE_WIDGET_RUNTIME_URL=https://announceit-widget-runtime-dev.adam-amott-bcb.workers.dev`
 
 ### Admin Pages project
 
@@ -73,11 +86,30 @@ Use these settings:
 - Build command: `npm run build --workspace @announceit/admin`
 - Build output directory: apps/admin/dist (generated)
 
-Set these environment variables in Cloudflare Pages:
+Set these environment variables in Cloudflare Pages. Production values use production infrastructure:
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — production Supabase project
 - `VITE_API_URL=https://announceit-api.adam-amott-bcb.workers.dev`
+
+Preview values use hosted development infrastructure:
+
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — dev Supabase project
+- `VITE_API_URL=https://announceit-api-dev.adam-amott-bcb.workers.dev`
+
+## Supabase Auth URL configuration
+
+Configure Auth URLs independently in each Supabase project. Production should use exact production dashboard/admin origins and a production Site URL. The dev project uses:
+
+- Site URL: `https://develop.announceit-dashboard.pages.dev`
+- Additional redirect URLs:
+  - `http://localhost:5173/**`
+  - `http://127.0.0.1:5173/**`
+  - `https://develop.announceit-dashboard.pages.dev/**`
+  - `https://develop.announceit-admin.pages.dev/**`
+  - `https://**.announceit-dashboard.pages.dev/**`
+  - `https://**.announceit-admin.pages.dev/**`
+
+The `**` preview patterns are appropriate for the dev project so immutable/hash and branch Pages previews can complete email confirmation, password recovery, and OAuth redirects. Keep production redirect rules exact rather than wildcarded.
 
 ## Cloudflare Worker setup
 
@@ -86,41 +118,44 @@ Two Workers are deployed from this repository:
 - `apps/api/wrangler.toml`
 - `apps/widget-runtime/wrangler.toml`
 
+Each config has a top-level production environment and a named `dev` environment (`--env dev`). Wrangler does not inherit `vars` or secrets into named environments, so every required value must be present in the target environment. Deploy production without `--env`; deploy hosted development with `--env dev`.
+
 ### API worker secrets
 
-Set these secrets in Cloudflare for the API Worker:
+Set these secrets in Cloudflare for the API Worker. Use production values without `--env` and dev values with `--env dev`; do not copy production service-role keys into dev:
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create the webhook endpoint in the Stripe dashboard pointing at `https://<api-host>/billing/webhook` with events `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Without this secret the webhook endpoint fails closed (500) and subscription state is never reconciled.
+- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate webhook endpoint per environment pointing at `https://<api-host>/billing/webhook` with events `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Without this secret the webhook endpoint fails closed (500) and subscription state is never reconciled.
 
 Optional but recommended:
 
 - `TURNSTILE_SECRET_KEY` — note: signup/login/password-reset run through Supabase Auth directly, so bot protection for those flows is configured in the Supabase Auth captcha settings (Cloudflare Turnstile), not in this worker. The worker secret is only needed if/when the API adds genuinely public endpoints.
-- `RESEND_API_KEY`
-- `EMAIL_FROM`
+- `RESEND_API_KEY` and `EMAIL_FROM` — production/live email only by default. Leave them unset in dev unless using a dedicated test sender; without them collaboration emails persist but delivery no-ops.
 
 ### API worker variables
 
-Configure production values in `apps/api/wrangler.toml` or through Cloudflare environments:
+Configure values in `apps/api/wrangler.toml` or through Cloudflare environments:
 
-- `ALLOWED_ORIGINS=https://announceit-dashboard.pages.dev,https://announceit-admin.pages.dev`
+- Production `ALLOWED_ORIGINS=https://announceit-dashboard.pages.dev,https://announceit-admin.pages.dev`
+- Dev `ALLOWED_ORIGINS=https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev,https://*.announceit-dashboard.pages.dev,https://*.announceit-admin.pages.dev` so stable branch aliases and immutable/hash Pages previews can use the dev API. The leading-subdomain wildcard does not match the bare production Pages hostnames.
 - `PAYG_CENTS_PER_VIEW`
-- `ALLOW_DEV_AUTH` must remain `"false"`
-- `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
+- `ALLOW_DEV_AUTH` must remain `"false"` in both hosted environments
+- Production `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
+- Dev `DASHBOARD_URL=https://develop.announceit-dashboard.pages.dev`
 
 ### Widget runtime worker secrets
 
-Set these secrets in Cloudflare for the widget runtime Worker:
+Set these secrets in Cloudflare for the widget runtime Worker. Use production values without `--env` and dev values with `--env dev`:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
 ### Widget runtime worker variables
 
-Configure production values in `apps/widget-runtime/wrangler.toml` or through Cloudflare environments:
+Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare environments. They must be duplicated explicitly under `[env.dev.vars]` because Wrangler does not inherit them:
 
 - `DEFAULT_CACHE_TTL_SECONDS`
 - `PAYG_CENTS_PER_VIEW`
@@ -136,13 +171,13 @@ Runs on every pull request and every push to `main` and `develop`:
 - install dependencies (`npm ci --ignore-scripts`)
 - `npm run verify` — format, lint with zero warnings, contrast, typecheck, and tests. Warnings emitted by these checks fail verification. Tests use placeholder `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` values (no secrets needed — the dashboard routing test only requires the variables to be syntactically present)
 - `npm audit --omit=dev --audit-level=high` — fails the build on new high/critical vulnerabilities in production dependencies only. Dev-only vulnerabilities (e.g. the known vitest 2.x chain) are visible in `npm audit` output but do not gate merging, since they cannot reach production artifacts.
-- `wrangler deploy --dry-run` for both Workers — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials.
+- `wrangler deploy --dry-run` for both production and `dev` Worker environments — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials, including environment-specific `vars`.
 
 Action references are pinned to full commit SHAs (with the version tag in a trailing comment) per supply-chain hardening practice and SonarCloud rule githubactions:S7637.
 
 ### CD — `.github/workflows/deploy-workers.yml`
 
-Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and branch protection requires every merge to pass CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
+Runs on pushes to `main` and `develop` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit, and branch protection requires every merge to pass CI. `main` deploys the top-level production Workers; `develop` deploys the named `dev` Worker environments. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
 
 The workflow only needs GitHub secrets for Cloudflare deployment:
 

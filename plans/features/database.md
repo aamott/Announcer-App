@@ -6,7 +6,7 @@ Technology: Supabase PostgreSQL. Migrations: `supabase/migrations/`.
 
 Migrations use Supabase CLI timestamp filenames and `supabase_migrations.schema_migrations` history. The former `0001`–`0010` files were renamed without SQL changes; historical numeric references below identify those original migrations. Existing databases must reconcile their legacy `public.schema_migrations` history before CLI/GitHub deployment is enabled. See [deployment setup and version mapping](../../DEPLOYMENT.md#database-migrations).
 
-The GitHub integration maps `develop` to a separate dev project and `main` to production. Local CLI migration commands authenticate separately from the `DATABASE_URL` used by schema diagnostics. Migration-only deployment must succeed before dependent Cloudflare application code ships; automatic deployment does not guarantee cross-platform ordering.
+The GitHub integration maps `develop` to a separate dev project and `main` to production. Hosted `develop` Pages previews and the `dev` Cloudflare Worker environments use that same dev project end-to-end; production Pages/Workers use the production project. Local CLI migration commands authenticate separately from the `DATABASE_URL` used by schema diagnostics. Migration-only deployment must succeed before dependent Cloudflare application code ships; automatic deployment does not guarantee cross-platform ordering.
 
 ## Core tables
 
