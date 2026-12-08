@@ -52,7 +52,7 @@ npm run test:run            # offline unit/component suite
 The billing pipeline is provable end-to-end against Stripe **test mode** + your dedicated dev Supabase. Requires a dev `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`). Authenticate with `npx supabase login` before running migrations. See [Database migrations](DEPLOYMENT.md#database-migrations) before adopting CLI history on an existing database.
 
 ```bash
-npm run db:migrate          # apply pending SQL migrations to dev (tracked once)
+npm run db:migrate          # apply pending CLI-tracked migrations to dev
 node scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
 
 npm run verify:billing-api  # API endpoints: status / PAYG+cap / tier change (real Stripe sub)
@@ -74,7 +74,7 @@ Then `npm run dev:api` + `npm run dev:dashboard` and open `/billing`. The dashbo
 
 ## Deploying
 
-Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds), backed by the production Supabase project and Stripe account. Local development uses a separate Supabase project. The target database deployment workflow is GitHub `develop` → dev and `main` → production; complete the history reconciliation and integration steps in [Database migrations](DEPLOYMENT.md#database-migrations) before enabling automatic deployment.
+Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin as Pages/static builds), backed by the production Supabase project and Stripe account. Local development uses a separate Supabase project. Database deployments use GitHub `develop` → dev and `main` → production through the Supabase integration. Follow the migration ordering and safety requirements in [Database migrations](DEPLOYMENT.md#database-migrations).
 
 ```bash
 # One-time: authenticate wrangler

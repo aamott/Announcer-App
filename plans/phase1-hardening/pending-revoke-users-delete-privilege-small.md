@@ -18,7 +18,7 @@ Create a small follow-up hardening migration that:
 
 ## Scope
 
-- Add one idempotent Supabase migration following the hardening style of migration `0007`.
+- Add one reviewable Supabase migration following the hardening style of `supabase/migrations/20261207230855_rls_hardening.sql`.
 - Add or update focused verification so the privilege matrix is checked rather than inferred only from RLS behavior.
 - Keep existing RLS policies and service-role mutations unchanged unless verification exposes a separate unintended grant.
 

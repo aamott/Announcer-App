@@ -27,7 +27,7 @@ const WIDGET_COLUMNS =
 /**
  * Returns the default {@link WidgetConfig} persisted for a brand-new widget.
  *
- * Mirrors the DB column default in `supabase/migrations/0001_init.sql`. Shared
+ * Mirrors the DB column default in `supabase/migrations/20261207230844_init.sql`. Shared
  * by the runtime and the Widget Designer (WP-16); see plans/suggestions/widget-designer.md.
  */
 export function defaultWidgetConfig(): WidgetConfig {

@@ -1,9 +1,6 @@
-// Tracked SQL migration runner for Supabase Postgres.
-// Run: node --env-file=.env scripts/db-migrate.mjs
-//
-// Applies every supabase/migrations/*.sql in filename order exactly once,
-// recording applied files in a schema_migrations table. Each migration runs in
-// its own transaction so a failure rolls back cleanly. Safe to re-run.
+// Retired pre-cutover migration runner, kept only as a guard against using the
+// legacy public.schema_migrations history. Supabase CLI owns migration
+// execution and history; see DEPLOYMENT.md.
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
@@ -33,7 +30,7 @@ const client = new Client({
 async function main() {
   if (readdirSync(MIGRATIONS_DIR).some((file) => /^\d{14}_.*\.sql$/.test(file))) {
     throw new Error(
-      'Legacy migration runner retired. Use npm run db:migrate after baselining Supabase migration history; see DEPLOYMENT.md.',
+      'Legacy migration runner retired. Use the Supabase CLI migration workflow in DEPLOYMENT.md.',
     );
   }
   await client.connect();
