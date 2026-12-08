@@ -131,12 +131,10 @@ This repository includes two workflows.
 
 ### CI — `.github/workflows/ci.yml`
 
-Runs on every pull request and every push to `main`:
+Runs on every pull request and every push to `main` and `develop`:
 
 - install dependencies (`npm ci --ignore-scripts`)
-- `npm run typecheck`
-- `npm run lint`
-- `npm run test:run` with placeholder `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` values (no secrets needed — the dashboard routing test only requires the variables to be syntactically present)
+- `npm run verify` — format, lint with zero warnings, contrast, typecheck, and tests. Warnings emitted by these checks fail verification. Tests use placeholder `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` values (no secrets needed — the dashboard routing test only requires the variables to be syntactically present)
 - `npm audit --omit=dev --audit-level=high` — fails the build on new high/critical vulnerabilities in production dependencies only. Dev-only vulnerabilities (e.g. the known vitest 2.x chain) are visible in `npm audit` output but do not gate merging, since they cannot reach production artifacts.
 - `wrangler deploy --dry-run` for both Workers — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials.
 
@@ -144,7 +142,7 @@ Action references are pinned to full commit SHAs (with the version tag in a trai
 
 ### CD — `.github/workflows/deploy-workers.yml`
 
-Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and branch protection (below) should require every merge to pass CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
+Runs on pushes to `main` that touch `apps/api`, `apps/widget-runtime`, `packages`, or dependency files. Validation is intentionally not repeated here: the CI workflow covers the same commit on push to `main`, and branch protection requires every merge to pass CI. Both Workers are deployed in a single job because wrangler deploys are fast, idempotent, and `packages/**` changes usually affect both anyway.
 
 The workflow only needs GitHub secrets for Cloudflare deployment:
 

@@ -79,7 +79,7 @@ npm run dev:admin      # operator SPA
 
 Most integration verification requires `.env`, the dedicated dev Supabase project, and often Stripe test mode. Do not commit secrets or use production credentials for local verification.
 
-During development, before committing, and before declaring work complete, run `npm run verify`. It must pass completely green — never make it pass by adding ignores, disabling rules, suppressing warnings, or weakening checks, and never ignore an error without explicit owner authorization. SonarQube findings on open PRs are part of acceptance: fix real findings; triage as false positive only with owner sign-off. Implementing subagents are held to this same bar: their work is not accepted until the lead re-runs verify green and inspects the diff for suppression comments.
+During development, before committing, and before declaring work complete, run `npm run verify`. It must pass completely green with no warnings — never make it pass by adding ignores, disabling rules, suppressing warnings, or weakening checks, and never ignore an error without explicit owner authorization. SonarQube findings on open PRs are part of acceptance: fix real findings; triage as false positive only with owner sign-off. Implementing subagents are held to this same bar: their work is not accepted until the lead re-runs verify green and inspects the diff for suppression comments.
 
 Run relevant integration checks:
 

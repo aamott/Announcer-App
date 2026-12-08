@@ -73,8 +73,12 @@ function warningsOnly(output) {
 
 console.log(`verify: ${checks.map(({ name }) => name).join(' · ')}`);
 
-const results = await Promise.all(checks.map(runCheck));
+const results = (await Promise.all(checks.map(runCheck))).map((result) => ({
+  ...result,
+  warnings: warningsOnly(result.output),
+}));
 const failures = results.filter((result) => result.code !== 0);
+const warningResults = results.filter((result) => result.code === 0 && result.warnings);
 
 for (const result of results) {
   if (result.code !== 0) {
@@ -87,11 +91,12 @@ for (const result of results) {
     continue;
   }
 
-  const warnings = warningsOnly(result.output);
-  if (warnings) console.error(`\nverify: ${result.name} warnings\n${warnings}`);
+  if (result.warnings) console.error(`\nverify: ${result.name} warnings\n${result.warnings}`);
 }
 
-if (failures.length > 0) {
-  console.error(`\nverify failed: ${failures.length}/${checks.length} checks failed`);
+if (failures.length > 0 || warningResults.length > 0) {
+  console.error(
+    `\nverify failed: ${failures.length}/${checks.length} checks failed; ${warningResults.length}/${checks.length} checks emitted warnings`,
+  );
   process.exitCode = 1;
 }
