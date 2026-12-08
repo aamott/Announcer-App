@@ -32,7 +32,7 @@ DASHBOARD_URL = "https://announceit-dashboard.pages.dev"
 name = "announceit-api-dev"
 
 [env.dev.vars]
-ALLOWED_ORIGINS = "https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev"
+ALLOWED_ORIGINS = "https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev,https://*.announceit-dashboard.pages.dev,https://*.announceit-admin.pages.dev"
 PAYG_CENTS_PER_VIEW = "0.05"
 ALLOW_DEV_AUTH = "false"
 DASHBOARD_URL = "https://develop.announceit-dashboard.pages.dev"
