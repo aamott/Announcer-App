@@ -43,6 +43,11 @@ Inside the RPC against `auth.users` at lock time: `auth.users.email` (post-confi
 
 The advisory lock key MUST match the existing `enforce_collaborator_quota` trigger's key exactly (per-widget) and be shared across the invitation-status trigger, the acceptance RPC, and the resend-of-expired path. Per-invitation keys would let two concurrent accepts of different invitations both pass at one free seat. The concurrency integration test MUST use two distinct invitations to catch this.
 
+## Integration-time watchouts (from slice-1 review)
+
+- The slice-1 `invite_declined` owner email says "the collaborator seat is free" — true only once declined rows actually stop counting under the seat predicate this slice builds. Verify the copy is accurate at integration time.
+- The existing `audit_logs_insert_actor` RLS policy requires `actor_user_id = auth.uid()`; token-only decline writes null actors. Service-role inserts bypass RLS so nothing breaks, but record the deliberate posture in the migration comments and confirm no browser-path insert depends on the relaxed column.
+
 ## Anti-enumeration contract
 
 Creation response identical for existing/unknown accounts (closes `plan:email-enumeration` structurally). No account-existence probe in any response. Unknown tokens → uniform 404 `invitation_not_available`. `Cache-Control: no-store`. GET review is side-effect-free (mail scanners can't consume). Uniformity extends to timing AND failure paths — synchronous email-send failure must not alter the response shape. **Turnstile decision (resolved in review, ratify in `security.md` by slice 4)**: no Turnstile on GET (256-bit tokens are unharvestable; per-IP edge rate limiting is the real flood control); signed-out decline POST gets a two-step confirm interstitial AND/OR Turnstile — enterprise scanner sandboxes auto-click rendered buttons, which would mass-decline invitations before humans read them; accept optional (already requires verified session).

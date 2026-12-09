@@ -10,7 +10,9 @@ Supabase Auth sends signup verification and password-reset email directly throug
 
 **Billing:** 80% budget warning, 90% budget warning, payment failure
 
-**Collaboration:** invitation sent, invitation accepted, ownership transferred
+**Collaboration** (kind → recipient): invitation sent → invitee; invitation accepted → owner; invitation declined → current owner (never blindly the original inviter); invitation revoked → invitee (may have no account); collaborator removed → the removed member; role changed → the affected member; ownership transferred → both parties. Removal/role-change emails fire only for active (`accepted`) memberships — never for pending invite rows, whose lifecycle is the invitation flow's. Callers pass stable per-transition idempotency keys (e.g. `collaborator-removed:<widgetId>:<userId>`); keys dedupe notification creation only within a 1-hour window, so concurrent duplicate invocations collapse but genuine repeat transitions (re-role, removal after re-invite) still notify.
+
+Envelope: `notifications.user_id` is the recipient account when known, null for accountless recipients; the delivery address is always persisted to `notifications.recipient_email`. Role copy (capability/exclusion sentences, editor custom-CSS warning) comes from `@announceit/permissions` role presentation — shared with the dashboard, never forked.
 
 ## Phase 2
 

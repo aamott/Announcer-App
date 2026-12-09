@@ -293,6 +293,12 @@ export async function inviteCollaborator(
 /**
  * Changes an existing collaborator's role. Owner-only. `owner` is not assignable
  * here — use {@link transferOwnership}.
+ *
+ * Emails the affected member ONLY when the membership is active
+ * (`accepted`): re-roling a pending invite has no access consequences, and the
+ * pending-row email lifecycle is the invitation flow's job (a later slice).
+ * Transport failures never fail the mutation — the email orchestration records
+ * the failure on the notification row for retry instead of throwing.
  */
 export async function changeCollaboratorRole(
   deps: CollaborationDeps,
@@ -319,10 +325,44 @@ export async function changeCollaboratorRole(
     metadata: { targetUserId, from: membership.role, to: role },
   });
 
+  // Notify the affected member (WP-14) — active memberships only. The role
+  // change has already committed, so a notification-pipeline failure (e.g. the
+  // notifications store is down) must not surface as a mutation failure —
+  // the client would retry into the no-op early return and the email would be
+  // lost either way. Log and continue.
+  if (membership.accepted) {
+    try {
+      const target = await deps.store.getUserById(targetUserId);
+      const actor = await deps.store.getUserById(actorId);
+      if (target) {
+        await deps.email.sendRoleChanged({
+          userId: target.id,
+          to: target.email,
+          recipientName: nameOf(target),
+          widgetName: widget.name,
+          changedByName: actor ? nameOf(actor) : 'The widget owner',
+          oldRole: membership.role,
+          newRole: role,
+          idempotencyKey: `role-changed:${widgetId}:${targetUserId}:${membership.role}:${role}`,
+        });
+      }
+    } catch (err) {
+      console.error('role-changed notification failed after committed role change', err);
+    }
+  }
+
   return buildResponse(deps, widget);
 }
 
-/** Removes a collaborator from a widget. Owner-only. */
+/**
+ * Removes a collaborator from a widget. Owner-only.
+ *
+ * Emails the removed member ONLY when the membership was active (`accepted`):
+ * deleting a pending row is a de-facto revoke of someone who never had access,
+ * so they must never receive a "you've been removed" email (the invite-revoked
+ * lifecycle is a later slice). Transport failures never fail the mutation — the
+ * orchestration persists failed notifications for retry.
+ */
 export async function removeCollaborator(
   deps: CollaborationDeps,
   actorId: string,
@@ -342,6 +382,29 @@ export async function removeCollaborator(
     action: 'collaborator.removed',
     metadata: { targetUserId, role: membership.role },
   });
+
+  // Notify the removed member (WP-14) — active memberships only. Same
+  // post-commit isolation as role change: notification failures are logged,
+  // never surfaced as mutation failures.
+  if (membership.accepted) {
+    try {
+      const target = await deps.store.getUserById(targetUserId);
+      const actor = await deps.store.getUserById(actorId);
+      if (target) {
+        await deps.email.sendCollaboratorRemoved({
+          userId: target.id,
+          to: target.email,
+          recipientName: nameOf(target),
+          widgetName: widget.name,
+          removedByName: actor ? nameOf(actor) : 'The widget owner',
+          role: membership.role,
+          idempotencyKey: `collaborator-removed:${widgetId}:${targetUserId}`,
+        });
+      }
+    } catch (err) {
+      console.error('collaborator-removed notification failed after committed removal', err);
+    }
+  }
 
   return buildResponse(deps, widget);
 }

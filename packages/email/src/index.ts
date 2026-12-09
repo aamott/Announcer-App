@@ -21,6 +21,10 @@ export type {
   PaymentFailureEmailInput,
   InviteSentEmailInput,
   InviteAcceptedEmailInput,
+  InviteDeclinedEmailInput,
+  InviteRevokedEmailInput,
+  CollaboratorRemovedEmailInput,
+  RoleChangedEmailInput,
   OwnershipTransferredEmailInput,
 } from './types.js';
 export { EmailConfigError, EmailSendError } from './types.js';
@@ -34,6 +38,10 @@ export {
   buildPaymentFailureEmail,
   buildInviteSentEmail,
   buildInviteAcceptedEmail,
+  buildInviteDeclinedEmail,
+  buildInviteRevokedEmail,
+  buildCollaboratorRemovedEmail,
+  buildRoleChangedEmail,
   buildOwnershipTransferredEmail,
   escapeHtml,
   formatCents,
