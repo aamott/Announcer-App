@@ -26,7 +26,7 @@ At either serving boundary (included-view allowance while PAYG is inactive, or t
 
 ## Implementation
 
-Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/src/stripe.ts` (used by `apps/api`, incl. the webhook route). Dashboard analytics must not drive billing.
+Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/src/stripe.ts` (used by `apps/api`, incl. the webhook route). Dashboard analytics must not drive billing. Subscriptions are explicitly created in classic billing mode to preserve existing proration/invoice behavior; flexible mode is out of scope pending a separately validated migration.
 
 ## Launch billing UI
 

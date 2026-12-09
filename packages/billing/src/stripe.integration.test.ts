@@ -83,9 +83,11 @@ run('PAYG threshold billing (Stripe test mode)', () => {
     const sub = await createSubscription(stripe, customer.id, prices.standard);
     expect(['active', 'trialing', 'incomplete']).toContain(sub.status);
     expect(sub.items.data[0]?.price.id).toBe(prices.standard);
+    expect(sub.billing_mode.type).toBe('classic');
 
     const upgraded = await changeSubscriptionTier(stripe, sub.id, prices.premium);
     expect(upgraded.items.data[0]?.price.id).toBe(prices.premium);
+    expect(upgraded.billing_mode.type).toBe('classic');
   });
 
   it('enforces the spending cap by blocking billable usage at 100%', () => {
