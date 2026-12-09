@@ -12,7 +12,7 @@
 
 ## Remaining work
 
-- [ ] `verify:billing-api` integration coverage for the webhook path (signed event → subscription mirror updated; replayed event → no-op)
+- [x] `verify:billing-api` integration coverage for the webhook path (signed event → subscription mirror updated; replayed event → no-op)
 
 ## Acceptance
 
@@ -20,5 +20,5 @@
 - [x] Handlers idempotent via state reconciliation (replayed events are no-ops)
 - [x] `DEPLOYMENT.md` documents endpoint + secret provisioning
 - [x] Living spec updated: `plans/features/billing-payg.md`
-- [ ] `verify:billing-api` covers the webhook path
+- [x] `verify:billing-api` covers the webhook path
 - `npm run typecheck && npm run lint && npm run test:run` green

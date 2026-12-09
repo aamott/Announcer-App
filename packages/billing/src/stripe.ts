@@ -152,6 +152,10 @@ export async function createSubscription(
   return stripe.subscriptions.create({
     customer: customerId,
     items: [{ price: priceId }],
+    // Clover-or-newer Stripe APIs default an omitted billing_mode to flexible.
+    // Pin classic mode to preserve pre-upgrade proration/invoice behavior; a
+    // flexible-mode migration requires separate product/billing validation.
+    billing_mode: { type: 'classic' },
   });
 }
 

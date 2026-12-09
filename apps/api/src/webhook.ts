@@ -56,12 +56,23 @@ export function mapStripeStatus(stripeStatus: string): SubscriptionStatus {
   }
 }
 
+interface SubscriptionTierSource {
+  readonly items?: {
+    readonly data?: ReadonlyArray<{
+      readonly price?: {
+        readonly lookup_key?: string | null;
+        readonly metadata?: Record<string, string>;
+      } | null;
+    }>;
+  };
+}
+
 /** Derives the tier from a subscription's price lookup key / metadata. */
-export function tierFromSubscription(sub: Stripe.Subscription): Tier | null {
+export function tierFromSubscription(sub: SubscriptionTierSource): Tier | null {
   const price = sub.items?.data?.[0]?.price;
   if (!price) return null;
   const lookupKey = price.lookup_key ?? '';
-  const metaTier = (price.metadata as Record<string, string> | undefined)?.announceit_tier;
+  const metaTier = price.metadata?.announceit_tier;
   if (lookupKey.includes('premium') || metaTier === 'premium') return 'premium';
   if (lookupKey.includes('standard') || metaTier === 'standard') return 'standard';
   return null;
@@ -70,6 +81,34 @@ export function tierFromSubscription(sub: Stripe.Subscription): Tier | null {
 function unixToIso(seconds: number | null | undefined): string | undefined {
   if (!seconds) return undefined;
   return new Date(seconds * 1000).toISOString();
+}
+
+interface LegacySubscriptionPeriods {
+  readonly currentPeriodStart?: number;
+  readonly currentPeriodEnd?: number;
+}
+
+/**
+ * Reads pre-Basil subscription period fields when an old-version webhook payload
+ * is being reconciled. Modern retrieved subscriptions omit these root fields.
+ */
+function legacySubscriptionPeriods(sub: Stripe.Subscription): LegacySubscriptionPeriods {
+  const periods: { currentPeriodStart?: number; currentPeriodEnd?: number } = {};
+  if (
+    'current_period_start' in sub &&
+    typeof sub.current_period_start === 'number' &&
+    Number.isFinite(sub.current_period_start)
+  ) {
+    periods.currentPeriodStart = sub.current_period_start;
+  }
+  if (
+    'current_period_end' in sub &&
+    typeof sub.current_period_end === 'number' &&
+    Number.isFinite(sub.current_period_end)
+  ) {
+    periods.currentPeriodEnd = sub.current_period_end;
+  }
+  return periods;
 }
 
 /**
@@ -112,8 +151,17 @@ async function reconcileSubscription(
     patch.payg_enabled = false;
   }
 
-  const periodStart = unixToIso(sub.current_period_start);
-  const periodEnd = unixToIso(sub.current_period_end);
+  // Stripe Basil moved billing-period timestamps from the subscription onto
+  // its items. Prefer those modern fields; root fields are accepted only as a
+  // pre-Basil webhook-payload fallback during endpoint migration.
+  const subscriptionItem = sub.items.data[0];
+  const legacyPeriods = legacySubscriptionPeriods(sub);
+  const periodStart = unixToIso(
+    subscriptionItem?.current_period_start ?? legacyPeriods.currentPeriodStart,
+  );
+  const periodEnd = unixToIso(
+    subscriptionItem?.current_period_end ?? legacyPeriods.currentPeriodEnd,
+  );
   if (periodStart) patch.current_period_start = periodStart;
   if (periodEnd) patch.current_period_end = periodEnd;
 
@@ -121,11 +169,23 @@ async function reconcileSubscription(
   return { userId: row.user_id, patched: true };
 }
 
+/** Reads the id from a Stripe expandable reference represented as a string or object. */
+function expandableObjectId(value: unknown): string | null {
+  if (typeof value === 'string') return value || null;
+  if (typeof value !== 'object' || value === null || !('id' in value)) return null;
+  return typeof value.id === 'string' && value.id ? value.id : null;
+}
+
 /** Extracts the subscription id referenced by an invoice, if any. */
 function invoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
-  const ref = invoice.subscription;
-  if (!ref) return null;
-  return typeof ref === 'string' ? ref : ref.id;
+  if (invoice.parent?.type === 'subscription_details') {
+    const modernId = expandableObjectId(invoice.parent.subscription_details?.subscription);
+    if (modernId) return modernId;
+  }
+  // Pre-Basil webhook endpoints embed `invoice.subscription` instead of parent
+  // details. The modern type omits the legacy field, so detect it dynamically.
+  if ('subscription' in invoice) return expandableObjectId(invoice.subscription);
+  return null;
 }
 
 /**

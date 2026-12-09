@@ -92,6 +92,10 @@ describe('WidgetSetupPage platform flow', () => {
     expect(pasteStep?.textContent).toContain('data-announceit="w1"');
     expect(pasteStep?.textContent).toContain('/embed/w1.js');
     expect(screen.getByText(/Waiting for your widget to appear/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open local embed test page' })).toHaveAttribute(
+      'href',
+      '/dev/embed-test/w1',
+    );
   });
 
   it('changing the platform replaces the selected instruction set', async () => {

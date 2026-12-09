@@ -28,6 +28,8 @@ Loader messages are deliberately plain and lightweight; widget branding applies 
 
 Guided setup detects that evidence passively: returning visibility or window focus triggers an immediate silent refresh, and a light interval runs only while setup remains visible and unverified. Manual **Check now** uses the same refresh path. Detection stops permanently once `first_served_at` appears; the stale state after several minutes is diagnostic escalation, never failure or timeout.
 
+Development builds may expose a dashboard-hosted local embed test page so developers can verify the real loader/serve path without publishing a website. That route is excluded from production, uses the configured runtime, and does not weaken the honest copy: it is serve-path evidence only, not proof that the real site installed or rendered the embed.
+
 ## Accessibility and layout
 
 The embed uses semantic regions/feed markup, text rather than HTML injection for user content, no silent focus or keyboard traps, and restores any temporary inline minimum height after loading. Host pages own the outer placement and should reserve space when they need stricter CLS control.

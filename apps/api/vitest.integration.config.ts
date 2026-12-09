@@ -15,6 +15,11 @@ export default defineConfig({
     environment: 'node',
     env: loadEnv('test', repoRoot, ''),
     include: ['src/**/*.integration.test.ts'],
+    // Serialize test files: the billing suites share one TEST_USER_ID, one
+    // subscription mirror row, and one Stripe customer, so parallel files race
+    // (tier restores, PAYG toggles, duplicate subscription creation). These are
+    // live network tests; sequencing costs little.
+    fileParallelism: false,
     testTimeout: 40_000,
     hookTimeout: 40_000,
   },

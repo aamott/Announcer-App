@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ensureE2eUsers } from './ensure-e2e-users.mjs';
+import { ensureE2eUsers, ensureE2eWidgetFixture } from './ensure-e2e-users.mjs';
 
 const localEnv = {
   SUPABASE_URL: 'http://127.0.0.1:54321',
@@ -97,4 +97,88 @@ test('reports an unconfirmed existing account without attempting to modify it', 
     }),
     /not confirmed/,
   );
+});
+
+test('creates and seeds a missing owner widget fixture', async () => {
+  const fixtureId = '10000000-0000-0000-0000-000000000001';
+  const writes = [];
+  const result = await ensureE2eWidgetFixture(
+    localEnv,
+    { ...owner, id: 'owner-id' },
+    async (url, init = {}) => {
+      writes.push({ url, init });
+      if (url.includes('/rest/v1/widgets?') && !init.method) return json([]);
+      if (url.endsWith('/rest/v1/widgets') && init.method === 'POST') {
+        const body = JSON.parse(init.body);
+        return json([{ ...body, owner_id: body.owner_id }]);
+      }
+      if (url.includes('/rest/v1/announcements?') && !init.method) return json([]);
+      if (url.endsWith('/rest/v1/announcements') && init.method === 'POST') return json(null);
+      assert.fail(`unexpected request: ${init.method ?? 'GET'} ${url}`);
+    },
+  );
+
+  assert.equal(result.status, 'created');
+  const widgetWrite = writes.find(
+    ({ url, init }) => url.endsWith('/rest/v1/widgets') && init.method === 'POST',
+  );
+  const widgetBody = JSON.parse(widgetWrite.init.body);
+  assert.equal(widgetBody.id, fixtureId);
+  assert.equal(widgetBody.owner_id, 'owner-id');
+  assert.equal(widgetBody.type, 'announcement');
+  assert.equal(widgetBody.first_served_at, '2026-01-01T00:00:00.000Z');
+
+  const contentWrite = writes.find(
+    ({ url, init }) => url.endsWith('/rest/v1/announcements') && init.method === 'POST',
+  );
+  assert.equal(JSON.parse(contentWrite.init.body).length, 4);
+});
+
+test('refuses to reassign a fixture widget owned by another account', async () => {
+  await assert.rejects(
+    ensureE2eWidgetFixture(localEnv, { ...owner, id: 'owner-id' }, async (url) => {
+      if (url.includes('/rest/v1/widgets?')) {
+        return json([
+          {
+            id: '10000000-0000-0000-0000-000000000001',
+            owner_id: 'someone-else',
+            type: 'announcement',
+          },
+        ]);
+      }
+      assert.fail(`unexpected request: ${url}`);
+    }),
+    /never reassigns widgets/,
+  );
+});
+
+test('repairs the dedicated fixture back to the previously served seed state', async () => {
+  const patches = [];
+  const result = await ensureE2eWidgetFixture(
+    localEnv,
+    { ...owner, id: 'owner-id' },
+    async (url, init = {}) => {
+      if (url.includes('/rest/v1/widgets?') && !init.method) {
+        return json([
+          {
+            id: '10000000-0000-0000-0000-000000000001',
+            owner_id: 'owner-id',
+            type: 'announcement',
+            status: 'active',
+            deleted_at: null,
+            first_served_at: null,
+          },
+        ]);
+      }
+      if (url.includes('/rest/v1/widgets?') && init.method === 'PATCH') {
+        patches.push(JSON.parse(init.body));
+        return json([{ ...patches[0], id: '10000000-0000-0000-0000-000000000001' }]);
+      }
+      if (url.includes('/rest/v1/announcements?')) return json([{ id: 'existing-content' }]);
+      assert.fail(`unexpected request: ${init.method ?? 'GET'} ${url}`);
+    },
+  );
+
+  assert.equal(result.status, 'repaired');
+  assert.deepEqual(patches, [{ first_served_at: '2026-01-01T00:00:00.000Z' }]);
 });

@@ -7,6 +7,7 @@
  * invoices, or projections; fixed analytics ranges; a narrow account page.
  */
 import { test, expect, isConfigured } from './fixtures/auth.fixture.js';
+import { clickRadioLabel } from './helpers/utils.js';
 
 test.describe('Billing / Analytics / Account consoles', () => {
   test.skip(!isConfigured, 'Supabase not configured');
@@ -43,7 +44,7 @@ test.describe('Billing / Analytics / Account consoles', () => {
     const range30 = authedPage.getByRole('radio', { name: '30D' });
     await expect(range30).toBeChecked({ timeout: 15_000 });
 
-    await authedPage.getByRole('radio', { name: '7D' }).click();
+    await clickRadioLabel(authedPage, '7D');
     await expect(authedPage).toHaveURL(/range=7d/);
     await expect(authedPage.getByRole('radio', { name: '7D' })).toBeChecked();
 

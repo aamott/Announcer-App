@@ -76,6 +76,36 @@ export function SetupFocusShell({
   );
 }
 
+export function LocalEmbedTestLink({ widgetId }: { readonly widgetId: string }) {
+  if (!import.meta.env.DEV) return null;
+  return (
+    <section
+      className="mt-4 rounded-card border border-border bg-surface p-4 shadow-card"
+      aria-labelledby="local-embed-test-title"
+    >
+      <h2 id="local-embed-test-title" className="m-0 text-body font-semibold text-foreground">
+        Local development shortcut
+      </h2>
+      <p className="m-0 mt-1 text-caption text-muted">
+        Open a dashboard-hosted test page that loads the real embed loader. This verifies the serve
+        path without publishing a website; still test the real site before release.
+      </p>
+      <Link
+        to={`/dev/embed-test/${widgetId}`}
+        target="_blank"
+        rel="noreferrer"
+        className={cn(
+          'mt-3 inline-flex items-center justify-center rounded-control bg-primary px-4 py-2.5',
+          'text-body font-semibold text-primary-contrast transition-feedback hover:opacity-90',
+          focusRing,
+        )}
+      >
+        Open local embed test page
+      </Link>
+    </section>
+  );
+}
+
 export function PlatformPicker({
   selectedId,
   onSelect,

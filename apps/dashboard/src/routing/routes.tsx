@@ -33,6 +33,7 @@ import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { WidgetPage } from '../pages/widget/WidgetPage.js';
 import { WidgetSettingsPage } from '../pages/widget/WidgetSettingsPage.js';
 import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
+import { EmbedTestPage } from '../pages/widget/EmbedTestPage.js';
 
 // Monaco and the designer internals are substantial; keep them out of both the
 // ordinary dashboard entry bundle and this shared route module's initial graph.
@@ -50,7 +51,21 @@ function WidgetDesignRoute() {
   );
 }
 
+const devRoutes: RouteObject[] = import.meta.env.DEV
+  ? [
+      {
+        path: '/dev/embed-test/:widgetId',
+        element: (
+          <RequireAuth>
+            <EmbedTestPage />
+          </RequireAuth>
+        ),
+      },
+    ]
+  : [];
+
 export const routes: RouteObject[] = [
+  ...devRoutes,
   // Public auth routes (no shell). Already-authenticated users are redirected away
   // from the sign in/up forms; verify-email and update-password stay reachable.
   {

@@ -128,7 +128,7 @@ Set these secrets in Cloudflare for the API Worker. Use production values withou
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate webhook endpoint per environment pointing at `https://<api-host>/billing/webhook` with events `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Without this secret the webhook endpoint fails closed (500) and subscription state is never reconciled.
+- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate webhook endpoint per environment pointing at `https://<api-host>/billing/webhook` with events `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Without this secret the webhook endpoint fails closed (500) and subscription state is never reconciled. The handler accepts pre-Basil and Basil+ webhook object shapes during migration. Deploy this backward-compatible handler first, then move each webhook endpoint to the tested Stripe API version `2026-11-18.endive`; do not advance beyond that version without revalidation.
 
 Optional but recommended:
 

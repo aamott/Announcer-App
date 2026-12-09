@@ -15,8 +15,8 @@ test.describe('Critical Path 4 — Widget Rendering', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('widget runtime returns content for the seeded widget', async ({ request }) => {
-    // The widget runtime serves content at /widgets/:id or /v1/widgets/:id.
-    const res = await request.get(`${RUNTIME_URL}/widgets/${SEEDED_WIDGET_ID}`);
+    // The public payload route consumed by the embed loader is /widget/:id.
+    const res = await request.get(`${RUNTIME_URL}/widget/${SEEDED_WIDGET_ID}`);
 
     // The worker should respond (it may return JSON or the widget payload).
     // Accept 200 (success) or 304 (cache hit).
@@ -31,7 +31,7 @@ test.describe('Critical Path 4 — Widget Rendering', () => {
   });
 
   test('widget runtime returns 404 for nonexistent widget', async ({ request }) => {
-    const res = await request.get(`${RUNTIME_URL}/widgets/00000000-0000-0000-0000-000000000000`);
+    const res = await request.get(`${RUNTIME_URL}/widget/00000000-0000-0000-0000-000000000000`);
     expect([404, 400]).toContain(res.status());
   });
 });

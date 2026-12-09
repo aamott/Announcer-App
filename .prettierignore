@@ -9,6 +9,13 @@ playwright-report/
 blob-report/
 e2e/.auth/
 
+# Vite 5 temporary config bundles; keep eslint.config.js in sync.
+/vitest.workspace.ts.timestamp-[0-9]*-[0-9a-f]*.mjs
+/apps/*/vite.config.ts.timestamp-[0-9]*-[0-9a-f]*.mjs
+/apps/*/vitest.config.ts.timestamp-[0-9]*-[0-9a-f]*.mjs
+/packages/*/vite.config.ts.timestamp-[0-9]*-[0-9a-f]*.mjs
+/packages/*/vitest.config.ts.timestamp-[0-9]*-[0-9a-f]*.mjs
+
 # Externally managed skill bundles; upstream owns their formatting.
 .agents/skills/supabase/
 .agents/skills/supabase-postgres-best-practices/

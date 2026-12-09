@@ -14,6 +14,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     env: loadEnv('test', repoRoot, ''),
-    exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
+    exclude: [...configDefaults.exclude, '**/dist/**', '**/*.integration.test.ts'],
   },
 });
