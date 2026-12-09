@@ -313,9 +313,16 @@ export default async function provision() {
   process.env.E2E_OWNER_EMAIL = owner.email;
   process.env.E2E_OWNER_PASSWORD = owner.password;
   process.env.E2E_WIDGET_ID = widget.id;
+  // Strip control characters before logging env-derived values: even though the
+  // email is regex-constrained and the hostname cannot contain newlines, log
+  // output must never be injectable regardless of input provenance.
+  const logSafe = (value) =>
+    [...String(value)]
+      .map((char) => (char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 ? '?' : char))
+      .join('');
   console.log(
-    `ensure-e2e-users: ${status} ${owner.email} in ${new URL(env.SUPABASE_URL).hostname}; ` +
-      `${widget.status} widget fixture ${widget.id}`,
+    `ensure-e2e-users: ${logSafe(status)} ${logSafe(owner.email)} in ${logSafe(new URL(env.SUPABASE_URL).hostname)}; ` +
+      `${logSafe(widget.status)} widget fixture ${logSafe(widget.id)}`,
   );
 }
 
