@@ -9,21 +9,29 @@
  */
 import type {
   BudgetWarningEmailInput,
+  CollaboratorRemovedEmailInput,
   InviteAcceptedEmailInput,
+  InviteDeclinedEmailInput,
+  InviteRevokedEmailInput,
   InviteSentEmailInput,
   OwnershipTransferredEmailInput,
   PasswordResetEmailInput,
   PaymentFailureEmailInput,
+  RoleChangedEmailInput,
   VerificationEmailInput,
 } from './types.js';
 import {
   buildBudgetWarning80Email,
   buildBudgetWarning90Email,
+  buildCollaboratorRemovedEmail,
   buildInviteAcceptedEmail,
+  buildInviteDeclinedEmail,
+  buildInviteRevokedEmail,
   buildInviteSentEmail,
   buildOwnershipTransferredEmail,
   buildPasswordResetEmail,
   buildPaymentFailureEmail,
+  buildRoleChangedEmail,
   buildVerificationEmail,
 } from './templates/index.js';
 import {
@@ -35,8 +43,12 @@ import {
 
 /** Routing + bookkeeping fields every send shares. */
 export interface DeliveryEnvelope {
-  /** Account the notification belongs to (`notifications.user_id`). */
-  readonly userId: string;
+  /**
+   * Account the notification belongs to (`notifications.user_id`), or `null`
+   * when the recipient has no account (invitation lifecycle emails). The
+   * delivery address (`to`) is always persisted as `recipient_email`.
+   */
+  readonly userId: string | null;
   /** Recipient email address. */
   readonly to: string;
   /** Optional idempotency key to dedupe retries/double-fires. */
@@ -62,6 +74,12 @@ export interface EmailService {
   sendPaymentFailure(req: Request<PaymentFailureEmailInput>): Promise<SendNotificationResult>;
   sendInviteSent(req: Request<InviteSentEmailInput>): Promise<SendNotificationResult>;
   sendInviteAccepted(req: Request<InviteAcceptedEmailInput>): Promise<SendNotificationResult>;
+  sendInviteDeclined(req: Request<InviteDeclinedEmailInput>): Promise<SendNotificationResult>;
+  sendInviteRevoked(req: Request<InviteRevokedEmailInput>): Promise<SendNotificationResult>;
+  sendCollaboratorRemoved(
+    req: Request<CollaboratorRemovedEmailInput>,
+  ): Promise<SendNotificationResult>;
+  sendRoleChanged(req: Request<RoleChangedEmailInput>): Promise<SendNotificationResult>;
   sendOwnershipTransferred(
     req: Request<OwnershipTransferredEmailInput>,
   ): Promise<SendNotificationResult>;
@@ -134,6 +152,34 @@ export function createEmailService(deps: NotificationDeps): EmailService {
         ...envelope(req),
         kind: 'collaboration.invite_accepted',
         content: buildInviteAcceptedEmail(req),
+      });
+    },
+    sendInviteDeclined(req) {
+      return sendNotification(deps, {
+        ...envelope(req),
+        kind: 'collaboration.invite_declined',
+        content: buildInviteDeclinedEmail(req),
+      });
+    },
+    sendInviteRevoked(req) {
+      return sendNotification(deps, {
+        ...envelope(req),
+        kind: 'collaboration.invite_revoked',
+        content: buildInviteRevokedEmail(req),
+      });
+    },
+    sendCollaboratorRemoved(req) {
+      return sendNotification(deps, {
+        ...envelope(req),
+        kind: 'collaboration.collaborator_removed',
+        content: buildCollaboratorRemovedEmail(req),
+      });
+    },
+    sendRoleChanged(req) {
+      return sendNotification(deps, {
+        ...envelope(req),
+        kind: 'collaboration.role_changed',
+        content: buildRoleChangedEmail(req),
       });
     },
     sendOwnershipTransferred(req) {

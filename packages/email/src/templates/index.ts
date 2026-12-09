@@ -14,6 +14,10 @@ export {
 export {
   buildInviteSentEmail,
   buildInviteAcceptedEmail,
+  buildInviteDeclinedEmail,
+  buildInviteRevokedEmail,
+  buildCollaboratorRemovedEmail,
+  buildRoleChangedEmail,
   buildOwnershipTransferredEmail,
 } from './collaboration.js';
 export { escapeHtml, formatCents } from './shared.js';

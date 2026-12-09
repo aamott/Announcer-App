@@ -106,9 +106,69 @@ console.log(
     : 'privilege matrix matches browser write surface invariant',
 );
 
+// Invitation lifecycle foundations (migration 20261209210000): invite emails
+// must be loggable for accountless recipients, and token-only transitions have
+// no authenticated actor.
+const nullability = (
+  await client.query(`
+    select table_name, column_name, is_nullable
+    from information_schema.columns
+    where table_schema = 'public'
+      and (
+        (table_name = 'notifications' and column_name in ('user_id', 'recipient_email'))
+        or (table_name = 'audit_logs' and column_name = 'actor_user_id')
+      )
+    order by table_name, column_name;
+  `)
+).rows;
+console.log('Invitation lifecycle column posture:');
+const columnProblems = [];
+const expectNullable = [
+  ['notifications', 'user_id'],
+  ['notifications', 'recipient_email'],
+  ['audit_logs', 'actor_user_id'],
+];
+for (const [table, column] of expectNullable) {
+  const row = nullability.find((r) => r.table_name === table && r.column_name === column);
+  const state = row ? `nullable=${row.is_nullable}` : 'MISSING COLUMN';
+  console.log(`  ${table}.${column.padEnd(18)} ${state}`);
+  if (!row || row.is_nullable !== 'YES') columnProblems.push(`${table}.${column}`);
+}
+console.log(
+  columnProblems.length
+    ? `COLUMN POSTURE MISMATCH: ${columnProblems.join(', ')}`
+    : 'notifications/audit_logs nullable-recipient posture matches invitation lifecycle needs',
+);
+
+const auditActions = (
+  await client.query(`
+    select enumlabel from pg_enum
+    where enumtypid = 'public.audit_action'::regtype order by enumlabel;
+  `)
+).rows.map((r) => r.enumlabel);
+const requiredActions = [
+  'collaborator.invited',
+  'collaborator.invite_resent',
+  'collaborator.invite_revoked',
+  'collaborator.invite_declined',
+];
+const missingActions = requiredActions.filter((a) => !auditActions.includes(a));
+console.log(
+  missingActions.length
+    ? `MISSING audit_action values: ${missingActions.join(', ')}`
+    : 'audit_action enum covers the invitation lifecycle actions',
+);
+
 await client.end();
 
-if (missing.length || rlsDisabled.length || mutable || violations.length) {
+if (
+  missing.length ||
+  rlsDisabled.length ||
+  mutable ||
+  violations.length ||
+  columnProblems.length ||
+  missingActions.length
+) {
   console.error('db.verify.failed');
   process.exit(1);
 }

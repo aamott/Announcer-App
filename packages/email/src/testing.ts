@@ -6,7 +6,7 @@
  * the Resend API. Not for production use.
  */
 import type { CreateNotificationInput, NotificationRecord, NotificationStore } from './store.js';
-import { IDEMPOTENCY_PAYLOAD_KEY } from './store.js';
+import { IDEMPOTENCY_PAYLOAD_KEY, IDEMPOTENCY_WINDOW_MS } from './store.js';
 import type { EmailTransport } from './transport.js';
 import { EmailSendError } from './types.js';
 import type { EmailDeliveryResult, OutboundEmail } from './types.js';
@@ -31,6 +31,7 @@ export class InMemoryNotificationStore implements NotificationStore {
     const record: NotificationRecord = {
       id: `ntf_${this.seq}`,
       userId: input.userId,
+      recipientEmail: input.recipientEmail,
       channel: input.channel,
       kind: input.kind,
       status: 'pending',
@@ -68,8 +69,10 @@ export class InMemoryNotificationStore implements NotificationStore {
   }
 
   async findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null> {
+    const cutoff = this.now().getTime() - IDEMPOTENCY_WINDOW_MS;
     for (const record of this.rows.values()) {
-      if (record.payload[IDEMPOTENCY_PAYLOAD_KEY] === idempotencyKey) return record;
+      const fresh = Date.parse(record.createdAt) >= cutoff;
+      if (fresh && record.payload[IDEMPOTENCY_PAYLOAD_KEY] === idempotencyKey) return record;
     }
     return null;
   }

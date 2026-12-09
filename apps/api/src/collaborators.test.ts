@@ -272,11 +272,63 @@ describe('changeCollaboratorRole', () => {
     );
   });
 
+  it('emails the affected active member with old→new role capability copy', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    expect(ctx.transport.sent).toHaveLength(1);
+    const message = ctx.transport.sent[0];
+    expect(message?.to).toBe('invitee@example.com');
+    expect(message?.subject).toMatch(/role on "Product updates" changed/i);
+    expect(message?.text).toMatch(/from Viewer to Editor/);
+    expect(message?.text).toContain('Cannot manage people or transfer ownership.');
+    // The editor custom-CSS power-path warning is included for editor roles.
+    expect(message?.text).toMatch(/custom CSS/i);
+
+    // The notification row carries the stable per-transition idempotency key.
+    const row = ctx.notifications.all()[0];
+    expect(row?.kind).toBe('collaboration.role_changed');
+    expect(row?.userId).toBe(INVITEE);
+    expect(row?.recipientEmail).toBe('invitee@example.com');
+    expect(row?.payload.idempotencyKey).toBe(`role-changed:${WIDGET}:${INVITEE}:viewer:editor`);
+  });
+
+  it('does not email when re-roling a pending (not yet accepted) invite', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', false)] });
+    await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    // The role change itself still applies and is audited.
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'role.changed' }));
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('succeeds even when the email transport fails', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    // Rewire the email service to a transport that always throws: the
+    // orchestration records the failure instead of failing the mutation.
+    const failingTransport = new RecordingTransport({ failFirst: 10 });
+    const notifications = new InMemoryNotificationStore();
+    const deps: CollaborationDeps = {
+      ...ctx.deps,
+      email: createEmailService({ store: notifications, transport: failingTransport }),
+    };
+
+    const res = await changeCollaboratorRole(deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    expect(res.collaborators.length).toBeGreaterThan(0);
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'role.changed' }));
+    // The failure is persisted for retry, not thrown.
+    expect(notifications.all()[0]?.status).toBe('failed');
+  });
+
   it('rejects non-owners', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
     await expect(
       changeCollaboratorRole(ctx.deps, INVITEE, WIDGET, INVITEE, 'editor'),
     ).rejects.toMatchObject({ status: 403 });
+    expect(ctx.transport.sent).toHaveLength(0);
   });
 });
 
@@ -287,6 +339,50 @@ describe('removeCollaborator', () => {
 
     expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
     expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.removed' }));
+  });
+
+  it('emails the removed active member that their access ended', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
+
+    expect(ctx.transport.sent).toHaveLength(1);
+    const message = ctx.transport.sent[0];
+    expect(message?.to).toBe('invitee@example.com');
+    expect(message?.subject).toMatch(/access to "Product updates" has ended/i);
+    expect(message?.text).toContain('Owner Olive has removed you');
+    expect(message?.text).toMatch(/no longer open or work with/i);
+
+    const row = ctx.notifications.all()[0];
+    expect(row?.kind).toBe('collaboration.collaborator_removed');
+    expect(row?.userId).toBe(INVITEE);
+    expect(row?.recipientEmail).toBe('invitee@example.com');
+    expect(row?.payload.idempotencyKey).toBe(`collaborator-removed:${WIDGET}:${INVITEE}`);
+  });
+
+  it('does not email when deleting a pending row (de-facto revoke)', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', false)] });
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
+
+    // The row is removed and audited, but no "you've been removed" email:
+    // the invitee never had access.
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.removed' }));
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('succeeds even when the email transport fails', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    const failingTransport = new RecordingTransport({ failFirst: 10 });
+    const notifications = new InMemoryNotificationStore();
+    const deps: CollaborationDeps = {
+      ...ctx.deps,
+      email: createEmailService({ store: notifications, transport: failingTransport }),
+    };
+
+    await removeCollaborator(deps, OWNER, WIDGET, INVITEE);
+
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    expect(notifications.all()[0]?.status).toBe('failed');
   });
 });
 

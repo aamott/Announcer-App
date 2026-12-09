@@ -42,7 +42,11 @@ Tier caps are enforced authoritatively by BEFORE INSERT triggers (migration `enf
 
 ## Audit logs
 
-Immutable. No update/delete RLS policy; inserts service-role only (clients must not be able to forge entries). Track: collaborator added/removed, role changes, ownership transfers, widget shared, billing actions, widget changes.
+Immutable. No update/delete RLS policy; inserts service-role only (clients must not be able to forge entries). Track: collaborator added/removed, invitation lifecycle (invited/resent/revoked/declined), role changes, ownership transfers, widget shared, billing actions, widget changes. `actor_user_id` is nullable: token-only invitation transitions (e.g. decline) have no authenticated actor, so `metadata` carries the honest recipient-email context instead.
+
+## Notifications
+
+`user_id` is nullable and `recipient_email` always carries the delivery address (migration `invitation_lifecycle_foundations`): invitation lifecycle emails must be logged for recipients without accounts. `user_id` stays populated whenever the recipient account is known.
 
 ## Phase 2 (reserved)
 

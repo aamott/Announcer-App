@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   buildBudgetWarning80Email,
   buildBudgetWarning90Email,
+  buildCollaboratorRemovedEmail,
   buildInviteAcceptedEmail,
+  buildInviteDeclinedEmail,
+  buildInviteRevokedEmail,
   buildInviteSentEmail,
   buildOwnershipTransferredEmail,
   buildPasswordResetEmail,
   buildPaymentFailureEmail,
+  buildRoleChangedEmail,
   buildVerificationEmail,
 } from './index.js';
 import { escapeHtml, formatCents } from './shared.js';
@@ -133,6 +137,92 @@ describe('collaboration templates', () => {
     });
     expect(email.subject).toContain('Bob');
     expect(email.html).toContain('Editor');
+  });
+
+  it('builds a collaborator-removed email naming the widget, remover, and ended access', () => {
+    const email = buildCollaboratorRemovedEmail({
+      recipientName: 'Bob',
+      widgetName: 'Launch Notes',
+      removedByName: 'Ada',
+      role: 'editor',
+    });
+    expect(email.subject).toContain('Launch Notes');
+    expect(email.subject).toMatch(/access/i);
+    expect(email.text).toContain('Ada has removed you');
+    expect(email.text).toContain('Editor');
+    expect(email.text).toMatch(/no longer open or work with/i);
+    expect(email.html).toContain('Launch Notes');
+  });
+
+  it('escapes untrusted names in the collaborator-removed HTML body', () => {
+    const email = buildCollaboratorRemovedEmail({
+      widgetName: '<script>alert(1)</script>',
+      removedByName: 'Ada',
+      role: 'viewer',
+    });
+    expect(email.html).not.toContain('<script>alert(1)</script>');
+    expect(email.html).toContain('&lt;script&gt;');
+  });
+
+  it('builds a role-changed email with old→new roles and plain capability language', () => {
+    const email = buildRoleChangedEmail({
+      recipientName: 'Bob',
+      widgetName: 'Launch Notes',
+      changedByName: 'Ada',
+      oldRole: 'viewer',
+      newRole: 'announcement_manager',
+    });
+    expect(email.subject).toContain('Launch Notes');
+    expect(email.text).toMatch(/from Viewer to Announcement Manager/);
+    // Plain capability language incl. the exclusion, shared with the dashboard.
+    expect(email.text).toContain('Can manage announcements');
+    expect(email.text).toContain('Can create, edit, and delete announcements.');
+    expect(email.text).toContain('Cannot change design, settings, or people.');
+  });
+
+  it('includes the custom-CSS warning when the new role is editor', () => {
+    const email = buildRoleChangedEmail({
+      widgetName: 'Launch Notes',
+      changedByName: 'Ada',
+      oldRole: 'announcement_manager',
+      newRole: 'editor',
+    });
+    expect(email.text).toMatch(/custom CSS/i);
+    expect(email.html).toMatch(/custom CSS/i);
+    expect(email.text).toContain('Cannot manage people or transfer ownership.');
+
+    const viewerEmail = buildRoleChangedEmail({
+      widgetName: 'Launch Notes',
+      changedByName: 'Ada',
+      oldRole: 'editor',
+      newRole: 'viewer',
+    });
+    expect(viewerEmail.text).not.toMatch(/custom CSS/i);
+  });
+
+  it('builds an invite-declined email for the owner with the seat-freed note', () => {
+    const email = buildInviteDeclinedEmail({
+      recipientName: 'Ada',
+      inviteeEmail: 'jo@example.com',
+      widgetName: 'Launch Notes',
+      role: 'viewer',
+    });
+    expect(email.subject).toContain('jo@example.com');
+    expect(email.subject).toMatch(/declined/i);
+    expect(email.text).toContain('Launch Notes');
+    expect(email.text).toMatch(/seat is free/i);
+  });
+
+  it('builds an invite-revoked email for the invitee with a no-action note', () => {
+    const email = buildInviteRevokedEmail({
+      widgetName: 'Launch Notes',
+      revokedByName: 'Ada',
+    });
+    expect(email.subject).toMatch(/withdrawn/i);
+    expect(email.text).toContain('Ada has withdrawn your invitation');
+    expect(email.text).toMatch(/no action is needed/i);
+    // Accountless invitees have no display name: neutral greeting.
+    expect(email.text).toContain('Hi there,');
   });
 
   it('frames ownership transfer differently for the new owner', () => {

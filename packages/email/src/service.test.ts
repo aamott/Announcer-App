@@ -58,6 +58,34 @@ describe('createEmailService', () => {
       widgetName: 'W',
       role: 'editor',
     });
+    await service.sendInviteDeclined({
+      userId: 'u1',
+      to: 'a@example.com',
+      inviteeEmail: 'jo@example.com',
+      widgetName: 'W',
+      role: 'viewer',
+    });
+    await service.sendInviteRevoked({
+      userId: null,
+      to: 'jo@example.com',
+      widgetName: 'W',
+      revokedByName: 'Ada',
+    });
+    await service.sendCollaboratorRemoved({
+      userId: 'u2',
+      to: 'b@example.com',
+      widgetName: 'W',
+      removedByName: 'Ada',
+      role: 'editor',
+    });
+    await service.sendRoleChanged({
+      userId: 'u2',
+      to: 'b@example.com',
+      widgetName: 'W',
+      changedByName: 'Ada',
+      oldRole: 'viewer',
+      newRole: 'editor',
+    });
     await service.sendOwnershipTransferred({
       userId: 'u1',
       to: 'a@example.com',
@@ -76,10 +104,29 @@ describe('createEmailService', () => {
       'billing.payment_failure',
       'collaboration.invite_sent',
       'collaboration.invite_accepted',
+      'collaboration.invite_declined',
+      'collaboration.invite_revoked',
+      'collaboration.collaborator_removed',
+      'collaboration.role_changed',
       'collaboration.ownership_transferred',
     ]);
-    expect(transport.sent).toHaveLength(8);
+    expect(transport.sent).toHaveLength(12);
     expect(store.all().every((r) => r.status === 'sent')).toBe(true);
+  });
+
+  it('persists recipient_email and null user_id for accountless sends', async () => {
+    const { store, service } = setup();
+    await service.sendInviteRevoked({
+      userId: null,
+      to: 'jo@example.com',
+      widgetName: 'W',
+      revokedByName: 'Ada',
+      idempotencyKey: 'invite-revoked:w1:jo@example.com',
+    });
+    const row = store.all()[0];
+    expect(row?.userId).toBeNull();
+    expect(row?.recipientEmail).toBe('jo@example.com');
+    expect(row?.payload.idempotencyKey).toBe('invite-revoked:w1:jo@example.com');
   });
 
   it('passes the idempotency key and metadata through to the persisted row', async () => {

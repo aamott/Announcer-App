@@ -75,6 +75,7 @@ describe('SupabaseNotificationStore', () => {
     const { store, calls } = makeStore();
     const record = await store.create({
       userId: 'u1',
+      recipientEmail: 'a@x.com',
       channel: 'email',
       kind: 'account.verification',
       payload: { idempotencyKey: 'k1', email: { to: 'a@x.com' } },
@@ -87,12 +88,35 @@ describe('SupabaseNotificationStore', () => {
     const create = calls[0];
     expect(create?.url).toBe('https://proj.supabase.co/rest/v1/notifications');
     expect((create?.body as { status: string }).status).toBe('pending');
+    // The delivery address is persisted on the row (recipient_email column).
+    expect((create?.body as { recipient_email: string }).recipient_email).toBe('a@x.com');
+    expect(record.recipientEmail).toBe('a@x.com');
+  });
+
+  it('persists a null user_id for accountless recipients', async () => {
+    const { store, calls } = makeStore();
+    const record = await store.create({
+      userId: null,
+      recipientEmail: 'invitee@example.com',
+      channel: 'email',
+      kind: 'collaboration.invite_revoked',
+      payload: { email: { to: 'invitee@example.com' } },
+    });
+
+    expect(record.userId).toBeNull();
+    expect(record.recipientEmail).toBe('invitee@example.com');
+    const create = calls[0];
+    expect((create?.body as { user_id: string | null }).user_id).toBeNull();
+    expect((create?.body as { recipient_email: string }).recipient_email).toBe(
+      'invitee@example.com',
+    );
   });
 
   it('marks a row sent with sentAt + provider id merged into payload', async () => {
     const { store } = makeStore();
     const created = await store.create({
       userId: 'u1',
+      recipientEmail: 'a@x.com',
       channel: 'email',
       kind: 'account.verification',
       payload: { email: { to: 'a@x.com' } },
@@ -107,6 +131,7 @@ describe('SupabaseNotificationStore', () => {
     const { store } = makeStore();
     const created = await store.create({
       userId: 'u1',
+      recipientEmail: 'a@x.com',
       channel: 'email',
       kind: 'account.verification',
       payload: {},
@@ -121,6 +146,7 @@ describe('SupabaseNotificationStore', () => {
     const { store } = makeStore();
     const created = await store.create({
       userId: 'u1',
+      recipientEmail: 'a@x.com',
       channel: 'email',
       kind: 'account.verification',
       payload: { idempotencyKey: 'unique-key' },

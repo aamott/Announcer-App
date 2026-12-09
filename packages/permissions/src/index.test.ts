@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Capability, Role } from '@announceit/types';
 import { ROLES, CAPABILITIES } from '@announceit/types';
 import {
+  ROLE_PRESENTATION,
   can,
   canAddCollaborator,
   canCreateWidget,
   capabilitiesFor,
   evaluateOwnershipTransfer,
+  rolePresentationLabel,
 } from './index.js';
 
 describe('can() role x capability matrix', () => {
@@ -70,6 +72,41 @@ describe('evaluateOwnershipTransfer', () => {
     const result = evaluateOwnershipTransfer('owner', false, true);
     expect(result.allowed).toBe(true);
     expect(result.previousOwnerNewRole).toBe('editor');
+  });
+});
+
+describe('ROLE_PRESENTATION copy', () => {
+  it('covers every role with a name, action-language label, and description', () => {
+    for (const role of ROLES) {
+      const copy = ROLE_PRESENTATION[role];
+      expect(copy.name.length).toBeGreaterThan(0);
+      expect(copy.label.length).toBeGreaterThan(0);
+      expect(copy.description.length).toBeGreaterThan(0);
+    }
+    // Assignable roles lead with their capability sentence.
+    for (const role of ['viewer', 'announcement_manager', 'editor'] as const) {
+      expect(ROLE_PRESENTATION[role].description).toMatch(/^Can /);
+    }
+  });
+
+  it('states exactly one exclusion for non-owner roles', () => {
+    for (const role of ['viewer', 'announcement_manager', 'editor'] as const) {
+      expect(ROLE_PRESENTATION[role].description).toMatch(/Cannot [a-z]/);
+    }
+  });
+
+  it('warns about custom CSS only for roles with widget.design.edit but not ownership', () => {
+    // The warning exists because widget.design.edit includes the designer's
+    // custom-CSS power path; owner needs no warning (already full control).
+    expect(ROLE_PRESENTATION.editor.warning).toMatch(/custom CSS/i);
+    expect(can('editor', 'widget.design.edit')).toBe(true);
+    expect(ROLE_PRESENTATION.announcement_manager.warning).toBeUndefined();
+    expect(ROLE_PRESENTATION.viewer.warning).toBeUndefined();
+    expect(ROLE_PRESENTATION.owner.warning).toBeUndefined();
+  });
+
+  it('exposes the action-language label helper', () => {
+    expect(rolePresentationLabel('announcement_manager')).toBe('Can manage announcements');
   });
 });
 

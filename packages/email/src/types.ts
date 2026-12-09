@@ -22,6 +22,10 @@ export type EmailKind =
   | 'billing.payment_failure'
   | 'collaboration.invite_sent'
   | 'collaboration.invite_accepted'
+  | 'collaboration.invite_declined'
+  | 'collaboration.invite_revoked'
+  | 'collaboration.collaborator_removed'
+  | 'collaboration.role_changed'
   | 'collaboration.ownership_transferred';
 
 /** The rendered output of a template builder: a complete, sendable email body. */
@@ -160,4 +164,49 @@ export interface OwnershipTransferredEmailInput {
    * ("you are now the owner" vs "ownership has been transferred").
    */
   readonly isNewOwner: boolean;
+}
+
+/** Input for the "you have been removed" template (sent to the removed member). */
+export interface CollaboratorRemovedEmailInput {
+  /** Recipient (removed member) display name. */
+  readonly recipientName?: string;
+  /** Name of the widget the member was removed from. */
+  readonly widgetName: string;
+  /** Display name of the owner who removed them. */
+  readonly removedByName: string;
+  /** Role the member held before removal (for plain-language copy). */
+  readonly role: Role;
+}
+
+/** Input for the role-changed template (sent to the affected active member). */
+export interface RoleChangedEmailInput {
+  /** Recipient (affected member) display name. */
+  readonly recipientName?: string;
+  readonly widgetName: string;
+  /** Display name of the owner who changed the role. */
+  readonly changedByName: string;
+  /** Role before the change. */
+  readonly oldRole: Role;
+  /** Role after the change. */
+  readonly newRole: Role;
+}
+
+/** Input for the invite-declined template (sent to the current widget owner). */
+export interface InviteDeclinedEmailInput {
+  /** Recipient (owner) display name. */
+  readonly recipientName?: string;
+  /** Email address of the invitee who declined (may have no account). */
+  readonly inviteeEmail: string;
+  readonly widgetName: string;
+  /** Role the invitation had offered. */
+  readonly role: Role;
+}
+
+/** Input for the invite-revoked template (sent to the invitee). */
+export interface InviteRevokedEmailInput {
+  /** Recipient (invitee) display name; often unknown for accountless invitees. */
+  readonly recipientName?: string;
+  readonly widgetName: string;
+  /** Display name of the owner who withdrew the invitation. */
+  readonly revokedByName: string;
 }

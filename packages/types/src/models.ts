@@ -157,6 +157,10 @@ export interface UsageEvent {
 export type AuditAction =
   | 'collaborator.added'
   | 'collaborator.removed'
+  | 'collaborator.invited'
+  | 'collaborator.invite_resent'
+  | 'collaborator.invite_revoked'
+  | 'collaborator.invite_declined'
   | 'ownership.transferred'
   | 'role.changed'
   | 'widget.shared'
@@ -167,7 +171,11 @@ export type AuditAction =
 export interface AuditLog {
   readonly id: string;
   readonly widgetId: string | null;
-  readonly actorUserId: string;
+  /**
+   * Null for token-only invitation transitions (e.g. decline) that have no
+   * authenticated actor; `metadata` carries the honest recipient context.
+   */
+  readonly actorUserId: string | null;
   readonly action: AuditAction;
   readonly metadata: Record<string, unknown>;
   readonly createdAt: IsoTimestamp;
@@ -178,7 +186,13 @@ export type NotificationStatus = 'pending' | 'sent' | 'failed';
 
 export interface Notification {
   readonly id: string;
-  readonly userId: string;
+  /**
+   * Null when the recipient has no account (invitation lifecycle emails);
+   * `recipientEmail` always carries the delivery address.
+   */
+  readonly userId: string | null;
+  /** Delivery address of the recipient, whether or not they have an account. */
+  readonly recipientEmail: string | null;
   readonly channel: NotificationChannel;
   readonly kind: string;
   readonly status: NotificationStatus;

@@ -37,8 +37,13 @@ export interface NotificationDeps {
 
 /** Parameters for a single notification send. */
 export interface SendNotificationParams {
-  /** The account the notification belongs to (FK into `notifications.user_id`). */
-  readonly userId: string;
+  /**
+   * The account the notification belongs to (FK into `notifications.user_id`),
+   * or `null` when the recipient has no account (invitation lifecycle emails).
+   * The delivery address is always persisted to `notifications.recipient_email`
+   * either way, so accountless sends remain logged and auditable.
+   */
+  readonly userId: string | null;
   /** Recipient email address. */
   readonly to: string;
   /** Notification kind, persisted to `notifications.kind`. */
@@ -197,6 +202,7 @@ export async function sendNotification(
 
   const record = await deps.store.create({
     userId: params.userId,
+    recipientEmail: params.to,
     channel: 'email',
     kind: params.kind,
     payload: buildPayload(params),
