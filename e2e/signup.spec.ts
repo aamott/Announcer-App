@@ -31,7 +31,7 @@ test.describe('Critical Path 1 — User Signup', () => {
 
     // Should redirect to verify-email page or show verification message.
     await expect(page).toHaveURL(/verify-email/, { timeout: 15_000 });
-    await expect(page.getByText(/verify|check your email|verification/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   });
 
   test('shows validation error for mismatched passwords', async ({ page }) => {

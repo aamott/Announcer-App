@@ -1,10 +1,11 @@
 /**
  * Browser smoke coverage for the routed Widget Designer (plan:designer-route).
  * Unit tests own detailed editing/persistence behavior; these specs prove the
- * production route composition, real radiogroups, preview stage, and navigation
+ * production route composition, native radio groups, preview stage, and navigation
  * guard in a browser. Edits are discarded so the seeded widget is unchanged.
  */
 import { expect, isConfigured, SEEDED_WIDGET_ID, test } from './fixtures/auth.fixture.js';
+import { clickRadioLabel } from './helpers/utils.js';
 
 test.skip(!isConfigured, 'Supabase env vars are not configured');
 
@@ -15,18 +16,14 @@ test.describe('widget designer route', () => {
     await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
 
     await expect(authedPage.getByRole('heading', { name: /customize/i })).toBeVisible();
-    await expect(authedPage.getByRole('radiogroup', { name: 'Editor mode' })).toBeVisible();
-    await expect(authedPage.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
-    await expect(
-      authedPage.getByRole('radiogroup', { name: 'Preview device width' }),
-    ).toBeVisible();
-    await expect(
-      authedPage.getByRole('radiogroup', { name: 'Preview page context' }),
-    ).toBeVisible();
+    await expect(authedPage.getByRole('group', { name: 'Editor mode' })).toBeVisible();
+    await expect(authedPage.getByRole('region', { name: 'Theme' })).toBeVisible();
+    await expect(authedPage.getByRole('group', { name: 'Preview device width' })).toBeVisible();
+    await expect(authedPage.getByRole('group', { name: 'Preview page context' })).toBeVisible();
     await expect(authedPage.getByTitle('Widget preview')).toBeVisible();
-    await expect(authedPage.getByText(/frame/)).toBeVisible();
+    await expect(authedPage.getByText(/^\d+px frame$/)).toBeVisible();
 
-    await authedPage.getByRole('radio', { name: 'Minimal' }).click();
+    await clickRadioLabel(authedPage, 'Minimal');
     await expect(authedPage.getByText('Unsaved changes')).toBeVisible();
 
     await authedPage.getByRole('link', { name: /back to/i }).click();
@@ -45,14 +42,14 @@ test.describe('widget designer route', () => {
     await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
     await expect(authedPage.getByTitle('Widget preview')).toBeVisible();
 
-    await authedPage.getByRole('radio', { name: 'Mobile preview' }).click();
+    await clickRadioLabel(authedPage, 'Mobile preview');
     await expect(authedPage.locator('[data-device-frame]')).toHaveCSS('width', '375px');
 
-    await authedPage.getByRole('radio', { name: 'Dark page preview context' }).click();
+    await clickRadioLabel(authedPage, 'Dark page preview context');
     await expect(authedPage.getByText(/context: dark page/i)).toBeVisible();
     await expect(authedPage.getByText('Unsaved changes')).toBeHidden();
 
-    await authedPage.getByRole('radio', { name: 'Custom page background' }).click();
+    await clickRadioLabel(authedPage, 'Custom page background');
     await expect(authedPage.getByLabel('Custom page background color')).toBeVisible();
   });
 });

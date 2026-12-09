@@ -68,6 +68,19 @@ export default defineConfig({
             CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'true',
           },
         },
+        {
+          // Widget-rendering coverage exercises the real edge runtime, so keep it
+          // on the same explicitly local Supabase project as the API and dashboard.
+          command: `npm run dev:worker -- --env-file="${E2E_ENV_PATH}"`,
+          port: 8788,
+          reuseExistingServer: false,
+          timeout: 30_000,
+          env: {
+            CLOUDFLARE_ENV: '',
+            CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false',
+            CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'true',
+          },
+        },
       ]
     : undefined,
 });
