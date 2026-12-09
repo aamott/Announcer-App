@@ -4,13 +4,19 @@
     "rootDir": "./src",
     "outDir": "./dist",
     "lib": ["ES2022", "WebWorker"],
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "node"],
     "composite": true
   },
   "references": [
-    { "path": "../../packages/types" },
-    { "path": "../../packages/billing" },
-    { "path": "../../packages/widget-renderer" }
+    {
+      "path": "../../packages/types"
+    },
+    {
+      "path": "../../packages/billing"
+    },
+    {
+      "path": "../../packages/widget-renderer"
+    }
   ],
   "include": ["src/**/*.ts"]
 }

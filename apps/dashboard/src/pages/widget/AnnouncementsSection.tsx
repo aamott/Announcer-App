@@ -59,7 +59,12 @@ function NewAnnouncementButton({
   readonly busy: boolean;
 }) {
   return (
-    <Button onClick={onCreate} disabled={busy} className="whitespace-nowrap">
+    <Button
+      onClick={onCreate}
+      disabled={busy}
+      className="whitespace-nowrap"
+      aria-label="New announcement"
+    >
       <PlusIcon className="size-4" />
       <span>
         New<span className="max-sm:hidden">&nbsp;announcement</span>

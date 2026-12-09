@@ -13,6 +13,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     // Live Supabase integration tests run via vitest.integration.config.ts
     // (`npm run verify:auth`); exclude them from the default offline suite.
-    exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
+    exclude: [...configDefaults.exclude, '**/dist/**', '**/*.integration.test.ts'],
   },
 });
