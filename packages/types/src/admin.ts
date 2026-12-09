@@ -40,9 +40,7 @@ export interface AdminSubscriptionLookupResult {
 }
 
 export type AdminLookupResult =
-  | AdminUserLookupResult
-  | AdminWidgetLookupResult
-  | AdminSubscriptionLookupResult;
+  AdminUserLookupResult | AdminWidgetLookupResult | AdminSubscriptionLookupResult;
 
 export interface AdminLookupResponse {
   readonly query: string;

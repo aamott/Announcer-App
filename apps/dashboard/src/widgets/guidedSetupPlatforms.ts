@@ -8,13 +8,7 @@
  */
 
 export type SetupPlatformId =
-  | 'wordpress'
-  | 'squarespace'
-  | 'wix'
-  | 'webflow'
-  | 'shopify'
-  | 'html'
-  | 'other';
+  'wordpress' | 'squarespace' | 'wix' | 'webflow' | 'shopify' | 'html' | 'other';
 
 interface PlatformInstallStep {
   readonly title: string;

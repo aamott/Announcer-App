@@ -22,13 +22,7 @@ export const TURNSTILE_BYPASS_TOKEN = 'dev-bypass-token';
 
 /** Programmatic lifecycle exposed on the slot wrapper as `data-turnstile-state`. */
 export type TurnstileState =
-  | 'loading'
-  | 'ready'
-  | 'solved'
-  | 'error'
-  | 'expired'
-  | 'bypass'
-  | 'unconfigured';
+  'loading' | 'ready' | 'solved' | 'error' | 'expired' | 'bypass' | 'unconfigured';
 
 type TurnstileMode = 'challenge' | 'bypass' | 'unconfigured';
 
