@@ -57,6 +57,4 @@ export interface WidgetUnavailablePayload {
 }
 
 export type WidgetRuntimeResponse =
-  | WidgetRuntimePayload
-  | WidgetRestrictedPayload
-  | WidgetUnavailablePayload;
+  WidgetRuntimePayload | WidgetRestrictedPayload | WidgetUnavailablePayload;

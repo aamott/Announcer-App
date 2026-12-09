@@ -19,8 +19,7 @@
 
 /** Result of validating a scheduling window pair. */
 export type SchedulingWindowValidation =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 /**
  * Parses an ISO-8601 timestamp into epoch milliseconds, or `null` when the

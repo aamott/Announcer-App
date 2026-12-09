@@ -17,10 +17,7 @@ import type { Announcement, Widget } from '@announceit/types';
 import type { ChecklistItemStatus } from '@announceit/ui';
 
 export type OnboardingStepId =
-  | 'create-widget'
-  | 'publish-announcement'
-  | 'install-embed'
-  | 'verify-embed';
+  'create-widget' | 'publish-announcement' | 'install-embed' | 'verify-embed';
 
 interface OnboardingStepState {
   readonly id: OnboardingStepId;
