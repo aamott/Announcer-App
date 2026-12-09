@@ -60,7 +60,7 @@ The billing pipeline is provable end-to-end against Stripe **test mode** + your 
 
 ```bash
 npm run db:migrate          # apply pending CLI-tracked migrations to dev
-node scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
+node --env-file=.env scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
 
 npm run verify:billing-api  # API endpoints: status / PAYG+cap / tier change (real Stripe sub)
 npm run verify:payg         # full chain: usage_events -> billing core -> Stripe charge
@@ -88,7 +88,7 @@ Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin 
 npx wrangler login
 
 # Stripe products/prices (idempotent; writes STRIPE_PRICE_* into .env)
-node scripts/stripe-setup.mjs
+node --env-file=.env scripts/stripe-setup.mjs
 
 # Database: preview hosted migration state; remove --dry-run only after review
 npm run db:migrate:prod -- --dry-run

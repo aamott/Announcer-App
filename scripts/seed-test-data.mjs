@@ -62,9 +62,12 @@ try {
     [userId, TEST_EMAIL],
   );
   await client.query(
+    // Upsert, not insert-if-missing: the handle_new_user trigger provisions a
+    // free row the moment the auth user is created, so `do nothing` would leave
+    // the seeded user on the free tier and the billing PAYG tests would 400.
     `insert into public.subscriptions (user_id, tier, status)
      values ($1, 'standard', 'active')
-     on conflict (user_id) do nothing`,
+     on conflict (user_id) do update set tier = 'standard', status = 'active'`,
     [userId],
   );
   await client.query(
@@ -73,6 +76,10 @@ try {
      on conflict (id) do nothing`,
     [TEST_WIDGET_ID, userId],
   );
+  // Reset announcements rather than insert-if-missing: the rows have no unique
+  // key to conflict on, so every run would otherwise duplicate them and skew the
+  // widget-runtime count assertions. Scoped strictly to the test widget fixture.
+  await client.query(`delete from public.announcements where widget_id = $1`, [TEST_WIDGET_ID]);
   await client.query(
     `insert into public.announcements (widget_id, title, content, published, sort_order)
      values
