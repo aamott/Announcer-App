@@ -10,7 +10,7 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 | Standard | 5       | 5             | Yes                           |
 | Premium  | 10      | Unlimited     | Yes                           |
 
-Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change.
+Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change. The cap is enforced authoritatively at the database layer because widget creation is a direct browser write — see `features/database.md`.
 
 ## Included usage
 
