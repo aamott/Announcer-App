@@ -21,7 +21,7 @@ import {
   type CollaborationDeps,
 } from './collaborators.js';
 import type { CollaboratorStore, UserRecord } from './collaboratorsStore.js';
-import type { InsertAuditLogInput } from './postgrest.js';
+import { PostgrestError, type InsertAuditLogInput } from './postgrest.js';
 import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = 'u-owner';
@@ -197,6 +197,50 @@ describe('inviteCollaborator', () => {
     expect(res.collaboratorCount).toBe(1);
     expect(res.collaboratorLimit).toBe(1);
     expect(res.canInvite).toBe(false);
+  });
+
+  it('maps a database tier_limit_exceeded insert rejection to the typed 409', async () => {
+    // Simulates the enforce_collaborator_quota trigger backstop: the application
+    // check passes (count below limit), but a concurrent invite won the race and
+    // the database rejects the insert with the stable machine-matchable marker.
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        400,
+        '{"code":"P0001","details":null,"hint":null,' +
+          '"message":"tier_limit_exceeded: standard plan allows at most 5 collaborators per widget"}',
+      );
+    };
+
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      message:
+        'You have reached the standard plan limit of 5 collaborators. ' +
+        'Upgrade your plan to invite more.',
+    });
+
+    // A rejected insert must not audit a share or email the invitee.
+    expect(ctx.collaborators).toHaveLength(0);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('rethrows non-quota insert failures without mapping them to 409', async () => {
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError('insertCollaborator', 503, 'upstream unavailable');
+    };
+
+    const failure = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'viewer',
+    }).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(PostgrestError);
+    expect(failure).not.toBeInstanceOf(CollaborationError);
+    expect(ctx.audits).toHaveLength(0);
   });
 
   it('rejects an unknown email with 404', async () => {

@@ -40,6 +40,8 @@ Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Ed
 | Standard | 5                              |
 | Premium  | Unlimited                      |
 
+Pending invitations consume seats: every collaborator row counts regardless of acceptance. The caps are enforced authoritatively at the database layer (`features/database.md`); the API worker's application-level invite check is a friendly pre-check, and its seat limit always comes from the widget owner's tier, never the invitee's.
+
 ## Sharing
 
 Permissions via invitation; accepted before active. Owner-facing people management lives in the widget Share dialog (toolbar or `/widgets/:id?share=1`) and uses only the API-worker operations: list collaborators, invite, change role, and remove. Non-owners never see those management controls; a valid sharing deep link instead shows their read-only access state or pending-invitation acceptance path.

@@ -23,12 +23,14 @@ import type {
   CollaboratorsResponse,
   InviteCollaboratorRequest,
   MembershipView,
+  Tier,
   TransferOwnershipRequest,
 } from '@announceit/types';
 import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
 import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
 import type { EmailService } from '@announceit/email';
 import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
+import { PostgrestError } from './postgrest.js';
 import { assertNotTombstoned } from './tombstone.js';
 
 /** A handler failure carrying the HTTP status the worker should return. */
@@ -82,6 +84,30 @@ function requireOwner(widget: WidgetRecord, actorId: string): void {
   if (widget.ownerId !== actorId) {
     throw new CollaborationError('Only the owner can manage collaborators.', 403);
   }
+}
+
+/**
+ * The typed collaborator-limit message. Shared by the application-level check
+ * and the database-trigger mapping below so both enforcement layers return the
+ * exact same client-visible 409 shape.
+ */
+function collaboratorLimitMessage(tier: Tier): string {
+  const limit = TIER_LIMITS[tier].maxCollaborators;
+  return (
+    `You have reached the ${tier} plan limit of ${limit} collaborator${limit === 1 ? '' : 's'}. ` +
+    'Upgrade your plan to invite more.'
+  );
+}
+
+/**
+ * Whether a store failure is the database tier-quota trigger rejecting the
+ * insert. The trigger (migration `enforce_tier_quotas`) raises with the stable
+ * machine-matchable `tier_limit_exceeded` prefix, which PostgREST returns in
+ * the error response body.
+ */
+function isTierLimitExceededError(err: unknown): boolean {
+  if (err instanceof PostgrestError) return err.body.includes('tier_limit_exceeded');
+  return err instanceof Error && err.message.includes('tier_limit_exceeded');
 }
 
 /**
@@ -215,24 +241,32 @@ export async function inviteCollaborator(
   }
 
   // Collaborator-limit enforcement by tier (owner excluded) — via permissions.
+  // This application-level check stays in place for the friendly early rejection,
+  // but it is a read-then-write sequence that concurrent invites can race; the
+  // database trigger is the authoritative backstop (see below).
   const tier = await deps.store.getOwnerTier(widget.ownerId);
   const currentCount = (await deps.store.listCollaborators(widgetId)).length;
   if (!canAddCollaborator(tier, currentCount)) {
-    const limit = TIER_LIMITS[tier].maxCollaborators;
-    throw new CollaborationError(
-      `You have reached the ${tier} plan limit of ${limit} collaborator${limit === 1 ? '' : 's'}. ` +
-        'Upgrade your plan to invite more.',
-      409,
-    );
+    throw new CollaborationError(collaboratorLimitMessage(tier), 409);
   }
 
-  await deps.store.insertCollaborator({
-    widgetId,
-    userId: invitee.id,
-    role: body.role,
-    accepted: false,
-    acceptedAt: null,
-  });
+  try {
+    await deps.store.insertCollaborator({
+      widgetId,
+      userId: invitee.id,
+      role: body.role,
+      accepted: false,
+      acceptedAt: null,
+    });
+  } catch (err) {
+    // The enforce_collaborator_quota trigger rejects raced inserts that passed
+    // the check above. Translate its stable marker into the same typed 409 —
+    // a quota rejection is a client-visible conflict, never a 500.
+    if (isTierLimitExceededError(err)) {
+      throw new CollaborationError(collaboratorLimitMessage(tier), 409);
+    }
+    throw err;
+  }
 
   // Audit: a widget was shared via an invitation (immutable insert).
   await deps.store.insertAuditLog({
