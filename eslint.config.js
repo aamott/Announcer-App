@@ -14,6 +14,9 @@ export default tseslint.config(
       '**/build/**',
       '**/node_modules/**',
       '**/.wrangler/**',
+      // Vite 5 temporary config bundles; keep .prettierignore in sync.
+      'vitest.workspace.ts.timestamp-[0-9]*-[0-9a-f]*.mjs',
+      '{apps,packages}/*/{vite,vitest}.config.ts.timestamp-[0-9]*-[0-9a-f]*.mjs',
       // Ephemeral static design mockups; throwaway artifacts, not product code.
       'plans/ui-overhaul/mockup/**',
     ],

@@ -59,13 +59,46 @@ const ROOT_FILES = new Set([
 const WORK_ITEM_FILE_RE =
   /^(pending|active|blocked|complete)-(.+)-(small|medium|large)(?:-(?:low|med|high))?\.md$/;
 
-/** Recursively collect .md files, honoring exclusions. */
+function isMissingEntry(error) {
+  return error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
+}
+
+function readdirIfPresent(dir) {
+  try {
+    return readdirSync(dir);
+  } catch (error) {
+    if (isMissingEntry(error)) return [];
+    throw error;
+  }
+}
+
+function statIfPresent(path) {
+  try {
+    return statSync(path);
+  } catch (error) {
+    if (isMissingEntry(error)) return null;
+    throw error;
+  }
+}
+
+function readFileIfPresent(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (isMissingEntry(error)) return null;
+    throw error;
+  }
+}
+
+/** Recursively collect .md files, honoring exclusions and entries removed mid-scan. */
 function collectMarkdownFiles(dir) {
   const out = [];
-  for (const entry of readdirSync(dir)) {
+  for (const entry of readdirIfPresent(dir)) {
     if (EXCLUDED_DIRS.has(entry)) continue;
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...collectMarkdownFiles(full));
+    const stat = statIfPresent(full);
+    if (!stat) continue;
+    if (stat.isDirectory()) out.push(...collectMarkdownFiles(full));
     else if (entry.endsWith('.md')) out.push(full);
   }
   return out;
@@ -90,17 +123,18 @@ function collectPlanReferences() {
   };
 
   const scanShallow = (dir) => {
-    for (const entry of readdirSync(dir)) {
+    for (const entry of readdirIfPresent(dir)) {
       const full = join(dir, entry);
-      if (statSync(full).isFile() && entry.endsWith('.md')) addFile(full);
+      const stat = statIfPresent(full);
+      if (stat?.isFile() && entry.endsWith('.md')) addFile(full);
     }
   };
 
   scanShallow(plansDir);
-  for (const entry of readdirSync(plansDir)) {
+  for (const entry of readdirIfPresent(plansDir)) {
     if (entry === 'features') continue;
     const full = join(plansDir, entry);
-    if (statSync(full).isDirectory()) scanShallow(full);
+    if (statIfPresent(full)?.isDirectory()) scanShallow(full);
   }
 
   return refs;
@@ -133,7 +167,8 @@ function statusfulReferenceProblem(loc, raw, parsed) {
 
 function checkFile(file) {
   const problems = [];
-  const content = readFileSync(file, 'utf8');
+  const content = readFileIfPresent(file);
+  if (content === null) return problems;
   const relFile = relative(ROOT, file);
   const lines = content.split('\n');
 
