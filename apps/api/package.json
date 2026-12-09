@@ -14,10 +14,10 @@
     "@announceit/email": "*",
     "@announceit/permissions": "*",
     "@announceit/types": "*",
-    "stripe": "^17.5.0"
+    "stripe": "23.2.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20241218.0",
+    "@cloudflare/workers-types": "5.20261201.1",
     "vitest": "5.1.2",
     "wrangler": "^4.172.1"
   }

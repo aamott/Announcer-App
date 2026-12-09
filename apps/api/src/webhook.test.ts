@@ -28,8 +28,7 @@ vi.mock('@announceit/billing/stripe', async () => {
   return {
     createStripe: () => {
       const client = new StripeReal('sk_test_x');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (client.subscriptions as any).retrieve = retrieveMock;
+      Object.assign(client.subscriptions, { retrieve: retrieveMock });
       return client;
     },
   };
@@ -73,10 +72,14 @@ function subscriptionFixture(overrides: Record<string, unknown> = {}) {
     object: 'subscription',
     customer: 'cus_123',
     status: 'active',
-    current_period_start: 1_700_000_000,
-    current_period_end: 1_702_592_000,
     items: {
-      data: [{ price: { lookup_key: 'announceit_premium_monthly', metadata: {} } }],
+      data: [
+        {
+          current_period_start: 1_700_000_000,
+          current_period_end: 1_702_592_000,
+          price: { lookup_key: 'announceit_premium_monthly', metadata: {} },
+        },
+      ],
     },
     ...overrides,
   };
@@ -185,7 +188,33 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(patches[0]?.body.tier).toBe('premium');
     expect(patches[0]?.body.status).toBe('active');
     expect(patches[0]?.body.stripe_subscription_id).toBe('sub_123');
+    expect(patches[0]?.body.current_period_start).toBe(
+      new Date(1_700_000_000 * 1000).toISOString(),
+    );
     expect(patches[0]?.body.current_period_end).toBe(new Date(1_702_592_000 * 1000).toISOString());
+  });
+
+  it('uses legacy root periods when refresh fails and the payload is pre-Basil', async () => {
+    const fixture = subscriptionFixture({
+      current_period_start: 1_600_000_000,
+      current_period_end: 1_602_592_000,
+      items: {
+        data: [{ price: { lookup_key: 'announceit_premium_monthly', metadata: {} } }],
+      },
+    });
+    retrieveMock.mockRejectedValueOnce(new Error('stripe unavailable'));
+    const { patches } = stubSupabase(mirrorRow);
+
+    const payload = eventPayload('customer.subscription.updated', fixture);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(retrieveMock).toHaveBeenCalledWith('sub_123');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]?.body.current_period_start).toBe(
+      new Date(1_600_000_000 * 1000).toISOString(),
+    );
+    expect(patches[0]?.body.current_period_end).toBe(new Date(1_602_592_000 * 1000).toISOString());
   });
 
   it('does NOT mirror the paid tier for an incomplete (unpaid) subscription', async () => {
@@ -223,7 +252,10 @@ describe('handleStripeWebhook reconciliation', () => {
     const payload = eventPayload('invoice.payment_failed', {
       id: 'in_1',
       object: 'invoice',
-      subscription: 'sub_123',
+      parent: {
+        type: 'subscription_details',
+        subscription_details: { subscription: 'sub_123', metadata: null },
+      },
     });
     const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
 
@@ -232,6 +264,60 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(patches[0]?.body.status).toBe('past_due');
     // past_due keeps the mirrored tier; entitlement enforcement is downstream.
     expect(patches[0]?.body.tier).toBeUndefined();
+  });
+
+  it.each([
+    { shape: 'a string', subscription: 'sub_123' },
+    { shape: 'an expanded object', subscription: { id: 'sub_123' } },
+  ])('reconciles legacy invoice.subscription as $shape', async ({ subscription }) => {
+    retrieveMock.mockResolvedValue(subscriptionFixture({ status: 'past_due' }));
+    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+
+    const payload = eventPayload('invoice.payment_failed', {
+      id: 'in_1',
+      object: 'invoice',
+      subscription,
+    });
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(retrieveMock).toHaveBeenCalledWith('sub_123');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]?.body.status).toBe('past_due');
+  });
+
+  it('handles an expanded subscription object in invoice parent details', async () => {
+    retrieveMock.mockResolvedValue(subscriptionFixture());
+    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+
+    const payload = eventPayload('invoice.paid', {
+      id: 'in_1',
+      object: 'invoice',
+      parent: {
+        type: 'subscription_details',
+        subscription_details: { subscription: { id: 'sub_123' }, metadata: null },
+      },
+    });
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(retrieveMock).toHaveBeenCalledWith('sub_123');
+    expect(patches).toHaveLength(1);
+  });
+
+  it('acknowledges invoices without a subscription parent without writing', async () => {
+    const { patches } = stubSupabase(mirrorRow);
+    const payload = eventPayload('invoice.paid', {
+      id: 'in_1',
+      object: 'invoice',
+      parent: null,
+    });
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(result.body.patched).toBe(false);
+    expect(retrieveMock).not.toHaveBeenCalled();
+    expect(patches).toHaveLength(0);
   });
 
   it('is idempotent: replaying the same event produces the same write', async () => {
@@ -285,21 +371,18 @@ describe('mapStripeStatus', () => {
 
 describe('tierFromSubscription', () => {
   it('derives the tier from the price lookup key', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect(tierFromSubscription(subscriptionFixture() as any)).toBe('premium');
+    expect(tierFromSubscription(subscriptionFixture())).toBe('premium');
   });
 
   it('derives the tier from price metadata when lookup key is absent', () => {
     const sub = {
       items: { data: [{ price: { lookup_key: null, metadata: { announceit_tier: 'standard' } } }] },
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect(tierFromSubscription(sub as any)).toBe('standard');
+    expect(tierFromSubscription(sub)).toBe('standard');
   });
 
   it('returns null for unknown prices', () => {
     const sub = { items: { data: [{ price: { lookup_key: 'something_else', metadata: {} } }] } };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect(tierFromSubscription(sub as any)).toBeNull();
+    expect(tierFromSubscription(sub)).toBeNull();
   });
 });
