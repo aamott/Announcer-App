@@ -42,3 +42,17 @@ export async function navigateToWidgetTab(
   await page.goto(url);
   await page.waitForLoadState('networkidle');
 }
+
+/**
+ * Clicks the visible label for a visually hidden native radio input.
+ *
+ * Segmented controls intentionally keep the input `sr-only` and expose the
+ * styled label as the pointer target. Clicking the input itself is not a real
+ * user action there: the label intercepts the pointer, exactly as it does for
+ * a mouse user. This helper preserves the semantic radio assertion while
+ * exercising the actual clickable surface.
+ */
+export async function clickRadioLabel(page: Page, name: string): Promise<void> {
+  const radio = page.getByRole('radio', { name, exact: true });
+  await page.locator('label').filter({ has: radio }).click();
+}

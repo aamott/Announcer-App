@@ -8,6 +8,12 @@ export const E2E_ENV_PATH = fileURLToPath(new URL('../.env.e2e', import.meta.url
 // must never turn it into an approved test target.
 const PRODUCTION_REF = 'crwwooqrhfpolyzrblfz';
 const PAGE_SIZE = 100;
+const DEFAULT_WIDGET_ID = '10000000-0000-0000-0000-000000000001';
+const FIXTURE_WIDGET_NAME = 'Main Website Announcements';
+// A fixed historical timestamp makes clear that this is seed state representing
+// an already-installed widget, not evidence captured from the current run.
+const FIXTURE_FIRST_SERVED_AT = '2026-01-01T00:00:00.000Z';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function readE2eEnv() {
   try {
@@ -81,6 +87,162 @@ function assertConfirmed(user, email) {
   }
 }
 
+async function restRequest(url, serviceKey, path, init, fetchImpl, label) {
+  const response = await fetchImpl(`${url}/rest/v1/${path}`, {
+    ...init,
+    redirect: 'error',
+    signal: globalThis.AbortSignal.timeout(15_000),
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`${label} failed (Supabase PostgREST HTTP ${response.status}).`);
+  }
+  if (response.status === 204) return null;
+  if (typeof response.text === 'function') {
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  }
+  // Minimal fetch doubles in the offline script tests expose only json().
+  return response.json();
+}
+
+function fixtureAnnouncements(widgetId) {
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const iso = (offset) => new Date(now + offset).toISOString();
+  return [
+    {
+      widget_id: widgetId,
+      title: 'Winter Sale',
+      content: 'Warm up with 15% off all week.',
+      published: true,
+      starts_at: iso(-day),
+      ends_at: iso(5 * day),
+      sort_order: 2,
+    },
+    {
+      widget_id: widgetId,
+      title: 'Product Launch',
+      content: 'Our biggest release yet goes live soon.',
+      published: true,
+      starts_at: iso(7 * day),
+      ends_at: null,
+      sort_order: 3,
+    },
+    {
+      widget_id: widgetId,
+      title: 'Expired Promo',
+      content: 'This promotion has ended.',
+      published: true,
+      starts_at: iso(-30 * day),
+      ends_at: iso(-day),
+      sort_order: 4,
+    },
+    {
+      widget_id: widgetId,
+      title: 'Quiet Draft',
+      content: 'Work in progress — not published yet.',
+      published: false,
+      starts_at: null,
+      ends_at: null,
+      sort_order: 5,
+    },
+  ];
+}
+
+/**
+ * Ensures the owner has the dedicated announcement-widget fixture the browser
+ * suite uses for widget-detail, sharing, designer, and runtime coverage.
+ *
+ * Safety contract: the fixture id is test-only. If it already belongs to a
+ * different account this fails loudly rather than reassigning someone's widget.
+ * Owner-owned fixture rows may be repaired back to the documented seed state
+ * (active, not deleted, previously served) so repeated local runs start from
+ * the same management surface. Existing fixture content is never rewritten.
+ */
+export async function ensureE2eWidgetFixture(env, ownerAccount, fetchImpl = fetch) {
+  const { url, serviceKey } = requireDevProject(env);
+  if (!ownerAccount?.id) {
+    throw new Error('E2E owner account id is missing; cannot provision the widget fixture.');
+  }
+  const widgetId = (env.E2E_WIDGET_ID || DEFAULT_WIDGET_ID).trim();
+  if (!UUID_PATTERN.test(widgetId)) {
+    throw new Error('E2E_WIDGET_ID must be a UUID for the dev fixture widget.');
+  }
+  const request = (path, init = {}) =>
+    restRequest(url, serviceKey, path, init, fetchImpl, `E2E fixture ${path.split('?')[0]}`);
+
+  const widgetRows = await request(
+    `widgets?id=eq.${encodeURIComponent(widgetId)}` +
+      '&select=id,owner_id,type,name,status,deleted_at,first_served_at&limit=1',
+  );
+  let widget = widgetRows[0];
+  let created = false;
+  let repaired = false;
+
+  if (!widget) {
+    const inserted = await request('widgets', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        id: widgetId,
+        owner_id: ownerAccount.id,
+        type: 'announcement',
+        name: FIXTURE_WIDGET_NAME,
+        status: 'active',
+        deleted_at: null,
+        first_served_at: FIXTURE_FIRST_SERVED_AT,
+      }),
+    });
+    widget = inserted[0];
+    created = true;
+  } else {
+    if (widget.owner_id !== ownerAccount.id) {
+      throw new Error(
+        `E2E fixture widget ${widgetId} belongs to a different account. Choose a fresh E2E_WIDGET_ID; provisioning never reassigns widgets.`,
+      );
+    }
+    if (widget.type !== 'announcement') {
+      throw new Error(`E2E fixture widget ${widgetId} is not an announcement widget.`);
+    }
+
+    const repair = {};
+    if (widget.status !== 'active') repair.status = 'active';
+    if (widget.deleted_at) repair.deleted_at = null;
+    if (!widget.first_served_at) repair.first_served_at = FIXTURE_FIRST_SERVED_AT;
+    if (Object.keys(repair).length > 0) {
+      const updated = await request(`widgets?id=eq.${encodeURIComponent(widgetId)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(repair),
+      });
+      widget = updated[0] ?? widget;
+      repaired = true;
+    }
+  }
+
+  const contentRows = await request(
+    `announcements?widget_id=eq.${encodeURIComponent(widgetId)}&select=id&limit=1`,
+  );
+  if (contentRows.length === 0) {
+    await request('announcements', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(fixtureAnnouncements(widgetId)),
+    });
+  }
+
+  return {
+    id: widget.id ?? widgetId,
+    status: created ? 'created' : repaired ? 'repaired' : 'kept existing',
+  };
+}
+
 /**
  * Ensures the only persistent Auth account the browser suite needs exists.
  * The signup and collaborator specs create their own unique accounts; the
@@ -104,7 +266,7 @@ export async function ensureE2eUsers(env, fetchImpl = fetch) {
   const existing = await findUser(request, owner.email);
   if (existing) {
     assertConfirmed(existing, owner.email);
-    return { owner, status: 'kept existing' };
+    return { owner: { ...owner, id: existing.id }, status: 'kept existing' };
   }
 
   const response = await request('', {
@@ -118,13 +280,13 @@ export async function ensureE2eUsers(env, fetchImpl = fetch) {
   const data = await response.json();
   if (response.ok) {
     assertConfirmed(data, owner.email);
-    return { owner, status: 'created' };
+    return { owner: { ...owner, id: data.id }, status: 'created' };
   }
   // Another runner may have created the same account after our read.
   if (['email_exists', 'user_already_exists'].includes(data?.error_code)) {
     const concurrent = await findUser(request, owner.email);
     assertConfirmed(concurrent, owner.email);
-    return { owner, status: 'kept existing' };
+    return { owner: { ...owner, id: concurrent.id }, status: 'kept existing' };
   }
   throw new Error(
     `Could not create E2E account ${owner.email} (Supabase Auth HTTP ${response.status}).`,
@@ -139,16 +301,21 @@ export default async function provision() {
       'Missing .env.e2e. See plans/features/testing.md for the dev-only Playwright setup.',
     );
   }
-  const { owner, status } = await ensureE2eUsers({
+  const effectiveEnv = {
     ...env,
     E2E_OWNER_EMAIL: process.env.E2E_OWNER_EMAIL ?? env.E2E_OWNER_EMAIL,
     E2E_OWNER_PASSWORD: process.env.E2E_OWNER_PASSWORD ?? env.E2E_OWNER_PASSWORD,
-  });
-  // Pass the resolved credentials to Playwright workers, including CLI defaults.
+  };
+  const { owner, status } = await ensureE2eUsers(effectiveEnv);
+  const widget = await ensureE2eWidgetFixture(effectiveEnv, owner);
+  // Pass the resolved credentials and fixture id to Playwright workers,
+  // including CLI defaults.
   process.env.E2E_OWNER_EMAIL = owner.email;
   process.env.E2E_OWNER_PASSWORD = owner.password;
+  process.env.E2E_WIDGET_ID = widget.id;
   console.log(
-    `ensure-e2e-users: ${status} ${owner.email} in ${new URL(env.SUPABASE_URL).hostname}`,
+    `ensure-e2e-users: ${status} ${owner.email} in ${new URL(env.SUPABASE_URL).hostname}; ` +
+      `${widget.status} widget fixture ${widget.id}`,
   );
 }
 
