@@ -90,7 +90,11 @@ const results = await Promise.all([
   runCheck('eslint', 'lint:code'),
   runCheck('docs', 'lint:docs'),
   runCheck('contrast', 'check:contrast'),
-  runCheck('typecheck', 'typecheck'),
+  // Typecheck must rebuild fully: incremental .tsbuildinfo state can mask type
+  // breakage caused by changed dependency type visibility (no file content
+  // changed, so unchanged projects are skipped — CI exposes it because fresh
+  // checkouts have no cache). Iterative `npm run typecheck` stays incremental.
+  runCheck('typecheck', 'typecheck', { args: ['--', '--force'] }),
   runCheck('vitest', 'test:run', {
     args: ['--', '--reporter=dot'],
     env: {
