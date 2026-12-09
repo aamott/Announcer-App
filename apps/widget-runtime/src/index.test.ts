@@ -120,6 +120,21 @@ describe('widget route lifecycle orchestration', () => {
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
   });
 
+  it('treats a loopback dashboard on a different port as cross-site embed evidence', async () => {
+    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    const localEmbedRequest = new Request('http://127.0.0.1:8788/widget/w1', {
+      headers: {
+        Origin: 'http://127.0.0.1:5173',
+        'Sec-Fetch-Mode': 'cors',
+        'Sec-Fetch-Dest': 'empty',
+      },
+    });
+
+    const res = await worker.fetch(localEmbedRequest, env, ctx());
+    expect(res.status).toBe(200);
+    expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
+  });
+
   it('does not count direct curl/no-Origin payload hits as first-served evidence', async () => {
     loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
     const res = await worker.fetch(request('w1'), env, ctx());

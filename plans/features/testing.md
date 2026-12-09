@@ -55,14 +55,15 @@ No release if billing, permission, E2E, or critical-path tests fail.
 
 ## Verification output
 
-`npm run verify` runs formatting, lint/docs links, TypeScript, and unit/integration tests concurrently. It prints one compact checkpoint line; warnings remain visible. Each check's output is buffered and reported separately. Failed checks include their full diagnostics, and independent checks still finish so one failure does not hide others.
+`npm run verify` starts formatting, ESLint, docs-link lint, contrast, TypeScript, Vitest, and offline Node script tests together. The docs-link scanner tolerates files disappearing while concurrent checks create or delete output. Prettier and ESLint skip only generated Vite config bundles and still check their source configs. The runner prints one checkpoint line, then reports only warnings and failures, grouped in checkpoint order. All checks finish before it exits nonzero for any failure or warning.
 
 ## Commands
 
 ```bash
 npm run verify            # checkpoint labels; warnings and failures only
+npm run --silent verify   # also omit npm's own script banner
 npm run test:run          # unit + integration (offline)
-node --test scripts/ensure-e2e-users.test.mjs  # offline provisioning regression tests
+npm run test:scripts      # offline script tests (verification, docs links, E2E provisioning)
 npm run test:e2e          # Playwright (requires dev Supabase in .env.e2e)
 npm run verify:*          # live integration scripts
 ```
