@@ -56,9 +56,59 @@ console.log(`audit_logs policies: ${auditPolicies.join(', ') || '(none)'}`);
 const mutable = auditPolicies.some((c) => c === 'UPDATE' || c === 'DELETE');
 console.log(`audit_logs immutable (no UPDATE/DELETE policy): ${!mutable}`);
 
+// Table-level mutation privilege matrix for the browser-facing roles.
+// The browser write surface invariant (plans/features/database.md) allows
+// announcement CRUD for signed-in users only. Everything else — including all
+// anon mutation grants and every TRUNCATE/TRIGGER — is service-role-only.
+// Column-level grants (users.display_name update, widget creation/update
+// columns) live in information_schema.column_privileges and never surface as
+// table-level privileges here, so users/widgets correctly show no table-level
+// mutation grants at all.
+const mutationPrivileges = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
+const privilegeMatrix = {
+  authenticated: { announcements: ['INSERT', 'UPDATE', 'DELETE'] },
+  anon: {},
+};
+
+const grants = (
+  await client.query(
+    `
+    select table_name, grantee, privilege_type
+    from information_schema.role_table_grants
+    where table_schema = 'public'
+      and table_name = any($1)
+      and grantee in ('anon', 'authenticated')
+      and privilege_type = any($2)
+    order by table_name, grantee, privilege_type;
+  `,
+    [expected, mutationPrivileges],
+  )
+).rows;
+
+console.log('Mutation privilege matrix (table-level, browser roles):');
+const violations = [];
+for (const role of Object.keys(privilegeMatrix)) {
+  for (const table of expected) {
+    const held = grants
+      .filter((g) => g.grantee === role && g.table_name === table)
+      .map((g) => g.privilege_type);
+    const allowed = privilegeMatrix[role][table] ?? [];
+    const unexpected = held.filter((p) => !allowed.includes(p));
+    console.log(`  ${role.padEnd(14)} ${table.padEnd(22)} ${held.join(',') || '(none)'}`);
+    const missingGrant = allowed.filter((p) => !held.includes(p));
+    for (const p of unexpected) violations.push(`unexpected ${role}.${table}.${p}`);
+    for (const p of missingGrant) violations.push(`missing intended ${role}.${table}.${p}`);
+  }
+}
+console.log(
+  violations.length
+    ? `UNEXPECTED GRANTS: ${violations.join(', ')}`
+    : 'privilege matrix matches browser write surface invariant',
+);
+
 await client.end();
 
-if (missing.length || rlsDisabled.length || mutable) {
+if (missing.length || rlsDisabled.length || mutable || violations.length) {
   console.error('db.verify.failed');
   process.exit(1);
 }
