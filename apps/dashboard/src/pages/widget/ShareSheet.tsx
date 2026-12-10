@@ -40,13 +40,26 @@ export interface ShareSheetProps {
   readonly widgetName: string;
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Called after the invitee's accept succeeds so the host can refresh access-gated data. */
+  readonly onAccepted?: () => void;
 }
 
-export function ShareSheet({ widgetId, widgetName, open, onClose }: ShareSheetProps) {
+export function ShareSheet({ widgetId, widgetName, open, onClose, onAccepted }: ShareSheetProps) {
   const roleState = useWidgetRole();
   const role = roleState?.status === 'ready' ? roleState.role : null;
   const roleLoading = roleState?.status === 'loading';
   const canManage = role !== null && can(role, 'collaborator.manage');
+  const [invitationAccepted, setInvitationAccepted] = useState(false);
+
+  // Acceptance invalidates the account role cache, which briefly puts the role
+  // provider back into its loading state. Keep the success fact one level above
+  // NonOwnerSharing so that fail-closed role reload cannot unmount it and erase
+  // the just-completed acceptance before the user has read it.
+  useEffect(() => setInvitationAccepted(false), [widgetId]);
+  const handleInvitationAccepted = useCallback(() => {
+    setInvitationAccepted(true);
+    onAccepted?.();
+  }, [onAccepted]);
 
   return (
     <Sheet
@@ -63,7 +76,11 @@ export function ShareSheet({ widgetId, widgetName, open, onClose }: ShareSheetPr
       ) : canManage ? (
         <OwnerSharing widgetId={widgetId} />
       ) : (
-        <NonOwnerSharing widgetId={widgetId} />
+        <NonOwnerSharing
+          widgetId={widgetId}
+          accepted={invitationAccepted}
+          onAccepted={handleInvitationAccepted}
+        />
       )}
     </Sheet>
   );
@@ -150,12 +167,19 @@ function OwnerSharing({ widgetId }: { readonly widgetId: string }) {
  * pending invite, otherwise a read-only explanation — deep links to sharing
  * never 404 solely because of role, and owner controls never render here.
  */
-function NonOwnerSharing({ widgetId }: { readonly widgetId: string }) {
+function NonOwnerSharing({
+  widgetId,
+  accepted,
+  onAccepted,
+}: {
+  readonly widgetId: string;
+  readonly accepted: boolean;
+  readonly onAccepted?: () => void;
+}) {
   const [membership, setMembership] = useState<MembershipView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -179,24 +203,33 @@ function NonOwnerSharing({ widgetId }: { readonly widgetId: string }) {
   async function accept(): Promise<void> {
     setBusy(true);
     setError(null);
+    let didAccept = false;
     try {
       await acceptInvite(widgetId);
-      setAccepted(true);
+      didAccept = true;
     } catch (acceptError: unknown) {
       setError(messageOf(acceptError, 'Failed to accept the invitation.'));
     } finally {
       setBusy(false);
     }
+    // The parent uses this to retry the widget row, which was correctly
+    // invisible before acceptance. Keep it outside the mutation try/catch so a
+    // host-side refresh problem can never misreport the successful accept as a
+    // failed invitation mutation.
+    if (didAccept) onAccepted?.();
   }
 
-  if (loading) return <Spinner label="Loading your access" />;
-  if (error) return <StatusMessage tone="error">{error}</StatusMessage>;
-
+  // A completed accept remains truthful even while the remounted panel refetches
+  // its now-active membership; showing the success first avoids a needless
+  // spinner flash caused by the fail-closed role reload boundary above.
   if (accepted) {
     return (
       <StatusMessage tone="success">Invitation accepted. Your access is active.</StatusMessage>
     );
   }
+
+  if (loading) return <Spinner label="Loading your access" />;
+  if (error) return <StatusMessage tone="error">{error}</StatusMessage>;
 
   if (membership?.pending) {
     const roleCopy = membership.role ? COLLABORATOR_ROLE_COPY[membership.role] : null;

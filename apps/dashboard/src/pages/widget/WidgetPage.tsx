@@ -51,17 +51,72 @@ export function WidgetPage() {
   const widgetState = useWidget(widgetId);
   return (
     <WidgetRoleProvider widgetId={widgetId}>
-      <WidgetPageInner widgetId={widgetId} widgetState={widgetState} />
+      <WidgetPageShareBoundary widgetId={widgetId} widgetState={widgetState} />
     </WidgetRoleProvider>
+  );
+}
+
+/**
+ * Owns the share-sheet query-param state above the page's loading/missing/
+ * error branches. Keeping the sheet mounted outside those branches is the
+ * reachability boundary for emailed invitation links: a pending invitee cannot
+ * read the widget row yet, but must still be able to review and accept their
+ * own invitation through the worker-backed membership endpoint.
+ */
+function WidgetPageShareBoundary({
+  widgetId,
+  widgetState,
+}: {
+  readonly widgetId: string;
+  readonly widgetState: WidgetState;
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const shareOpen = searchParams.get('share') === '1';
+
+  const openShare = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('share', '1');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  const closeShare = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('share');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  return (
+    <>
+      <WidgetPageInner widgetId={widgetId} widgetState={widgetState} onShareOpen={openShare} />
+      <ShareSheet
+        widgetId={widgetId}
+        widgetName={widgetState.widget?.name ?? 'this widget'}
+        open={shareOpen}
+        onClose={closeShare}
+        onAccepted={widgetState.reload}
+      />
+    </>
   );
 }
 
 function WidgetPageInner({
   widgetId,
   widgetState,
+  onShareOpen,
 }: {
   readonly widgetId: string;
   readonly widgetState: WidgetState;
+  readonly onShareOpen: () => void;
 }) {
   const { widget, loading, error, reload } = widgetState;
   const roleState = useWidgetRole();
@@ -88,34 +143,6 @@ function WidgetPageInner({
   const allowanceRestricted = Boolean(servingRestriction?.allowanceRestricted);
 
   const [editor, setEditor] = useState<EditorState>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const shareOpen = searchParams.get('share') === '1';
-
-  const openShare = useCallback(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('share', '1');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
-
-  const closeShare = useCallback(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('share');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
-
-  // Defensive deep-link hygiene: a share link is meaningless for a widget that
-  // failed to load, but harmless — the sheet simply never opens because the
-  // page renders the unavailable/error states instead.
 
   const counts = useMemo(() => {
     // Group counts for the status line, derived through the SAME shared helper
@@ -211,11 +238,16 @@ function WidgetPageInner({
     return <WidgetPageSkeleton />;
   }
 
-  // --- Setup gate: unverified widgets never render the management page. -----
+  // --- Setup gate: unverified OWNER widgets start in guided setup. ----------
   // The redirect is deliberately after the definitive miss/transient failure/
-  // loading branches so those states retain their established behavior.
+  // loading branches so those states retain their established behavior. It is
+  // owner-only: invited collaborators did not create the embed and must land on
+  // the shared widget after accepting rather than being routed into owner
+  // onboarding. While role resolution is still in flight, keep the loading
+  // skeleton so an owner does not flash the wrong surface.
   if (widget.firstServedAt === null) {
-    return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
+    if (roleState?.status === 'loading') return <WidgetPageSkeleton />;
+    if (role === 'owner') return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
 
   // Advisory client gating through the shared permissions matrix (the same
@@ -236,7 +268,7 @@ function WidgetPageInner({
         views={monthlyViews.views}
         restricted={restricted}
         allowanceRestricted={allowanceRestricted}
-        onShareOpen={openShare}
+        onShareOpen={onShareOpen}
       />
 
       {actions.notice ? (
@@ -311,13 +343,6 @@ function WidgetPageInner({
             : null
         }
         onDelete={editing ? () => handleDelete(editing) : undefined}
-      />
-
-      <ShareSheet
-        widgetId={widgetId}
-        widgetName={widget.name}
-        open={shareOpen}
-        onClose={closeShare}
       />
     </section>
   );

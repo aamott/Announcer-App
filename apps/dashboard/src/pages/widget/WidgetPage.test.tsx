@@ -187,6 +187,14 @@ describe('WidgetPage setup routing', () => {
     expect(screen.queryByText('Announcement a1')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /new announcement/i })).not.toBeInTheDocument();
   });
+
+  it('does not redirect an unverified shared widget into owner setup for a collaborator', async () => {
+    setLoaded(makeWidget({ firstServedAt: null }), [makeAnnouncement('a1')]);
+    renderPage('editor');
+
+    expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
+    expect(screen.queryByTestId('setup-route')).not.toBeInTheDocument();
+  });
 });
 
 // ---- Status line -----------------------------------------------------------
@@ -358,6 +366,15 @@ describe('WidgetPage deep links', () => {
   it('opens the share sheet when share=1 is in the URL', async () => {
     renderPage('owner', { path: '/widgets/w1?share=1' });
     expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
+    expect(shareSheetOpen).toBe(true);
+  });
+
+  it('keeps the share sheet reachable when the widget row is invisible before invitation acceptance', async () => {
+    setLoaded(null, []);
+    renderPage('viewer', { path: '/widgets/w1?share=1', widgetRoles: {} });
+
+    expect(await screen.findByText('Widget unavailable')).toBeInTheDocument();
+    expect(screen.getByTestId('share-sheet')).toBeInTheDocument();
     expect(shareSheetOpen).toBe(true);
   });
 

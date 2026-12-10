@@ -78,11 +78,17 @@ function makeMembership(overrides: Partial<MembershipView> = {}): MembershipView
 const applyMock = vi.fn();
 let collaboratorsResponse: CollaboratorsResponse;
 
-function renderSheet(role: Role = 'owner', onClose = vi.fn()) {
+function renderSheet(role: Role = 'owner', onClose = vi.fn(), onAccepted?: () => void) {
   return render(
     <MemoryRouter>
       {withSession(
-        <ShareSheet widgetId="w1" widgetName="Holiday Sale Banner" open onClose={onClose} />,
+        <ShareSheet
+          widgetId="w1"
+          widgetName="Holiday Sale Banner"
+          open
+          onClose={onClose}
+          {...(onAccepted ? { onAccepted } : {})}
+        />,
         { widgetRoles: { w1: role } },
       )}
     </MemoryRouter>,
@@ -217,5 +223,21 @@ describe('ShareSheet role gating', () => {
     expect(screen.getByText(/Can manage announcements/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept invitation' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
+  });
+
+  it('accepts the pending invitation and notifies the host so access-gated data can reload', async () => {
+    sharingMocks.fetchMembership.mockResolvedValueOnce(
+      makeMembership({ role: 'announcement_manager', accepted: false, pending: true }),
+    );
+    const onAccepted = vi.fn();
+    renderSheet('viewer', vi.fn(), onAccepted);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
+
+    await waitFor(() => expect(sharingMocks.acceptInvite).toHaveBeenCalledWith('w1'));
+    expect(onAccepted).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText('Invitation accepted. Your access is active.'),
+    ).toBeInTheDocument();
   });
 });
