@@ -1,5 +1,5 @@
 /**
- * PostgREST contract tests for the runtime Supabase client: lifecycle columns
+ * PostgREST contract tests for the runtime Supabase client: lifecycle and ownership columns
  * are fetched with the widget, and first-served is an idempotent null-only
  * update that touches no other column.
  */
@@ -34,10 +34,10 @@ afterEach(() => {
 });
 
 describe('fetchWidget', () => {
-  it('selects the lifecycle columns with the config', async () => {
+  it('selects the ownership and lifecycle columns with the config', async () => {
     const calls = stubFetch({ ok: true, body: [] });
     await fetchWidget(env, 'w1');
-    expect(calls[0]?.url).toContain('select=id,config,status,deleted_at,first_served_at');
+    expect(calls[0]?.url).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
   });
 
   it('falls back to the legacy projection when lifecycle columns do not exist yet', async () => {
@@ -59,16 +59,16 @@ describe('fetchWidget', () => {
         return {
           ok: true,
           status: 200,
-          json: async () => [{ id: 'w1', config: { themeId: 'default' } }],
+          json: async () => [{ id: 'w1', owner_id: 'owner-1', config: { themeId: 'default' } }],
         } as Response;
       }),
     );
 
     const widget = await fetchWidget(env, 'w1');
-    expect(widget).toEqual({ id: 'w1', config: { themeId: 'default' } });
+    expect(widget).toEqual({ id: 'w1', owner_id: 'owner-1', config: { themeId: 'default' } });
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toContain('select=id,config,status,deleted_at,first_served_at');
-    expect(calls[1]).toContain('select=id,config');
+    expect(calls[0]).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
+    expect(calls[1]).toContain('select=id,owner_id,config');
     expect(calls[1]).not.toContain('status');
   });
 

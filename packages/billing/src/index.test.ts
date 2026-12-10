@@ -10,6 +10,7 @@ import {
   overageViews,
   parsePaygCentsPerView,
   paygChargeCents,
+  resolveUsagePeriodStartIso,
 } from './index.js';
 
 const snapshot = (accruedCents: number, viewsThisPeriod = 0): UsageSnapshot => ({
@@ -122,6 +123,37 @@ describe('serving restriction composition', () => {
     expect(result.allowanceRestricted).toBe(false);
     expect(result.spendingCapBlocked).toBe(true);
     expect(result.billableUsageBlocked).toBe(true);
+  });
+});
+
+describe('usage period resolution', () => {
+  const now = new Date('2026-06-15T12:30:00.000Z');
+
+  it('uses the mirrored Stripe period for an entitled paid subscription', () => {
+    expect(
+      resolveUsagePeriodStartIso(
+        {
+          effectiveTier: 'standard',
+          currentPeriodStart: '2026-06-07T08:00:00.000Z',
+        },
+        now,
+      ),
+    ).toBe('2026-06-07T08:00:00.000Z');
+  });
+
+  it('uses the current UTC calendar month for free-effective accounts', () => {
+    for (const inputs of [
+      {
+        effectiveTier: 'free' as const,
+        currentPeriodStart: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        effectiveTier: 'standard' as const,
+        currentPeriodStart: null,
+      },
+    ]) {
+      expect(resolveUsagePeriodStartIso(inputs, now)).toBe('2026-06-01T00:00:00.000Z');
+    }
   });
 });
 

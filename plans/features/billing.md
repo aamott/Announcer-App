@@ -16,7 +16,7 @@ Paid-tier entitlements apply only while the mirrored subscription status is `act
 
 ## Included usage
 
-Each tier includes a monthly view allowance (configurable constants in `packages/types`). At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
+Each tier includes a monthly view allowance (configurable constants in `packages/types`). Entitled paid subscriptions measure usage from the mirrored Stripe period start. Free-effective accounts have no renewing Stripe period, so their usage month resets at the current UTC calendar-month boundary; never treat a missing period as all-time usage. At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
 
 ## Billable view
 

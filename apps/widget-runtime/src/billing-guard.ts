@@ -29,6 +29,7 @@ import {
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
+  resolveUsagePeriodStartIso,
   type ServingEvaluationInputs,
 } from '@announceit/billing';
 import type { Env } from './env.js';
@@ -66,15 +67,6 @@ export function decideServing(inputs: WidgetSpendingInputs): ServingDecision {
   };
 }
 
-interface OwnerBilling {
-  readonly ownerId: string;
-  readonly tier: Tier;
-  readonly status: SubscriptionStatus | null;
-  readonly paygEnabled: boolean;
-  readonly spendingCapCents: number | null;
-  readonly periodStart: string;
-}
-
 function authHeaders(serviceKey: string): Record<string, string> {
   return {
     apikey: serviceKey,
@@ -82,38 +74,48 @@ function authHeaders(serviceKey: string): Record<string, string> {
   };
 }
 
-/** Loads the widget owner's billing context (owner id, tier, cap, period). */
-async function fetchOwnerBilling(
+interface OwnerBillingFacts {
+  readonly effectiveTier: Tier;
+  readonly effectivePaygEnabled: boolean;
+  readonly spendingCapCents: number | null;
+  readonly periodStart: string;
+  readonly widgetIds: readonly string[];
+}
+
+/**
+ * Loads the independent owner-billing facts concurrently. The widget row itself
+ * is not re-fetched: the serving data layer already read it once and passes the
+ * ownership fact (`owner_id`) already read with that row directly into this guard.
+ */
+async function fetchOwnerBillingFacts(
   url: string,
   headers: Record<string, string>,
-  widgetId: string,
-): Promise<OwnerBilling | null> {
-  const widgetRes = await fetch(
-    `${url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}&select=owner_id&limit=1`,
-    { headers },
-  );
-  if (!widgetRes.ok) {
-    // Diagnostic only: the status code, never the URL or headers (secrets).
-    console.warn(
-      `[billing-guard] widget owner lookup failed with status ${widgetRes.status}; failing open.`,
-    );
-    return null;
-  }
-  const widgetRows = (await widgetRes.json()) as Array<{ owner_id?: string }>;
-  const ownerId = widgetRows[0]?.owner_id;
-  if (!ownerId) return null;
+  ownerId: string,
+): Promise<OwnerBillingFacts | null> {
+  const encodedOwner = encodeURIComponent(ownerId);
+  const [subRes, widgetsRes] = await Promise.all([
+    fetch(
+      `${url}/rest/v1/subscriptions?user_id=eq.${encodedOwner}` +
+        `&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1`,
+      { headers },
+    ),
+    fetch(`${url}/rest/v1/widgets?owner_id=eq.${encodedOwner}&select=id`, { headers }),
+  ]);
 
-  const subRes = await fetch(
-    `${url}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(ownerId)}` +
-      `&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1`,
-    { headers },
-  );
   if (!subRes.ok) {
     console.warn(
       `[billing-guard] subscription lookup failed with status ${subRes.status}; failing open.`,
     );
     return null;
   }
+  if (!widgetsRes.ok) {
+    // Diagnostic only: the status code, never the URL or headers (secrets).
+    console.warn(
+      `[billing-guard] widgets usage lookup failed with status ${widgetsRes.status}; failing open.`,
+    );
+    return null;
+  }
+
   const subRows = (await subRes.json()) as Array<{
     tier?: Tier;
     status?: SubscriptionStatus;
@@ -121,15 +123,21 @@ async function fetchOwnerBilling(
     spending_cap_cents?: number | null;
     current_period_start?: string;
   }>;
+  const widgetRows = (await widgetsRes.json()) as Array<{ id?: string }>;
+  const widgetIds = widgetRows.flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
   const sub = subRows[0];
+  const rawTier = sub?.tier ?? 'free';
+  const effectiveTier = entitledTier(rawTier, sub?.status);
 
   return {
-    ownerId,
-    tier: sub?.tier ?? 'free',
-    status: sub?.status ?? null,
-    paygEnabled: sub?.payg_enabled ?? false,
+    effectiveTier,
+    effectivePaygEnabled: entitledPaygEnabled(sub?.payg_enabled ?? false, sub?.status),
     spendingCapCents: sub?.spending_cap_cents ?? null,
-    periodStart: sub?.current_period_start ?? new Date(0).toISOString(),
+    periodStart: resolveUsagePeriodStartIso({
+      effectiveTier,
+      currentPeriodStart: sub?.current_period_start ?? null,
+    }),
+    widgetIds,
   };
 }
 
@@ -181,25 +189,13 @@ function parseUsageRows(body: unknown): { total: number; count: number } | null 
 async function fetchViewsThisPeriod(
   url: string,
   headers: Record<string, string>,
-  ownerId: string,
+  widgetIds: readonly string[],
   sinceIso: string,
 ): Promise<number | null> {
-  const widgetsRes = await fetch(
-    `${url}/rest/v1/widgets?owner_id=eq.${encodeURIComponent(ownerId)}&select=id`,
-    { headers },
-  );
-  if (!widgetsRes.ok) {
-    // Diagnostic only: the status code, never the URL or headers (secrets).
-    console.warn(
-      `[billing-guard] widgets usage lookup failed with status ${widgetsRes.status}; failing open.`,
-    );
-    return null;
-  }
-  const ids = ((await widgetsRes.json()) as Array<{ id: string }>).map((r) => r.id);
-  if (ids.length === 0) return 0;
+  if (widgetIds.length === 0) return 0;
 
   const baseQuery =
-    `${url}/rest/v1/usage_events?widget_id=in.(${ids.map(encodeURIComponent).join(',')})` +
+    `${url}/rest/v1/usage_events?widget_id=in.(${widgetIds.map(encodeURIComponent).join(',')})` +
     `&occurred_at=gte.${encodeURIComponent(sinceIso)}&select=view_count&order=id.asc`;
 
   let total = 0;
@@ -237,37 +233,36 @@ async function fetchViewsThisPeriod(
  * delegates to {@link decideServing}.
  *
  * @param env - Worker environment (Supabase service-role creds).
- * @param widgetId - The widget being served.
+ * @param ownerId - The owner read with the served widget row snapshot.
  * @returns A {@link ServingDecision}, or `null` when billing data is unavailable
  *   (the caller should fail open and serve content).
  */
 export async function evaluateWidgetSpending(
   env: Env,
-  widgetId: string,
+  ownerId: string,
 ): Promise<ServingDecision | null> {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const url = env.SUPABASE_URL;
   const headers = authHeaders(env.SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    const owner = await fetchOwnerBilling(url, headers, widgetId);
+    const owner = await fetchOwnerBillingFacts(url, headers, ownerId);
     if (!owner) return null;
 
     const viewsThisPeriod = await fetchViewsThisPeriod(
       url,
       headers,
-      owner.ownerId,
+      owner.widgetIds,
       owner.periodStart,
     );
     // Fail open when usage data is unavailable: never evaluate caps against a
     // fabricated zero-usage figure.
     if (viewsThisPeriod === null) return null;
     return decideServing({
-      // Enforce entitlement at serve time: a canceled/incomplete subscription
-      // keeps no paid-tier allowance even if the mirror still carries one.
-      tier: entitledTier(owner.tier, owner.status),
+      // Entitlement stripping happened once while composing the billing facts.
+      tier: owner.effectiveTier,
       viewsThisPeriod,
-      paygEnabled: entitledPaygEnabled(owner.paygEnabled, owner.status),
+      paygEnabled: owner.effectivePaygEnabled,
       paygCentsPerView: paygCentsPerView(env),
       spendingCapCents: owner.spendingCapCents,
     });

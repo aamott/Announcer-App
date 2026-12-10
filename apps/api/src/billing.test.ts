@@ -55,12 +55,14 @@ interface CapturedPatch {
 function stubSupabase(
   row: Record<string, unknown>,
   options: { widgets?: Record<string, unknown>[]; usage?: Record<string, unknown>[] } = {},
-): { patches: CapturedPatch[] } {
+): { patches: CapturedPatch[]; urls: string[] } {
   const patches: CapturedPatch[] = [];
+  const urls: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: { method?: string; body?: string }) => {
       const url = String(input);
+      urls.push(url);
       if (init?.method === 'PATCH') {
         patches.push({ body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
         return {
@@ -77,11 +79,12 @@ function stubSupabase(
       return { ok: true, json: async () => options.usage ?? [] } as unknown as Response;
     }),
   );
-  return { patches };
+  return { patches, urls };
 }
 
 describe('changeSubscription tier mirroring', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     createSubscriptionMock.mockReset();
     changeTierMock.mockReset();
@@ -175,6 +178,42 @@ describe('changeSubscription tier mirroring', () => {
     expect(status.baseCents).toBe(0);
     expect(status.paygCents).toBe(0);
     expect(status.accruedCents).toBe(0);
+  });
+
+  it('uses the current UTC month rather than a static/epoch period for free-effective rows', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    const { urls } = stubSupabase(
+      { ...freeRow, current_period_start: new Date(0).toISOString() },
+      { widgets: [{ id: 'w1' }], usage: [] },
+    );
+
+    await buildStatus(baseEnv, 'user-1');
+
+    const usageUrl = urls.find((url) => url.includes('usage_events?'));
+    expect(decodeURIComponent(usageUrl ?? '')).toContain(
+      'occurred_at=gte.2026-06-01T00:00:00.000Z',
+    );
+    expect(decodeURIComponent(usageUrl ?? '')).not.toContain('occurred_at=gte.1970-01-01');
+    vi.useRealTimers();
+  });
+
+  it('uses the mirrored Stripe period for an entitled paid subscription', async () => {
+    const stripePeriodStart = '2026-06-07T08:00:00.000Z';
+    const { urls } = stubSupabase(
+      {
+        ...freeRow,
+        tier: 'standard',
+        stripe_subscription_id: 'sub_1',
+        current_period_start: stripePeriodStart,
+      },
+      { widgets: [{ id: 'w1' }], usage: [] },
+    );
+
+    await buildStatus(baseEnv, 'user-1');
+
+    const usageUrl = urls.find((url) => url.includes('usage_events?'));
+    expect(decodeURIComponent(usageUrl ?? '')).toContain(`occurred_at=gte.${stripePeriodStart}`);
   });
 
   it('keeps paid-tier entitlements during the past_due dunning window', async () => {

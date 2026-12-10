@@ -20,7 +20,7 @@ vi.mock('./supabase.js', () => ({
   markFirstServedAt: markFirstServedAtMock,
 }));
 
-import { loadWidgetRuntimeState, recordBillableView, recordFirstServed } from './data.js';
+import { loadWidgetServingState, recordBillableView, recordFirstServed } from './data.js';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
 
@@ -35,6 +35,7 @@ const CONFIG = {
 function widgetRow(overrides: Partial<WidgetRow> = {}): WidgetRow {
   return {
     id: 'widget-1',
+    owner_id: 'owner-1',
     config: CONFIG,
     status: 'active',
     deleted_at: null,
@@ -47,39 +48,40 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('loadWidgetRuntimeState lifecycle semantics', () => {
+describe('loadWidgetServingState lifecycle semantics', () => {
   it('returns missing for unknown widgets', async () => {
     fetchWidgetMock.mockResolvedValueOnce(null);
-    const result = await loadWidgetRuntimeState(env, 'nope', 30);
+    const result = await loadWidgetServingState(env, 'nope');
     expect(result.kind).toBe('missing');
   });
 
-  it('serves active non-deleted widgets as ready', async () => {
+  it('serves active non-deleted widgets as active', async () => {
     fetchWidgetMock.mockResolvedValueOnce(widgetRow());
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
-    expect(result.kind).toBe('ready');
-    if (result.kind === 'ready') {
-      expect(result.payload.widgetId).toBe('widget-1');
+    const result = await loadWidgetServingState(env, 'widget-1');
+    expect(result.kind).toBe('active');
+    if (result.kind === 'active') {
+      expect(result.widget.id).toBe('widget-1');
+      expect(result.widget.owner_id).toBe('owner-1');
       expect(result.firstServedAt).toBeNull();
     }
   });
 
   it('treats rows missing lifecycle columns as active (backfill parity)', async () => {
-    const legacy: WidgetRow = { id: 'widget-1', config: CONFIG };
+    const legacy: WidgetRow = { id: 'widget-1', owner_id: 'owner-1', config: CONFIG };
     fetchWidgetMock.mockResolvedValueOnce(legacy);
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
-    expect(result.kind).toBe('ready');
+    const result = await loadWidgetServingState(env, 'widget-1');
+    expect(result.kind).toBe('active');
   });
 
   it('draft widgets are unavailable-empty and never fetch announcements', async () => {
     fetchWidgetMock.mockResolvedValueOnce(widgetRow({ status: 'draft' }));
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
+    const result = await loadWidgetServingState(env, 'widget-1');
     expect(result).toEqual({ kind: 'unavailable', state: 'empty' });
   });
 
   it('archived widgets use the generic unavailable contract', async () => {
     fetchWidgetMock.mockResolvedValueOnce(widgetRow({ status: 'archived' }));
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
+    const result = await loadWidgetServingState(env, 'widget-1');
     expect(result).toEqual({ kind: 'unavailable', state: 'unavailable' });
   });
 
@@ -87,9 +89,9 @@ describe('loadWidgetRuntimeState lifecycle semantics', () => {
     fetchWidgetMock.mockResolvedValueOnce(
       widgetRow({ status: 'archived', deleted_at: '2026-03-01T00:00:00.000Z' }),
     );
-    const archivedResult = await loadWidgetRuntimeState(env, 'widget-1', 30);
+    const archivedResult = await loadWidgetServingState(env, 'widget-1');
     fetchWidgetMock.mockResolvedValueOnce(widgetRow({ status: 'archived' }));
-    const deletedResult = await loadWidgetRuntimeState(env, 'widget-1', 30);
+    const deletedResult = await loadWidgetServingState(env, 'widget-1');
     // Same public shape either way: no archived-vs-deleted leak.
     expect(archivedResult).toEqual(deletedResult);
     expect(deletedResult).toEqual({ kind: 'unavailable', state: 'unavailable' });
@@ -99,7 +101,7 @@ describe('loadWidgetRuntimeState lifecycle semantics', () => {
     fetchWidgetMock.mockResolvedValueOnce(
       widgetRow({ status: 'active', deleted_at: '2026-03-01T00:00:00.000Z' }),
     );
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
+    const result = await loadWidgetServingState(env, 'widget-1');
     expect(result.kind).toBe('unavailable');
   });
 
@@ -107,8 +109,8 @@ describe('loadWidgetRuntimeState lifecycle semantics', () => {
     fetchWidgetMock.mockResolvedValueOnce(
       widgetRow({ first_served_at: '2026-02-01T00:00:00.000Z' }),
     );
-    const result = await loadWidgetRuntimeState(env, 'widget-1', 30);
-    if (result.kind !== 'ready') throw new Error('expected ready');
+    const result = await loadWidgetServingState(env, 'widget-1');
+    if (result.kind !== 'active') throw new Error('expected active');
     expect(result.firstServedAt).toBe('2026-02-01T00:00:00.000Z');
   });
 });

@@ -77,6 +77,38 @@ export function entitledTier(tier: Tier, status: SubscriptionStatus | null | und
   return ENTITLED_STATUSES.has(status) ? tier : 'free';
 }
 
+/** Inputs for choosing the usage window used by allowances and accrued spend. */
+export interface UsagePeriodInputs {
+  /** Entitlement-adjusted tier; paid Stripe periods apply only while paid entitlement exists. */
+  readonly effectiveTier: Tier;
+  /** Mirrored Stripe billing-period start, when one exists. */
+  readonly currentPeriodStart: string | null | undefined;
+}
+
+/** Start of the current UTC calendar month as an ISO timestamp. */
+function utcMonthStartIso(now: Date = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+/**
+ * Resolves the usage-window start shared by the API and widget runtime.
+ *
+ * Entitled paid subscriptions use Stripe's mirrored billing period. Free-effective
+ * accounts have no renewing Stripe period — including accounts with no mirror row
+ * and canceled/incomplete paid mirrors — so their monthly allowance resets at the
+ * current UTC calendar-month boundary. Never fall back to the Unix epoch: that
+ * would silently turn a monthly allowance into an all-time allowance.
+ */
+export function resolveUsagePeriodStartIso(
+  inputs: UsagePeriodInputs,
+  now: Date = new Date(),
+): string {
+  if (inputs.effectiveTier !== 'free' && inputs.currentPeriodStart) {
+    return inputs.currentPeriodStart;
+  }
+  return utcMonthStartIso(now);
+}
+
 /** PAYG is honored only for subscriptions whose status carries entitlement. */
 export function entitledPaygEnabled(
   paygEnabled: boolean,

@@ -17,7 +17,12 @@ import {
   restrictedPayload,
   unavailablePayload,
 } from './responses.js';
-import { loadWidgetRuntimeState, recordBillableView, recordFirstServed } from './data.js';
+import {
+  buildWidgetRuntimePayload,
+  loadWidgetServingState,
+  recordBillableView,
+  recordFirstServed,
+} from './data.js';
 import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
@@ -72,7 +77,7 @@ export default {
           return preflight();
 
         case 'widget': {
-          const result = await loadWidgetRuntimeState(env, route.widgetId, defaultTtl);
+          const result = await loadWidgetServingState(env, route.widgetId);
           if (result.kind === 'missing') return notFound();
 
           // Lifecycle-unavailable widgets (draft/archived/soft-deleted) are NEVER
@@ -90,27 +95,36 @@ export default {
             );
           }
 
-          const { payload } = result;
           const firstServedEvidence = appearsEmbedBrowserOriginated(request);
 
           // WP-15: the included-view allowance (while PAYG is inactive) and the
           // owner-set spending cap are independent billing protections. If either
           // boundary is reached, serve the restricted state and do NOT count a view.
           // Fails open (serves content) when billing data is unavailable.
-          const serving = await evaluateWidgetSpending(env, route.widgetId);
+          const serving = await evaluateWidgetSpending(env, result.widget.owner_id);
           // First-served instrumentation is shared by both active serve paths:
           // normal content and the restricted active payload. It is out-of-band,
           // idempotent, and requires the browser-embed origin signal; direct
-          // API/curl hits do not count.
-          if (firstServedEvidence) {
-            ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
-          }
+          // API/curl hits do not count. For normal content it is scheduled only
+          // after the payload builds successfully — a failed content load is not
+          // evidence of a working installation.
+          const scheduleFirstServed = () => {
+            if (firstServedEvidence) {
+              ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
+            }
+          };
           if (serving && !serving.canServe) {
+            scheduleFirstServed();
             return jsonResponse(
-              restrictedPayload(route.widgetId, payload.config.restrictedMessage),
-              payload.cacheTtlSeconds,
+              restrictedPayload(route.widgetId, result.widget.config.restrictedMessage),
+              defaultTtl,
             );
           }
+
+          // Billing allows content (or failed open): only now pay the
+          // announcement query + rendering cost for a serve visitors can see.
+          const payload = await buildWidgetRuntimePayload(env, result.widget, defaultTtl);
+          scheduleFirstServed();
 
           // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
           // before it counts as billable. Recording is out-of-band so it never

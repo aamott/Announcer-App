@@ -23,6 +23,7 @@ import {
   overageViews,
   paygActiveForTier,
   paygChargeCents,
+  resolveUsagePeriodStartIso,
 } from '@announceit/billing';
 import {
   attachTestCard,
@@ -51,7 +52,10 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
   // depends on subscription status. Every allowance, PAYG, and accrued-cost
   // figure below uses the effective tier so the API agrees with the edge.
   const effectiveTier = entitledTier(tier, sub?.status);
-  const periodStart = sub?.current_period_start ?? new Date(0).toISOString();
+  const periodStart = resolveUsagePeriodStartIso({
+    effectiveTier,
+    currentPeriodStart: sub?.current_period_start ?? null,
+  });
 
   const widgetIds = await getOwnedWidgetIds(env, userId);
   const viewsThisPeriod = await sumViewsSince(env, widgetIds, periodStart);

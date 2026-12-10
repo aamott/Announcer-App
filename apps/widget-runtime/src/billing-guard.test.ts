@@ -122,7 +122,10 @@ describe('decideServing (pure cap enforcement)', () => {
 });
 
 describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   const env: Env = {
     DEFAULT_CACHE_TTL_SECONDS: '30',
@@ -132,7 +135,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
   };
 
   it('returns null (fail open) when Supabase is unconfigured', async () => {
-    const result = await evaluateWidgetSpending({ DEFAULT_CACHE_TTL_SECONDS: '30' }, 'w1');
+    const result = await evaluateWidgetSpending({ DEFAULT_CACHE_TTL_SECONDS: '30' }, 'owner-1');
     expect(result).toBeNull();
   });
 
@@ -143,7 +146,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         throw new Error('network down');
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
   });
 
   it('returns null (fail open) when the usage events fetch is non-OK, with a diagnostic', async () => {
@@ -170,7 +173,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
       }),
     );
     // A failed usage lookup must NOT masquerade as zero views.
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('usage events lookup failed'));
     // Diagnostics must never leak the service-role key or request URLs.
     for (const call of warn.mock.calls) {
@@ -193,7 +196,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -218,7 +221,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.canServe).toBe(true);
   });
@@ -242,7 +245,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.canServe).toBe(true);
   });
@@ -269,7 +272,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.canServe).toBe(true);
   });
@@ -297,7 +300,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.canServe).toBe(false);
     expect(result?.evaluation.state).toBe('ok');
@@ -330,7 +333,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.canServe).toBe(false);
     expect(result?.evaluation.state).toBe('capped');
@@ -356,7 +359,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result?.canServe).toBe(true);
   });
 
@@ -392,7 +395,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     // 99,000 + 19,800 = 118,800 views ≥ 100,000 allowance ⇒ restricted.
     expect(result?.canServe).toBe(false);
@@ -410,7 +413,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -426,8 +429,90 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
     vi.restoreAllMocks();
+  });
+
+  it('uses the current UTC month when no subscription mirror row exists', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(input);
+        if (input.includes('/subscriptions?')) return jsonResponse([]);
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([]);
+        return jsonResponse([]);
+      }),
+    );
+
+    const result = await evaluateWidgetSpending(env, 'owner-1');
+
+    expect(result).not.toBeNull();
+    const usageUrl = decodeURIComponent(urls.find((url) => url.includes('/usage_events?')) ?? '');
+    expect(usageUrl).toContain('occurred_at=gte.2026-06-01T00:00:00.000Z');
+    expect(usageUrl).not.toContain('occurred_at=gte.1970-01-01');
+  });
+
+  it('ignores a static free-row period start and resets usage at the UTC month boundary', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(input);
+        if (input.includes('/subscriptions?')) {
+          return jsonResponse([
+            {
+              tier: 'free',
+              status: 'active',
+              stripe_subscription_id: null,
+              current_period_start: '1970-01-01T00:00:00.000Z',
+            },
+          ]);
+        }
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([]);
+        return jsonResponse([]);
+      }),
+    );
+
+    await evaluateWidgetSpending(env, 'owner-1');
+
+    const usageUrl = decodeURIComponent(urls.find((url) => url.includes('/usage_events?')) ?? '');
+    expect(usageUrl).toContain('occurred_at=gte.2026-06-01T00:00:00.000Z');
+  });
+
+  it('uses the mirrored Stripe period for an entitled paid subscription', async () => {
+    const stripePeriodStart = '2026-06-07T08:00:00.000Z';
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(input);
+        if (input.includes('/subscriptions?')) {
+          return jsonResponse([
+            {
+              tier: 'standard',
+              status: 'active',
+              stripe_subscription_id: 'sub_1',
+              current_period_start: stripePeriodStart,
+            },
+          ]);
+        }
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([]);
+        return jsonResponse([]);
+      }),
+    );
+
+    await evaluateWidgetSpending(env, 'owner-1');
+
+    const usageUrl = decodeURIComponent(urls.find((url) => url.includes('/usage_events?')) ?? '');
+    expect(usageUrl).toContain(`occurred_at=gte.${stripePeriodStart}`);
   });
 
   it('returns null (fail open) when the server never yields a short page', async () => {
@@ -447,7 +532,7 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
         return jsonResponse([]);
       }),
     );
-    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    expect(await evaluateWidgetSpending(env, 'owner-1')).toBeNull();
     // The defensive bound caps the loop at exactly 2,000 page fetches.
     expect(usageFetches).toBe(2_000);
     vi.restoreAllMocks();
@@ -502,11 +587,15 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
 
   /** Stubs fetch for an owner whose subscription row carries the given status/tier. */
   function stubBillingFetch(subscription: Record<string, unknown>, viewCount: number) {
+    const row =
+      subscription.status === 'active' || subscription.status === 'past_due'
+        ? { stripe_subscription_id: 'sub_1', ...subscription }
+        : subscription;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string) => {
         if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
-        if (input.includes('/subscriptions?')) return jsonResponse([subscription]);
+        if (input.includes('/subscriptions?')) return jsonResponse([row]);
         if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
         if (input.includes('/usage_events?')) return jsonResponse([{ view_count: viewCount }]);
         return jsonResponse([]);
@@ -526,7 +615,7 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
       },
       182_000,
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result?.evaluation.state).toBe('capped');
     expect(result?.canServe).toBe(false);
   });
@@ -545,7 +634,7 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
       },
       182_000,
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result).not.toBeNull();
     expect(result?.evaluation.state).toBe('ok');
     expect(result?.evaluation.capFraction).toBe(0);
@@ -565,7 +654,7 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
       },
       2_000_000,
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     // 2M views on premium would be 1M overage * 0.05c = 50,000c — way past cap
     // if the mirrored premium tier were honored. Enforcement strips it.
     expect(result?.evaluation.state).toBe('ok');
@@ -583,7 +672,7 @@ describe('evaluateWidgetSpending — subscription-status enforcement', () => {
       },
       182_000,
     );
-    const result = await evaluateWidgetSpending(env, 'w1');
+    const result = await evaluateWidgetSpending(env, 'owner-1');
     expect(result?.evaluation.state).toBe('capped');
     expect(result?.canServe).toBe(false);
   });

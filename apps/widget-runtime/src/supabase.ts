@@ -35,6 +35,8 @@ function headers(c: SupabaseCreds, extra: Record<string, string> = {}): Record<s
 
 export interface WidgetRow {
   readonly id: string;
+  /** Account whose subscription, allowance, and spending controls govern serving. */
+  readonly owner_id: string;
   readonly config: WidgetConfig;
   /** Lifecycle columns. Optional so pre-lifecycle rows/fixtures remain valid. */
   readonly status?: WidgetStatus;
@@ -68,21 +70,21 @@ async function isUnknownColumnError(res: Response, columnPattern: RegExp): Promi
  * Deploy-order fallback: additive migration 0009 should be applied before this
  * runtime, but a brief skew must not become a public widget outage. If the
  * lifecycle projection is rejected because those columns do not exist yet, the
- * worker retries the pre-migration `id,config` projection. Omitting lifecycle
+ * worker retries the pre-migration `id,owner_id,config` projection. Omitting lifecycle
  * fields is already the backwards-compatible "active and live" representation
  * consumed by `loadWidgetRuntimeState`.
  */
 export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow | null> {
   const c = creds(env);
   const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
-  const lifecycleUrl = `${baseQuery}&select=id,config,status,deleted_at,first_served_at&limit=1`;
+  const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at&limit=1`;
   const res = await fetch(lifecycleUrl, { headers: headers(c) });
 
   if (!res.ok) {
     if (!(await isUnknownColumnError(res, /status|deleted_at|first_served_at/))) {
       throw new Error(`fetchWidget failed: ${res.status}`);
     }
-    const legacyUrl = `${baseQuery}&select=id,config&limit=1`;
+    const legacyUrl = `${baseQuery}&select=id,owner_id,config&limit=1`;
     const legacyRes = await fetch(legacyUrl, { headers: headers(c) });
     if (!legacyRes.ok) throw new Error(`fetchWidget legacy fallback failed: ${legacyRes.status}`);
     const rows = (await legacyRes.json()) as WidgetRow[];
