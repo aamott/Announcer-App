@@ -22,12 +22,12 @@ vi.mock('../../widgets/widgetsApi.js', () => ({
 
 let designerProps: {
   readonly canEdit: boolean;
-  readonly onSave: (config: WidgetConfig) => Promise<void>;
+  readonly onSave: (config: WidgetConfig) => Promise<WidgetConfig>;
 } | null = null;
 vi.mock('../../widgets/designer/WidgetDesigner.js', () => ({
   WidgetDesigner: (props: {
     readonly canEdit: boolean;
-    readonly onSave: (config: WidgetConfig) => Promise<void>;
+    readonly onSave: (config: WidgetConfig) => Promise<WidgetConfig>;
   }) => {
     designerProps = props;
     return (
@@ -117,7 +117,7 @@ describe('WidgetDesignPage', () => {
     expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
   });
 
-  it('persists design through the single config update path and refreshes widget state', async () => {
+  it('persists design through the optimistic config path and refreshes widget state', async () => {
     renderPage('owner');
     fireEvent.click(screen.getByRole('button', { name: 'invoke save' }));
 
@@ -125,6 +125,7 @@ describe('WidgetDesignPage', () => {
     expect(updateWidgetConfigMock).toHaveBeenCalledWith(
       'w1',
       expect.objectContaining({ themeId: 'midnight', maxItems: 3 }),
+      makeWidget().config,
     );
     expect(widgetState.setWidget).toHaveBeenCalledWith(
       expect.objectContaining({ config: expect.objectContaining({ themeId: 'midnight' }) }),

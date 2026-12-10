@@ -16,7 +16,7 @@
  *   with an explanation, never a 404.
  *
  * The page body owns every mutation exactly once — rename and the single
- * whole-document config write through the typed widget data-access paths,
+ * optimistic merged config write through the typed widget data-access paths,
  * owner-only lifecycle/delete through the API worker — and passes plain
  * props + callbacks down to the presentational sections. Feedback is
  * section-local so dirty/error state stays visible on small screens.
@@ -107,9 +107,10 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
   }
 
   /**
-   * Persists the Settings-owned config fields as ONE whole-document write —
-   * the config column is a single JSONB document, so the merge preserves the
-   * designer-owned fields (theme, tokens, custom CSS) verbatim.
+   * Persists the Settings-owned config fields through the shared optimistic
+   * write helper. Only these two scalar fields are reapplied if a designer
+   * write races the save; designer-owned fields are never resurrected from
+   * this page's stale snapshot.
    */
   async function handleSaveConfig(config: {
     readonly maxItems: number | null;
@@ -118,7 +119,13 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
     setGeneralBusy(true);
     setGeneralFeedback(CLEAR_FEEDBACK);
     try {
-      setWidget(await updateWidgetConfig(widgetId, { ...currentWidget.config, ...config }));
+      setWidget(
+        await updateWidgetConfig(
+          widgetId,
+          { ...currentWidget.config, ...config },
+          currentWidget.config,
+        ),
+      );
       setGeneralFeedback({ error: null, notice: 'Configuration saved.' });
     } catch (e) {
       setGeneralFeedback({ error: messageOf(e, 'Failed to save configuration.'), notice: null });

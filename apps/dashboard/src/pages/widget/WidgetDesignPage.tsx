@@ -37,9 +37,12 @@ function WidgetDesignBody({ widgetId }: { readonly widgetId: string }) {
     return <StatusMessage tone="error">Unable to load widget permissions.</StatusMessage>;
   }
 
-  async function handleSave(config: WidgetConfig): Promise<void> {
-    const updated = await updateWidgetConfig(widgetId, config);
+  const currentWidget = widget;
+
+  async function handleSave(config: WidgetConfig): Promise<WidgetConfig> {
+    const updated = await updateWidgetConfig(widgetId, config, currentWidget.config);
     setWidget(updated);
+    return updated.config;
   }
 
   const canEdit = Boolean(

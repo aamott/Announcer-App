@@ -20,6 +20,7 @@ import {
   getWidget,
   listWidgets,
   renameWidget,
+  updateWidgetConfig,
 } from '@announceit/api-client';
 
 const url = process.env.SUPABASE_URL;
@@ -90,5 +91,31 @@ run('Widget CRUD via Supabase (RLS-enforced)', () => {
     await admin.from('widgets').delete().eq('id', created.id);
     await admin.from('widgets').delete().eq('id', clone.id);
     expect(await countOwnedWidgets(anon, userId)).toBe(0);
+  });
+
+  it('merges a stale settings-style save with an upstream designer write instead of losing it', async () => {
+    const created = await createWidget(anon, { ownerId: userId, name: 'Config race feed' });
+    try {
+      const base = created.config;
+      const upstream = {
+        ...base,
+        themeId: 'midnight',
+        tokens: { accentColor: '#123456' },
+      };
+      const upstreamWrite = await anon
+        .from('widgets')
+        .update({ config: upstream, updated_at: new Date().toISOString() })
+        .eq('id', created.id);
+      expect(upstreamWrite.error).toBeNull();
+
+      // This desired document is derived from the stale pre-designer snapshot,
+      // but only maxItems/restrictedMessage changed there. The helper must
+      // refetch and preserve midnight/tokens on retry.
+      const desired = { ...base, maxItems: 5, restrictedMessage: 'Paused' };
+      const saved = await updateWidgetConfig(anon, created.id, desired, base);
+      expect(saved.config).toEqual({ ...upstream, maxItems: 5, restrictedMessage: 'Paused' });
+    } finally {
+      await admin.from('widgets').delete().eq('id', created.id);
+    }
   });
 });
