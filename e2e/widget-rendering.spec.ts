@@ -14,24 +14,52 @@ const RUNTIME_URL = process.env['VITE_WIDGET_RUNTIME_URL'] ?? 'http://localhost:
 test.describe('Critical Path 4 — Widget Rendering', () => {
   test.skip(!isConfigured, 'Supabase not configured');
 
-  test('widget runtime returns content for the seeded widget', async ({ request }) => {
+  test('widget runtime returns a valid rendered payload for the seeded widget', async ({
+    request,
+  }) => {
     // The public payload route consumed by the embed loader is /widget/:id.
+    // Playwright's API request context is not a browser cache, so the runtime
+    // must produce the full documented payload rather than an empty/cached body.
     const res = await request.get(`${RUNTIME_URL}/widget/${SEEDED_WIDGET_ID}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('application/json');
+    expect(res.headers()['cache-control']).toContain('private');
 
-    // The worker should respond (it may return JSON or the widget payload).
-    // Accept 200 (success) or 304 (cache hit).
-    expect([200, 304]).toContain(res.status());
+    const payload = (await res.json()) as {
+      widgetId?: string;
+      cacheTtlSeconds?: number;
+      restricted?: boolean;
+      unavailable?: boolean;
+      announcements?: Array<{ title?: string; content?: string }>;
+      rendered?: { css?: string; markup?: string; state?: string };
+    };
+    expect(payload.widgetId).toBe(SEEDED_WIDGET_ID);
+    expect(payload.restricted).not.toBe(true);
+    expect(payload.unavailable).not.toBe(true);
+    expect(payload.cacheTtlSeconds).toEqual(expect.any(Number));
 
-    if (res.status() === 200) {
-      const body = await res.text();
-      // The response should contain widget data — either JSON with announcements
-      // or an HTML/JS payload referencing the widget.
-      expect(body.length).toBeGreaterThan(0);
-    }
+    // The provisioning fixture guarantees the live "Winter Sale" announcement;
+    // publishing specs may add their own live rows to the same dev fixture.
+    expect(payload.announcements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Winter Sale',
+          content: 'Warm up with 15% off all week.',
+        }),
+      ]),
+    );
+    expect(payload.rendered?.state).toBe('content');
+    expect(payload.rendered?.css).toEqual(expect.any(String));
+    expect(payload.rendered?.markup).toContain('Winter Sale');
+    expect(payload.rendered?.markup).toContain('Warm up with 15% off all week.');
+    expect(payload.rendered?.markup).not.toContain('Product Launch');
+    expect(payload.rendered?.markup).not.toContain('Expired Promo');
+    expect(payload.rendered?.markup).not.toContain('Quiet Draft');
   });
 
-  test('widget runtime returns 404 for nonexistent widget', async ({ request }) => {
+  test('widget runtime returns 404 for a valid-but-unknown widget id', async ({ request }) => {
     const res = await request.get(`${RUNTIME_URL}/widget/00000000-0000-0000-0000-000000000000`);
-    expect([404, 400]).toContain(res.status());
+    expect(res.status()).toBe(404);
+    await expect(res.json()).resolves.toEqual({ error: 'not_found' });
   });
 });
