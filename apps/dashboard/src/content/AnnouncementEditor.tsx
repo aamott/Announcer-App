@@ -19,7 +19,8 @@
  *
  * Widget selection is editor-optional:
  *   - Pass `widgetOptions` (hub "create") to render a required widget picker;
- *     the chosen id is returned in the submitted values.
+ *     the chosen id is returned in the submitted values. `initialWidgetId` may
+ *     preselect one of those options for a canonical deep link.
  *   - Pass `widgetLabel` (widget page, or any edit) to show the fixed widget as
  *     read-only context with no picker.
  */
@@ -77,6 +78,8 @@ export interface AnnouncementEditorProps {
   readonly announcementId?: string | undefined;
   /** When provided, renders a required widget picker (cross-widget create). */
   readonly widgetOptions?: readonly AnnouncementWidgetOption[] | undefined;
+  /** Preselected picker value for creation deep links; must be one of widgetOptions. */
+  readonly initialWidgetId?: string | undefined;
   /** Fixed widget name shown read-only when no picker is rendered. */
   readonly widgetLabel?: string | undefined;
   /** Submit button label (e.g. "Publish announcement" / "Save changes"). */
@@ -118,6 +121,7 @@ export function AnnouncementEditor({
   initial,
   announcementId,
   widgetOptions,
+  initialWidgetId,
   widgetLabel,
   submitLabel = 'Save announcement',
   busy = false,
@@ -140,7 +144,7 @@ export function AnnouncementEditor({
     content: initial?.content ?? '',
     published: initial?.published ?? true,
     sortOrder: initial?.sortOrder ?? 0,
-    widgetId: initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+    widgetId: initial?.widgetId ?? initialWidgetId ?? widgetOptions?.[0]?.id ?? '',
     timing: timingOf(initial),
     startInput: isoToLocalDateTimeInput(initial?.startsAt ?? null),
     endsMode: initial?.endsAt ? 'auto' : 'manual',
@@ -177,7 +181,7 @@ export function AnnouncementEditor({
   const [content, setContent] = useState(restoredDraft?.content ?? initial?.content ?? '');
   const [sortOrder] = useState(initial?.sortOrder ?? 0);
   const [widgetId, setWidgetId] = useState(
-    restoredDraft?.widgetId ?? initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+    restoredDraft?.widgetId ?? initial?.widgetId ?? initialWidgetId ?? widgetOptions?.[0]?.id ?? '',
   );
 
   // Scheduling UI state. Restored drafts written before scheduling existed

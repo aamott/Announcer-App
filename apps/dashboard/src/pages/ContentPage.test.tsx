@@ -229,6 +229,20 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('preselects the publishable widget named by the creation deep link', () => {
+    twoWidgetSetup();
+    renderPage('owner', { w1: 'owner', w2: 'owner' }, ['/content?create=1&widget=w2']);
+    const picker = within(screen.getByRole('dialog')).getByLabelText('Widget');
+    expect(picker).toHaveValue('w2');
+  });
+
+  it('falls back to a publishable widget when the deep-linked widget is not publishable', () => {
+    twoWidgetSetup();
+    renderPage('owner', { w1: 'owner', w2: 'viewer' }, ['/content?create=1&widget=w2']);
+    const picker = within(screen.getByRole('dialog')).getByLabelText('Widget');
+    expect(picker).toHaveValue('w1');
+  });
+
   it('opens the edit editor from the ?edit deep link when the role allows', () => {
     listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
     renderPage('owner', undefined, ['/content?edit=a1']);

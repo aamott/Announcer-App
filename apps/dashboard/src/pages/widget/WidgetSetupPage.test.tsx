@@ -171,7 +171,7 @@ describe('WidgetSetupPage verification states', () => {
     expect(screen.getByText(/browser-originated embed request/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Post your first announcement' })).toHaveAttribute(
       'href',
-      '/widgets/w1',
+      '/content?create=1&widget=w1',
     );
     expect(screen.queryByRole('link', { name: 'Go to your widget' })).not.toBeInTheDocument();
   });

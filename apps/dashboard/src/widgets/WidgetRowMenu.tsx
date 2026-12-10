@@ -79,7 +79,7 @@ export function WidgetRowMenu({
                 role="menuitem"
                 tabIndex={-1}
                 className={dropdownMenuItemVariants()}
-                to={`${base}`}
+                to={`/content?create=1&widget=${widget.id}`}
                 onClick={close}
               >
                 New announcement

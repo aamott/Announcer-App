@@ -179,6 +179,12 @@ export function ContentPage() {
     () => publishable.map((widget) => ({ id: widget.id, name: widget.name })),
     [publishable],
   );
+  // The URL widget filter is also the creation preselection contract. Only a
+  // publishable id may preselect the picker; unknown/denied ids fail closed to
+  // the editor's normal first publishable option.
+  const initialCreateWidgetId = widgetOptions.some((option) => option.id === query.widget)
+    ? query.widget
+    : undefined;
   const viewerOnly = rolesStatus === 'ready' && hasWidgets && !canPublishAnywhere;
 
   function openCreate() {
@@ -414,6 +420,7 @@ export function ContentPage() {
             : null
         }
         widgetOptions={editing ? undefined : widgetOptions}
+        initialWidgetId={editing ? undefined : initialCreateWidgetId}
         widgetLabel={editing ? widgetMap.get(editing.widgetId) : undefined}
         announcementId={editing?.id}
         onDelete={

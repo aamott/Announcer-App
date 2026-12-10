@@ -362,6 +362,10 @@ describe('WidgetsPage row actions', () => {
       expect(within(menu).getByText(item)).toBeInTheDocument();
     }
     expect(within(menu).getByText('Delete')).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'New announcement' })).toHaveAttribute(
+      'href',
+      '/content?create=1&widget=w1',
+    );
     // Fully set-up widget: no Finish setup item.
     expect(within(menu).queryByText('Finish setup')).not.toBeInTheDocument();
   });
@@ -372,6 +376,12 @@ describe('WidgetsPage row actions', () => {
     const menu = openMenu('Fresh widget');
     const finishSetup = within(menu).getByText('Finish setup');
     expect(finishSetup.closest('a')).toHaveAttribute('href', '/widgets/w1/setup');
+    // Creation deliberately routes through the Content hub: the unverified
+    // widget management URL itself belongs to guided setup.
+    expect(within(menu).getByRole('menuitem', { name: 'New announcement' })).toHaveAttribute(
+      'href',
+      '/content?create=1&widget=w1',
+    );
   });
 
   it('hides role-gated actions for a viewer (never merely disabled)', () => {
