@@ -8,15 +8,14 @@
  * while making Save a single design-config persistence call. Settings-owned
  * behavior fields are carried through untouched and are not editable here.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import type { WidgetConfig } from '@announceit/types';
-import { Button, ConfirmDialog, StatusMessage, cn } from '@announceit/ui';
+import { Button, ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
 import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { useSession } from '../../auth/SessionContext.js';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
-import { CodeEditor } from './CodeEditor.js';
 import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
 import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
@@ -34,6 +33,12 @@ export interface WidgetDesignerProps {
 }
 
 const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
+
+// Monaco is large even when self-hosted; design-mode users should not download
+// it until they explicitly open Code mode.
+const LazyCodeEditor = lazy(() =>
+  import('./CodeEditor.js').then((module) => ({ default: module.CodeEditor })),
+);
 
 function sessionStorageOrNull(): Storage | null {
   try {
@@ -269,11 +274,13 @@ export function WidgetDesigner({
                   </Button>
                 </div>
                 <div className="flex min-h-96 flex-1 flex-col lg:min-h-0">
-                  <CodeEditor
-                    cssText={designer.cssText}
-                    onCssChange={designer.setCssText}
-                    onSave={() => void handleSave()}
-                  />
+                  <Suspense fallback={<Spinner label="Loading code editor" />}>
+                    <LazyCodeEditor
+                      cssText={designer.cssText}
+                      onCssChange={designer.setCssText}
+                      onSave={() => void handleSave()}
+                    />
+                  </Suspense>
                 </div>
                 <div className="border-t border-border bg-surface px-3 py-2.5">
                   {cssIssue ? (

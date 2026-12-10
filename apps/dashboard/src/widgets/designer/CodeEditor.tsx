@@ -4,11 +4,13 @@
  * editing a visual token rewrites the managed block here. Monaco follows the
  * dashboard's light/dark theme rather than forcing a dark editor in light mode.
  *
- * Monaco is loaded only on the client; unit tests mock `@monaco-editor/react`
- * so the suite stays fast and offline.
+ * Monaco is bundled and self-hosted through `monacoSetup`; unit tests mock
+ * `@monaco-editor/react` and the setup boundary so the suite stays fast and
+ * offline.
  */
 import { useEffect, useRef, useState } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
+import './monacoSetup.js';
 import { useMediaQuery } from './useMediaQuery.js';
 
 export interface CodeEditorProps {

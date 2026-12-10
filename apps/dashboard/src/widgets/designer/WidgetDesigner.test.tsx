@@ -20,6 +20,8 @@ vi.mock('../../content/useAnnouncements.js', () => ({
   useAnnouncements: () => announcementsState,
 }));
 
+vi.mock('./monacoSetup.js', () => ({}));
+
 vi.mock('@monaco-editor/react', () => ({
   default: ({
     value,
@@ -261,7 +263,7 @@ describe('routed WidgetDesigner shell', () => {
     renderDesigner();
 
     fireEvent.click(await screen.findByRole('radio', { name: '</> Code' }));
-    fireEvent.change(screen.getByLabelText('CSS editor'), {
+    fireEvent.change(await screen.findByLabelText('CSS editor'), {
       target: { value: '.announceit-feed { display }' },
     });
 
