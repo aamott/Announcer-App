@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
 import { requireDevSupabaseUrl, requireMatchingDevDatabaseUrl } from './dev-project-guard.mjs';
+import { postgresSslOption } from './postgres-ssl.mjs';
 
 const { Client } = pg;
 
@@ -67,7 +68,7 @@ function setEnvVar(content, key, value) {
 
 const userId = await ensureAuthUser();
 
-const client = new Client({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } });
+const client = new Client({ connectionString: DATABASE_URL, ssl: postgresSslOption(DATABASE_URL) });
 await client.connect();
 try {
   await client.query(
