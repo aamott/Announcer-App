@@ -158,7 +158,7 @@ export function LifecycleSection({
 
         <Row
           title="Transfer ownership"
-          copy="Gives full control to an existing member after confirmation. You become “Can edit widget”; billing stays on your account."
+          copy="Gives full control to an existing member after confirmation. You become “Can edit widget”; future usage billing moves to their account."
           danger
         >
           <Button

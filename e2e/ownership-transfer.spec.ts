@@ -110,7 +110,7 @@ test.describe('Critical Path 6 — Ownership Transfer', () => {
     await transferButton.click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(/billing stays on your account/i);
+    await expect(dialog).toContainText(/future usage billing for this widget moves/i);
   });
 
   test('ownership transfer dialog can be dismissed without transferring', async ({

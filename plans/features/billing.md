@@ -20,6 +20,10 @@ Each tier includes a monthly view allowance (configurable constants in `packages
 
 Counts when: an active widget content payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served active payload = billable" is the honest definition. Draft, archived, and soft-deleted widgets serve only lifecycle-unavailable responses and are never billable; fraud-filtered and serving-restricted responses are also unbillable.
 
+## Ownership transfer attribution
+
+Widget ownership determines which account's subscription, included-view allowance, PAYG state, spending cap, and tier quotas govern serving. When ownership transfer commits, future usage billing and serving-limit responsibility move to the new owner; their plan and spending controls apply immediately. Stripe subscriptions themselves remain account-level and are never moved by widget transfer.
+
 ## Restricted widget state
 
 At either serving boundary (included-view allowance while PAYG is inactive, or the owner-set money spending cap): do not serve additional billable content and do not count the view. The widget disappears by default so visitors never see billing problems; owners can opt into public `restrictedMessage` copy. Billing state is never exposed otherwise. A restricted active response may still record browser-embed first-serve evidence when the request passes the embed-origin check, but never usage. Enforcement is **best-effort, not a hard guarantee**: it deliberately fails open when billing data cannot be loaded (availability tradeoff — see `architecture.md`). Product copy must not promise a hard cap.

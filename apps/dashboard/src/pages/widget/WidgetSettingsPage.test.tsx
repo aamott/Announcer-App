@@ -324,9 +324,9 @@ describe('WidgetSettingsPage — Lifecycle & danger', () => {
     renderPage('owner');
     fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership…' }));
     const dialog = await screen.findByRole('alertdialog');
-    // Copy contract: former owner becomes an editor-equivalent, billing stays.
+    // Copy contract: former owner becomes an editor-equivalent; billing responsibility moves.
     expect(dialog).toHaveTextContent(/Can edit widget/);
-    expect(dialog).toHaveTextContent(/Billing stays on your account/i);
+    expect(dialog).toHaveTextContent(/Future usage billing for this widget moves/i);
 
     // Wait for members to load; pending invitations are not eligible targets.
     const select = await screen.findByLabelText('New owner');
