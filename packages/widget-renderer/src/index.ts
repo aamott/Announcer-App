@@ -101,76 +101,61 @@ export interface ThemeDef {
 const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const DEFAULT_THEME: ThemeId = 'default';
 
+/**
+ * Default token baseline shared by the catalogue. Themes below declare only
+ * their deliberate deviations, keeping the visual differences easy to audit;
+ * every public ThemeDef is still expanded to a complete token map.
+ */
+const DEFAULT_TOKENS: Readonly<Record<string, string>> = {
+  backgroundColor: '#ffffff',
+  textColor: '#1b1f24',
+  accentColor: '#3b5bdb',
+  borderColor: '#e2e5ea',
+  fontFamily: SANS,
+  fontSize: '15px',
+  titleSize: '18px',
+  cornerRadius: '8px',
+  itemSpacing: '12px',
+  padding: '16px',
+};
+
+function defineTheme(
+  id: ThemeId,
+  label: string,
+  description: string,
+  overrides: Readonly<Record<string, string>>,
+): ThemeDef {
+  return { id, label, description, tokens: { ...DEFAULT_TOKENS, ...overrides } };
+}
+
 /** Built-in theme catalogue. Each theme supplies every renderer token. */
 export const THEMES: readonly ThemeDef[] = [
-  {
-    id: 'default',
-    label: 'Default',
-    description: 'Clean, neutral cards on a light surface.',
-    tokens: {
-      backgroundColor: '#ffffff',
-      textColor: '#1b1f24',
-      accentColor: '#3b5bdb',
-      borderColor: '#e2e5ea',
-      fontFamily: SANS,
-      fontSize: '15px',
-      titleSize: '18px',
-      cornerRadius: '8px',
-      itemSpacing: '12px',
-      padding: '16px',
-    },
-  },
-  {
-    id: 'minimal',
-    label: 'Minimal',
-    description: 'Borderless, typographic, no rounded corners.',
-    tokens: {
-      backgroundColor: '#ffffff',
-      textColor: '#111418',
-      accentColor: '#111418',
-      borderColor: 'transparent',
-      fontFamily: SANS,
-      fontSize: '15px',
-      titleSize: '17px',
-      cornerRadius: '0px',
-      itemSpacing: '20px',
-      padding: '0px',
-    },
-  },
-  {
-    id: 'midnight',
-    label: 'Midnight',
-    description: 'High-contrast dark theme.',
-    tokens: {
-      backgroundColor: '#14171c',
-      textColor: '#eef1f5',
-      accentColor: '#5c7cfa',
-      borderColor: '#2b313b',
-      fontFamily: SANS,
-      fontSize: '15px',
-      titleSize: '18px',
-      cornerRadius: '10px',
-      itemSpacing: '12px',
-      padding: '16px',
-    },
-  },
-  {
-    id: 'card',
-    label: 'Card',
-    description: 'Elevated cards with generous padding.',
-    tokens: {
-      backgroundColor: '#f7f8fa',
-      textColor: '#1b1f24',
-      accentColor: '#2f9e44',
-      borderColor: '#d0d5dd',
-      fontFamily: SANS,
-      fontSize: '15px',
-      titleSize: '19px',
-      cornerRadius: '14px',
-      itemSpacing: '16px',
-      padding: '20px',
-    },
-  },
+  defineTheme('default', 'Default', 'Clean, neutral cards on a light surface.', {}),
+  defineTheme('minimal', 'Minimal', 'Borderless, typographic, no rounded corners.', {
+    textColor: '#111418',
+    accentColor: '#111418',
+    borderColor: 'transparent',
+    titleSize: '17px',
+    cornerRadius: '0px',
+    itemSpacing: '20px',
+    padding: '0px',
+  }),
+  defineTheme('midnight', 'Midnight', 'High-contrast dark theme.', {
+    backgroundColor: '#14171c',
+    textColor: '#eef1f5',
+    accentColor: '#5c7cfa',
+    borderColor: '#2b313b',
+    cornerRadius: '10px',
+  }),
+  defineTheme('card', 'Card', 'Elevated cards with generous padding.', {
+    backgroundColor: '#f7f8fa',
+    accentColor: '#2f9e44',
+    borderColor: '#d0d5dd',
+    titleSize: '19px',
+    cornerRadius: '14px',
+    itemSpacing: '16px',
+    padding: '20px',
+  }),
 ] as const;
 
 const DEFAULT_THEME_DEF = THEMES.find((theme) => theme.id === DEFAULT_THEME) ?? THEMES[0]!;

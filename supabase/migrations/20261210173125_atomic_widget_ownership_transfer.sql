@@ -45,12 +45,32 @@ as $$
   end;
 $$;
 
+-- Single entitlement seam used by the quota triggers and transfer RPC. The
+-- status parameter is accepted here so the later subscription-status migration
+-- can change entitlement semantics in one place without replacing every
+-- dependent trigger/RPC body. This initial definition preserves the former
+-- tier-only behavior.
+create or replace function private.entitled_tier_for_status(p_tier text, p_status text)
+returns text
+language sql
+immutable
+security invoker
+set search_path = ''
+as $$
+  select coalesce(p_tier, 'free');
+$$;
+
 revoke execute on function private.max_widgets_for_tier(text) from public;
 grant execute on function private.max_widgets_for_tier(text)
   to anon, authenticated, service_role;
 
 revoke execute on function private.max_collaborators_for_tier(text) from public;
 grant execute on function private.max_collaborators_for_tier(text)
+  to anon, authenticated, service_role;
+
+
+revoke execute on function private.entitled_tier_for_status(text, text) from public;
+grant execute on function private.entitled_tier_for_status(text, text)
   to anon, authenticated, service_role;
 
 -- Refactor the existing trigger bodies to consume the shared helpers while
@@ -71,7 +91,7 @@ begin
   -- Serialize concurrent inserts for this owner until transaction end.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(new.owner_id::text));
 
-  select s.tier::text
+  select private.entitled_tier_for_status(s.tier::text, s.status::text)
     into owner_tier
     from public.subscriptions s
    where s.user_id = new.owner_id;
@@ -123,7 +143,7 @@ begin
     return new;
   end if;
 
-  select s.tier::text
+  select private.entitled_tier_for_status(s.tier::text, s.status::text)
     into owner_tier
     from public.subscriptions s
    where s.user_id = widget_owner;
@@ -253,7 +273,7 @@ begin
      and c.user_id = p_actor_user_id
    for update;
 
-  select s.tier::text
+  select private.entitled_tier_for_status(s.tier::text, s.status::text)
     into v_owner_tier
     from public.subscriptions s
    where s.user_id = p_new_owner_user_id;

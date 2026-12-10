@@ -24,7 +24,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { WidgetLifecycleAction } from '@announceit/types';
-import { Button, EmptyState, Spinner, StatusMessage } from '@announceit/ui';
+import { Spinner, StatusMessage } from '@announceit/ui';
 import { useCan } from '../../auth/PermissionGate.js';
 import { WidgetRoleProvider } from '../../auth/WidgetRoleContext.js';
 import { useWidget } from '../../widgets/useWidgets.js';
@@ -35,6 +35,7 @@ import {
   updateWidgetConfig,
 } from '../../widgets/widgetsApi.js';
 import { BackArrowIcon } from './widgetIcons.js';
+import { WidgetLoadErrorState, WidgetUnavailableState } from './WidgetRouteStates.js';
 import { GeneralSection } from './settings/GeneralSection.js';
 import { InstallSection } from './settings/InstallSection.js';
 import { LifecycleSection } from './settings/LifecycleSection.js';
@@ -78,41 +79,12 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
 
   // --- Definitive miss: deleted or no access (never alarm copy for a 404). ---
   if (!loading && !error && !widget) {
-    return (
-      <EmptyState
-        title="Widget unavailable"
-        description="This widget does not exist, has been deleted, or you no longer have access to it. Deleted widgets can only be restored by support."
-        action={
-          <Link to="/widgets">
-            <Button variant="secondary">Back to widgets</Button>
-          </Link>
-        }
-      />
-    );
+    return <WidgetUnavailableState />;
   }
 
   // --- Transient failure: offer inline retry. -------------------------------
   if (!loading && error && !widget) {
-    return (
-      <section>
-        <Link
-          to="/widgets"
-          className="
-            inline-flex items-center gap-1.5 text-caption font-semibold text-muted
-            hover:text-foreground
-          "
-        >
-          <BackArrowIcon className="size-4" />
-          Widgets
-        </Link>
-        <div className="mt-6 flex flex-col items-start gap-3">
-          <StatusMessage tone="error">{error}</StatusMessage>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      </section>
-    );
+    return <WidgetLoadErrorState error={error} onRetry={reload} />;
   }
 
   if (loading || !widget) return <Spinner label="Loading widget settings" />;

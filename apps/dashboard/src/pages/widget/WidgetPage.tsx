@@ -22,9 +22,9 @@
  * setup focus mode instead of rendering this management surface.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
-import { Button, EmptyState, Skeleton, StatusMessage } from '@announceit/ui';
+import { Button, Skeleton, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
 import { useWidget, type WidgetState } from '../../widgets/useWidgets.js';
 import { useBillingStatus } from '../../api/billing.js';
@@ -39,7 +39,7 @@ import { AnnouncementsSection } from './AnnouncementsSection.js';
 import { SitePreviewCard } from './SitePreviewCard.js';
 import { ShareSheet } from './ShareSheet.js';
 import { rowVerbPatch, type RowVerb } from './widgetPageCopy.js';
-import { BackArrowIcon } from './widgetIcons.js';
+import { WidgetLoadErrorState, WidgetUnavailableState } from './WidgetRouteStates.js';
 
 type EditorState =
   | { readonly mode: 'create' }
@@ -196,41 +196,12 @@ function WidgetPageInner({
 
   // --- Definitive miss: deleted or no access (never alarm copy for a 404). ---
   if (!loading && !error && !widget) {
-    return (
-      <EmptyState
-        title="Widget unavailable"
-        description="This widget does not exist, has been deleted, or you no longer have access to it. Deleted widgets can only be restored by support."
-        action={
-          <Link to="/widgets">
-            <Button variant="secondary">Back to widgets</Button>
-          </Link>
-        }
-      />
-    );
+    return <WidgetUnavailableState />;
   }
 
   // --- Transient failure: keep the shell, offer inline retry. ---------------
   if (!loading && error && !widget) {
-    return (
-      <section>
-        <Link
-          to="/widgets"
-          className="
-            inline-flex items-center gap-1.5 text-caption font-semibold text-muted
-            hover:text-foreground
-          "
-        >
-          <BackArrowIcon className="size-4" />
-          Widgets
-        </Link>
-        <div className="mt-6 flex flex-col items-start gap-3">
-          <StatusMessage tone="error">{error}</StatusMessage>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      </section>
-    );
+    return <WidgetLoadErrorState error={error} onRetry={reload} />;
   }
 
   // --- Loading: fixed-geometry skeleton of header + list (no layout shift). --
