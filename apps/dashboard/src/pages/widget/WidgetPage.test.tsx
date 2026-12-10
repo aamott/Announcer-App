@@ -69,8 +69,12 @@ vi.mock('../../api/billing.js', () => ({
 // The preview card and share sheet are separate units with their own tests;
 // here they are markers so the page-level composition (and the share=1 wiring)
 // is assertable without their internals.
+let previewCardRestricted: boolean | null = null;
 vi.mock('./SitePreviewCard.js', () => ({
-  SitePreviewCard: () => <div data-testid="preview-card">preview</div>,
+  SitePreviewCard: ({ restricted }: { readonly restricted: boolean }) => {
+    previewCardRestricted = restricted;
+    return <div data-testid="preview-card">preview</div>;
+  },
 }));
 let shareSheetOpen = false;
 vi.mock('./ShareSheet.js', () => ({
@@ -172,6 +176,7 @@ beforeEach(() => {
   usageBlocked = false;
   allowanceBlocked = false;
   shareSheetOpen = false;
+  previewCardRestricted = null;
   lastLocationSearch = '';
   setLoaded(makeWidget(), []);
 });
@@ -219,6 +224,7 @@ describe('WidgetPage status line', () => {
     await screen.findByText(/monthly spending cap reached/i);
     expect(screen.getByText(/Paused/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /review cap/i })).toHaveAttribute('href', '/billing');
+    expect(previewCardRestricted).toBe(true);
   });
 
   it('names the included view allowance when that boundary restricts serving', async () => {
@@ -239,6 +245,7 @@ describe('WidgetPage status line', () => {
     renderPage('owner');
     await screen.findByText(/views this month|live/i);
     expect(screen.queryByText(/spending cap/i)).not.toBeInTheDocument();
+    expect(previewCardRestricted).toBe(false);
   });
 });
 

@@ -315,7 +315,12 @@ function WidgetPageInner({
         {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
         <div className="hidden lg:mt-21 lg:block">
           <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
-            <SitePreviewCard widget={widget} announcements={announcements} canDesign={canDesign} />
+            <SitePreviewCard
+              widget={widget}
+              announcements={announcements}
+              canDesign={canDesign}
+              restricted={restricted}
+            />
           </div>
         </div>
       </div>

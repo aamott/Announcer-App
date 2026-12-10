@@ -225,7 +225,7 @@ export function resolveTokens(config: WidgetConfig): Record<string, string> {
  * carry null/undefined/non-string values despite the typed contract, so the
  * input is defensively coerced rather than trusted.
  */
-function escapeHtml(value: unknown): string {
+export function escapeHtml(value: unknown): string {
   const text = typeof value === 'string' ? value : String(value ?? '');
   return text
     .replace(/&/g, '&amp;')
