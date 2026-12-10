@@ -30,7 +30,7 @@ Busy submissions disable their fieldset, expose `aria-busy`, preserve input valu
 
 ## Ownership rules
 
-Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Editor.
+Exactly one Owner per widget. Transfer requires explicit confirmation and an already-accepted collaborator recipient; the prior Owner becomes an active Editor. The service-role-only database transfer transaction validates the live widget, current owner, recipient, and recipient's own widget/collaborator quotas before mutation, reconciles membership and audit state atomically, and never drops collaborators to make an over-cap transfer fit.
 
 ## Collaboration limits
 

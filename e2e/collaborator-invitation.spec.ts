@@ -10,44 +10,7 @@
  */
 import { test, expect, isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
 import { navigateToWidgetTab, uniqueEmail } from './helpers/utils.js';
-import { readE2eEnv, requireDevProject } from '../scripts/ensure-e2e-users.mjs';
-
-/** Creates a confirmed invitee through the dev Auth admin API (test-only account). */
-async function createConfirmedInvitee(email: string, password: string): Promise<string> {
-  const env = readE2eEnv();
-  if (!env) throw new Error('Missing .env.e2e for collaborator invitation setup.');
-  const { url, serviceKey } = requireDevProject(env);
-  const response = await fetch(`${url}/auth/v1/admin/users`, {
-    method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      authorization: `Bearer ${serviceKey}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { display_name: 'E2E Collaborator' },
-    }),
-  });
-  const body = (await response.json().catch(() => null)) as { id?: string } | null;
-  if (!response.ok || !body?.id) {
-    throw new Error(`Could not create the confirmed E2E invitee (HTTP ${response.status}).`);
-  }
-  return body.id;
-}
-
-/** Best-effort Auth cleanup for the unique account created by this spec. */
-async function deleteAuthUser(userId: string): Promise<void> {
-  const env = readE2eEnv();
-  if (!env) return;
-  const { url, serviceKey } = requireDevProject(env);
-  await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-    headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
-  });
-}
+import { createConfirmedTestUser, deleteAuthUser } from './helpers/auth-admin.js';
 
 test.describe('Critical Path 5 — Collaborator Invitation', () => {
   test.skip(!isConfigured, 'Supabase not configured');
@@ -61,7 +24,11 @@ test.describe('Critical Path 5 — Collaborator Invitation', () => {
     // The endpoint deliberately 404s for unknown email addresses. Create a
     // confirmed test-only account through the dev admin API so the invitee can
     // sign in immediately; the public signup journey is covered separately.
-    const inviteeUserId = await createConfirmedInvitee(inviteEmail, inviteePassword);
+    const inviteeUserId = await createConfirmedTestUser(
+      inviteEmail,
+      inviteePassword,
+      'E2E Collaborator',
+    );
 
     await navigateToWidgetTab(page, SEEDED_WIDGET_ID, 'sharing');
     const dialog = page.getByRole('dialog');

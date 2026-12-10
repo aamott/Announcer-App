@@ -48,6 +48,31 @@ describe('500 error sanitization', () => {
   });
 });
 
+describe('collaboration error shape', () => {
+  it('serializes the machine-readable ownership-transfer code alongside human copy', async () => {
+    const req = new Request('https://api.test/widgets/not-a-widget/ownership', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        newOwnerUserId: '00000000-0000-4000-8000-000000000002',
+        confirmed: true,
+      }),
+    });
+
+    const res = await worker.fetch(req, baseEnv);
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({
+      error: 'A valid widget id, new owner user id, and confirmation are required.',
+      code: 'ownership_transfer_invalid_input',
+    });
+  });
+});
+
 describe('malformed JSON body handling', () => {
   it('returns a typed 400 for unparseable JSON on a body-reading route', async () => {
     const req = new Request('https://api.test/billing/payg', {

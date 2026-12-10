@@ -38,6 +38,8 @@ export class CollaborationError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Stable machine-readable detail for clients that need more than human copy. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'CollaborationError';
@@ -148,6 +150,107 @@ function isUniqueViolationError(err: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface TransferErrorShape {
+  readonly status: number;
+  readonly message: string;
+  readonly code: string;
+}
+
+const TRANSFER_ERROR_SHAPES: Record<string, TransferErrorShape> = {
+  ownership_transfer_invalid_input: {
+    status: 400,
+    message: 'A valid widget id, new owner user id, and confirmation are required.',
+    code: 'ownership_transfer_invalid_input',
+  },
+  ownership_transfer_not_confirmed: {
+    status: 400,
+    message: 'Ownership transfer requires confirmation.',
+    code: 'ownership_transfer_not_confirmed',
+  },
+  ownership_transfer_target_is_current_owner: {
+    status: 400,
+    message: 'That user already owns this widget.',
+    code: 'ownership_transfer_target_is_current_owner',
+  },
+  ownership_transfer_actor_not_owner: {
+    status: 403,
+    message: 'Only the current owner can transfer ownership.',
+    code: 'ownership_transfer_actor_not_owner',
+  },
+  ownership_transfer_widget_not_found: {
+    status: 404,
+    message: 'Widget not found.',
+    code: 'ownership_transfer_widget_not_found',
+  },
+  ownership_transfer_target_user_not_found: {
+    status: 404,
+    message: 'The new owner account was not found.',
+    code: 'ownership_transfer_target_user_not_found',
+  },
+  ownership_transfer_widget_tombstoned: {
+    status: 409,
+    message: 'This widget has been deleted and can no longer be transferred.',
+    code: 'ownership_transfer_widget_tombstoned',
+  },
+  ownership_transfer_target_not_accepted_collaborator: {
+    status: 409,
+    message: 'Ownership can only be transferred to an accepted collaborator.',
+    code: 'ownership_transfer_target_not_accepted_collaborator',
+  },
+  ownership_transfer_widget_quota_exceeded: {
+    status: 409,
+    message: "The new owner's plan cannot fit another widget. No ownership changes were made.",
+    code: 'ownership_transfer_widget_quota_exceeded',
+  },
+  ownership_transfer_collaborator_quota_exceeded: {
+    status: 409,
+    message:
+      "The new owner's plan cannot fit this widget's current collaborators. No collaborators were removed.",
+    code: 'ownership_transfer_collaborator_quota_exceeded',
+  },
+  ownership_transfer_conflict: {
+    status: 409,
+    message: 'Ownership transfer conflicted with another change. Reload and try again.',
+    code: 'ownership_transfer_conflict',
+  },
+};
+
+/** Parses the stable marker raised by the atomic ownership-transfer RPC. */
+function ownershipTransferMarker(err: unknown): string | null {
+  if (!(err instanceof PostgrestError)) return null;
+  let body: unknown;
+  try {
+    body = JSON.parse(err.body);
+  } catch {
+    return null;
+  }
+  if (typeof body !== 'object' || body === null) return null;
+  const message = 'message' in body ? (body as { message?: unknown }).message : null;
+  const code = 'code' in body ? (body as { code?: unknown }).code : null;
+  if (typeof message === 'string' && message.startsWith('ownership_transfer_')) return message;
+  if (
+    code === '23505' ||
+    code === '23503' ||
+    code === '40P01' ||
+    code === '55P03' ||
+    (typeof message === 'string' && message.includes('tier_limit_exceeded'))
+  ) {
+    return 'ownership_transfer_conflict';
+  }
+  return null;
+}
+
+/** Maps authoritative database transfer failures to safe typed client errors. */
+function asOwnershipTransferError(err: unknown): CollaborationError | null {
+  const marker = ownershipTransferMarker(err);
+  if (!marker) return null;
+  const shape = TRANSFER_ERROR_SHAPES[marker];
+  if (!shape) return null;
+  return new CollaborationError(shape.message, shape.status, shape.code);
 }
 
 /**
@@ -508,21 +611,40 @@ export async function transferOwnership(
   widgetId: string,
   body: TransferOwnershipRequest,
 ): Promise<CollaboratorsResponse> {
+  if (!UUID_SHAPE.test(widgetId)) {
+    throw new CollaborationError(
+      'A valid widget id, new owner user id, and confirmation are required.',
+      400,
+      'ownership_transfer_invalid_input',
+    );
+  }
   const widget = await requireOwnerWidget(deps, actorId, widgetId);
 
   if (!body || typeof body.newOwnerUserId !== 'string') {
-    throw new CollaborationError('A newOwnerUserId is required.', 400);
+    throw new CollaborationError(
+      'A valid widget id, new owner user id, and confirmation are required.',
+      400,
+      'ownership_transfer_invalid_input',
+    );
   }
   const newOwnerUserId = body.newOwnerUserId.trim();
-  if (!newOwnerUserId) {
-    throw new CollaborationError('A newOwnerUserId is required.', 400);
+  if (!newOwnerUserId || !UUID_SHAPE.test(newOwnerUserId)) {
+    throw new CollaborationError(
+      'A valid widget id, new owner user id, and confirmation are required.',
+      400,
+      'ownership_transfer_invalid_input',
+    );
   }
 
   // Confirmation must be the exact boolean `true`: the body is untyped JSON at
   // runtime, and truthy strings (e.g. "true", "yes") must not bypass the
   // explicit-confirmation rule.
   if (body.confirmed !== true) {
-    throw new CollaborationError('Ownership transfer requires confirmation.', 400);
+    throw new CollaborationError(
+      'Ownership transfer requires confirmation.',
+      400,
+      'ownership_transfer_not_confirmed',
+    );
   }
 
   const targetIsCurrentOwner = newOwnerUserId === widget.ownerId;
@@ -535,35 +657,23 @@ export async function transferOwnership(
   const newOwner = await deps.store.getUserById(newOwnerUserId);
   if (!newOwner) throw new CollaborationError('The new owner account was not found.', 404);
 
-  // 1) Promote the target to owner (single source: widgets.owner_id).
-  await deps.store.setWidgetOwner(widgetId, newOwnerUserId);
+  // Ownership, collaborator reconciliation, recipient quota enforcement, and
+  // the immutable audit entry commit through one database transaction. The
+  // permission engine remains the application-level rule check above; the RPC
+  // re-validates those rules under row/advisory locks so stale reads and races
+  // cannot produce partial or over-quota state.
+  try {
+    await deps.store.transferWidgetOwnership({
+      widgetId,
+      actorUserId: actorId,
+      newOwnerUserId,
+      confirmed: true,
+    });
+  } catch (err) {
+    throw asOwnershipTransferError(err) ?? err;
+  }
 
-  // 2) The new owner must not also hold a collaborator row.
-  const newOwnerMembership = await deps.store.getCollaborator(widgetId, newOwnerUserId);
-  if (newOwnerMembership) await deps.store.deleteCollaborator(newOwnerMembership.id);
-
-  // 3) Demote the prior owner to an active editor collaborator.
-  await deps.store.insertCollaborator({
-    widgetId,
-    userId: actorId,
-    role: decision.previousOwnerNewRole,
-    accepted: true,
-    acceptedAt: nowIso(deps),
-  });
-
-  // 4) Immutable audit entry for the transfer.
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'ownership.transferred',
-    metadata: {
-      previousOwnerId: actorId,
-      newOwnerId: newOwnerUserId,
-      previousOwnerNewRole: decision.previousOwnerNewRole,
-    },
-  });
-
-  // 5) Notify both parties (WP-14), framed for each recipient.
+  // Notify both parties (WP-14), framed for each recipient.
   await notifyPostCommit('ownership-transferred', async () => {
     const priorOwner = await deps.store.getUserById(actorId);
     const newOwnerName = nameOf(newOwner);

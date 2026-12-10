@@ -48,6 +48,23 @@ interface InsertCollaboratorInput {
   readonly acceptedAt: string | null;
 }
 
+/** Input for the atomic database-owned ownership-transfer transaction. */
+export interface TransferWidgetOwnershipInput {
+  readonly widgetId: string;
+  readonly actorUserId: string;
+  readonly newOwnerUserId: string;
+  readonly confirmed: true;
+}
+
+/** Typed result returned by the ownership-transfer RPC. */
+export interface TransferWidgetOwnershipResult {
+  readonly widgetId: string;
+  readonly previousOwnerId: string;
+  readonly newOwnerId: string;
+  readonly previousOwnerNewRole: Role;
+  readonly collaboratorCount: number;
+}
+
 /**
  * Persistence boundary for collaboration. Implemented by
  * {@link createSupabaseCollaboratorStore} in production and by an in-memory fake
@@ -65,7 +82,15 @@ export interface CollaboratorStore {
   updateCollaboratorRole(id: string, role: Role): Promise<CollaboratorRecord>;
   acceptCollaborator(id: string, acceptedAt: string): Promise<CollaboratorRecord>;
   deleteCollaborator(id: string): Promise<void>;
-  setWidgetOwner(widgetId: string, newOwnerId: string): Promise<void>;
+  /**
+   * Atomically transfers ownership, reconciles collaborator rows, enforces the
+   * recipient's quotas, and writes the transfer audit row in one database
+   * transaction. There is intentionally no separate setWidgetOwner primitive:
+   * ownership must never change without the rest of this invariant.
+   */
+  transferWidgetOwnership(
+    input: TransferWidgetOwnershipInput,
+  ): Promise<TransferWidgetOwnershipResult>;
   insertAuditLog(input: InsertAuditLogInput): Promise<void>;
 }
 
@@ -89,6 +114,14 @@ interface CollaboratorRow {
   accepted: boolean;
   invited_at: string;
   accepted_at: string | null;
+}
+
+interface TransferOwnershipRpcRow {
+  widget_id: string;
+  previous_owner_id: string;
+  new_owner_id: string;
+  previous_owner_new_role: Role;
+  collaborator_count: number;
 }
 
 function mapCollaborator(row: CollaboratorRow): CollaboratorRecord {
@@ -238,11 +271,44 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
       );
     },
 
-    async setWidgetOwner(widgetId, newOwnerId) {
-      await postgrest.request(`widgets?id=eq.${encodeURIComponent(widgetId)}`, 'setWidgetOwner', {
-        method: 'PATCH',
-        body: JSON.stringify({ owner_id: newOwnerId, updated_at: new Date().toISOString() }),
-      });
+    async transferWidgetOwnership(input) {
+      const res = await postgrest.request(
+        'rpc/transfer_widget_ownership',
+        'transferWidgetOwnership',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            p_widget_id: input.widgetId,
+            p_actor_user_id: input.actorUserId,
+            p_new_owner_user_id: input.newOwnerUserId,
+            p_confirmed: input.confirmed,
+          }),
+        },
+      );
+      const rows = (await res.json()) as TransferOwnershipRpcRow[];
+      if (rows.length !== 1) {
+        throw new Error(
+          `transferWidgetOwnership returned ${rows.length} rows; expected exactly one`,
+        );
+      }
+      const row = rows[0] as TransferOwnershipRpcRow;
+      if (
+        row.widget_id !== input.widgetId ||
+        row.previous_owner_id !== input.actorUserId ||
+        row.new_owner_id !== input.newOwnerUserId ||
+        row.previous_owner_new_role !== 'editor' ||
+        !Number.isInteger(row.collaborator_count) ||
+        row.collaborator_count < 0
+      ) {
+        throw new Error('transferWidgetOwnership returned an invalid result row');
+      }
+      return {
+        widgetId: row.widget_id,
+        previousOwnerId: row.previous_owner_id,
+        newOwnerId: row.new_owner_id,
+        previousOwnerNewRole: row.previous_owner_new_role,
+        collaboratorCount: row.collaborator_count,
+      };
     },
 
     insertAuditLog: (input) => postgrest.insertAuditLog(input),

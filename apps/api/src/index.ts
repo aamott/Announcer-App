@@ -199,7 +199,11 @@ export default {
         err instanceof TombstoneConflictError ||
         err instanceof AdminError
       ) {
-        return json(env, origin, { error: err.message }, err.status);
+        const body =
+          err instanceof CollaborationError && err.code
+            ? { error: err.message, code: err.code }
+            : { error: err.message };
+        return json(env, origin, body, err.status);
       }
       // Never leak internal error details (Supabase/Stripe internals, SQL, keys)
       // to clients. Log them server-side; return a generic error instead.
