@@ -1,9 +1,42 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
 import { THRESHOLD_BILLING_CENTS } from '@announceit/types';
-import { runThresholdBilling } from './stripe.js';
+import {
+  attachTestCard,
+  createStripe,
+  createTestCustomerWithCard,
+  ensureTierPrices,
+  runThresholdBilling,
+} from './stripe.js';
 
 const unusedStripe = {} as unknown as Stripe;
+
+/** Minimal Stripe-ish shape for threshold billing tests. */
+function mockThresholdStripe(overrides: {
+  finalizeStatus?: string;
+  payError?: { code?: string; message?: string };
+}) {
+  const invoice = { id: 'in_1', status: overrides.finalizeStatus ?? 'open' };
+  const mocks = {
+    create: vi.fn(async (_params: unknown, _options: unknown) => ({ id: 'in_1', status: 'draft' })),
+    addLines: vi.fn(async (_id: string, _params: unknown, _options: unknown) => invoice),
+    finalizeInvoice: vi.fn(async (_id: string, _params: unknown, _options: unknown) => invoice),
+    pay: vi.fn(async (_id: string, _params: unknown, _options: unknown) => {
+      if (overrides.payError) throw overrides.payError;
+      return { ...invoice, status: 'paid' };
+    }),
+    retrieve: vi.fn(async (_id: string) => ({ ...invoice, status: 'paid' })),
+  };
+  const stripe = { invoices: mocks } as unknown as Stripe;
+  return { stripe, mocks };
+}
+
+const validInput = {
+  customerId: 'cus_test',
+  unbilledCents: THRESHOLD_BILLING_CENTS,
+  description: 'PAYG usage',
+  idempotencyKey: 'widget-1:2026-12',
+};
 
 describe('runThresholdBilling input validation', () => {
   it('rejects malformed cent amounts before any Stripe call', async () => {
@@ -14,22 +47,226 @@ describe('runThresholdBilling input validation', () => {
       THRESHOLD_BILLING_CENTS + 0.5,
     ]) {
       await expect(
-        runThresholdBilling(unusedStripe, {
-          customerId: 'cus_test',
-          unbilledCents,
-          description: 'PAYG usage',
-        }),
+        runThresholdBilling(unusedStripe, { ...validInput, unbilledCents }),
       ).rejects.toThrow('non-negative integer');
     }
+  });
+
+  it('rejects a missing idempotency key before any Stripe call', async () => {
+    await expect(
+      runThresholdBilling(unusedStripe, { ...validInput, idempotencyKey: '' }),
+    ).rejects.toThrow('idempotencyKey');
   });
 
   it('does not bill valid amounts below the threshold', async () => {
     await expect(
       runThresholdBilling(unusedStripe, {
-        customerId: 'cus_test',
+        ...validInput,
         unbilledCents: THRESHOLD_BILLING_CENTS - 1,
-        description: 'PAYG usage',
       }),
     ).resolves.toEqual({ triggered: false, invoice: null });
+  });
+});
+
+describe('runThresholdBilling idempotency + precision', () => {
+  it('passes derived per-step idempotency keys as Stripe request options', async () => {
+    const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'paid' });
+    await runThresholdBilling(stripe, validInput);
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customer: 'cus_test', currency: 'usd' }),
+      { idempotencyKey: 'widget-1:2026-12:invoice' },
+    );
+    expect(mocks.addLines).toHaveBeenCalledWith(
+      'in_1',
+      expect.objectContaining({
+        lines: [
+          expect.objectContaining({ amount: THRESHOLD_BILLING_CENTS, description: 'PAYG usage' }),
+        ],
+      }),
+      { idempotencyKey: 'widget-1:2026-12:lines' },
+    );
+    expect(mocks.finalizeInvoice).toHaveBeenCalledWith(
+      'in_1',
+      {},
+      {
+        idempotencyKey: 'widget-1:2026-12:finalize',
+      },
+    );
+  });
+
+  it('attaches the charge via addLines only — never the pending invoice item pool', async () => {
+    const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'paid' });
+    await runThresholdBilling(stripe, validInput);
+
+    // No invoiceItems.create at all, and no customer-scoped sweep behavior.
+    expect((stripe as unknown as { invoiceItems?: unknown }).invoiceItems).toBeUndefined();
+    const createParams = mocks.create.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(createParams).not.toHaveProperty('pending_invoice_items_behavior');
+    expect(mocks.addLines).toHaveBeenCalledTimes(1);
+    const lineParams = mocks.addLines.mock.calls[0]?.[1] as {
+      lines: Array<Record<string, unknown>>;
+    };
+    expect(lineParams.lines[0]).not.toHaveProperty('quantity');
+  });
+
+  it('pays with an idempotency key only when finalize did not already pay', async () => {
+    const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'open' });
+    const result = await runThresholdBilling(stripe, validInput);
+
+    expect(mocks.pay).toHaveBeenCalledWith(
+      'in_1',
+      {},
+      {
+        idempotencyKey: 'widget-1:2026-12:pay',
+      },
+    );
+    expect(result.invoice?.status).toBe('paid');
+  });
+
+  it('skips the explicit pay call when finalize already paid', async () => {
+    const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'paid' });
+    await runThresholdBilling(stripe, validInput);
+    expect(mocks.pay).not.toHaveBeenCalled();
+  });
+
+  it('treats an already-paid race on pay as success', async () => {
+    const { stripe, mocks } = mockThresholdStripe({
+      finalizeStatus: 'open',
+      payError: { code: 'invoice_already_paid', message: 'Invoice already paid' },
+    });
+    const result = await runThresholdBilling(stripe, validInput);
+    expect(mocks.retrieve).toHaveBeenCalledWith('in_1');
+    expect(result).toEqual({ triggered: true, invoice: expect.objectContaining({ id: 'in_1' }) });
+  });
+
+  it('rethrows unrelated pay errors', async () => {
+    const { stripe } = mockThresholdStripe({
+      finalizeStatus: 'open',
+      payError: { code: 'card_declined', message: 'Your card was declined.' },
+    });
+    await expect(runThresholdBilling(stripe, validInput)).rejects.toMatchObject({
+      code: 'card_declined',
+    });
+  });
+});
+
+describe('ensureTierPrices race tolerance', () => {
+  function mockPriceStripe(opts: { failFirstCreates?: boolean }) {
+    let createAttempts = 0;
+    const mocks = {
+      list: vi.fn(async () => {
+        // After the collision, the winner's price is visible on re-list.
+        if (opts.failFirstCreates && createAttempts > 0) {
+          return { data: [{ id: 'price_winner' }] };
+        }
+        return { data: [] };
+      }),
+      create: vi.fn(async (params: { lookup_key?: string }, _options: unknown) => {
+        createAttempts += 1;
+        if (opts.failFirstCreates) {
+          throw new Error('A price with this lookup key already exists.');
+        }
+        return { id: `price_${params.lookup_key}` };
+      }),
+    };
+    const productsCreate = vi.fn(async (_params: unknown, _options: unknown) => ({ id: 'prod_1' }));
+    const stripe = {
+      prices: mocks,
+      products: { create: productsCreate },
+    } as unknown as Stripe;
+    return { stripe, mocks, productsCreate };
+  }
+
+  it('creates prices when none exist using stable singleton idempotency keys', async () => {
+    const { stripe, mocks, productsCreate } = mockPriceStripe({});
+    const prices = await ensureTierPrices(stripe);
+    expect(prices).toEqual({
+      standard: 'price_announceit_standard_monthly',
+      premium: 'price_announceit_premium_monthly',
+    });
+    expect(productsCreate).toHaveBeenCalledWith(expect.anything(), {
+      idempotencyKey: 'announceit-tier-product:announceit_standard_monthly',
+    });
+    expect(productsCreate).toHaveBeenCalledWith(expect.anything(), {
+      idempotencyKey: 'announceit-tier-product:announceit_premium_monthly',
+    });
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ lookup_key: 'announceit_standard_monthly' }),
+      {
+        idempotencyKey: 'announceit-tier-price:announceit_standard_monthly',
+      },
+    );
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ lookup_key: 'announceit_premium_monthly' }),
+      {
+        idempotencyKey: 'announceit-tier-price:announceit_premium_monthly',
+      },
+    );
+  });
+
+  it('recovers from a lookup-key collision by adopting the winner price', async () => {
+    const { stripe, mocks } = mockPriceStripe({ failFirstCreates: true });
+    const prices = await ensureTierPrices(stripe);
+    expect(mocks.create).toHaveBeenCalled();
+    expect(prices.standard).toBe('price_winner');
+    expect(prices.premium).toBe('price_winner');
+  });
+
+  it('rethrows the create error when no winner price appears', async () => {
+    const listEmpty = vi.fn(async () => ({ data: [] }));
+    const stripe = {
+      prices: {
+        list: listEmpty,
+        create: vi.fn(async () => {
+          throw new Error('stripe down');
+        }),
+      },
+      products: { create: vi.fn(async () => ({ id: 'prod_1' })) },
+    } as unknown as Stripe;
+    await expect(ensureTierPrices(stripe)).rejects.toThrow('stripe down');
+  });
+});
+
+describe('test-card helper test-mode guard', () => {
+  it('rejects clients created by createStripe from a live key', async () => {
+    const live = createStripe('sk_live_abc123');
+    await expect(attachTestCard(live, 'cus_x')).rejects.toThrow('TEST MODE ONLY');
+    await expect(createTestCustomerWithCard(live, 'x@example.test')).rejects.toThrow(
+      'TEST MODE ONLY',
+    );
+  });
+
+  it('rejects clients not created by createStripe at all', async () => {
+    const foreign = unusedStripe;
+    await expect(attachTestCard(foreign, 'cus_x')).rejects.toThrow('TEST MODE ONLY');
+    await expect(createTestCustomerWithCard(foreign, 'x@example.test')).rejects.toThrow(
+      'TEST MODE ONLY',
+    );
+  });
+
+  it('allows clients created by createStripe from a test key', async () => {
+    const test = createStripe('sk_test_abc123');
+    // Monkeypatch network methods; the guard must pass before they are reached.
+    const attach = vi.fn(async () => ({ id: 'pm_1' }));
+    const update = vi.fn(async () => ({}));
+    test.paymentMethods.attach = attach as never;
+    test.customers.update = update as never;
+
+    await expect(attachTestCard(test, 'cus_x')).resolves.toBeUndefined();
+    expect(attach).toHaveBeenCalledWith('pm_card_visa', { customer: 'cus_x' });
+    expect(update).toHaveBeenCalledWith('cus_x', {
+      invoice_settings: { default_payment_method: 'pm_1' },
+    });
+  });
+
+  it('rejects restricted live keys but accepts restricted test keys', async () => {
+    await expect(attachTestCard(createStripe('rk_live_abc'), 'cus_x')).rejects.toThrow(
+      'TEST MODE ONLY',
+    );
+    const rkTest = createStripe('rk_test_abc');
+    rkTest.paymentMethods.attach = vi.fn(async () => ({ id: 'pm_1' })) as never;
+    rkTest.customers.update = vi.fn(async () => ({})) as never;
+    await expect(attachTestCard(rkTest, 'cus_x')).resolves.toBeUndefined();
   });
 });

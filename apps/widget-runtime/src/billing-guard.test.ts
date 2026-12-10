@@ -359,6 +359,99 @@ describe('evaluateWidgetSpending (Supabase-backed, fail-open)', () => {
     const result = await evaluateWidgetSpending(env, 'w1');
     expect(result?.canServe).toBe(true);
   });
+
+  it('counts usage beyond the PostgREST 1,000-row cap by paginating', async () => {
+    // Standard tier, PAYG off, no money cap: the included allowance (100k)
+    // restricts exactly at 100,000 views. Page 1 alone sums to 99,000 (under
+    // the allowance); only if page 2 is counted does the total cross it, so a
+    // regression to unpaginated fetching flips this test back to canServe.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
+        if (input.includes('/subscriptions?')) {
+          return jsonResponse([
+            {
+              tier: 'standard',
+              payg_enabled: false,
+              spending_cap_cents: null,
+              current_period_start: '2026-01-01T00:00:00Z',
+            },
+          ]);
+        }
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) {
+          const offset = Number(/[?&]offset=(\d+)/.exec(input)?.[1] ?? '0');
+          // Full first page (1,000 rows × 99 views), short second page.
+          const rows =
+            offset === 0
+              ? Array.from({ length: 1_000 }, () => ({ view_count: 99 }))
+              : Array.from({ length: 200 }, () => ({ view_count: 99 }));
+          return jsonResponse(rows);
+        }
+        return jsonResponse([]);
+      }),
+    );
+    const result = await evaluateWidgetSpending(env, 'w1');
+    expect(result).not.toBeNull();
+    // 99,000 + 19,800 = 118,800 views ≥ 100,000 allowance ⇒ restricted.
+    expect(result?.canServe).toBe(false);
+  });
+
+  it('returns null (fail open) when a usage page body is not an array', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
+        if (input.includes('/subscriptions?')) return jsonResponse([{ tier: 'standard' }]);
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse({ error: 'not rows' });
+        return jsonResponse([]);
+      }),
+    );
+    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('returns null (fail open) when a usage row has a malformed view_count', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
+        if (input.includes('/subscriptions?')) return jsonResponse([{ tier: 'standard' }]);
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) return jsonResponse([{ view_count: 'lots' }]);
+        return jsonResponse([]);
+      }),
+    );
+    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('returns null (fail open) when the server never yields a short page', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let usageFetches = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.includes('/widgets?id=eq.')) return jsonResponse([{ owner_id: 'owner-1' }]);
+        if (input.includes('/subscriptions?')) return jsonResponse([{ tier: 'standard' }]);
+        if (input.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
+        if (input.includes('/usage_events?')) {
+          usageFetches += 1;
+          // Misbehaving server: every page is full, so pagination never ends.
+          return jsonResponse(Array.from({ length: 1_000 }, () => ({ view_count: 1 })));
+        }
+        return jsonResponse([]);
+      }),
+    );
+    expect(await evaluateWidgetSpending(env, 'w1')).toBeNull();
+    // The defensive bound caps the loop at exactly 2,000 page fetches.
+    expect(usageFetches).toBe(2_000);
+    vi.restoreAllMocks();
+  });
 });
 
 /** Minimal `fetch` Response stub returning JSON. */

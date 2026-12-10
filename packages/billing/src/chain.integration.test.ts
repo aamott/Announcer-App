@@ -4,7 +4,7 @@
  * Proves the end-to-end path the platform actually relies on:
  *   1. Read recorded usage from Supabase `usage_events` (NOT dashboard analytics).
  *   2. Compute PAYG charge with the real pure billing logic.
- *   3. Bill via the real Stripe adapter (invoice item -> finalize -> pay).
+ *   3. Bill via the real Stripe adapter (add invoice line -> finalize -> pay).
  *   4. Assert Stripe collected exactly the computed amount.
  *
  * To guarantee the $5.00 threshold is crossed deterministically, the test first
@@ -77,6 +77,8 @@ run('full PAYG chain: usage_events -> billing -> Stripe', () => {
       customerId: customer.id,
       unbilledCents: accruedCents,
       description: `AnnounceIt PAYG: ${totalViews} recorded views`,
+      // Unique per run: each execution is an independent logical charge.
+      idempotencyKey: `chain-${crypto.randomUUID()}`,
     });
 
     expect(result.triggered).toBe(true);

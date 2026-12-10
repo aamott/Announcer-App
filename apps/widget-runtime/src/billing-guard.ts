@@ -134,7 +134,44 @@ async function fetchOwnerBilling(
 }
 
 /**
+ * Page size for usage-events pagination. Matches the PostgREST `max_rows`
+ * cap (`supabase/config.jsonc`); PostgREST never returns more rows than the
+ * requested limit, so a page shorter than this is guaranteed to be the last.
+ */
+const USAGE_PAGE_SIZE = 1000;
+
+/**
+ * Defensive bound on pagination: 2,000 pages × 1,000 rows covers 2M rows —
+ * double the largest monthly included allowance (premium, 1M views at one
+ * row per view). A server that keeps returning full pages past this point is
+ * misbehaving (or usage is far beyond any enforceable allowance), so the
+ * lookup fails open rather than looping forever or summing fabricated rows.
+ */
+const USAGE_MAX_PAGES = 2_000;
+
+/**
+ * Parses one usage-events page. Returns `null` for malformed bodies: a
+ * non-array payload or a non-finite `view_count` means the response cannot
+ * be trusted, and summing it would fabricate a usage figure.
+ */
+function parseUsageRows(body: unknown): { total: number; count: number } | null {
+  if (!Array.isArray(body)) return null;
+  let total = 0;
+  for (const row of body as Array<{ view_count?: unknown }>) {
+    const viewCount = row?.view_count;
+    if (typeof viewCount !== 'number' || !Number.isFinite(viewCount)) return null;
+    total += viewCount;
+  }
+  return { total, count: body.length };
+}
+
+/**
  * Sums views across the owner's widgets since the period start.
+ *
+ * Pages through the `usage_events` rows with `limit`/`offset` and a stable
+ * `id` ordering: PostgREST truncates every response at its `max_rows` cap
+ * (1,000 rows), so a single unpaginated query would silently undercount any
+ * period with more views — bypassing every allowance and spending cap.
  *
  * Returns `null` (not zero) when usage data cannot be loaded: conflating a
  * failed lookup with "zero views" would silently evaluate caps against a
@@ -161,19 +198,37 @@ async function fetchViewsThisPeriod(
   const ids = ((await widgetsRes.json()) as Array<{ id: string }>).map((r) => r.id);
   if (ids.length === 0) return 0;
 
-  const usageRes = await fetch(
+  const baseQuery =
     `${url}/rest/v1/usage_events?widget_id=in.(${ids.map(encodeURIComponent).join(',')})` +
-      `&occurred_at=gte.${encodeURIComponent(sinceIso)}&select=view_count`,
-    { headers },
-  );
-  if (!usageRes.ok) {
-    console.warn(
-      `[billing-guard] usage events lookup failed with status ${usageRes.status}; failing open.`,
+    `&occurred_at=gte.${encodeURIComponent(sinceIso)}&select=view_count&order=id.asc`;
+
+  let total = 0;
+  for (let page = 0; page < USAGE_MAX_PAGES; page += 1) {
+    const usageRes = await fetch(
+      `${baseQuery}&limit=${USAGE_PAGE_SIZE}&offset=${page * USAGE_PAGE_SIZE}`,
+      { headers },
     );
-    return null;
+    if (!usageRes.ok) {
+      // Diagnostic only: the status code, never the URL or headers (secrets).
+      console.warn(
+        `[billing-guard] usage events lookup failed with status ${usageRes.status}; failing open.`,
+      );
+      return null;
+    }
+    const parsed = parseUsageRows(await usageRes.json());
+    if (!parsed) {
+      console.warn('[billing-guard] usage events response malformed; failing open.');
+      return null;
+    }
+    total += parsed.total;
+    // A short page is the end of the result set; a full one may continue.
+    if (parsed.count < USAGE_PAGE_SIZE) return total;
   }
-  const rows = (await usageRes.json()) as Array<{ view_count: number }>;
-  return rows.reduce((acc, r) => acc + r.view_count, 0);
+  // The defensive page bound was exhausted — the server kept returning full
+  // pages, so the total cannot be trusted. Fail open rather than evaluate
+  // caps against a partial or fabricated figure.
+  console.warn('[billing-guard] usage events pagination bound exceeded; failing open.');
+  return null;
 }
 
 /**
