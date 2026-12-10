@@ -86,6 +86,27 @@ export function entitledPaygEnabled(
   return ENTITLED_STATUSES.has(status) ? paygEnabled : false;
 }
 
+/** Maps a Stripe subscription status onto the local mirror's status enum. */
+export function mapStripeStatus(stripeStatus: string): SubscriptionStatus {
+  switch (stripeStatus) {
+    case 'active':
+    case 'trialing':
+      return 'active';
+    case 'past_due':
+    case 'unpaid':
+      return 'past_due';
+    case 'canceled':
+    case 'incomplete_expired':
+      // incomplete_expired means the subscription died without ever being paid;
+      // locally that is equivalent to canceled (frees the dead subscription id
+      // so the user can start a fresh checkout).
+      return 'canceled';
+    default:
+      // incomplete, paused, or anything new.
+      return 'incomplete';
+  }
+}
+
 /** Monthly subscription cost used by serving enforcement (free = 0). */
 export function baseSubscriptionCents(tier: Tier): number {
   if (tier === 'standard') return DEFAULT_TIER_PRICE_CENTS.standard;

@@ -86,12 +86,16 @@ async function deleteAuthUser(id: string): Promise<void> {
   });
 }
 
-/** Updates the subscription mirror tier for a disposable user. */
-async function setTier(userId: string, tier: 'free' | 'standard' | 'premium'): Promise<void> {
+/** Updates the subscription mirror entitlement state for a disposable user. */
+async function setTier(
+  userId: string,
+  tier: 'free' | 'standard' | 'premium',
+  status: 'active' | 'past_due' | 'canceled' | 'incomplete' = 'active',
+): Promise<void> {
   const res = await fetch(`${supabaseUrl}/rest/v1/subscriptions?user_id=eq.${userId}`, {
     method: 'PATCH',
     headers: serviceHeaders,
-    body: JSON.stringify({ tier }),
+    body: JSON.stringify({ tier, status }),
   });
   if (!res.ok) throw new Error(`setTier failed: ${res.status} ${await res.text()}`);
 }
@@ -352,6 +356,58 @@ run('API ownership transfer (live, atomic RPC)', () => {
         { user_id: fixture.target.id, role: 'editor', accepted: true },
       ]);
       expect(await transferAuditRows(fixture.widget.id)).toHaveLength(0);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("treats the recipient's canceled paid mirror as free for transfer quotas", async () => {
+    const fixture = await createFixture();
+    try {
+      // A canceled standard row must not retain its five-widget entitlement.
+      // The free cap still permits exactly two existing target widgets, so the
+      // transferred third widget is over quota only when status is honored.
+      await setTier(fixture.target.id, 'standard', 'canceled');
+      await fixture.createWidget(fixture.target.id, 'canceled-target-a');
+      await fixture.createWidget(fixture.target.id, 'canceled-target-b');
+
+      const res = await transfer(fixture.widget.id, fixture.owner.id, fixture.target.id);
+      expect(res.status).toBe(409);
+      await expect(res.json()).resolves.toMatchObject({
+        code: 'ownership_transfer_widget_quota_exceeded',
+      });
+      expect((await getWidget(fixture.widget.id)).owner_id).toBe(fixture.owner.id);
+      expect(await transferAuditRows(fixture.widget.id)).toHaveLength(0);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("treats an owner's canceled paid mirror as free in the collaborator quota trigger", async () => {
+    const fixture = await createFixture();
+    const extra = await createAuthUser('extra');
+    fixture.users.push(extra);
+    try {
+      // The fixture already consumes the single free collaborator seat with
+      // the accepted target. If the raw standard tier were used instead of the
+      // canceled subscription's free entitlement, this insert would succeed.
+      await setTier(fixture.owner.id, 'standard', 'canceled');
+      const res = await fetch(`${supabaseUrl}/rest/v1/widget_collaborators`, {
+        method: 'POST',
+        headers: serviceHeaders,
+        body: JSON.stringify({
+          widget_id: fixture.widget.id,
+          user_id: extra.id,
+          role: 'viewer',
+          accepted: false,
+        }),
+      });
+
+      expect(res.ok).toBe(false);
+      expect(await res.text()).toContain('tier_limit_exceeded');
+      expect(await listCollaborators(fixture.widget.id)).toEqual([
+        { user_id: fixture.target.id, role: 'editor', accepted: true },
+      ]);
     } finally {
       await fixture.cleanup();
     }

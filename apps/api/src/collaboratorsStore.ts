@@ -7,7 +7,8 @@
  * ownership-transfer rules) before calling these primitives. The audit-log
  * inserts are immutable: there is no update/delete path here or in RLS.
  */
-import type { Role, Tier } from '@announceit/types';
+import type { Role, SubscriptionStatus, Tier } from '@announceit/types';
+import { entitledTier } from '@announceit/billing';
 import type { Env } from './env.js';
 import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
 
@@ -191,11 +192,14 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async getOwnerTier(ownerId) {
-      const rows = await postgrest.getRows<{ tier: Tier }>(
-        `subscriptions?user_id=eq.${encodeURIComponent(ownerId)}&select=tier&limit=1`,
+      const rows = await postgrest.getRows<{
+        tier: Tier;
+        status: SubscriptionStatus;
+      }>(
+        `subscriptions?user_id=eq.${encodeURIComponent(ownerId)}&select=tier,status&limit=1`,
         'getOwnerTier',
       );
-      return rows[0]?.tier ?? 'free';
+      return rows[0] ? entitledTier(rows[0].tier, rows[0].status) : 'free';
     },
 
     async listCollaborators(widgetId) {

@@ -50,6 +50,32 @@ describe('createSupabaseCollaboratorStore.getWidget', () => {
   });
 });
 
+describe('createSupabaseCollaboratorStore.getOwnerTier', () => {
+  it.each([
+    ['active', 'standard', 'standard'],
+    ['past_due', 'premium', 'premium'],
+    ['incomplete', 'premium', 'free'],
+    ['canceled', 'standard', 'free'],
+  ] as const)('maps a %s %s mirror to %s entitlement', async (status, tier, expected) => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        calls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ tier, status }],
+        } as Response;
+      }),
+    );
+
+    const store = createSupabaseCollaboratorStore(env);
+    await expect(store.getOwnerTier('owner-1')).resolves.toBe(expected);
+    expect(calls[0]).toContain('select=tier,status');
+  });
+});
+
 describe('createSupabaseCollaboratorStore.transferWidgetOwnership', () => {
   const input = {
     widgetId: '10000000-0000-4000-8000-000000000001',
