@@ -33,6 +33,19 @@ describe('widget renderer', () => {
     expect(css.trim().endsWith('.announceit-widget { outline: 0; }')).toBe(true);
   });
 
+  it('sanitizes custom CSS at the canonical effective-CSS boundary', () => {
+    const css = buildEffectiveCss({
+      ...config,
+      customCss:
+        '@import url("https://evil.example/x.css"); .banner{background:url(https://evil.example/pixel);color:red}',
+    });
+
+    expect(css).not.toContain('https://evil.example');
+    expect(css).not.toContain('@import');
+    expect(css).toContain('background:none');
+    expect(css).toContain('color:red');
+  });
+
   it('normalizes an unknown theme and escapes all announcement user content', () => {
     const markup = buildAnnouncementFeedMarkup({ ...config, themeId: 'unknown-theme' }, [
       { title: '<script>alert(1)</script>', content: `'"&<>` },

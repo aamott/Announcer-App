@@ -9,7 +9,6 @@
 import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 import type { Env } from './env.js';
-import { sanitizeCustomCss } from './sanitize-css.js';
 import {
   fetchPublishedAnnouncements,
   fetchWidget,
@@ -67,11 +66,12 @@ async function buildPayload(
 ): Promise<WidgetRuntimePayload> {
   const announcements = await fetchPublishedAnnouncements(env, widget.id, widget.config.maxItems);
   const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
-  // The worker sanitizes collaborator CSS before giving it to the shared
-  // renderer. Announcement fields are escaped inside that renderer, so the
-  // embed loader receives one trusted rendering contract rather than rebuilding
-  // user content in the browser.
-  const config = { ...widget.config, customCss: sanitizeCustomCss(widget.config.customCss) };
+  // The canonical renderer sanitizes collaborator CSS and escapes
+  // announcement fields, so the embed loader receives one trusted rendering
+  // contract rather than rebuilding user content in the browser. Raw config
+  // and announcement fields remain transitional compatibility data and are
+  // not trusted rendering input.
+  const config = widget.config;
   return {
     widgetId: widget.id,
     config,

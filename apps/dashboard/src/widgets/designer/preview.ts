@@ -85,8 +85,9 @@ export function buildPreviewDocument(
     emptyMessage: 'No published announcements yet.',
   };
   const markup = buildAnnouncementFeedMarkup(config, announcements, markupOptions);
-  // `customCss` is intentionally previewed, but must not be able to terminate
-  // this document's style element before the iframe sandbox takes effect.
+  // `customCss` is intentionally previewed through the same sanitizer the
+  // runtime uses, but must not be able to terminate this document's style
+  // element before the iframe sandbox takes effect.
   const stylesheet = css.replace(/<\/style/gi, '<\\/style');
 
   return `<!doctype html>

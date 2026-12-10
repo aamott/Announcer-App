@@ -1,7 +1,8 @@
 /**
  * Defense-in-depth sanitizer for collaborator-supplied custom CSS (WP-15
- * hardening). Applied server-side in `data.ts` before the payload is served,
- * so the embed loader itself stays tiny and dependency-free.
+ * hardening). Applied inside the canonical effective-CSS renderer before
+ * either the public payload or a dashboard preview is produced, so every
+ * consumer shares the same defensive rendering contract.
  *
  * TRUST MODEL — this is NOT a security boundary. Custom CSS is a
  * trusted-collaborator feature: anyone with editor access to a widget can

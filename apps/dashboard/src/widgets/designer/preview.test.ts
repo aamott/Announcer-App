@@ -67,6 +67,20 @@ describe('preview renderer', () => {
     expect(doc).toContain('.banner{color:red}');
   });
 
+  it('uses the runtime CSS sanitizer so preview iframes cannot load external custom-CSS resources', () => {
+    const doc = buildPreviewDocument(
+      makeConfig({
+        customCss:
+          '@import url("https://evil.example/x.css"); .banner{background:image-set("https://evil.example/pixel" 1x);color:red}',
+      }),
+      SAMPLE_ANNOUNCEMENTS,
+    );
+
+    expect(doc).not.toContain('https://evil.example');
+    expect(doc).not.toContain('@import');
+    expect(doc).toContain('color:red');
+  });
+
   it('cannot let custom CSS terminate the preview style element', () => {
     const doc = buildPreviewDocument(
       makeConfig({ customCss: '</style><script>bad()</script>' }),

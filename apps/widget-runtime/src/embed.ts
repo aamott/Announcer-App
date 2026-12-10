@@ -7,8 +7,8 @@
  * repeat load within the TTL is satisfied locally and never reaches the
  * runtime (hence is not billable), while the unconditional fetch below stays
  * cache-aware and free of any forgeable "cache hit" signalling. Custom CSS
- * is sanitized server-side before serving; see `sanitize-css.ts` for the
- * trusted-collaborator threat model.
+ * is sanitized by the shared renderer before serving; see the widget-renderer
+ * sanitizer for the trusted-collaborator threat model.
  */
 /**
  * Builds the embed loader script. Visitor-facing states are machine-readable

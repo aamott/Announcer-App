@@ -6,6 +6,9 @@
  * can put the same output into a sandboxed iframe.
  */
 import type { PublicAnnouncement, WidgetConfig } from '@announceit/types';
+import { sanitizeCustomCss } from './sanitize-css.js';
+
+export { CUSTOM_CSS_MAX_LENGTH, sanitizeCustomCss } from './sanitize-css.js';
 
 /** Stable identifier for a built-in theme. */
 export type ThemeId = 'default' | 'minimal' | 'midnight' | 'card';
@@ -272,7 +275,11 @@ export const BASE_LAYOUT_CSS = `
 }
 `.trim();
 
-/** Builds the effective CSS: resolved tokens, base layout, then custom CSS. */
+/**
+ * Builds the effective CSS: resolved tokens, base layout, then sanitized custom
+ * CSS. Sanitizing at this canonical boundary keeps runtime and dashboard
+ * previews on the same fail-closed rendering contract.
+ */
 export function buildEffectiveCss(config: WidgetConfig): string {
   const tokens = resolveTokens(config);
   // flatMap narrows each token value to a string exactly once; missing or
@@ -282,7 +289,7 @@ export function buildEffectiveCss(config: WidgetConfig): string {
     const value = tokens[def.key];
     return typeof value === 'string' ? [`  ${def.cssVar}: ${value};`] : [];
   }).join('\n');
-  const customCss = (config.customCss ?? '').trim();
+  const customCss = sanitizeCustomCss(config.customCss) ?? '';
   return [`.announceit-widget {\n${variables}\n}`, BASE_LAYOUT_CSS, customCss]
     .filter((part) => part.length > 0)
     .join('\n\n');
