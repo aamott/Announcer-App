@@ -24,8 +24,31 @@ function pad2(n: number): string {
 /** True when the datetime-local/date input value parses to a real instant. */
 function parseLocalNaive(value: string): Date | null {
   if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  // Construct in local time and validate the fields after normalization.
+  // This rejects both impossible dates/times and wall times skipped by a DST
+  // transition instead of silently shifting them to another local time.
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+  date.setHours(hour, minute, 0, 0);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute
+  ) {
+    return null;
+  }
+  return date;
 }
 
 /**
@@ -92,9 +115,24 @@ export function dateInputToEndOfDayIso(value: string): string | null {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  // The constructor overflows day-of-month into the following month, so
-  // `day + 1` is exactly the start of the next local day.
-  const startOfNextDay = new Date(year, month - 1, day + 1, 0, 0, 0, 0);
+  // Use setFullYear to preserve years 0000–0099 (the multi-argument Date
+  // constructor remaps those years into 1900–1999). Check the normalized
+  // calendar fields so impossible dates like February 31 are rejected.
+  const calendarDate = new Date(0);
+  calendarDate.setFullYear(year, month - 1, day);
+  calendarDate.setHours(0, 0, 0, 0);
+  if (
+    calendarDate.getFullYear() !== year ||
+    calendarDate.getMonth() !== month - 1 ||
+    calendarDate.getDate() !== day
+  ) {
+    return null;
+  }
+
+  // Advance by one local calendar day so DST transitions don't turn the
+  // exclusive midnight into 1am or 11pm.
+  const startOfNextDay = new Date(calendarDate);
+  startOfNextDay.setDate(calendarDate.getDate() + 1);
   if (Number.isNaN(startOfNextDay.getTime())) return null;
   return startOfNextDay.toISOString();
 }

@@ -107,6 +107,67 @@ describe('AnnouncementEditor', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  describe('scheduling validation', () => {
+    function fillRequiredFields() {
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Scheduled' } });
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Body' } });
+    }
+
+    it('requires a start when scheduled and an end date when automatic ending is chosen', () => {
+      const onSubmit = vi.fn();
+      render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Publish" />);
+      fillRequiredFields();
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Schedule' }));
+      expect(screen.getByText('Pick a start date and time.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('radio', { name: /Automatically on/ }));
+      expect(screen.getByText('Pick an end date.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('rejects an automatic end that is not after the start', () => {
+      const onSubmit = vi.fn();
+      render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Publish" />);
+      fillRequiredFields();
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Schedule' }));
+      fireEvent.change(screen.getByLabelText('Starts'), {
+        target: { value: '2026-06-05T10:00' },
+      });
+      fireEvent.click(screen.getByRole('radio', { name: /Automatically on/ }));
+      fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-06-04' } });
+
+      expect(screen.getByText('The end must be after the start.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('submits a valid schedule as local-wall-time ISO instants', () => {
+      const onSubmit = vi.fn();
+      render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Publish" />);
+      fillRequiredFields();
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Schedule' }));
+      fireEvent.change(screen.getByLabelText('Starts'), {
+        target: { value: '2026-06-05T10:00' },
+      });
+      fireEvent.click(screen.getByRole('radio', { name: /Automatically on/ }));
+      fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-06-06' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          published: true,
+          startsAt: new Date(2026, 5, 5, 10, 0).toISOString(),
+          endsAt: new Date(2026, 5, 7, 0, 0).toISOString(),
+        }),
+      );
+    });
+  });
+
   describe('local draft persistence', () => {
     it('persists field values to localStorage while typing', () => {
       render(<AnnouncementEditor onSubmit={vi.fn()} />);
