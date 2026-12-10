@@ -19,7 +19,6 @@
 import type {
   AcceptInviteResponse,
   AssignableCollaboratorRole,
-  CollaboratorView,
   CollaboratorsResponse,
   InviteCollaboratorRequest,
   MembershipView,
@@ -31,6 +30,15 @@ import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permi
 import type { EmailService } from '@announceit/email';
 import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
 import { PostgrestError } from './postgrest.js';
+import { buildCollaboratorsResponse } from './collaboratorViews.js';
+import { ownershipTransferErrorShape } from './ownershipTransferErrors.js';
+import {
+  notifyCollaboratorRemoved,
+  notifyInviteAccepted,
+  notifyInviteSent,
+  notifyOwnershipTransferred,
+  notifyRoleChanged,
+} from './collaboratorNotifications.js';
 import { assertNotTombstoned } from './tombstone.js';
 
 /** A handler failure carrying the HTTP status the worker should return. */
@@ -61,11 +69,6 @@ function nowIso(deps: CollaborationDeps): string {
   return (deps.now ?? (() => new Date()))().toISOString();
 }
 
-/** A user's best display name for copy, falling back to their email. */
-function nameOf(user: { displayName: string | null; email: string }): string {
-  return user.displayName ?? user.email;
-}
-
 /**
  * Loads a live widget (no owner check — see {@link requireOwnerWidget} for
  * owner-only enforcement).
@@ -90,19 +93,6 @@ async function requireOwnerWidget(
     throw new CollaborationError('Only the owner can manage collaborators.', 403);
   }
   return widget;
-}
-
-/**
- * Post-commit notification isolation: once a collaboration mutation has
- * committed, notification-pipeline failures are logged rather than surfaced as
- * mutation failures.
- */
-async function notifyPostCommit(label: string, send: () => Promise<void>): Promise<void> {
-  try {
-    await send();
-  } catch (err) {
-    console.error(`${label} notification failed after committed mutation`, err);
-  }
 }
 
 /**
@@ -154,155 +144,12 @@ function isUniqueViolationError(err: unknown): boolean {
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface TransferErrorShape {
-  readonly status: number;
-  readonly message: string;
-  readonly code: string;
-}
-
-const TRANSFER_ERROR_SHAPES: Record<string, TransferErrorShape> = {
-  ownership_transfer_invalid_input: {
-    status: 400,
-    message: 'A valid widget id, new owner user id, and confirmation are required.',
-    code: 'ownership_transfer_invalid_input',
-  },
-  ownership_transfer_not_confirmed: {
-    status: 400,
-    message: 'Ownership transfer requires confirmation.',
-    code: 'ownership_transfer_not_confirmed',
-  },
-  ownership_transfer_target_is_current_owner: {
-    status: 400,
-    message: 'That user already owns this widget.',
-    code: 'ownership_transfer_target_is_current_owner',
-  },
-  ownership_transfer_actor_not_owner: {
-    status: 403,
-    message: 'Only the current owner can transfer ownership.',
-    code: 'ownership_transfer_actor_not_owner',
-  },
-  ownership_transfer_widget_not_found: {
-    status: 404,
-    message: 'Widget not found.',
-    code: 'ownership_transfer_widget_not_found',
-  },
-  ownership_transfer_target_user_not_found: {
-    status: 404,
-    message: 'The new owner account was not found.',
-    code: 'ownership_transfer_target_user_not_found',
-  },
-  ownership_transfer_widget_tombstoned: {
-    status: 409,
-    message: 'This widget has been deleted and can no longer be transferred.',
-    code: 'ownership_transfer_widget_tombstoned',
-  },
-  ownership_transfer_target_not_accepted_collaborator: {
-    status: 409,
-    message: 'Ownership can only be transferred to an accepted collaborator.',
-    code: 'ownership_transfer_target_not_accepted_collaborator',
-  },
-  ownership_transfer_widget_quota_exceeded: {
-    status: 409,
-    message: "The new owner's plan cannot fit another widget. No ownership changes were made.",
-    code: 'ownership_transfer_widget_quota_exceeded',
-  },
-  ownership_transfer_collaborator_quota_exceeded: {
-    status: 409,
-    message:
-      "The new owner's plan cannot fit this widget's current collaborators. No collaborators were removed.",
-    code: 'ownership_transfer_collaborator_quota_exceeded',
-  },
-  ownership_transfer_conflict: {
-    status: 409,
-    message: 'Ownership transfer conflicted with another change. Reload and try again.',
-    code: 'ownership_transfer_conflict',
-  },
-};
-
-/** Parses the stable marker raised by the atomic ownership-transfer RPC. */
-function ownershipTransferMarker(err: unknown): string | null {
-  if (!(err instanceof PostgrestError)) return null;
-  let body: unknown;
-  try {
-    body = JSON.parse(err.body);
-  } catch {
-    return null;
-  }
-  if (typeof body !== 'object' || body === null) return null;
-  const message = 'message' in body ? (body as { message?: unknown }).message : null;
-  const code = 'code' in body ? (body as { code?: unknown }).code : null;
-  if (typeof message === 'string' && message.startsWith('ownership_transfer_')) return message;
-  if (
-    code === '23505' ||
-    code === '23503' ||
-    code === '40P01' ||
-    code === '55P03' ||
-    (typeof message === 'string' && message.includes('tier_limit_exceeded'))
-  ) {
-    return 'ownership_transfer_conflict';
-  }
-  return null;
-}
-
-/** Maps authoritative database transfer failures to safe typed client errors. */
-function asOwnershipTransferError(err: unknown): CollaborationError | null {
-  const marker = ownershipTransferMarker(err);
-  if (!marker) return null;
-  const shape = TRANSFER_ERROR_SHAPES[marker];
-  if (!shape) return null;
-  return new CollaborationError(shape.message, shape.status, shape.code);
-}
-
-/**
- * Builds the {@link CollaboratorsResponse} for a widget: a synthetic owner row
- * first, then collaborators (accepted + pending), plus tier-limit context.
- */
-async function buildResponse(
-  deps: CollaborationDeps,
-  widget: WidgetRecord,
-): Promise<CollaboratorsResponse> {
-  const [rows, owner, tier] = await Promise.all([
-    deps.store.listCollaborators(widget.id),
-    deps.store.getUserById(widget.ownerId),
-    deps.store.getOwnerTier(widget.ownerId),
-  ]);
-
-  const ownerView: CollaboratorView = {
-    userId: widget.ownerId,
-    email: owner?.email ?? '',
-    displayName: owner?.displayName ?? null,
-    role: 'owner',
-    accepted: true,
-    invitedAt: '',
-    acceptedAt: null,
-    isOwner: true,
-  };
-
-  const users = await Promise.all(rows.map((row) => deps.store.getUserById(row.userId)));
-  const collaboratorViews: CollaboratorView[] = rows.map((row, idx) => {
-    const user = users[idx];
-    return {
-      userId: row.userId,
-      email: user?.email ?? '',
-      displayName: user?.displayName ?? null,
-      role: row.role,
-      accepted: row.accepted,
-      invitedAt: row.invitedAt,
-      acceptedAt: row.acceptedAt,
-      isOwner: false,
-    };
-  });
-
-  const collaboratorCount = rows.length;
-  const collaboratorLimit = TIER_LIMITS[tier].maxCollaborators;
-
-  return {
-    widgetId: widget.id,
-    collaborators: [ownerView, ...collaboratorViews],
-    collaboratorCount,
-    collaboratorLimit,
-    canInvite: canAddCollaborator(tier, collaboratorCount),
-  };
+function invalidTransferInput(): CollaborationError {
+  return new CollaborationError(
+    'A valid widget id, new owner user id, and confirmation are required.',
+    400,
+    'ownership_transfer_invalid_input',
+  );
 }
 
 /**
@@ -316,7 +163,7 @@ export async function listCollaborators(
   widgetId: string,
 ): Promise<CollaboratorsResponse> {
   const widget = await requireOwnerWidget(deps, actorId, widgetId);
-  return buildResponse(deps, widget);
+  return buildCollaboratorsResponse(deps.store, widget);
 }
 
 /**
@@ -429,19 +276,9 @@ export async function inviteCollaborator(
   });
 
   // Notify the invitee (WP-14). No-ops when email is not configured.
-  await notifyPostCommit('invite-sent', async () => {
-    const inviter = await deps.store.getUserById(actorId);
-    await deps.email.sendInviteSent({
-      userId: invitee.id,
-      to: invitee.email,
-      inviterName: inviter ? nameOf(inviter) : 'A teammate',
-      widgetName: widget.name,
-      role: body.role,
-      acceptUrl: `${deps.dashboardUrl}/widgets/${widgetId}/sharing`,
-    });
-  });
+  await notifyInviteSent(deps, { actorId, widget, invitee, role: body.role });
 
-  return buildResponse(deps, widget);
+  return buildCollaboratorsResponse(deps.store, widget);
 }
 
 /**
@@ -468,7 +305,7 @@ export async function changeCollaboratorRole(
 
   const membership = await deps.store.getCollaborator(widgetId, targetUserId);
   if (!membership) throw new CollaborationError('Collaborator not found.', 404);
-  if (membership.role === role) return buildResponse(deps, widget);
+  if (membership.role === role) return buildCollaboratorsResponse(deps.store, widget);
 
   await deps.store.updateCollaboratorRole(membership.id, role);
   await deps.store.insertAuditLog({
@@ -482,26 +319,16 @@ export async function changeCollaboratorRole(
   // change has already committed, so a notification-pipeline failure must not
   // surface as a mutation failure.
   if (membership.accepted) {
-    await notifyPostCommit('role-changed', async () => {
-      const [target, actor] = await Promise.all([
-        deps.store.getUserById(targetUserId),
-        deps.store.getUserById(actorId),
-      ]);
-      if (!target) return;
-      await deps.email.sendRoleChanged({
-        userId: target.id,
-        to: target.email,
-        recipientName: nameOf(target),
-        widgetName: widget.name,
-        changedByName: actor ? nameOf(actor) : 'The widget owner',
-        oldRole: membership.role,
-        newRole: role,
-        idempotencyKey: `role-changed:${widgetId}:${targetUserId}:${membership.role}:${role}`,
-      });
+    await notifyRoleChanged(deps, {
+      actorId,
+      widget,
+      targetUserId,
+      oldRole: membership.role,
+      newRole: role,
     });
   }
 
-  return buildResponse(deps, widget);
+  return buildCollaboratorsResponse(deps.store, widget);
 }
 
 /**
@@ -534,25 +361,15 @@ export async function removeCollaborator(
 
   // Notify the removed member (WP-14) — active memberships only.
   if (membership.accepted) {
-    await notifyPostCommit('collaborator-removed', async () => {
-      const [target, actor] = await Promise.all([
-        deps.store.getUserById(targetUserId),
-        deps.store.getUserById(actorId),
-      ]);
-      if (!target) return;
-      await deps.email.sendCollaboratorRemoved({
-        userId: target.id,
-        to: target.email,
-        recipientName: nameOf(target),
-        widgetName: widget.name,
-        removedByName: actor ? nameOf(actor) : 'The widget owner',
-        role: membership.role,
-        idempotencyKey: `collaborator-removed:${widgetId}:${targetUserId}`,
-      });
+    await notifyCollaboratorRemoved(deps, {
+      actorId,
+      widget,
+      targetUserId,
+      role: membership.role,
     });
   }
 
-  return buildResponse(deps, widget);
+  return buildCollaboratorsResponse(deps.store, widget);
 }
 
 /**
@@ -578,21 +395,7 @@ export async function acceptInvite(
   });
 
   // Notify the owner that the invite was accepted (WP-14).
-  await notifyPostCommit('invite-accepted', async () => {
-    const [owner, accepter] = await Promise.all([
-      deps.store.getUserById(widget.ownerId),
-      deps.store.getUserById(actorId),
-    ]);
-    if (!owner) return;
-    await deps.email.sendInviteAccepted({
-      userId: owner.id,
-      to: owner.email,
-      recipientName: nameOf(owner),
-      collaboratorName: accepter ? nameOf(accepter) : 'A collaborator',
-      widgetName: widget.name,
-      role: membership.role,
-    });
-  });
+  await notifyInviteAccepted(deps, { actorId, widget, role: membership.role });
 
   return { accepted: true };
 }
@@ -611,30 +414,11 @@ export async function transferOwnership(
   widgetId: string,
   body: TransferOwnershipRequest,
 ): Promise<CollaboratorsResponse> {
-  if (!UUID_SHAPE.test(widgetId)) {
-    throw new CollaborationError(
-      'A valid widget id, new owner user id, and confirmation are required.',
-      400,
-      'ownership_transfer_invalid_input',
-    );
-  }
+  if (!UUID_SHAPE.test(widgetId)) throw invalidTransferInput();
   const widget = await requireOwnerWidget(deps, actorId, widgetId);
 
-  if (!body || typeof body.newOwnerUserId !== 'string') {
-    throw new CollaborationError(
-      'A valid widget id, new owner user id, and confirmation are required.',
-      400,
-      'ownership_transfer_invalid_input',
-    );
-  }
-  const newOwnerUserId = body.newOwnerUserId.trim();
-  if (!newOwnerUserId || !UUID_SHAPE.test(newOwnerUserId)) {
-    throw new CollaborationError(
-      'A valid widget id, new owner user id, and confirmation are required.',
-      400,
-      'ownership_transfer_invalid_input',
-    );
-  }
+  const newOwnerUserId = typeof body?.newOwnerUserId === 'string' ? body.newOwnerUserId.trim() : '';
+  if (!UUID_SHAPE.test(newOwnerUserId)) throw invalidTransferInput();
 
   // Confirmation must be the exact boolean `true`: the body is untyped JSON at
   // runtime, and truthy strings (e.g. "true", "yes") must not bypass the
@@ -670,37 +454,15 @@ export async function transferOwnership(
       confirmed: true,
     });
   } catch (err) {
-    throw asOwnershipTransferError(err) ?? err;
+    const shape = ownershipTransferErrorShape(err);
+    if (shape) throw new CollaborationError(shape.message, shape.status, shape.code);
+    throw err;
   }
 
   // Notify both parties (WP-14), framed for each recipient.
-  await notifyPostCommit('ownership-transferred', async () => {
-    const priorOwner = await deps.store.getUserById(actorId);
-    const newOwnerName = nameOf(newOwner);
-    const previousOwnerName = priorOwner ? nameOf(priorOwner) : 'The previous owner';
-    await deps.email.sendOwnershipTransferred({
-      userId: newOwner.id,
-      to: newOwner.email,
-      recipientName: newOwnerName,
-      widgetName: widget.name,
-      newOwnerName,
-      previousOwnerName,
-      isNewOwner: true,
-    });
-    if (priorOwner) {
-      await deps.email.sendOwnershipTransferred({
-        userId: priorOwner.id,
-        to: priorOwner.email,
-        recipientName: previousOwnerName,
-        widgetName: widget.name,
-        newOwnerName,
-        previousOwnerName,
-        isNewOwner: false,
-      });
-    }
-  });
+  await notifyOwnershipTransferred(deps, { actorId, widget, newOwner });
 
   // The widget's owner changed; reload via the updated record for the response.
   const updated = await requireWidget(deps, widgetId);
-  return buildResponse(deps, updated);
+  return buildCollaboratorsResponse(deps.store, updated);
 }

@@ -68,6 +68,12 @@ function setup(
     async getUserById(id) {
       return users.get(id) ?? null;
     },
+    async getUsersByIds(ids) {
+      return ids.flatMap((id) => {
+        const user = users.get(id);
+        return user ? [user] : [];
+      });
+    },
     async getOwnerTier() {
       return options.tier ?? 'standard';
     },
@@ -707,6 +713,18 @@ describe('listCollaborators', () => {
     expect(res.collaborators).toHaveLength(2);
     expect(res.collaboratorLimit).toBe(5);
     expect(res.canInvite).toBe(true);
+  });
+
+  it('hydrates collaborator users with one batched store lookup', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    const batchSpy = vi.spyOn(ctx.deps.store, 'getUsersByIds');
+    const individualSpy = vi.spyOn(ctx.deps.store, 'getUserById');
+
+    await listCollaborators(ctx.deps, OWNER, WIDGET);
+
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+    expect(batchSpy).toHaveBeenCalledWith([OWNER, INVITEE]);
+    expect(individualSpy).not.toHaveBeenCalled();
   });
 });
 

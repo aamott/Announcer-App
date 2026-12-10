@@ -75,6 +75,8 @@ export interface CollaboratorStore {
   getWidget(widgetId: string): Promise<WidgetRecord | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
   getUserById(userId: string): Promise<UserRecord | null>;
+  /** Batch user lookup used to avoid one PostgREST subrequest per collaborator. */
+  getUsersByIds(userIds: readonly string[]): Promise<UserRecord[]>;
   /** The widget owner's subscription tier (defaults to `free` when absent). */
   getOwnerTier(ownerId: string): Promise<Tier>;
   listCollaborators(widgetId: string): Promise<CollaboratorRecord[]>;
@@ -189,6 +191,17 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
       );
       const row = rows[0];
       return row ? mapUser(row) : null;
+    },
+
+    async getUsersByIds(userIds) {
+      const uniqueIds = [...new Set(userIds)];
+      if (uniqueIds.length === 0) return [];
+      const rows = await postgrest.getRows<UserRow>(
+        `users?id=in.(${uniqueIds.map(encodeURIComponent).join(',')})` +
+          `&select=id,email,display_name`,
+        'getUsersByIds',
+      );
+      return rows.map(mapUser);
     },
 
     async getOwnerTier(ownerId) {

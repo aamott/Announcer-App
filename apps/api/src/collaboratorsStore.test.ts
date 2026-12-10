@@ -50,6 +50,43 @@ describe('createSupabaseCollaboratorStore.getWidget', () => {
   });
 });
 
+describe('createSupabaseCollaboratorStore.getUsersByIds', () => {
+  it('batches and deduplicates user ids in one PostgREST query', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        calls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 'u1', email: 'one@example.com', display_name: 'One' },
+            { id: 'u2', email: 'two@example.com', display_name: null },
+          ],
+        } as Response;
+      }),
+    );
+
+    const store = createSupabaseCollaboratorStore(env);
+    await expect(store.getUsersByIds(['u2', 'u1', 'u2'])).resolves.toEqual([
+      { id: 'u1', email: 'one@example.com', displayName: 'One' },
+      { id: 'u2', email: 'two@example.com', displayName: null },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('users?id=in.(u2,u1)');
+    expect(calls[0]).toContain('select=id,email,display_name');
+  });
+
+  it('does not query PostgREST for an empty id set', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const store = createSupabaseCollaboratorStore(env);
+    await expect(store.getUsersByIds([])).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('createSupabaseCollaboratorStore.getOwnerTier', () => {
   it.each([
     ['active', 'standard', 'standard'],
