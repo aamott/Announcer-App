@@ -206,6 +206,11 @@ export async function runThresholdBilling(
   stripe: Stripe,
   input: ThresholdBillingInput,
 ): Promise<ThresholdBillingResult> {
+  // Stripe amounts must be whole cents. Validate before the threshold comparison:
+  // NaN otherwise bypasses `<` and malformed floats would reach invoiceItems.create.
+  if (!Number.isInteger(input.unbilledCents) || input.unbilledCents < 0) {
+    throw new Error('unbilledCents must be a non-negative integer number of cents.');
+  }
   if (input.unbilledCents < THRESHOLD_BILLING_CENTS) {
     return { triggered: false, invoice: null };
   }

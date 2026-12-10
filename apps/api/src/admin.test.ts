@@ -94,6 +94,32 @@ describe('lookupAdmin', () => {
     }
   });
 
+  it('quotes ilike input and preserves asterisks instead of silently dropping them', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        urls.push(url);
+        const isAdminCheck = url.includes('users?id=eq.') && url.includes('select=is_admin');
+        return new Response(JSON.stringify(isAdminCheck ? [{ is_admin: true }] : []), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+
+    await lookupAdmin(fakeEnv(), ADMIN_USER_ID, 'a*b%');
+
+    const userSearchUrl = urls.find((url) => url.includes('users?or='));
+    const encodedPattern = userSearchUrl?.match(/email\.ilike\.([^,&]+)/)?.[1];
+    expect(encodedPattern).toBeDefined();
+    // `*` remains searchable (as PostgREST's wildcard), while `%` is escaped
+    // through both the SQL LIKE and PostgREST quoted-value layers.
+    expect(decodeURIComponent(encodedPattern ?? '')).toBe(String.raw`"*a*b\\%*"`);
+  });
+
   it('returns mapped results across all entity types', async () => {
     vi.stubGlobal(
       'fetch',

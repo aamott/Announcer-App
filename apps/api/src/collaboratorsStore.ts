@@ -150,7 +150,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async getUserById(userId) {
       const rows = await postgrest.getRows<UserRow>(
-        `users?id=eq.${userId}&select=id,email,display_name&limit=1`,
+        `users?id=eq.${encodeURIComponent(userId)}&select=id,email,display_name&limit=1`,
         'getUserById',
       );
       const row = rows[0];
@@ -159,7 +159,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async getOwnerTier(ownerId) {
       const rows = await postgrest.getRows<{ tier: Tier }>(
-        `subscriptions?user_id=eq.${ownerId}&select=tier&limit=1`,
+        `subscriptions?user_id=eq.${encodeURIComponent(ownerId)}&select=tier&limit=1`,
         'getOwnerTier',
       );
       return rows[0]?.tier ?? 'free';
@@ -167,7 +167,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async listCollaborators(widgetId) {
       const rows = await postgrest.getRows<CollaboratorRow>(
-        `widget_collaborators?widget_id=eq.${widgetId}` +
+        `widget_collaborators?widget_id=eq.${encodeURIComponent(widgetId)}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&order=invited_at.asc`,
         'listCollaborators',
       );
@@ -176,7 +176,8 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async getCollaborator(widgetId, userId) {
       const rows = await postgrest.getRows<CollaboratorRow>(
-        `widget_collaborators?widget_id=eq.${widgetId}&user_id=eq.${userId}` +
+        `widget_collaborators?widget_id=eq.${encodeURIComponent(widgetId)}` +
+          `&user_id=eq.${encodeURIComponent(userId)}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&limit=1`,
         'getCollaborator',
       );
@@ -205,7 +206,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async updateCollaboratorRole(id, role) {
       const res = await postgrest.request(
-        `widget_collaborators?id=eq.${id}`,
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
         'updateCollaboratorRole',
         {
           method: 'PATCH',
@@ -218,7 +219,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async acceptCollaborator(id, acceptedAt) {
       const res = await postgrest.request(
-        `widget_collaborators?id=eq.${id}`,
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
         'acceptCollaborator',
         {
           method: 'PATCH',
@@ -230,13 +231,15 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async deleteCollaborator(id) {
-      await postgrest.request(`widget_collaborators?id=eq.${id}`, 'deleteCollaborator', {
-        method: 'DELETE',
-      });
+      await postgrest.request(
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
+        'deleteCollaborator',
+        { method: 'DELETE' },
+      );
     },
 
     async setWidgetOwner(widgetId, newOwnerId) {
-      await postgrest.request(`widgets?id=eq.${widgetId}`, 'setWidgetOwner', {
+      await postgrest.request(`widgets?id=eq.${encodeURIComponent(widgetId)}`, 'setWidgetOwner', {
         method: 'PATCH',
         body: JSON.stringify({ owner_id: newOwnerId, updated_at: new Date().toISOString() }),
       });

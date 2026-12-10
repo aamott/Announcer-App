@@ -74,7 +74,10 @@ export function GeneralSection({
 
   // A persisted cap outside the curated list still round-trips honestly.
   const maxItemsOptions: readonly number[] =
-    widget.config.maxItems !== null && !STANDARD_MAX_ITEMS.includes(widget.config.maxItems)
+    // Rows persisted before `maxItems` entered the config contract can still
+    // have it absent at runtime; only real numbers become custom options.
+    typeof widget.config.maxItems === 'number' &&
+    !STANDARD_MAX_ITEMS.includes(widget.config.maxItems)
       ? [...STANDARD_MAX_ITEMS, widget.config.maxItems].sort((a, b) => a - b)
       : STANDARD_MAX_ITEMS;
 

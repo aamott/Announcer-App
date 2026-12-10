@@ -24,7 +24,7 @@ import { WidgetRowMenu } from './WidgetRowMenu.js';
 export interface WidgetCardsViewProps {
   readonly rows: readonly WidgetRow[];
   readonly roleFor: (widget: Widget) => Role | null;
-  readonly busyId: string | null;
+  readonly busyIds: ReadonlySet<string>;
   readonly onClone: (widget: Widget) => void;
   readonly onDelete: (widget: Widget) => void;
   readonly onLifecycle: (widget: Widget, action: WidgetLifecycleAction) => void;
@@ -35,7 +35,7 @@ export interface WidgetCardsViewProps {
 export function WidgetCardsView({
   rows,
   roleFor,
-  busyId,
+  busyIds,
   onClone,
   onDelete,
   onLifecycle,
@@ -92,7 +92,7 @@ export function WidgetCardsView({
             <WidgetRowMenu
               row={row}
               role={roleFor(row.widget)}
-              busy={busyId === row.widget.id}
+              busy={busyIds.has(row.widget.id)}
               onClone={onClone}
               onDelete={onDelete}
               onLifecycle={onLifecycle}

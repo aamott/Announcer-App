@@ -51,8 +51,8 @@ export function InstallSection({ widget }: { readonly widget: Widget }) {
       <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
         <code
           className="
-            min-w-0 flex-1 truncate rounded-control border border-border bg-canvas px-3 py-2
-            font-mono text-micro text-foreground
+            min-w-0 flex-1 rounded-control border border-border bg-canvas px-3 py-2 font-mono
+            text-micro wrap-break-word whitespace-pre-wrap text-foreground
           "
         >
           {snippet}

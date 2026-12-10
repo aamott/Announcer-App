@@ -70,17 +70,17 @@ function useSidebarCollapse(): {
   const [announcement, setAnnouncement] = useState('');
 
   const toggle = useCallback(() => {
-    setCollapsed((previous) => {
-      const next = !previous;
-      try {
-        window.localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
-      } catch {
-        // Private-mode/storage-denied environments keep the in-memory state.
-      }
-      setAnnouncement(next ? 'Sidebar collapsed' : 'Sidebar expanded');
-      return next;
-    });
-  }, []);
+    const next = !collapsed;
+    try {
+      window.localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
+    } catch {
+      // Private-mode/storage-denied environments keep the in-memory state.
+    }
+    // State updaters must stay pure (StrictMode can invoke them more than
+    // once), so persistence and the announcement happen outside the updater.
+    setCollapsed(next);
+    setAnnouncement(next ? 'Sidebar collapsed' : 'Sidebar expanded');
+  }, [collapsed]);
 
   return { expanded: !collapsed, toggle, announcement };
 }

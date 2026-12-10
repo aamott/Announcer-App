@@ -12,8 +12,9 @@ import type {
   Tier,
   UpdatePaygRequest,
 } from '@announceit/types';
-import { DEFAULT_TIER_PRICE_CENTS, TIER_LIMITS, TIERS } from '@announceit/types';
+import { TIER_LIMITS, TIERS } from '@announceit/types';
 import {
+  baseSubscriptionCents,
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
@@ -41,13 +42,6 @@ import {
   type SubscriptionRow,
 } from './supabase.js';
 
-/** Base subscription cost for a tier (free = 0). */
-function baseCentsForTier(tier: Tier): number {
-  if (tier === 'standard') return DEFAULT_TIER_PRICE_CENTS.standard;
-  if (tier === 'premium') return DEFAULT_TIER_PRICE_CENTS.premium;
-  return 0;
-}
-
 /** Builds the billing status for a user from the subscription mirror + usage. */
 export async function buildStatus(env: Env, userId: string): Promise<BillingStatus> {
   const sub = await getSubscription(env, userId);
@@ -63,7 +57,7 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
   const paygCents = paygActiveForTier(tier, paygEnabled)
     ? paygChargeCents(overage, rateCentsPerView)
     : 0;
-  const baseCents = baseCentsForTier(tier);
+  const baseCents = baseSubscriptionCents(tier);
   const accruedCents = baseCents + paygCents;
 
   const spending = evaluateSpending(
@@ -114,6 +108,10 @@ export async function updatePayg(
   userId: string,
   body: UpdatePaygRequest,
 ): Promise<BillingStatus | HandlerError> {
+  if (!body || typeof body.enabled !== 'boolean') {
+    return badRequest('enabled must be a boolean.');
+  }
+
   const sub = await ensureSubscription(env, userId);
   const tier: Tier = sub.tier;
 
@@ -143,11 +141,12 @@ export async function changeSubscription(
   userEmail: string | null,
   body: ChangeSubscriptionRequest,
 ): Promise<BillingStatus | HandlerError> {
-  if (!TIERS.includes(body.tier)) return badRequest('Unknown tier.');
+  if (!body || !TIERS.includes(body.tier)) return badRequest('Unknown tier.');
 
   const sub = await ensureSubscription(env, userId);
   const stripe = createStripe(env.STRIPE_SECRET_KEY);
-  const isTestMode = env.STRIPE_SECRET_KEY.includes('test');
+  const isTestMode =
+    env.STRIPE_SECRET_KEY.startsWith('sk_test_') || env.STRIPE_SECRET_KEY.startsWith('rk_test_');
 
   // Downgrade to free: cancel any active Stripe subscription, keep the customer.
   if (body.tier === 'free') {
@@ -180,22 +179,17 @@ export async function changeSubscription(
   // that point would grant the tier before payment. When payment later completes,
   // the Stripe webhook (POST /billing/webhook) reconciles the tier. Test mode
   // attaches a test card above, so test subscriptions activate immediately.
+  const stripeSub = sub.stripe_subscription_id
+    ? await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId)
+    : await createSubscription(stripe, customer.id, priceId);
+  const active = stripeSub.status === 'active' || stripeSub.status === 'trialing';
+
   const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
     stripe_customer_id: customer.id,
+    ...(sub.stripe_subscription_id ? {} : { stripe_subscription_id: stripeSub.id }),
+    status: active ? 'active' : 'incomplete',
+    ...(active ? { tier: body.tier } : {}),
   };
-
-  const stripeActive = (status: string) => status === 'active' || status === 'trialing';
-
-  if (sub.stripe_subscription_id) {
-    const updated = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
-    patch.status = stripeActive(updated.status) ? 'active' : 'incomplete';
-    if (stripeActive(updated.status)) patch.tier = body.tier;
-  } else {
-    const created = await createSubscription(stripe, customer.id, priceId);
-    patch.stripe_subscription_id = created.id;
-    patch.status = stripeActive(created.status) ? 'active' : 'incomplete';
-    if (stripeActive(created.status)) patch.tier = body.tier;
-  }
 
   await updateSubscription(env, userId, patch);
   return buildStatus(env, userId);

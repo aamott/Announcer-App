@@ -43,12 +43,41 @@ export function greeting(displayName?: string): string {
   return name ? `Hi ${name},` : 'Hi there,';
 }
 
+/**
+ * Validates a call-to-action URL before it is rendered into an href.
+ *
+ * CTA inputs are documented as absolute URLs, but they derive from configurable
+ * app URLs and must never smuggle `javascript:`/`data:`/`vbscript:` (XSS) or
+ * relative/broken links into a rendered email. Fails loudly rather than
+ * silently dropping or rendering the unsafe value.
+ *
+ * @param url - The documented-absolute URL to validate.
+ * @returns The original URL, unchanged.
+ * @throws {Error} When the URL is invalid, relative, or uses a disallowed scheme.
+ */
+export function assertSafeCtaUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // Do not echo the URL: CTA links can carry credential-like reset/verify tokens.
+    throw new Error('CTA URL must be an absolute http(s) URL.');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`CTA URL scheme must be http: or https:, got ${parsed.protocol}.`);
+  }
+  return url;
+}
+
 /** Renders a primary call-to-action button (inline-styled for email clients). */
 function button(label: string, url: string): string {
+  // Reject unsafe/relative URLs before they reach an href. Escaping alone does
+  // not stop `javascript:` scheme execution when the link is clicked.
+  const safeUrl = assertSafeCtaUrl(url);
   // Inline styles are required in HTML email; external CSS is widely stripped by
   // mail clients. This is the email-rendering exception to the no-inline-CSS rule.
   return (
-    `<a href="${escapeHtml(url)}" ` +
+    `<a href="${escapeHtml(safeUrl)}" ` +
     `style="display:inline-block;padding:12px 20px;background:#2563eb;color:#ffffff;` +
     `text-decoration:none;border-radius:6px;font-weight:600;font-family:Arial,sans-serif">` +
     `${escapeHtml(label)}</a>`

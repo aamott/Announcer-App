@@ -228,6 +228,56 @@ describe('inviteCollaborator', () => {
     expect(ctx.transport.sent).toHaveLength(0);
   });
 
+  it('maps a raced unique-constraint insert rejection to the duplicate-collaborator 409', async () => {
+    // Simulates a concurrent invite winning the read-then-write race: the
+    // application-level duplicate check passes, but the widget_collaborators
+    // unique constraint rejects the insert (PostgREST HTTP 409, SQLSTATE 23505).
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        409,
+        '{"code":"23505","details":null,"hint":null,' +
+          '"message":"duplicate key value violates unique constraint \\"widget_collaborators_widget_id_user_id_key\\""}',
+      );
+    };
+
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: 'That user is already a collaborator or has a pending invite.',
+    });
+
+    // A rejected insert must not audit a share or email the invitee.
+    expect(ctx.collaborators).toHaveLength(0);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('does not confuse a non-unique integrity conflict with the duplicate-invite race', async () => {
+    // PostgREST can use HTTP 409 for other constraint failures (for example a
+    // foreign-key violation after a concurrent delete). Only SQLSTATE 23505 is
+    // the duplicate-collaborator conflict; anything else must rethrow.
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        409,
+        '{"code":"23503","message":"insert or update on table violates foreign key constraint",' +
+          '"details":"conflicting input mentioned 23505"}',
+      );
+    };
+
+    const failure = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'viewer',
+    }).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(PostgrestError);
+    expect(failure).not.toBeInstanceOf(CollaborationError);
+    expect(ctx.audits).toHaveLength(0);
+  });
+
   it('rethrows non-quota insert failures without mapping them to 409', async () => {
     const ctx = setup({ tier: 'standard' });
     ctx.deps.store.insertCollaborator = async () => {
@@ -414,11 +464,39 @@ describe('transferOwnership', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it('rejects truthy non-boolean confirmation values (untyped JSON at runtime)', async () => {
+    // The request body is untyped JSON: a truthy string like "true" must not
+    // satisfy the explicit-confirmation rule — only the exact boolean true.
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, {
+        newOwnerUserId: INVITEE,
+        confirmed: 'true' as unknown as boolean,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // No mutation, audit, or email side effects from the rejected transfer.
+    expect(ctx.widget.ownerId).toBe(OWNER);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
   it('rejects non-owners', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
     await expect(
       transferOwnership(ctx.deps, INVITEE, WIDGET, { newOwnerUserId: OWNER, confirmed: true }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('trims surrounding whitespace from the target user id before mutation', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await transferOwnership(ctx.deps, OWNER, WIDGET, {
+      newOwnerUserId: `  ${INVITEE}\n`,
+      confirmed: true,
+    });
+
+    expect(ctx.widget.ownerId).toBe(INVITEE);
+    expect(ctx.audits[0]?.metadata).toMatchObject({ newOwnerId: INVITEE });
   });
 
   it('transfers ownership, demotes the prior owner to editor, and emails both parties', async () => {

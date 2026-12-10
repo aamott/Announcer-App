@@ -7,7 +7,7 @@
  * kebab actions (hidden, never disabled).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { Role, Widget } from '@announceit/types';
 import type { ReactNode } from 'react';
@@ -411,6 +411,61 @@ describe('WidgetsPage row actions', () => {
     const menu = openMenu('Product updates');
     fireEvent.click(within(menu).getByText('Archive'));
     await waitFor(() => expect(changeLifecycleMock).toHaveBeenCalledWith('w1', 'archive'));
+  });
+
+  it('confirms deletion in an accessible dialog before mutating', async () => {
+    setWidgets([makeWidget('w1', 'Product updates', { firstServedAt: '2026-03-01T00:00:00Z' })]);
+    renderPage({ widgetRoles: { w1: 'owner' } });
+    const menu = openMenu('Product updates');
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete' }));
+    expect(deleteWidgetMock).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete widget' });
+    expect(dialog).toHaveTextContent(/restoring a deleted widget requires help from support/i);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete widget' }));
+    await waitFor(() => expect(deleteWidgetMock).toHaveBeenCalledWith('w1'));
+  });
+
+  it('keeps a second row busy when an overlapping first-row mutation finishes', async () => {
+    let resolveFirst!: () => void;
+    let resolveSecond!: () => void;
+    changeLifecycleMock
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveFirst = () => resolve();
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSecond = () => resolve();
+          }),
+      );
+    setWidgets([
+      makeWidget('w1', 'Product updates', { firstServedAt: '2026-03-01T00:00:00Z' }),
+      makeWidget('w2', 'Release notes', { firstServedAt: '2026-03-01T00:00:00Z' }),
+    ]);
+    renderPage({ widgetRoles: { w1: 'owner', w2: 'owner' } });
+
+    fireEvent.click(within(openMenu('Product updates')).getByRole('menuitem', { name: 'Archive' }));
+    fireEvent.click(within(openMenu('Release notes')).getByRole('menuitem', { name: 'Archive' }));
+    await waitFor(() => expect(changeLifecycleMock).toHaveBeenCalledTimes(2));
+
+    // When the first mutation settles, the still-running second row must not
+    // become clickable again merely because the older busy flag cleared.
+    await act(async () => {
+      resolveFirst();
+      await Promise.resolve();
+    });
+    const secondMenu = openMenu('Release notes');
+    expect(within(secondMenu).getByRole('menuitem', { name: 'Archive' })).toBeDisabled();
+
+    await act(async () => {
+      resolveSecond();
+      await Promise.resolve();
+    });
   });
 });
 

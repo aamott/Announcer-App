@@ -59,7 +59,13 @@ export function useWidget(widgetId: string): WidgetState {
 
   const load = useCallback(
     (silent: boolean) => {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        // A route-param change reuses this hook instance. Never let the prior
+        // widget survive a failed/missing load for the new id — that would
+        // render the wrong widget under the new URL.
+        setWidget(null);
+      }
       setError(null);
       // Defer into the promise chain so a synchronous "not configured" throw from
       // the data layer becomes an error state instead of crashing the render.

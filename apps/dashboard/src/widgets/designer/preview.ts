@@ -4,8 +4,8 @@
  * The Designer's preview is rendered inside a SANDBOXED iframe via `srcdoc`, so
  * this module's job is to produce that document as a string from the in-progress
  * {@link WidgetConfig} plus selected announcement content. Content loading and
- * runtime-like selection happen in the dialog; this module stays pure so the
- * rendering transform remains deterministic while editing.
+ * runtime-like selection happen in the routed designer shell; this module stays
+ * pure so the rendering transform remains deterministic while editing.
  *
  * Keeping this pure means the "does the preview apply themeId / tokens /
  * customCss?" guarantees are unit-testable without a DOM.

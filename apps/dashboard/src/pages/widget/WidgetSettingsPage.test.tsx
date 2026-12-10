@@ -250,6 +250,18 @@ describe('WidgetSettingsPage — General mutations', () => {
     // No config save affordance while nothing is dirty.
     expect(screen.queryByRole('button', { name: 'Save configuration' })).not.toBeInTheDocument();
   });
+
+  it('treats a legacy config with maxItems absent as unlimited', () => {
+    const legacyConfig: Partial<Widget['config']> = { ...makeWidget().config };
+    Reflect.deleteProperty(legacyConfig, 'maxItems');
+    widgetState = stateFor(makeWidget({ config: legacyConfig as Widget['config'] }));
+
+    renderPage('owner');
+
+    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(screen.queryByRole('option', { name: 'undefined' })).not.toBeInTheDocument();
+  });
 });
 
 describe('WidgetSettingsPage — Install section', () => {

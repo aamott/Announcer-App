@@ -46,6 +46,27 @@ function isError(value: BillingStatus | HandlerError): value is HandlerError {
   );
 }
 
+class InvalidJsonError extends Error {
+  readonly status = 400;
+  constructor() {
+    super('Invalid JSON request body.');
+    this.name = 'InvalidJsonError';
+  }
+}
+
+async function readJsonBody<T>(request: Request): Promise<T> {
+  let parsed: unknown;
+  try {
+    parsed = await request.json();
+  } catch {
+    throw new InvalidJsonError();
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new InvalidJsonError();
+  }
+  return parsed as T;
+}
+
 /** Builds the collaboration handler dependencies from the worker env. */
 function collabDeps(env: Env): CollaborationDeps {
   return {
@@ -78,23 +99,23 @@ export default {
       return json(env, origin, result.body, result.status);
     }
 
-    // All other routes require authentication.
-    const user = await authenticate(request, env);
-    if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
-
     try {
+      // All other routes require authentication.
+      const user = await authenticate(request, env);
+      if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
+
       switch (route.kind) {
         case 'billing_status': {
           return json(env, origin, await buildStatus(env, user.id));
         }
         case 'billing_payg': {
-          const body = (await request.json()) as UpdatePaygRequest;
+          const body = await readJsonBody<UpdatePaygRequest>(request);
           const result = await updatePayg(env, user.id, body);
           if (isError(result)) return json(env, origin, { error: result.message }, result.status);
           return json(env, origin, result);
         }
         case 'billing_subscription': {
-          const body = (await request.json()) as ChangeSubscriptionRequest;
+          const body = await readJsonBody<ChangeSubscriptionRequest>(request);
           const result = await changeSubscription(env, user.id, user.email, body);
           if (isError(result)) return json(env, origin, { error: result.message }, result.status);
           return json(env, origin, result);
@@ -110,7 +131,7 @@ export default {
           return json(env, origin, await getMembership(collabDeps(env), user.id, route.widgetId));
         }
         case 'collaborator_invite': {
-          const body = (await request.json()) as InviteCollaboratorRequest;
+          const body = await readJsonBody<InviteCollaboratorRequest>(request);
           return json(
             env,
             origin,
@@ -118,7 +139,7 @@ export default {
           );
         }
         case 'collaborator_role': {
-          const body = (await request.json()) as ChangeCollaboratorRoleRequest;
+          const body = await readJsonBody<ChangeCollaboratorRoleRequest>(request);
           return json(
             env,
             origin,
@@ -142,7 +163,7 @@ export default {
           return json(env, origin, await acceptInvite(collabDeps(env), user.id, route.widgetId));
         }
         case 'ownership_transfer': {
-          const body = (await request.json()) as TransferOwnershipRequest;
+          const body = await readJsonBody<TransferOwnershipRequest>(request);
           return json(
             env,
             origin,
@@ -150,7 +171,7 @@ export default {
           );
         }
         case 'widget_lifecycle': {
-          const body = (await request.json()) as WidgetLifecycleRequest;
+          const body = await readJsonBody<WidgetLifecycleRequest>(request);
           return json(
             env,
             origin,
@@ -163,7 +184,7 @@ export default {
           );
         }
         case 'admin_lookup': {
-          const q = new URL(request.url).searchParams.get('q') ?? '';
+          const q = url.searchParams.get('q') ?? '';
           return json(env, origin, await lookupAdmin(env, user.id, q));
         }
         default:
@@ -171,16 +192,13 @@ export default {
       }
     } catch (err) {
       // Handler-level failures carry an HTTP status; everything else is a 500.
-      if (err instanceof CollaborationError) {
-        return json(env, origin, { error: err.message }, err.status);
-      }
-      if (err instanceof LifecycleError) {
-        return json(env, origin, { error: err.message }, err.status);
-      }
-      if (err instanceof TombstoneConflictError) {
-        return json(env, origin, { error: err.message }, err.status);
-      }
-      if (err instanceof AdminError) {
+      if (
+        err instanceof InvalidJsonError ||
+        err instanceof CollaborationError ||
+        err instanceof LifecycleError ||
+        err instanceof TombstoneConflictError ||
+        err instanceof AdminError
+      ) {
         return json(env, origin, { error: err.message }, err.status);
       }
       // Never leak internal error details (Supabase/Stripe internals, SQL, keys)

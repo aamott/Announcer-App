@@ -380,7 +380,7 @@ export function AnnouncementEditor({
                   value={option.value}
                   checked={checked}
                   disabled={busy}
-                  className="sr-only"
+                  className="peer sr-only"
                   onChange={() => setTiming(option.value)}
                 />
                 <span
@@ -388,6 +388,8 @@ export function AnnouncementEditor({
                     `
                       block rounded-control px-2 py-1.5 text-center text-caption font-semibold
                       transition-feedback
+                      peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1
+                      peer-focus-visible:outline-primary
                     `,
                     checked
                       ? 'border border-primary bg-primary-subtle text-primary'

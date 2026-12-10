@@ -92,7 +92,13 @@ async function fetchOwnerBilling(
     `${url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}&select=owner_id&limit=1`,
     { headers },
   );
-  if (!widgetRes.ok) return null;
+  if (!widgetRes.ok) {
+    // Diagnostic only: the status code, never the URL or headers (secrets).
+    console.warn(
+      `[billing-guard] widget owner lookup failed with status ${widgetRes.status}; failing open.`,
+    );
+    return null;
+  }
   const widgetRows = (await widgetRes.json()) as Array<{ owner_id?: string }>;
   const ownerId = widgetRows[0]?.owner_id;
   if (!ownerId) return null;
@@ -102,7 +108,12 @@ async function fetchOwnerBilling(
       `&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1`,
     { headers },
   );
-  if (!subRes.ok) return null;
+  if (!subRes.ok) {
+    console.warn(
+      `[billing-guard] subscription lookup failed with status ${subRes.status}; failing open.`,
+    );
+    return null;
+  }
   const subRows = (await subRes.json()) as Array<{
     tier?: Tier;
     status?: SubscriptionStatus;
@@ -122,27 +133,45 @@ async function fetchOwnerBilling(
   };
 }
 
-/** Sums views across the owner's widgets since the period start. */
+/**
+ * Sums views across the owner's widgets since the period start.
+ *
+ * Returns `null` (not zero) when usage data cannot be loaded: conflating a
+ * failed lookup with "zero views" would silently evaluate caps against a
+ * fabricated usage figure instead of failing open. Zero is reserved for
+ * legitimate empty results — the owner genuinely has no widgets or no usage.
+ */
 async function fetchViewsThisPeriod(
   url: string,
   headers: Record<string, string>,
   ownerId: string,
   sinceIso: string,
-): Promise<number> {
+): Promise<number | null> {
   const widgetsRes = await fetch(
     `${url}/rest/v1/widgets?owner_id=eq.${encodeURIComponent(ownerId)}&select=id`,
     { headers },
   );
-  if (!widgetsRes.ok) return 0;
+  if (!widgetsRes.ok) {
+    // Diagnostic only: the status code, never the URL or headers (secrets).
+    console.warn(
+      `[billing-guard] widgets usage lookup failed with status ${widgetsRes.status}; failing open.`,
+    );
+    return null;
+  }
   const ids = ((await widgetsRes.json()) as Array<{ id: string }>).map((r) => r.id);
   if (ids.length === 0) return 0;
 
   const usageRes = await fetch(
-    `${url}/rest/v1/usage_events?widget_id=in.(${ids.join(',')})` +
+    `${url}/rest/v1/usage_events?widget_id=in.(${ids.map(encodeURIComponent).join(',')})` +
       `&occurred_at=gte.${encodeURIComponent(sinceIso)}&select=view_count`,
     { headers },
   );
-  if (!usageRes.ok) return 0;
+  if (!usageRes.ok) {
+    console.warn(
+      `[billing-guard] usage events lookup failed with status ${usageRes.status}; failing open.`,
+    );
+    return null;
+  }
   const rows = (await usageRes.json()) as Array<{ view_count: number }>;
   return rows.reduce((acc, r) => acc + r.view_count, 0);
 }
@@ -175,6 +204,9 @@ export async function evaluateWidgetSpending(
       owner.ownerId,
       owner.periodStart,
     );
+    // Fail open when usage data is unavailable: never evaluate caps against a
+    // fabricated zero-usage figure.
+    if (viewsThisPeriod === null) return null;
     return decideServing({
       // Enforce entitlement at serve time: a canceled/incomplete subscription
       // keeps no paid-tier allowance even if the mirror still carries one.

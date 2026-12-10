@@ -184,11 +184,14 @@ export class SupabaseNotificationStore implements NotificationStore {
   }
 
   private async patch(id: string, patch: Record<string, unknown>): Promise<NotificationRecord> {
-    const res = await this.fetchImpl(`${this.baseUrl}/rest/v1/notifications?id=eq.${id}`, {
-      method: 'PATCH',
-      headers: this.headers({ Prefer: 'return=representation' }),
-      body: JSON.stringify(patch),
-    });
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: this.headers({ Prefer: 'return=representation' }),
+        body: JSON.stringify(patch),
+      },
+    );
     if (!res.ok) throw new Error(`notifications.patch failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
     const row = rows[0];
@@ -198,8 +201,10 @@ export class SupabaseNotificationStore implements NotificationStore {
 
   async findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null> {
     const filter = `payload->>${IDEMPOTENCY_PAYLOAD_KEY}=eq.${encodeURIComponent(idempotencyKey)}`;
-    const cutoff = encodeURIComponent(new Date(Date.now() - IDEMPOTENCY_WINDOW_MS).toISOString());
-    const url = `${this.baseUrl}/rest/v1/notifications?${filter}&created_at=gte.${cutoff}&limit=1`;
+    const cutoff = encodeURIComponent(
+      new Date(this.now().getTime() - IDEMPOTENCY_WINDOW_MS).toISOString(),
+    );
+    const url = `${this.baseUrl}/rest/v1/notifications?${filter}&created_at=gte.${cutoff}&order=created_at.desc&limit=1`;
     const res = await this.fetchImpl(url, { method: 'GET', headers: this.headers() });
     if (!res.ok) throw new Error(`notifications.findByIdempotencyKey failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
@@ -208,7 +213,7 @@ export class SupabaseNotificationStore implements NotificationStore {
   }
 
   async findById(id: string): Promise<NotificationRecord | null> {
-    const url = `${this.baseUrl}/rest/v1/notifications?id=eq.${id}&limit=1`;
+    const url = `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}&limit=1`;
     const res = await this.fetchImpl(url, { method: 'GET', headers: this.headers() });
     if (!res.ok) throw new Error(`notifications.findById failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];

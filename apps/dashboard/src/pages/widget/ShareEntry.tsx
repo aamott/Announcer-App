@@ -54,7 +54,9 @@ export function ShareEntry({ widgetId, onOpen }: ShareEntryProps) {
     };
   }, [widgetId]);
 
-  const faces = people.slice(0, 4).map((person) => ({ name: personName(person) }));
+  // AvatarStack owns the visual cap and overflow count; pass everyone so a
+  // large roster renders truthful "+N" overflow rather than capping it at +1.
+  const faces = people.map((person) => ({ name: personName(person) }));
   const names = people.map(personName).join(', ');
 
   return (

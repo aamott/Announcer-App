@@ -157,20 +157,24 @@ function NonOwnerSharing({ widgetId }: { readonly widgetId: string }) {
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    let current = true;
     setLoading(true);
     setError(null);
     fetchMembership(widgetId)
-      .then(setMembership)
-      .catch((membershipError: unknown) =>
-        setError(messageOf(membershipError, 'Failed to load your access')),
-      )
-      .finally(() => setLoading(false));
+      .then((nextMembership) => {
+        if (current) setMembership(nextMembership);
+      })
+      .catch((membershipError: unknown) => {
+        if (current) setError(messageOf(membershipError, 'Failed to load your access'));
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
   }, [widgetId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   async function accept(): Promise<void> {
     setBusy(true);

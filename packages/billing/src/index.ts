@@ -37,6 +37,8 @@ export function includedViews(tier: Tier): number {
  * @returns Number of views that exceed the included allowance (never negative).
  */
 export function overageViews(tier: Tier, viewsThisPeriod: number): number {
+  // Malformed inputs (NaN/negative/non-finite) carry no billable overage.
+  if (!Number.isFinite(viewsThisPeriod) || viewsThisPeriod < 0) return 0;
   return Math.max(0, viewsThisPeriod - includedViews(tier));
 }
 
@@ -46,6 +48,8 @@ export function overageViews(tier: Tier, viewsThisPeriod: number): number {
  * billable payload is beyond the included entitlement.
  */
 export function includedAllowanceExhausted(tier: Tier, viewsThisPeriod: number): boolean {
+  // Malformed inputs (NaN/negative/non-finite) never exhaust the allowance.
+  if (!Number.isFinite(viewsThisPeriod) || viewsThisPeriod < 0) return false;
   return viewsThisPeriod >= includedViews(tier);
 }
 
@@ -83,7 +87,7 @@ export function entitledPaygEnabled(
 }
 
 /** Monthly subscription cost used by serving enforcement (free = 0). */
-function baseSubscriptionCents(tier: Tier): number {
+export function baseSubscriptionCents(tier: Tier): number {
   if (tier === 'standard') return DEFAULT_TIER_PRICE_CENTS.standard;
   if (tier === 'premium') return DEFAULT_TIER_PRICE_CENTS.premium;
   return 0;
@@ -189,7 +193,26 @@ export function evaluateServing(inputs: ServingEvaluationInputs): ServingEvaluat
  * @returns Charge in whole cents, rounded to avoid float drift.
  */
 export function paygChargeCents(overage: number, centsPerView: number): number {
+  // Malformed inputs (NaN/negative/non-finite) accrue no charge.
+  if (!Number.isFinite(overage) || overage < 0) return 0;
+  if (!Number.isFinite(centsPerView) || centsPerView < 0) return 0;
   return Math.round(overage * centsPerView);
+}
+
+/**
+ * Parses a raw `PAYG_CENTS_PER_VIEW` env var value into the effective rate.
+ *
+ * Pure parser shared by the API worker and the widget-runtime worker so both
+ * enforce the identical rate. Behavior contract: `parseFloat` of the raw
+ * string (or empty string when unset); if the result is finite and >= 0 it is
+ * used as-is, otherwise the safe default of 0.05 cents applies.
+ *
+ * @param value - Raw env var value, or `undefined` when unset.
+ * @returns Effective PAYG rate in cents per view.
+ */
+export function parsePaygCentsPerView(value: string | undefined): number {
+  const n = Number.parseFloat(value ?? '');
+  return Number.isFinite(n) && n >= 0 ? n : 0.05;
 }
 
 /**
@@ -210,7 +233,7 @@ export function evaluateSpending(
 ): SpendingEvaluation {
   const thresholdBillingDue = unbilledCents >= THRESHOLD_BILLING_CENTS;
 
-  if (spendingCapCents === null || spendingCapCents <= 0) {
+  if (spendingCapCents === null || !Number.isFinite(spendingCapCents) || spendingCapCents <= 0) {
     return {
       state: 'ok',
       capFraction: null,

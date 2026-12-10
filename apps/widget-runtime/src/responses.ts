@@ -76,11 +76,27 @@ export function unavailablePayload(
   return { widgetId, unavailable: true, state };
 }
 
-export function notFound(): Response {
-  return new Response(JSON.stringify({ error: 'not_found' }), {
-    status: 404,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS },
+function errorJson(
+  status: number,
+  error: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...CORS_HEADERS,
+      ...extraHeaders,
+    },
   });
+}
+
+export function notFound(): Response {
+  return errorJson(404, 'not_found');
+}
+
+export function internalError(): Response {
+  return errorJson(500, 'internal_error', { 'Cache-Control': 'no-store' });
 }
 
 export function preflight(): Response {

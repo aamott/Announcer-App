@@ -48,6 +48,42 @@ describe('500 error sanitization', () => {
   });
 });
 
+describe('malformed JSON body handling', () => {
+  it('returns a typed 400 for unparseable JSON on a body-reading route', async () => {
+    const req = new Request('https://api.test/billing/payg', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: '{not valid json',
+    });
+    const res = await worker.fetch(req, baseEnv);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Invalid JSON request body.');
+  });
+
+  it('returns a typed 400 for well-formed JSON that is not an object', async () => {
+    const req = new Request('https://api.test/billing/payg', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: '[1, 2, 3]',
+    });
+    const res = await worker.fetch(req, baseEnv);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Invalid JSON request body.');
+  });
+});
+
 describe('webhook wiring', () => {
   it('routes POST /billing/webhook without requiring user auth', async () => {
     // No auth headers at all; without a configured secret the handler itself

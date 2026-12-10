@@ -43,22 +43,19 @@ export interface WidgetRow {
 }
 
 /**
- * Returns true when PostgREST rejected the lifecycle-column projection because
- * migration 0009 has not been applied yet. Postgres reports unknown columns as
- * SQLSTATE 42703 through a 400 response; message matching is a fallback for
- * PostgREST versions/proxies whose body shape differs slightly.
+ * Returns true when PostgREST rejected a query because a recently added column
+ * does not exist yet (deploy-order skew before a migration runs). Postgres
+ * reports unknown columns as SQLSTATE 42703 through a 400 response; message
+ * matching is a fallback for PostgREST versions/proxies whose body shape differs.
  */
-async function isUnknownLifecycleColumnError(res: Response): Promise<boolean> {
+async function isUnknownColumnError(res: Response, columnPattern: RegExp): Promise<boolean> {
   if (res.status !== 400) return false;
   try {
     const body = (await res.json()) as { code?: unknown; message?: unknown };
     const message = typeof body.message === 'string' ? body.message.toLowerCase() : '';
     return (
       body.code === '42703' ||
-      /column\s+\w*\.?(status|deleted_at|first_served_at)\s+does not exist/.test(message) ||
-      (/column/.test(message) &&
-        /does not exist/.test(message) &&
-        /(status|deleted_at|first_served_at)/.test(message))
+      (/column/.test(message) && /does not exist/.test(message) && columnPattern.test(message))
     );
   } catch {
     return false;
@@ -82,7 +79,7 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
   const res = await fetch(lifecycleUrl, { headers: headers(c) });
 
   if (!res.ok) {
-    if (!(await isUnknownLifecycleColumnError(res))) {
+    if (!(await isUnknownColumnError(res, /status|deleted_at|first_served_at/))) {
       throw new Error(`fetchWidget failed: ${res.status}`);
     }
     const legacyUrl = `${baseQuery}&select=id,config&limit=1`;
@@ -144,26 +141,6 @@ function buildAnnouncementsQuery(
 }
 
 /**
- * True when PostgREST rejected the window projection/filter because migration
- * 0010 has not been applied yet (same 42703 contract as the lifecycle columns).
- */
-async function isUnknownWindowColumnError(res: Response): Promise<boolean> {
-  if (res.status !== 400) return false;
-  try {
-    const body = (await res.json()) as { code?: unknown; message?: unknown };
-    const message = typeof body.message === 'string' ? body.message.toLowerCase() : '';
-    return (
-      body.code === '42703' ||
-      (/column/.test(message) &&
-        /does not exist/.test(message) &&
-        /(starts_at|ends_at)/.test(message))
-    );
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Loads published announcements for a widget, ordered by sort order.
  *
  * Rows outside their scheduling window are excluded twice on purpose, mirroring
@@ -186,7 +163,7 @@ export async function fetchPublishedAnnouncements(
   const url = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, true);
   let res = await fetch(url, { headers: headers(c) });
 
-  if (!res.ok && (await isUnknownWindowColumnError(res))) {
+  if (!res.ok && (await isUnknownColumnError(res, /starts_at|ends_at/))) {
     const legacyUrl = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, false);
     res = await fetch(legacyUrl, { headers: headers(c) });
   }

@@ -4,7 +4,10 @@ import {
   BASE_LAYOUT_CSS,
   buildAnnouncementFeedMarkup,
   buildEffectiveCss,
+  CSS_VAR_BY_TOKEN,
+  isSafeTokenValue,
   resolveTokens,
+  TOKEN_BY_CSS_VAR,
   themeById,
 } from './index.js';
 
@@ -78,5 +81,104 @@ describe('widget renderer', () => {
   it('scopes the generated custom-properties block to the widget root', () => {
     const css = buildEffectiveCss({ ...config, customCss: null });
     expect(css.startsWith('.announceit-widget {')).toBe(true);
+  });
+
+  it('drops token overrides that attempt CSS statement or block breakout', () => {
+    const malicious = [
+      'red; } body { display: none',
+      '#fff } * { color: red',
+      'red; @import "evil.css"',
+      'red /* comment */ blue',
+      'red\\34 blue',
+      'red\x00blue',
+      'red\nblue',
+    ];
+    for (const value of malicious) {
+      expect(isSafeTokenValue(value)).toBe(false);
+      const tokens = resolveTokens({ ...config, tokens: { backgroundColor: value } });
+      expect(tokens.backgroundColor).toBe('#ffffff');
+    }
+    const css = buildEffectiveCss({
+      ...config,
+      tokens: { backgroundColor: 'red; } body { display: none' },
+    });
+    expect(css).toContain('--aw-bg: #ffffff;');
+    expect(css).not.toContain('display: none');
+  });
+
+  it('drops token overrides with external-resource or script-protocol vectors', () => {
+    const malicious = [
+      'url(https://evil.example/x.css)',
+      'URL(https://evil.example/x.css)',
+      'image-set(url(evil) 1x)',
+      'expression(alert(1))',
+      'javascript:alert(1)',
+      'JavaScript:alert(1)',
+      'data:text/css,body{}',
+      'vbscript:evil',
+    ];
+    for (const value of malicious) {
+      expect(isSafeTokenValue(value)).toBe(false);
+    }
+  });
+
+  it('preserves legitimate hex, font, and size token values', () => {
+    const legitimate: Record<string, string> = {
+      backgroundColor: '#123abc',
+      textColor: 'rgb(27, 31, 36)',
+      borderColor: 'transparent',
+      fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+      fontSize: '15px',
+      titleSize: '1.25rem',
+      cornerRadius: '8px',
+      itemSpacing: '12px',
+      padding: '1em 2em',
+    };
+    const tokens = resolveTokens({ ...config, tokens: legitimate });
+    for (const [key, value] of Object.entries(legitimate)) {
+      expect(isSafeTokenValue(value)).toBe(true);
+      expect(tokens[key]).toBe(value);
+    }
+    const css = buildEffectiveCss({ ...config, tokens: legitimate });
+    expect(css).toContain('--aw-bg: #123abc;');
+    expect(css).toContain("--aw-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;");
+    expect(css).toContain('--aw-padding: 1em 2em;');
+  });
+
+  it('still renders every theme default token value', () => {
+    for (const themeId of ['default', 'minimal', 'midnight', 'card']) {
+      const tokens = resolveTokens({ ...config, themeId, tokens: {} });
+      const css = buildEffectiveCss({ ...config, themeId, tokens: {} });
+      for (const [key, value] of Object.entries(tokens)) {
+        expect(isSafeTokenValue(value), `${themeId}.${key}`).toBe(true);
+      }
+      expect(css).toContain('--aw-font-size: 15px;');
+    }
+  });
+
+  it('drops malformed non-string token overrides instead of letting them replace theme defaults', () => {
+    const malformed = { backgroundColor: 0 } as unknown as Record<string, string>;
+    expect(resolveTokens({ ...config, tokens: malformed }).backgroundColor).toBe('#ffffff');
+  });
+
+  it('builds token lookups on null-prototype objects immune to Object.prototype keys', () => {
+    expect(Object.getPrototypeOf(CSS_VAR_BY_TOKEN)).toBeNull();
+    expect(Object.getPrototypeOf(TOKEN_BY_CSS_VAR)).toBeNull();
+    expect(CSS_VAR_BY_TOKEN['constructor']).toBeUndefined();
+    expect(CSS_VAR_BY_TOKEN['toString']).toBeUndefined();
+    expect(TOKEN_BY_CSS_VAR['constructor']).toBeUndefined();
+    expect(CSS_VAR_BY_TOKEN['backgroundColor']).toBe('--aw-bg');
+    expect(TOKEN_BY_CSS_VAR['--aw-bg']).toBe('backgroundColor');
+  });
+
+  it('coerces null and non-string announcement content instead of throwing', () => {
+    const legacy = [
+      { title: null, content: undefined },
+      { title: 42, content: true },
+    ] as unknown as readonly { title: string; content: string }[];
+    expect(() => buildAnnouncementFeedMarkup(config, legacy)).not.toThrow();
+    const markup = buildAnnouncementFeedMarkup(config, legacy);
+    expect(markup).toContain('<h3></h3>');
+    expect(markup).toContain('<h3>42</h3><p>true</p>');
   });
 });

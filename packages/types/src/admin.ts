@@ -2,8 +2,6 @@
 import type { IsoTimestamp, SubscriptionStatus } from './models.js';
 import type { Tier } from './tiers.js';
 
-export type AdminLookupKind = 'user' | 'widget' | 'subscription';
-
 export interface AdminUserLookupResult {
   readonly kind: 'user';
   readonly id: string;

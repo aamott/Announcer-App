@@ -182,6 +182,9 @@ let stopping = false;
 function stop(exitCode = 0) {
   if (stopping) return;
   stopping = true;
+  // Remove the service-role-key copies as soon as shutdown begins; the exit
+  // handler below remains as a backstop for paths that do not call stop().
+  fs.rmSync(tempDir, { recursive: true, force: true });
   for (const child of children) {
     if (child.pid === undefined) continue;
     if (process.platform === 'win32') child.kill('SIGINT');

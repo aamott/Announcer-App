@@ -69,14 +69,22 @@ export const TOKEN_DEFS: readonly TokenDef[] = [
   { key: 'padding', label: 'Item padding', cssVar: '--aw-padding', kind: 'size', group: 'layout' },
 ] as const;
 
-/** Lookup used by the code editor when it serializes token overrides. */
-export const CSS_VAR_BY_TOKEN: Readonly<Record<string, string>> = Object.fromEntries(
-  TOKEN_DEFS.map((token) => [token.key, token.cssVar]),
+/**
+ * Lookup used by the code editor when it serializes token overrides.
+ *
+ * Built on a null-prototype object so inherited `Object.prototype` keys
+ * (e.g. `constructor`, `toString`, `hasOwnProperty`) can never be mistaken
+ * for real tokens when lookups use arbitrary user-supplied keys.
+ */
+export const CSS_VAR_BY_TOKEN: Readonly<Record<string, string>> = Object.assign(
+  Object.create(null) as Record<string, string>,
+  Object.fromEntries(TOKEN_DEFS.map((token) => [token.key, token.cssVar])),
 );
 
 /** Reverse token lookup used by the code editor when it parses CSS. */
-export const TOKEN_BY_CSS_VAR: Readonly<Record<string, string>> = Object.fromEntries(
-  TOKEN_DEFS.map((token) => [token.cssVar, token.key]),
+export const TOKEN_BY_CSS_VAR: Readonly<Record<string, string>> = Object.assign(
+  Object.create(null) as Record<string, string>,
+  Object.fromEntries(TOKEN_DEFS.map((token) => [token.cssVar, token.key])),
 );
 
 /** A built-in theme and its complete token baseline. */
@@ -169,14 +177,54 @@ export function themeById(id: string): ThemeDef {
   return THEMES.find((theme) => theme.id === id) ?? DEFAULT_THEME_DEF;
 }
 
-/** Resolves theme defaults with the config's token overrides. */
-export function resolveTokens(config: WidgetConfig): Record<string, string> {
-  return { ...themeById(config.themeId).tokens, ...config.tokens };
+/**
+ * Conservative token-injection guard. Token overrides are simple color, text,
+ * or size values — never arbitrary CSS — so any value that could break out of
+ * the declaration, open a block, smuggle in an external resource or script
+ * protocol, or hide behind escapes/control characters is dropped entirely.
+ * Function and protocol names are matched case-insensitively because CSS
+ * treats them as case-insensitive.
+ */
+const UNSAFE_TOKEN_VALUE =
+  /[;{}\\@]|\/\*|\*\/|url\(|image-set\(|expression\(|javascript:|data:|vbscript:/i;
+
+/** True when a string contains a C0/DEL control character. */
+function hasControlCharacter(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
 }
 
-/** Escapes text for both HTML text and attribute contexts. */
-function escapeHtml(value: string): string {
-  return value
+/** True when a token override is a plain scalar value with no CSS breakout vectors. */
+export function isSafeTokenValue(value: string): boolean {
+  return !UNSAFE_TOKEN_VALUE.test(value) && !hasControlCharacter(value);
+}
+
+/**
+ * Resolves theme defaults with the config's token overrides. Unsafe override
+ * values (see {@link UNSAFE_TOKEN_VALUE}) are dropped so the theme default is
+ * used instead; the guard applies only to collaborator-supplied overrides,
+ * never to trusted built-in theme tokens.
+ */
+export function resolveTokens(config: WidgetConfig): Record<string, string> {
+  const safeOverrides = Object.fromEntries(
+    Object.entries(config.tokens ?? {}).filter(
+      ([, value]) => typeof value === 'string' && isSafeTokenValue(value),
+    ),
+  );
+  return { ...themeById(config.themeId).tokens, ...safeOverrides };
+}
+
+/**
+ * Escapes text for both HTML text and attribute contexts. Legacy rows may
+ * carry null/undefined/non-string values despite the typed contract, so the
+ * input is defensively coerced rather than trusted.
+ */
+function escapeHtml(value: unknown): string {
+  const text = typeof value === 'string' ? value : String(value ?? '');
+  return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -226,13 +274,14 @@ export const BASE_LAYOUT_CSS = `
 
 /** Builds the effective CSS: resolved tokens, base layout, then custom CSS. */
 export function buildEffectiveCss(config: WidgetConfig): string {
-  const variables = Object.entries(resolveTokens(config))
-    .map(([key, value]) => {
-      const cssVar = CSS_VAR_BY_TOKEN[key];
-      return cssVar ? `  ${cssVar}: ${value};` : null;
-    })
-    .filter((line): line is string => line !== null)
-    .join('\n');
+  const tokens = resolveTokens(config);
+  // flatMap narrows each token value to a string exactly once; missing or
+  // non-string values simply contribute no declaration. TOKEN_DEFS order is
+  // preserved so the emitted custom-properties block stays deterministic.
+  const variables = TOKEN_DEFS.flatMap((def) => {
+    const value = tokens[def.key];
+    return typeof value === 'string' ? [`  ${def.cssVar}: ${value};`] : [];
+  }).join('\n');
   const customCss = (config.customCss ?? '').trim();
   return [`.announceit-widget {\n${variables}\n}`, BASE_LAYOUT_CSS, customCss]
     .filter((part) => part.length > 0)
