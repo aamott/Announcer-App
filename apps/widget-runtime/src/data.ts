@@ -6,7 +6,11 @@
  * `recordBillableView`, and the serving-restriction guard (`billing-guard.ts`)
  * gates serving vs. the restricted state in `index.ts`.
  */
-import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
+import {
+  normalizeMaxItems,
+  type PublicAnnouncement,
+  type WidgetRuntimePayload,
+} from '@announceit/types';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 import type { Env } from './env.js';
 import {
@@ -16,22 +20,15 @@ import {
   markFirstServedAt,
   type WidgetRow,
 } from './supabase.js';
-import { normalizeMaxItemsLimit } from './maxItems.js';
 
 /**
- * Caps an announcement feed to `maxItems` entries. `null`, non-positive, or
- * non-finite `maxItems` means unbounded (returns the input unchanged). Very
- * large values are clamped to `Number.MAX_SAFE_INTEGER` before flooring to
- * avoid scientific-notation rendering downstream. Flooring happens BEFORE the
- * positivity check so fractional values `0 < maxItems < 1` floor to `0` and
- * are treated as unbounded. This is a defensive guard — the fetch path also
- * applies a query limit — so the contract holds even if the fetch path changes.
+ * Defensively caps the feed even if the fetch path stops applying a query limit.
  */
 export function capAnnouncements(
   announcements: readonly PublicAnnouncement[],
   maxItems: number | null,
 ): PublicAnnouncement[] {
-  const limit = normalizeMaxItemsLimit(maxItems);
+  const limit = normalizeMaxItems(maxItems);
   return limit === null ? [...announcements] : announcements.slice(0, limit);
 }
 

@@ -7,10 +7,14 @@
  * by widget id; writes are limited to usage events and the idempotent
  * first-served instrumentation update.
  */
-import type { PublicAnnouncement, WidgetConfig, WidgetStatus } from '@announceit/types';
+import {
+  isWithinScheduleWindow,
+  normalizeMaxItems,
+  type PublicAnnouncement,
+  type WidgetConfig,
+  type WidgetStatus,
+} from '@announceit/types';
 import type { Env } from './env.js';
-import { normalizeMaxItemsLimit } from './maxItems.js';
-import { isWithinScheduleWindow } from './scheduling.js';
 
 interface SupabaseCreds {
   readonly url: string;
@@ -135,7 +139,7 @@ function buildAnnouncementsQuery(
       `&and=(or(starts_at.is.null,starts_at.lte.${now}),` +
       `or(ends_at.is.null,ends_at.gt.${now}))`;
   }
-  const limit = normalizeMaxItemsLimit(maxItems);
+  const limit = normalizeMaxItems(maxItems);
   if (limit !== null) {
     url += `&limit=${limit}`;
   }

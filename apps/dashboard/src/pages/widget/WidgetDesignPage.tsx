@@ -14,6 +14,7 @@ import { can } from '@announceit/permissions';
 import { useWidgetRole, WidgetRoleProvider } from '../../auth/WidgetRoleContext.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import { updateWidgetConfig } from '../../widgets/widgetsApi.js';
+import type { WidgetDesignPatch } from '../../widgets/designer/config.js';
 import { WidgetDesigner } from '../../widgets/designer/WidgetDesigner.js';
 
 export function WidgetDesignPage() {
@@ -39,8 +40,8 @@ function WidgetDesignBody({ widgetId }: { readonly widgetId: string }) {
 
   const currentWidget = widget;
 
-  async function handleSave(config: WidgetConfig): Promise<WidgetConfig> {
-    const updated = await updateWidgetConfig(widgetId, config, currentWidget.config);
+  async function handleSave(patch: WidgetDesignPatch): Promise<WidgetConfig> {
+    const updated = await updateWidgetConfig(widgetId, patch, currentWidget.config);
     setWidget(updated);
     return updated.config;
   }

@@ -63,6 +63,7 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 - Prefer native browser elements over scripted ARIA widgets: same-name radio inputs for single-select groups, real buttons for actions, semantic tables for tabular data. Reserve scripted roving-tabindex/managed-focus patterns for widgets with no native equivalent (menus, tab lists) — they are easy to get wrong, and single-select in particular is never one of them.
 - Keep `plans/REFACTOR-BACKLOG.md` current: add entries when you notice bloat or structural decay mid-story rather than fixing it in the story diff, and prefer picking up one small backlog item between stories.
 - Search for existing implementations before adding new systems.
+- Prioritize maintainability, efficiency, and supabase cost.
 
 ## Development and verification
 

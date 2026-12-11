@@ -58,10 +58,10 @@ export function renameWidget(id: string, name: string): Promise<Widget> {
 /** Persists widget configuration with optimistic protection for unrelated fields. */
 export function updateWidgetConfig(
   id: string,
-  config: WidgetConfig,
+  patch: Partial<WidgetConfig>,
   baseConfig: WidgetConfig,
 ): Promise<Widget> {
-  return updateWidgetConfigRow(requireClient(), id, config, baseConfig);
+  return updateWidgetConfigRow(requireClient(), id, patch, baseConfig);
 }
 
 /**

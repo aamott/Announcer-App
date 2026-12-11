@@ -10,6 +10,7 @@ Decide whether a query/cache library can replace repeated loading, error, reload
 ## Scope
 
 - Review list/detail hooks such as `useWidgets`, `useAnnouncements`, and usage/role loaders.
+- Cover the confirmed ordering failures in `useAnnouncements`, `useBillingStatus`, and `useCollaborators`: a late read can replace another widget's list or overwrite a more recent mutation response.
 - Compare a focused query/cache library with the existing hooks before migrating; account for auth changes, account-scoped cache keys, silent refreshes, and deliberate fail-closed/degraded states.
 - If the comparison supports adoption, migrate one representative read path first and document the cache invalidation pattern before expanding.
 - Preserve existing API contracts and user-visible loading/error behavior.

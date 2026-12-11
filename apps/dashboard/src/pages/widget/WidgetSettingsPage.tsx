@@ -36,7 +36,7 @@ import {
 } from '../../widgets/widgetsApi.js';
 import { BackArrowIcon } from './widgetIcons.js';
 import { WidgetLoadErrorState, WidgetUnavailableState } from './WidgetRouteStates.js';
-import { GeneralSection } from './settings/GeneralSection.js';
+import { GeneralSection, type WidgetSettingsPatch } from './settings/GeneralSection.js';
 import { InstallSection } from './settings/InstallSection.js';
 import { LifecycleSection } from './settings/LifecycleSection.js';
 
@@ -112,20 +112,11 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
    * write races the save; designer-owned fields are never resurrected from
    * this page's stale snapshot.
    */
-  async function handleSaveConfig(config: {
-    readonly maxItems: number | null;
-    readonly restrictedMessage: string | null;
-  }): Promise<void> {
+  async function handleSaveConfig(patch: WidgetSettingsPatch): Promise<void> {
     setGeneralBusy(true);
     setGeneralFeedback(CLEAR_FEEDBACK);
     try {
-      setWidget(
-        await updateWidgetConfig(
-          widgetId,
-          { ...currentWidget.config, ...config },
-          currentWidget.config,
-        ),
-      );
+      setWidget(await updateWidgetConfig(widgetId, patch, currentWidget.config));
       setGeneralFeedback({ error: null, notice: 'Configuration saved.' });
     } catch (e) {
       setGeneralFeedback({ error: messageOf(e, 'Failed to save configuration.'), notice: null });

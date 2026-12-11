@@ -1,0 +1,5 @@
+- name: Preserve widget tombstones during concurrent lifecycle changes
+- file: /media/adam/extex/projects/Announcer-App/apps/api/src/lifecycle.ts, /media/adam/extex/projects/Announcer-App/apps/api/src/lifecycleStore.ts
+- lines: lifecycle.ts:80–117, lifecycleStore.ts:69–82
+- description: Two overlapping transitions can read the same live widget. If soft-delete commits first, an earlier pending non-delete transition can clear its tombstone because the store only filters by widget ID. Predicate the write on a live record and the observed owner and status. Use the resulting row or a typed conflict to determine whether to write the audit event. The mutation and audit branches can share their common fields.
+- verification: The handler checks deletedAt only before its asynchronous write. Non-delete passes deletedAt null, the PostgREST patch explicitly writes that value, and the persistence method accepts an empty result without checking whether it changed a row.

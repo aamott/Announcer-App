@@ -33,7 +33,11 @@ export interface SetWidgetLifecycleInput {
  */
 export interface LifecycleStore {
   getWidgetLifecycle(widgetId: string): Promise<LifecycleWidgetRecord | null>;
-  setWidgetLifecycle(widgetId: string, update: SetWidgetLifecycleInput): Promise<void>;
+  /** Returns false if the observed live row changed before the write. */
+  setWidgetLifecycle(
+    observed: LifecycleWidgetRecord,
+    update: SetWidgetLifecycleInput,
+  ): Promise<boolean>;
   insertAuditLog(input: InsertAuditLogInput): Promise<void>;
 }
 
@@ -66,9 +70,11 @@ export function createSupabaseLifecycleStore(env: Env): LifecycleStore {
         : null;
     },
 
-    async setWidgetLifecycle(widgetId, update) {
-      await postgrest.request(
-        `widgets?id=eq.${encodeURIComponent(widgetId)}`,
+    async setWidgetLifecycle(observed, update) {
+      const response = await postgrest.request(
+        `widgets?id=eq.${encodeURIComponent(observed.id)}` +
+          `&owner_id=eq.${encodeURIComponent(observed.ownerId)}&status=eq.${observed.status}` +
+          '&deleted_at=is.null&select=id',
         'setWidgetLifecycle',
         {
           method: 'PATCH',
@@ -78,8 +84,10 @@ export function createSupabaseLifecycleStore(env: Env): LifecycleStore {
             updated_at: new Date().toISOString(),
           }),
         },
-        { Prefer: 'return=minimal' },
+        { Prefer: 'return=representation' },
       );
+      const rows = (await response.json()) as Array<{ id: string }>;
+      return rows.length > 0;
     },
 
     insertAuditLog: (input) => postgrest.insertAuditLog(input),

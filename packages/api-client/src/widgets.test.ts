@@ -162,14 +162,11 @@ describe('widget data-access', () => {
   });
 
   it('updates a widget config from the routed designer', async () => {
-    const newConfig = {
-      themeId: 'midnight',
-      tokens: { accentColor: '#fff' },
-      customCss: 'a{}',
-      maxItems: null,
-    };
+    const base = { ...defaultWidgetConfig(), legacyKey: 'keep' };
+    const patch = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}' };
+    const newConfig = { ...base, ...patch };
     const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
-    const widget = await updateWidgetConfig(client, 'w1', newConfig, defaultWidgetConfig());
+    const widget = await updateWidgetConfig(client, 'w1', patch, base);
     expect(widget.config).toEqual(newConfig);
     expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ config: newConfig }));
     expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
@@ -183,7 +180,7 @@ describe('widget data-access', () => {
       tokens: { accentColor: '#123456' },
       customCss: '.x{color:red}',
     };
-    const desiredSettingsPatch = { ...base, maxItems: 5, restrictedMessage: 'Paused' };
+    const desiredSettingsPatch = { maxItems: 5, restrictedMessage: 'Paused' };
     const fixture = fakeConfigCasClient(base);
 
     // Simulate a designer save landing after Settings loaded but before its
@@ -197,11 +194,10 @@ describe('widget data-access', () => {
     expect(fixture.currentConfig()).toEqual(saved.config);
   });
 
-  it('does not claim absent nullable settings fields as a designer-owned null patch', async () => {
-    const base = { ...defaultWidgetConfig() };
-    Reflect.deleteProperty(base, 'restrictedMessage');
-    const desiredDesignPatch = { ...base, themeId: 'midnight' };
-    const upstream = { ...base, restrictedMessage: 'Usage is paused' };
+  it('preserves an upstream settings edit and unknown config keys on a designer retry', async () => {
+    const base = { ...defaultWidgetConfig(), legacyKey: 'old' };
+    const desiredDesignPatch = { themeId: 'midnight' };
+    const upstream = { ...base, restrictedMessage: 'Usage is paused', legacyKey: 'updated' };
     const fixture = fakeConfigCasClient(base);
 
     fixture.writeUpstream(upstream);

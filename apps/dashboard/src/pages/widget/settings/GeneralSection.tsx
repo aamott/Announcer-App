@@ -14,7 +14,7 @@
  * value is surfaced as its own option rather than silently rewritten.
  */
 import { useEffect, useState } from 'react';
-import type { Widget } from '@announceit/types';
+import type { Widget, WidgetConfig } from '@announceit/types';
 import { Button, Input, Select, StatusMessage, Textarea, cn, cardVariants } from '@announceit/ui';
 
 /** Curated cap choices for "items shown at once"; `null` means unbounded. */
@@ -22,6 +22,8 @@ const STANDARD_MAX_ITEMS: readonly number[] = [3, 5, 10, 15, 20];
 
 /** Select encoding: the empty string represents unbounded (`null`). */
 const UNBOUNDED = '';
+
+export type WidgetSettingsPatch = Partial<Pick<WidgetConfig, 'maxItems' | 'restrictedMessage'>>;
 
 export interface GeneralSectionProps {
   readonly widget: Widget;
@@ -31,10 +33,7 @@ export interface GeneralSectionProps {
   readonly error: string | null;
   readonly notice: string | null;
   readonly onRename: (name: string) => void;
-  readonly onSaveConfig: (config: {
-    readonly maxItems: number | null;
-    readonly restrictedMessage: string | null;
-  }) => void;
+  readonly onSaveConfig: (patch: WidgetSettingsPatch) => void;
 }
 
 export function GeneralSection({
@@ -69,8 +68,8 @@ export function GeneralSection({
 
   const persistedMaxItemsKey = String(widget.config.maxItems ?? UNBOUNDED);
   const persistedRestrictedMessage = widget.config.restrictedMessage ?? '';
-  const configDirty =
-    maxItemsKey !== persistedMaxItemsKey || restrictedMessage !== persistedRestrictedMessage;
+  const capChanged = maxItemsKey !== persistedMaxItemsKey;
+  const messageChanged = restrictedMessage !== persistedRestrictedMessage;
 
   // A persisted cap outside the curated list still round-trips honestly.
   const maxItemsOptions: readonly number[] =
@@ -81,11 +80,13 @@ export function GeneralSection({
       ? [...STANDARD_MAX_ITEMS, widget.config.maxItems].sort((a, b) => a - b)
       : STANDARD_MAX_ITEMS;
 
-  /** Emits the normalized config draft through the save callback. */
+  /** Sends only the settings the user edited. */
   function saveConfig(): void {
     onSaveConfig({
-      maxItems: maxItemsKey === UNBOUNDED ? null : Number.parseInt(maxItemsKey, 10),
-      restrictedMessage: restrictedMessage.trim().length > 0 ? restrictedMessage.trim() : null,
+      ...(capChanged && {
+        maxItems: maxItemsKey === UNBOUNDED ? null : Number.parseInt(maxItemsKey, 10),
+      }),
+      ...(messageChanged && { restrictedMessage: restrictedMessage.trim() || null }),
     });
   }
 
@@ -187,7 +188,7 @@ export function GeneralSection({
         </p>
       </div>
 
-      {canEdit && configDirty ? (
+      {canEdit && (capChanged || messageChanged) ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button disabled={busy} onClick={saveConfig}>
             {busy ? 'Saving…' : 'Save configuration'}

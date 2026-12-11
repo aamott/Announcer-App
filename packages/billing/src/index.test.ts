@@ -3,7 +3,11 @@ import type { UsageSnapshot } from '@announceit/types';
 import {
   allowanceRestrictsServing,
   canServeBillableContent,
+  entitledPaygEnabled,
+  entitledTier,
+  evaluateServing,
   evaluateServingRestriction,
+  type ServingEvaluationInputs,
   evaluateSpending,
   includedAllowanceExhausted,
   includedViews,
@@ -212,5 +216,149 @@ describe('parsePaygCentsPerView', () => {
     expect(parsePaygCentsPerView('')).toBe(0.05);
     expect(parsePaygCentsPerView(undefined)).toBe(0.05);
     expect(parsePaygCentsPerView('   ')).toBe(0.05);
+  });
+});
+
+const inputs = (overrides: Partial<ServingEvaluationInputs> = {}): ServingEvaluationInputs => ({
+  tier: 'standard',
+  viewsThisPeriod: 0,
+  paygEnabled: true,
+  paygCentsPerView: 0.05,
+  spendingCapCents: 5_000,
+  ...overrides,
+});
+
+describe('evaluateServing (pure cap enforcement)', () => {
+  it('serves when usage is below the cap', () => {
+    // standard base = 900c; well under a 5000c cap.
+    const decision = evaluateServing(inputs({ viewsThisPeriod: 100_000 }));
+    expect(decision.canServe).toBe(true);
+    expect(decision.spending.billableUsageBlocked).toBe(false);
+  });
+
+  it('blocks billable serving once accrued spend reaches the cap', () => {
+    // standard: 100k included. overage views billed at 0.05c each.
+    // base 900c. To hit a 5000c cap we need 4100c of PAYG => 82,000 overage views.
+    const decision = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000 + 82_000,
+      paygEnabled: true,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 5_000,
+    });
+    expect(decision.spending.state).toBe('capped');
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('restricts exactly at the included allowance when PAYG is disabled and no money cap exists', () => {
+    const decision = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.spending.state).toBe('ok');
+    expect(decision.spending.billableUsageBlocked).toBe(false);
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('serves below the included allowance when PAYG is disabled and no money cap exists', () => {
+    const decision = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 99_999,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.canServe).toBe(true);
+  });
+
+  it('lets enabled PAYG serve beyond the allowance subject to the money cap', () => {
+    const decision = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000,
+      paygEnabled: true,
+      paygCentsPerView: 0.05,
+      spendingCapCents: null,
+    });
+    expect(decision.canServe).toBe(true);
+  });
+
+  it('never treats malformed Free-tier PAYG state as chargeable overage', () => {
+    const decision = evaluateServing({
+      tier: 'free',
+      viewsThisPeriod: 10_100,
+      paygEnabled: true,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 1,
+    });
+    expect(decision.spending.state).toBe('ok');
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('keeps the money cap independent below the included allowance', () => {
+    const decision = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 0,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 900,
+    });
+    expect(decision.spending.state).toBe('capped');
+    expect(decision.canServe).toBe(false);
+  });
+
+  it('composes allowance and money caps as independent restrictions', () => {
+    const allowanceOnly = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 100_000,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 5_000,
+    });
+    expect(allowanceOnly.spending.state).not.toBe('capped');
+    expect(allowanceOnly.canServe).toBe(false);
+
+    const moneyOnly = evaluateServing({
+      tier: 'standard',
+      viewsThisPeriod: 0,
+      paygEnabled: false,
+      paygCentsPerView: 0.05,
+      spendingCapCents: 900,
+    });
+    expect(moneyOnly.spending.state).toBe('capped');
+    expect(moneyOnly.canServe).toBe(false);
+  });
+});
+
+describe('entitledTier / entitledPaygEnabled (subscription-status enforcement)', () => {
+  it('keeps the mirrored tier for active subscriptions', () => {
+    expect(entitledTier('premium', 'active')).toBe('premium');
+    expect(entitledTier('standard', 'active')).toBe('standard');
+    expect(entitledTier('free', 'active')).toBe('free');
+  });
+
+  it('grants past_due subscriptions a grace period (dunning in flight)', () => {
+    expect(entitledTier('premium', 'past_due')).toBe('premium');
+    expect(entitledPaygEnabled(true, 'past_due')).toBe(true);
+  });
+
+  it('strips paid tier entitlements for canceled subscriptions', () => {
+    expect(entitledTier('premium', 'canceled')).toBe('free');
+    expect(entitledTier('standard', 'canceled')).toBe('free');
+    expect(entitledPaygEnabled(true, 'canceled')).toBe(false);
+  });
+
+  it('strips paid tier entitlements for incomplete (never paid) subscriptions', () => {
+    expect(entitledTier('premium', 'incomplete')).toBe('free');
+    expect(entitledTier('standard', 'incomplete')).toBe('free');
+    expect(entitledPaygEnabled(true, 'incomplete')).toBe(false);
+  });
+
+  it('fails open on a missing status (consistent with the guard philosophy)', () => {
+    expect(entitledTier('standard', null)).toBe('standard');
+    expect(entitledTier('standard', undefined)).toBe('standard');
+    expect(entitledPaygEnabled(true, null)).toBe(true);
   });
 });

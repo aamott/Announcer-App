@@ -164,23 +164,8 @@ function WidgetPageInner({
   async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
     const ok =
       editor?.mode === 'edit'
-        ? await actions.update(editor.announcement.id, {
-            title: values.title,
-            content: values.content,
-            published: values.published,
-            startsAt: values.startsAt,
-            endsAt: values.endsAt,
-            sortOrder: values.sortOrder,
-          })
-        : await actions.create({
-            widgetId,
-            title: values.title,
-            content: values.content,
-            published: values.published,
-            startsAt: values.startsAt,
-            endsAt: values.endsAt,
-            sortOrder: values.sortOrder,
-          });
+        ? await actions.update(editor.announcement.id, values)
+        : await actions.create({ ...values, widgetId });
     if (ok) setEditor(null);
   }
 
@@ -305,19 +290,7 @@ function WidgetPageInner({
         submitLabel={editing ? 'Save changes' : 'Publish announcement'}
         widgetLabel={widget.name}
         announcementId={editing?.id}
-        initial={
-          editing
-            ? {
-                title: editing.title,
-                content: editing.content,
-                published: editing.published,
-                startsAt: editing.startsAt,
-                endsAt: editing.endsAt,
-                sortOrder: editing.sortOrder,
-                widgetId: editing.widgetId,
-              }
-            : null
-        }
+        initial={editing}
         onDelete={editing ? () => handleDelete(editing) : undefined}
       />
     </section>
