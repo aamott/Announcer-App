@@ -146,36 +146,19 @@ async function corruptMirror(): Promise<void> {
 }
 
 /**
- * Builds a plausible subscription-updated event. The handler only relies on the
- * subscription id because it re-retrieves current state from live Stripe; the
- * remaining fields keep the payload representative if retrieval ever falls back.
+ * The signed event identifies the customer and subscription; reconciliation
+ * reads the subscription state from Stripe.
  */
-function subscriptionUpdatedPayload(subscriptionId: string, customerId: string): string {
-  const now = Math.floor(Date.now() / 1000);
+function subscriptionPayload(
+  type: 'customer.subscription.updated' | 'customer.subscription.deleted',
+  subscriptionId: string,
+  customerId: string,
+): string {
   return JSON.stringify({
-    id: `evt_integration_${now}`,
+    id: `evt_integration_${crypto.randomUUID()}`,
     object: 'event',
-    type: 'customer.subscription.updated',
-    data: {
-      object: {
-        id: subscriptionId,
-        object: 'subscription',
-        customer: customerId,
-        status: 'active',
-        items: {
-          data: [
-            {
-              current_period_start: now,
-              current_period_end: now + 2_592_000,
-              price: {
-                lookup_key: 'announceit_standard_monthly',
-                metadata: { announceit_tier: 'standard' },
-              },
-            },
-          ],
-        },
-      },
-    },
+    type,
+    data: { object: { id: subscriptionId, object: 'subscription', customer: customerId } },
   });
 }
 
@@ -207,7 +190,11 @@ run('Stripe webhook endpoint (live)', () => {
       expect(corruptedMirror.tier).toBe('free');
       expect(corruptedMirror.status).toBe('incomplete');
 
-      const payload = subscriptionUpdatedPayload(subscriptionId, customerId);
+      const payload = subscriptionPayload(
+        'customer.subscription.updated',
+        subscriptionId,
+        customerId,
+      );
       const signature = await signPayload(payload, STRIPE_WEBHOOK_SECRET);
 
       const firstRes = await postWebhook(payload, signature);
@@ -240,6 +227,18 @@ run('Stripe webhook endpoint (live)', () => {
       const replayedMirror = await readMirror();
       expect(replayedMirror).toEqual(convergedMirror);
       mirrorCorrupted = false;
+
+      // A delayed cancellation for another subscription on the same customer
+      // is acknowledged without looking up the retired subscription in Stripe.
+      const retired = subscriptionPayload(
+        'customer.subscription.deleted',
+        'sub_retired_fixture',
+        customerId,
+      );
+      const ignored = await postWebhook(retired, await signPayload(retired, STRIPE_WEBHOOK_SECRET));
+      expect(ignored.status).toBe(200);
+      expect(((await ignored.json()) as WebhookResponseBody).patched).toBe(false);
+      expect(await readMirror()).toEqual(convergedMirror);
 
       // Negative controls: the route remains closed to unsigned and forged input.
       const tamperedRes = await postWebhook(payload, tamperSignature(signature));
