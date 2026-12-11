@@ -64,6 +64,14 @@ describe('api router', () => {
     expect(resolveRoute('GET', '/widgets/w1/collaborators/accept').kind).toBe('not_found');
   });
 
+  it('treats malformed percent-encoding as not_found rather than throwing', () => {
+    // '%zz' is invalid percent-encoding: decodeURIComponent throws, and the
+    // router must fail closed to not_found instead of crashing the worker.
+    expect(resolveRoute('GET', '/widgets/%zz/collaborators').kind).toBe('not_found');
+    expect(resolveRoute('POST', '/widgets/w1/collaborators/%E0%A4%A').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/%zz').kind).toBe('not_found');
+  });
+
   it('resolves admin lookup route', () => {
     expect(resolveRoute('GET', '/admin/lookup')).toEqual({ kind: 'admin_lookup' });
   });

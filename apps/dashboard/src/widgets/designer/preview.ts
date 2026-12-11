@@ -4,8 +4,8 @@
  * The Designer's preview is rendered inside a SANDBOXED iframe via `srcdoc`, so
  * this module's job is to produce that document as a string from the in-progress
  * {@link WidgetConfig} plus selected announcement content. Content loading and
- * runtime-like selection happen in the dialog; this module stays pure so the
- * rendering transform remains deterministic while editing.
+ * runtime-like selection happen in the routed designer shell; this module stays
+ * pure so the rendering transform remains deterministic while editing.
  *
  * Keeping this pure means the "does the preview apply themeId / tokens /
  * customCss?" guarantees are unit-testable without a DOM.
@@ -18,6 +18,7 @@ import type { WidgetConfig } from '@announceit/types';
 import {
   buildAnnouncementFeedMarkup,
   buildEffectiveCss,
+  escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
 import { normalizeMaxItems } from './config.js';
@@ -39,6 +40,34 @@ export const PREVIEW_WIDTHS: Readonly<Record<PreviewViewport, number>> = {
 };
 
 export { buildEffectiveCss } from '@announceit/widget-renderer';
+
+/**
+ * Builds the sandboxed preview document for the runtime's restricted state.
+ *
+ * A restricted payload deliberately contains no renderer CSS or feed markup:
+ * the embed either mounts nothing (blank/whitespace-only owner copy) or a plain
+ * status node whose text is host-page content. This preview therefore does not
+ * apply theme tokens or custom CSS. The message is HTML-escaped exactly once;
+ * length/layout remain truthful rather than silently truncating copy the live
+ * embed would show.
+ */
+export function buildRestrictedPreviewDocument(message: string | null | undefined): string {
+  const trimmed = message?.trim() ?? '';
+  const markup = trimmed
+    ? `<p class="announceit-message announceit-message--restricted" role="status">${escapeHtml(trimmed)}</p>`
+    : '';
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+</head>
+<body>
+${markup}
+</body>
+</html>`;
+}
 
 /** An announcement row already ordered by the dashboard data-access layer. */
 export type RuntimeOrderedAnnouncement = PreviewAnnouncement & {
@@ -85,8 +114,9 @@ export function buildPreviewDocument(
     emptyMessage: 'No published announcements yet.',
   };
   const markup = buildAnnouncementFeedMarkup(config, announcements, markupOptions);
-  // `customCss` is intentionally previewed, but must not be able to terminate
-  // this document's style element before the iframe sandbox takes effect.
+  // `customCss` is intentionally previewed through the same sanitizer the
+  // runtime uses, but must not be able to terminate this document's style
+  // element before the iframe sandbox takes effect.
   const stylesheet = css.replace(/<\/style/gi, '<\\/style');
 
   return `<!doctype html>

@@ -21,12 +21,16 @@ export type ApiRoute =
   | { readonly kind: 'health' }
   | { readonly kind: 'not_found' };
 
-/** Splits a pathname into non-empty, URL-decoded segments. */
-function segments(pathname: string): string[] {
-  return pathname
-    .split('/')
-    .filter(Boolean)
-    .map((s) => decodeURIComponent(s));
+/** Splits a pathname into non-empty, URL-decoded segments, or `null` on malformed encoding. */
+function segments(pathname: string): string[] | null {
+  try {
+    return pathname
+      .split('/')
+      .filter(Boolean)
+      .map((s) => decodeURIComponent(s));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -96,7 +100,7 @@ export function resolveRoute(method: string, pathname: string): ApiRoute {
   if (pathname === '/admin/lookup' && method === 'GET') return { kind: 'admin_lookup' };
 
   const parts = segments(pathname);
-  if (parts[0] === 'widgets') return resolveWidgetRoute(method, parts);
+  if (parts?.[0] === 'widgets') return resolveWidgetRoute(method, parts);
 
   return { kind: 'not_found' };
 }

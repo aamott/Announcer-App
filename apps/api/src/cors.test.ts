@@ -51,4 +51,28 @@ describe('corsHeaders origin matching', () => {
       'https://fallback.example.com',
     );
   });
+
+  it('rejects non-canonical origins that do not round-trip through URL parsing', () => {
+    // The matcher only honors origins in canonical form (`new URL(o).origin === o`).
+    // Non-canonical shapes — explicit default port, trailing path, trailing
+    // slash — must fall back to the first allowed origin rather than match.
+    const allowed = 'https://fallback.example.com,https://*.announceit-dashboard.pages.dev';
+    expect(allowedOrigin(allowed, 'https://develop.announceit-dashboard.pages.dev:443')).toBe(
+      'https://fallback.example.com',
+    );
+    expect(allowedOrigin(allowed, 'https://develop.announceit-dashboard.pages.dev/')).toBe(
+      'https://fallback.example.com',
+    );
+    expect(allowedOrigin(allowed, 'https://develop.announceit-dashboard.pages.dev/path')).toBe(
+      'https://fallback.example.com',
+    );
+    // Exact-match entries compare raw strings, so a non-canonical exact origin
+    // does not match either — it falls back like any other rejection.
+    expect(
+      allowedOrigin(
+        'https://fallback.example.com,https://app.example.com',
+        'https://app.example.com:443',
+      ),
+    ).toBe('https://fallback.example.com');
+  });
 });

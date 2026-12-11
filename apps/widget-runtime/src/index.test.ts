@@ -7,19 +7,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
 
 const {
-  loadWidgetRuntimeStateMock,
+  loadWidgetServingStateMock,
+  buildWidgetRuntimePayloadMock,
   recordBillableViewMock,
   recordFirstServedMock,
   evaluateWidgetSpendingMock,
 } = vi.hoisted(() => ({
-  loadWidgetRuntimeStateMock: vi.fn(),
+  loadWidgetServingStateMock: vi.fn(),
+  buildWidgetRuntimePayloadMock: vi.fn(),
   recordBillableViewMock: vi.fn(async () => {}),
   recordFirstServedMock: vi.fn(async () => {}),
   evaluateWidgetSpendingMock: vi.fn(async (): Promise<{ canServe: boolean } | null> => null),
 }));
 
 vi.mock('./data.js', () => ({
-  loadWidgetRuntimeState: loadWidgetRuntimeStateMock,
+  loadWidgetServingState: loadWidgetServingStateMock,
+  buildWidgetRuntimePayload: buildWidgetRuntimePayloadMock,
   recordBillableView: recordBillableViewMock,
   recordFirstServed: recordFirstServedMock,
 }));
@@ -61,28 +64,37 @@ const CONFIG = {
   restrictedMessage: null,
 };
 
-function readyState(firstServedAt: string | null = null) {
+function activeState(firstServedAt: string | null = null) {
   return {
-    kind: 'ready' as const,
+    kind: 'active' as const,
     firstServedAt,
-    payload: {
-      widgetId: 'w1',
+    widget: {
+      id: 'w1',
+      owner_id: 'owner-1',
       config: CONFIG,
-      announcements: [],
-      rendered: { css: '', markup: '', state: 'empty' as const },
-      cacheTtlSeconds: 30,
     },
+  };
+}
+
+function readyPayload() {
+  return {
+    widgetId: 'w1',
+    config: CONFIG,
+    announcements: [],
+    rendered: { css: '', markup: '', state: 'empty' as const },
+    cacheTtlSeconds: 30,
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   evaluateWidgetSpendingMock.mockResolvedValue(null);
+  buildWidgetRuntimePayloadMock.mockResolvedValue(readyPayload());
 });
 
 describe('widget route lifecycle orchestration', () => {
   it('serves unavailable for draft widgets with no usage and no first-served', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce({ kind: 'unavailable', state: 'empty' });
+    loadWidgetServingStateMock.mockResolvedValueOnce({ kind: 'unavailable', state: 'empty' });
     const res = await worker.fetch(request('w1'), env, ctx());
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
@@ -95,7 +107,7 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('serves the generic unavailable contract for archived/deleted widgets', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce({ kind: 'unavailable', state: 'unavailable' });
+    loadWidgetServingStateMock.mockResolvedValueOnce({ kind: 'unavailable', state: 'unavailable' });
     const res = await worker.fetch(request('w1'), env, ctx());
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({ widgetId: 'w1', unavailable: true, state: 'unavailable' });
@@ -103,7 +115,7 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('404s missing widgets without usage or first-served', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce({ kind: 'missing' });
+    loadWidgetServingStateMock.mockResolvedValueOnce({ kind: 'missing' });
     const res = await worker.fetch(request('w1'), env, ctx());
     expect(res.status).toBe(404);
     expect(recordBillableViewMock).not.toHaveBeenCalled();
@@ -111,17 +123,19 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('serves active widgets with usage + first-served instrumentation for browser embeds', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const res = await worker.fetch(embedRequest('w1'), env, ctx());
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.widgetId).toBe('w1');
     expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
+    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1');
+    expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
   });
 
   it('treats a loopback dashboard on a different port as cross-site embed evidence', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const localEmbedRequest = new Request('http://127.0.0.1:8788/widget/w1', {
       headers: {
         Origin: 'http://127.0.0.1:5173',
@@ -136,7 +150,7 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('does not count direct curl/no-Origin payload hits as first-served evidence', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const res = await worker.fetch(request('w1'), env, ctx());
     expect(res.status).toBe(200);
     // Serving and usage accounting are deliberately unaffected; only the
@@ -146,13 +160,13 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('does not count runtime-host Origins as cross-site embed evidence', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     await worker.fetch(request('w1', { Origin: 'https://widgets.test' }), env, ctx());
     expect(recordFirstServedMock).not.toHaveBeenCalled();
   });
 
   it('accepts a cross-site Referer as embed evidence when Origin is unavailable', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const res = await worker.fetch(
       request('w1', { Referer: 'https://customer.example/blog/post' }),
       env,
@@ -163,7 +177,7 @@ describe('widget route lifecycle orchestration', () => {
   });
 
   it('does not count cross-site navigations that browser metadata proves are not fetches', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const res = await worker.fetch(
       request('w1', {
         Referer: 'https://customer.example/blog/post',
@@ -177,13 +191,25 @@ describe('widget route lifecycle orchestration', () => {
     expect(recordFirstServedMock).not.toHaveBeenCalled();
   });
 
+  it('does not record first-served evidence when content payload construction fails', async () => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
+    buildWidgetRuntimePayloadMock.mockRejectedValueOnce(new Error('announcements unavailable'));
+    const res = await worker.fetch(embedRequest('w1'), env, ctx());
+    expect(res.status).toBe(500);
+    expect(recordFirstServedMock).not.toHaveBeenCalled();
+    expect(recordBillableViewMock).not.toHaveBeenCalled();
+  });
+
   it('restricted active payloads skip usage but can verify a browser-embed serve', async () => {
-    loadWidgetRuntimeStateMock.mockResolvedValueOnce(readyState(null));
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     evaluateWidgetSpendingMock.mockResolvedValueOnce({ canServe: false });
     const res = await worker.fetch(embedRequest('w1'), env, ctx());
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.restricted).toBe(true);
     expect(recordBillableViewMock).not.toHaveBeenCalled();
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
+    // Restricted serves use config already present on the widget row; the
+    // runtime must not pay the announcement/rendering cost for hidden content.
+    expect(buildWidgetRuntimePayloadMock).not.toHaveBeenCalled();
   });
 });

@@ -1,28 +1,68 @@
 /**
  * Unit tests for the admin App shell (WP-13).
  *
- * Verifies the three states: loading, unauthenticated (login form), and
- * authenticated (lookup panel). Uses a mock session provider.
+ * The real provider is covered in `AdminSessionContext.test.tsx`; here a static
+ * session boundary isolates the shell's three routing states.
  */
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { AdminSessionValue } from './auth/AdminSessionContext.js';
 import { App } from './App.js';
 
-// When Supabase env is missing, getAdminSupabase() returns null and the session
-// provider resolves to 'unauthenticated' asynchronously. We use findBy* queries
-// (which wait for elements to appear) to handle the loading → unauthenticated
-// transition.
+const mocks = vi.hoisted(() => ({
+  session: {
+    status: 'unauthenticated',
+    accessToken: null,
+    userEmail: null,
+    signOut: vi.fn(),
+  } as AdminSessionValue,
+}));
+
+vi.mock('./auth/AdminSessionContext.js', () => ({
+  AdminSessionProvider: ({ children }: { readonly children: React.ReactNode }) => children,
+  useAdminSession: () => mocks.session,
+}));
+
+function setSession(overrides: Partial<AdminSessionValue>) {
+  mocks.session = {
+    status: 'unauthenticated',
+    accessToken: null,
+    userEmail: null,
+    signOut: vi.fn(),
+    ...overrides,
+  };
+}
 
 describe('Admin App', () => {
-  it('renders without crashing', () => {
-    const { container } = render(<App />);
-    expect(container).toBeTruthy();
+  beforeEach(() => {
+    setSession({});
   });
 
-  it('shows sign-in form when unauthenticated (no Supabase env)', async () => {
+  it('shows a loading state while the session bootstraps', () => {
+    setSession({ status: 'loading' });
     render(<App />);
-    // findByText waits for the async session bootstrap to resolve.
-    expect(await screen.findByText('AnnounceIt Admin')).toBeInTheDocument();
-    expect(await screen.findByLabelText('Admin sign in')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading admin session' })).toBeInTheDocument();
+  });
+
+  it('shows the sign-in form when unauthenticated', () => {
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'AnnounceIt Admin' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Admin sign in')).toBeInTheDocument();
+  });
+
+  it('shows the operator lookup shell when authenticated and wires sign-out', () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    setSession({
+      status: 'authenticated',
+      accessToken: 'token',
+      userEmail: 'op@example.com',
+      signOut,
+    });
+    render(<App />);
+
+    expect(screen.getByText('op@example.com')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search query')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

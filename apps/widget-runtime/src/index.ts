@@ -10,13 +10,19 @@
 import type { Env } from './env.js';
 import { resolveRoute } from './router.js';
 import {
+  internalError,
   jsonResponse,
   notFound,
   preflight,
   restrictedPayload,
   unavailablePayload,
 } from './responses.js';
-import { loadWidgetRuntimeState, recordBillableView, recordFirstServed } from './data.js';
+import {
+  buildWidgetRuntimePayload,
+  loadWidgetServingState,
+  recordBillableView,
+  recordFirstServed,
+} from './data.js';
 import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
@@ -62,79 +68,99 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const route = resolveRoute(request.method, url.pathname);
-    const defaultTtl = Number.parseInt(env.DEFAULT_CACHE_TTL_SECONDS ?? '30', 10) || 30;
+    const parsedTtl = Number.parseInt(env.DEFAULT_CACHE_TTL_SECONDS ?? '30', 10);
+    const defaultTtl = Number.isFinite(parsedTtl) && parsedTtl > 0 ? parsedTtl : 30;
 
-    switch (route.kind) {
-      case 'preflight':
-        return preflight();
+    try {
+      switch (route.kind) {
+        case 'preflight':
+          return preflight();
 
-      case 'widget': {
-        const result = await loadWidgetRuntimeState(env, route.widgetId, defaultTtl);
-        if (result.kind === 'missing') return notFound();
+        case 'widget': {
+          const result = await loadWidgetServingState(env, route.widgetId);
+          if (result.kind === 'missing') return notFound();
 
-        // Lifecycle-unavailable widgets (draft/archived/soft-deleted) are NEVER
-        // billable: no usage event, no billing evaluation, no first-served
-        // instrumentation — an unavailable response does not prove a working
-        // installation. The payload is deliberately generic (see responses.ts).
-        if (result.kind === 'unavailable') {
-          // Lifecycle state can change at any moment, and an unavailable response
-          // carries no reusable content value. Do not let browser/shared caches
-          // pin a draft/archive/delete transition in place.
-          return jsonResponse(
-            unavailablePayload(route.widgetId, result.state),
-            defaultTtl,
-            'no-store',
+          // Lifecycle-unavailable widgets (draft/archived/soft-deleted) are NEVER
+          // billable: no usage event, no billing evaluation, no first-served
+          // instrumentation — an unavailable response does not prove a working
+          // installation. The payload is deliberately generic (see responses.ts).
+          if (result.kind === 'unavailable') {
+            // Lifecycle state can change at any moment, and an unavailable response
+            // carries no reusable content value. Do not let browser/shared caches
+            // pin a draft/archive/delete transition in place.
+            return jsonResponse(
+              unavailablePayload(route.widgetId, result.state),
+              defaultTtl,
+              'no-store',
+            );
+          }
+
+          const firstServedEvidence = appearsEmbedBrowserOriginated(request);
+
+          // WP-15: the included-view allowance (while PAYG is inactive) and the
+          // owner-set spending cap are independent billing protections. If either
+          // boundary is reached, serve the restricted state and do NOT count a view.
+          // Fails open (serves content) when billing data is unavailable.
+          const serving = await evaluateWidgetSpending(env, result.widget.owner_id);
+          // First-served instrumentation is shared by both active serve paths:
+          // normal content and the restricted active payload. It is out-of-band,
+          // idempotent, and requires the browser-embed origin signal; direct
+          // API/curl hits do not count. For normal content it is scheduled only
+          // after the payload builds successfully — a failed content load is not
+          // evidence of a working installation.
+          const scheduleFirstServed = () => {
+            if (firstServedEvidence) {
+              ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
+            }
+          };
+          if (serving && !serving.canServe) {
+            scheduleFirstServed();
+            return jsonResponse(
+              restrictedPayload(route.widgetId, result.widget.config.restrictedMessage),
+              defaultTtl,
+            );
+          }
+
+          // Billing allows content (or failed open): only now pay the
+          // announcement query + rendering cost for a serve visitors can see.
+          const payload = await buildWidgetRuntimePayload(env, result.widget, defaultTtl);
+          scheduleFirstServed();
+
+          // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
+          // before it counts as billable. Recording is out-of-band so it never
+          // delays the response. Note: browser-cache-satisfied repeat loads never
+          // reach this worker (payload is `Cache-Control: private, max-age`), so
+          // every request that arrives and is served IS a billable candidate —
+          // see `responses.ts` for why shared/edge caching must stay off.
+          const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
+          ctx.waitUntil(
+            recordBillableView(env, route.widgetId, decision).catch((error) => {
+              console.warn('[AnnounceIt] billable view recording failed', error);
+            }),
           );
+          return jsonResponse(payload, payload.cacheTtlSeconds);
         }
 
-        const { payload } = result;
-        const firstServedEvidence = appearsEmbedBrowserOriginated(request);
-
-        // WP-15: the included-view allowance (while PAYG is inactive) and the
-        // owner-set spending cap are independent billing protections. If either
-        // boundary is reached, serve the restricted state and do NOT count a view.
-        // Fails open (serves content) when billing data is unavailable.
-        const serving = await evaluateWidgetSpending(env, route.widgetId);
-        // First-served instrumentation is shared by both active serve paths:
-        // normal content and the restricted active payload. It is out-of-band,
-        // idempotent, and requires the browser-embed origin signal; direct
-        // API/curl hits do not count.
-        if (firstServedEvidence) {
-          ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
-        }
-        if (serving && !serving.canServe) {
-          return jsonResponse(
-            restrictedPayload(route.widgetId, payload.config.restrictedMessage),
-            payload.cacheTtlSeconds,
-          );
+        case 'embed': {
+          const script = embedScript(route.widgetId, url.origin);
+          return new Response(script, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/javascript; charset=utf-8',
+              'Cache-Control': `public, max-age=${defaultTtl}, stale-while-revalidate=86400`,
+              'Access-Control-Allow-Origin': '*',
+            },
+          });
         }
 
-        // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
-        // before it counts as billable. Recording is out-of-band so it never
-        // delays the response. Note: browser-cache-satisfied repeat loads never
-        // reach this worker (payload is `Cache-Control: private, max-age`), so
-        // every request that arrives and is served IS a billable candidate —
-        // see `responses.ts` for why shared/edge caching must stay off.
-        const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
-        ctx.waitUntil(recordBillableView(env, route.widgetId, decision));
-        return jsonResponse(payload, payload.cacheTtlSeconds);
+        case 'not_found':
+        default:
+          return notFound();
       }
-
-      case 'embed': {
-        const script = embedScript(route.widgetId, url.origin);
-        return new Response(script, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/javascript; charset=utf-8',
-            'Cache-Control': `public, max-age=${defaultTtl}, stale-while-revalidate=86400`,
-            'Access-Control-Allow-Origin': '*',
-          },
-        });
-      }
-
-      case 'not_found':
-      default:
-        return notFound();
+    } catch (error) {
+      // Never leak internal error details (Supabase URLs/errors) to visitors.
+      console.error('[AnnounceIt] unhandled runtime error', error);
+      return internalError();
     }
   },
 } satisfies ExportedHandler<Env>;

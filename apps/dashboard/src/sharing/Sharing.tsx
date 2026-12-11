@@ -54,11 +54,12 @@ function displayName(name: string | null, email: string): string {
   return name ?? email;
 }
 
+// User-facing invitation dates use the viewer's local calendar day. UTC analytics
+// keys deliberately differ because they are billing/reporting buckets.
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-  timeZone: 'UTC',
 });
 
 /** Formats an invited date when the backend provides a parseable timestamp. */
@@ -157,7 +158,7 @@ export function Sharing({
 
       <section aria-label="Invite a person" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 className="m-0 text-caption font-semibold text-foreground">Invite a person</h2>
+          <h3 className="m-0 text-caption font-semibold text-foreground">Invite a person</h3>
           <p className="m-0 text-micro text-muted">{seatLine(data)}</p>
         </div>
         <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitInvite}>
@@ -215,7 +216,7 @@ export function Sharing({
       </section>
 
       <section aria-label="People with access" className="flex flex-col gap-2">
-        <h2 className="m-0 text-caption font-semibold text-foreground">People with access</h2>
+        <h3 className="m-0 text-caption font-semibold text-foreground">People with access</h3>
         <ul className="m-0 list-none divide-y divide-border p-0">
           {ownerRow ? (
             <li className={rowClasses}>

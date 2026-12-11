@@ -93,7 +93,7 @@ export function parseWidgetListQuery(params: URLSearchParams): WidgetListQuery {
 /**
  * Serializes a query into search params, omitting every value sitting at its
  * default so URLs stay minimal (`/widgets` is the unfiltered default view).
- * Mutates and returns the passed params so unrelated params survive.
+ * Returns a copy of the passed params so unrelated params survive.
  */
 export function writeWidgetListQuery(
   params: URLSearchParams,
@@ -333,7 +333,10 @@ export function embedBadgeCopy(widget: Widget, embedVerified: boolean): EmbedBad
   return {
     label: '⚠ Not serving',
     tone: widget.status === 'active' ? 'warning' : 'neutral',
-    title: 'No browser serve yet — finish setup',
+    title:
+      widget.status === 'active'
+        ? 'No browser serve yet — finish setup'
+        : `No browser serve yet — expected while ${widget.status}`,
   };
 }
 

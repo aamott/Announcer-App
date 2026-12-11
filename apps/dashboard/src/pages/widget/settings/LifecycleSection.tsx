@@ -143,7 +143,7 @@ export function LifecycleSection({
         {widget.status !== 'archived' ? (
           <Row
             title="Archive"
-            copy="Hides the widget from the dashboard without deleting content or settings. Restore it from the archived widgets list."
+            copy="Stops the widget from rendering on embedded sites without deleting content or settings. It stays in your widgets list as Archived until you restore it."
           >
             <Button
               variant="secondary"
@@ -158,7 +158,7 @@ export function LifecycleSection({
 
         <Row
           title="Transfer ownership"
-          copy="Gives full control to an existing member after confirmation. You become “Can edit widget”; billing stays on your account."
+          copy="Gives full control to an existing member after confirmation. You become “Can edit widget”; future usage billing moves to their account."
           danger
         >
           <Button

@@ -205,7 +205,7 @@ Supabase's GitHub integration deploys `develop` to the separate dev project and 
 - `npm run db:migrate -- --dry-run` previews migrations on the dev project; `npm run db:migrate` applies them after confirmation. For a local CLI stack use `npx supabase db push` without `--remote`.
 - `npm run db:migrate:prod -- --dry-run` explicitly targets the known production project. `npm run db:migrate:prod` is a manual fallback after history reconciliation and explicit owner approval; never add `--yes` as a default.
 - Migration commands use CLI authentication, not `DATABASE_URL`. Do not put passwords or connection strings in CLI arguments or enable debug logging around credentials. CLI hosted connections can use Supabase's shared pooler on IPv4-only networks.
-- The existing schema diagnostic commands still use `DATABASE_URL`: `npm run db:verify` reads dev `.env`, and `npm run db:verify:prod` reads `.env.prod`. These are basic schema diagnostics, not complete migration-history or policy verification.
+- The existing schema diagnostic commands still use `DATABASE_URL`: `npm run db:verify` reads dev `.env`, and `npm run db:verify:prod` reads `.env.prod`. They verify TLS certificates; `supabase/certificates/prod-ca-2021.crt` is Supabase's public database CA, not a secret. These are basic schema diagnostics, not complete migration-history or policy verification.
 - `.env.prod` needs only `DATABASE_URL` for diagnostics. Production app secrets remain in Cloudflare/Supabase, not in this file. Review local `.env`, per-app env files, and `.dev.vars` separately so runtime apps also use dev credentials.
 
 #### One-time adoption of Supabase migration history

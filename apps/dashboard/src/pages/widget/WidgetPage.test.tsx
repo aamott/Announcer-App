@@ -69,8 +69,12 @@ vi.mock('../../api/billing.js', () => ({
 // The preview card and share sheet are separate units with their own tests;
 // here they are markers so the page-level composition (and the share=1 wiring)
 // is assertable without their internals.
+let previewCardRestricted: boolean | null = null;
 vi.mock('./SitePreviewCard.js', () => ({
-  SitePreviewCard: () => <div data-testid="preview-card">preview</div>,
+  SitePreviewCard: ({ restricted }: { readonly restricted: boolean }) => {
+    previewCardRestricted = restricted;
+    return <div data-testid="preview-card">preview</div>;
+  },
 }));
 let shareSheetOpen = false;
 vi.mock('./ShareSheet.js', () => ({
@@ -172,6 +176,7 @@ beforeEach(() => {
   usageBlocked = false;
   allowanceBlocked = false;
   shareSheetOpen = false;
+  previewCardRestricted = null;
   lastLocationSearch = '';
   setLoaded(makeWidget(), []);
 });
@@ -186,6 +191,14 @@ describe('WidgetPage setup routing', () => {
     expect(await screen.findByTestId('setup-route')).toBeInTheDocument();
     expect(screen.queryByText('Announcement a1')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /new announcement/i })).not.toBeInTheDocument();
+  });
+
+  it('does not redirect an unverified shared widget into owner setup for a collaborator', async () => {
+    setLoaded(makeWidget({ firstServedAt: null }), [makeAnnouncement('a1')]);
+    renderPage('editor');
+
+    expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
+    expect(screen.queryByTestId('setup-route')).not.toBeInTheDocument();
   });
 });
 
@@ -211,6 +224,7 @@ describe('WidgetPage status line', () => {
     await screen.findByText(/monthly spending cap reached/i);
     expect(screen.getByText(/Paused/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /review cap/i })).toHaveAttribute('href', '/billing');
+    expect(previewCardRestricted).toBe(true);
   });
 
   it('names the included view allowance when that boundary restricts serving', async () => {
@@ -231,6 +245,7 @@ describe('WidgetPage status line', () => {
     renderPage('owner');
     await screen.findByText(/views this month|live/i);
     expect(screen.queryByText(/spending cap/i)).not.toBeInTheDocument();
+    expect(previewCardRestricted).toBe(false);
   });
 });
 
@@ -358,6 +373,15 @@ describe('WidgetPage deep links', () => {
   it('opens the share sheet when share=1 is in the URL', async () => {
     renderPage('owner', { path: '/widgets/w1?share=1' });
     expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
+    expect(shareSheetOpen).toBe(true);
+  });
+
+  it('keeps the share sheet reachable when the widget row is invisible before invitation acceptance', async () => {
+    setLoaded(null, []);
+    renderPage('viewer', { path: '/widgets/w1?share=1', widgetRoles: {} });
+
+    expect(await screen.findByText('Widget unavailable')).toBeInTheDocument();
+    expect(screen.getByTestId('share-sheet')).toBeInTheDocument();
     expect(shareSheetOpen).toBe(true);
   });
 

@@ -9,6 +9,7 @@ import type {
   Tier,
 } from '@announceit/types';
 import type { Env } from './env.js';
+import { createPostgrestClient, type PostgrestClient } from './postgrest.js';
 
 interface UserRow {
   readonly id: string;
@@ -50,26 +51,29 @@ export class AdminError extends Error {
   }
 }
 
-function headers(env: Env): Record<string, string> {
-  return {
-    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-    'Content-Type': 'application/json',
-  };
-}
-
-async function rest<T>(env: Env, path: string): Promise<T> {
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { headers: headers(env) });
-  if (!res.ok) throw new Error(`Admin lookup failed: ${res.status}`);
-  return (await res.json()) as T;
-}
-
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function esc(value: string): string {
   return encodeURIComponent(value);
+}
+
+/**
+ * Quotes and escapes a search substring for PostgREST `ilike` inside `or=(...)`
+ * so reserved delimiters (`,`, `(`, `)`, `.`) and quotes cannot alter the
+ * filter tree.
+ *
+ * Escaping happens in two distinct layers: SQL `ILIKE` escaping for literal
+ * `%`/`_`/`\`, then PostgREST quoted-value escaping (whose parser consumes one
+ * backslash). User-supplied `*` intentionally remains a PostgREST wildcard —
+ * unlike the previous stripping behavior, that still matches names containing
+ * a literal asterisk, merely with broader wildcard semantics.
+ */
+function ilikePattern(value: string): string {
+  const likeEscaped = value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+  const quotedEscaped = likeEscaped.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return esc(`"*${quotedEscaped}*"`);
 }
 
 function uniqById<T extends { readonly id: string }>(rows: readonly T[]): T[] {
@@ -127,59 +131,80 @@ function mapSubscription(
   };
 }
 
-async function loadUsersByIds(env: Env, ids: readonly string[]): Promise<Map<string, UserRow>> {
+async function loadUsersByIds(
+  client: PostgrestClient,
+  ids: readonly string[],
+): Promise<Map<string, UserRow>> {
   const unique = [...new Set(ids)].filter(Boolean);
   if (unique.length === 0) return new Map();
-  const rows = await rest<UserRow[]>(
-    env,
+  const rows = await client.getRows<UserRow>(
     `users?id=in.(${unique.map(esc).join(',')})&select=id,email,display_name,email_verified,is_admin,created_at`,
+    'Admin user lookup',
   );
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-async function findUsers(env: Env, query: string): Promise<UserRow[]> {
+async function findUsers(client: PostgrestClient, query: string): Promise<UserRow[]> {
   const select = 'select=id,email,display_name,email_verified,is_admin,created_at&limit=10';
   if (isUuid(query)) {
-    return rest<UserRow[]>(env, `users?id=eq.${esc(query)}&${select}`);
+    return client.getRows<UserRow>(`users?id=eq.${esc(query)}&${select}`, 'Admin user lookup');
   }
-  return rest<UserRow[]>(
-    env,
-    `users?or=(email.ilike.*${esc(query)}*,display_name.ilike.*${esc(query)}*)&${select}`,
+  const pattern = ilikePattern(query);
+  return client.getRows<UserRow>(
+    `users?or=(email.ilike.${pattern},display_name.ilike.${pattern})&${select}`,
+    'Admin user lookup',
   );
 }
 
-async function findWidgets(env: Env, query: string): Promise<WidgetRow[]> {
+async function findWidgets(client: PostgrestClient, query: string): Promise<WidgetRow[]> {
   const select = 'select=id,owner_id,type,name,created_at,updated_at&limit=10';
   if (isUuid(query)) {
     const rows = await Promise.all([
-      rest<WidgetRow[]>(env, `widgets?id=eq.${esc(query)}&${select}`),
-      rest<WidgetRow[]>(env, `widgets?owner_id=eq.${esc(query)}&${select}`),
+      client.getRows<WidgetRow>(`widgets?id=eq.${esc(query)}&${select}`, 'Admin widget lookup'),
+      client.getRows<WidgetRow>(
+        `widgets?owner_id=eq.${esc(query)}&${select}`,
+        'Admin widget lookup',
+      ),
     ]);
     return uniqById(rows.flat());
   }
-  return rest<WidgetRow[]>(env, `widgets?name=ilike.*${esc(query)}*&${select}`);
+  return client.getRows<WidgetRow>(
+    `widgets?name=ilike.${ilikePattern(query)}&${select}`,
+    'Admin widget lookup',
+  );
 }
 
-async function findSubscriptions(env: Env, query: string): Promise<SubscriptionRow[]> {
+async function findSubscriptions(
+  client: PostgrestClient,
+  query: string,
+): Promise<SubscriptionRow[]> {
   const select =
     'select=id,user_id,tier,status,stripe_subscription_id,stripe_customer_id,payg_enabled,spending_cap_cents,current_period_end&limit=10';
   if (isUuid(query)) {
     const rows = await Promise.all([
-      rest<SubscriptionRow[]>(env, `subscriptions?id=eq.${esc(query)}&${select}`),
-      rest<SubscriptionRow[]>(env, `subscriptions?user_id=eq.${esc(query)}&${select}`),
+      client.getRows<SubscriptionRow>(
+        `subscriptions?id=eq.${esc(query)}&${select}`,
+        'Admin subscription lookup',
+      ),
+      client.getRows<SubscriptionRow>(
+        `subscriptions?user_id=eq.${esc(query)}&${select}`,
+        'Admin subscription lookup',
+      ),
     ]);
     return uniqById(rows.flat());
   }
-  return rest<SubscriptionRow[]>(
-    env,
-    `subscriptions?or=(stripe_subscription_id.ilike.*${esc(query)}*,stripe_customer_id.ilike.*${esc(query)}*)&${select}`,
+  const pattern = ilikePattern(query);
+  return client.getRows<SubscriptionRow>(
+    `subscriptions?or=(stripe_subscription_id.ilike.${pattern},stripe_customer_id.ilike.${pattern})&${select}`,
+    'Admin subscription lookup',
   );
 }
 
 export async function requireAdmin(env: Env, userId: string): Promise<void> {
-  const rows = await rest<Array<{ readonly is_admin: boolean }>>(
-    env,
+  const client = createPostgrestClient(env);
+  const rows = await client.getRows<Array<{ readonly is_admin: boolean }>[number]>(
     `users?id=eq.${esc(userId)}&select=is_admin&limit=1`,
+    'Admin check',
   );
   if (!rows[0]?.is_admin) throw new AdminError('Admin access required.', 403);
 }
@@ -194,12 +219,13 @@ export async function lookupAdmin(
 
   await requireAdmin(env, actorId);
 
+  const client = createPostgrestClient(env);
   const [users, widgets, subscriptions] = await Promise.all([
-    findUsers(env, trimmed),
-    findWidgets(env, trimmed),
-    findSubscriptions(env, trimmed),
+    findUsers(client, trimmed),
+    findWidgets(client, trimmed),
+    findSubscriptions(client, trimmed),
   ]);
-  const relatedUsers = await loadUsersByIds(env, [
+  const relatedUsers = await loadUsersByIds(client, [
     ...widgets.map((row) => row.owner_id),
     ...subscriptions.map((row) => row.user_id),
   ]);

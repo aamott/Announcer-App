@@ -7,7 +7,8 @@
  * ownership-transfer rules) before calling these primitives. The audit-log
  * inserts are immutable: there is no update/delete path here or in RLS.
  */
-import type { Role, Tier } from '@announceit/types';
+import type { Role, SubscriptionStatus, Tier } from '@announceit/types';
+import { entitledTier } from '@announceit/billing';
 import type { Env } from './env.js';
 import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
 
@@ -48,6 +49,23 @@ interface InsertCollaboratorInput {
   readonly acceptedAt: string | null;
 }
 
+/** Input for the atomic database-owned ownership-transfer transaction. */
+export interface TransferWidgetOwnershipInput {
+  readonly widgetId: string;
+  readonly actorUserId: string;
+  readonly newOwnerUserId: string;
+  readonly confirmed: true;
+}
+
+/** Typed result returned by the ownership-transfer RPC. */
+export interface TransferWidgetOwnershipResult {
+  readonly widgetId: string;
+  readonly previousOwnerId: string;
+  readonly newOwnerId: string;
+  readonly previousOwnerNewRole: Role;
+  readonly collaboratorCount: number;
+}
+
 /**
  * Persistence boundary for collaboration. Implemented by
  * {@link createSupabaseCollaboratorStore} in production and by an in-memory fake
@@ -57,6 +75,8 @@ export interface CollaboratorStore {
   getWidget(widgetId: string): Promise<WidgetRecord | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
   getUserById(userId: string): Promise<UserRecord | null>;
+  /** Batch user lookup used to avoid one PostgREST subrequest per collaborator. */
+  getUsersByIds(userIds: readonly string[]): Promise<UserRecord[]>;
   /** The widget owner's subscription tier (defaults to `free` when absent). */
   getOwnerTier(ownerId: string): Promise<Tier>;
   listCollaborators(widgetId: string): Promise<CollaboratorRecord[]>;
@@ -65,7 +85,15 @@ export interface CollaboratorStore {
   updateCollaboratorRole(id: string, role: Role): Promise<CollaboratorRecord>;
   acceptCollaborator(id: string, acceptedAt: string): Promise<CollaboratorRecord>;
   deleteCollaborator(id: string): Promise<void>;
-  setWidgetOwner(widgetId: string, newOwnerId: string): Promise<void>;
+  /**
+   * Atomically transfers ownership, reconciles collaborator rows, enforces the
+   * recipient's quotas, and writes the transfer audit row in one database
+   * transaction. There is intentionally no separate setWidgetOwner primitive:
+   * ownership must never change without the rest of this invariant.
+   */
+  transferWidgetOwnership(
+    input: TransferWidgetOwnershipInput,
+  ): Promise<TransferWidgetOwnershipResult>;
   insertAuditLog(input: InsertAuditLogInput): Promise<void>;
 }
 
@@ -89,6 +117,14 @@ interface CollaboratorRow {
   accepted: boolean;
   invited_at: string;
   accepted_at: string | null;
+}
+
+interface TransferOwnershipRpcRow {
+  widget_id: string;
+  previous_owner_id: string;
+  new_owner_id: string;
+  previous_owner_new_role: Role;
+  collaborator_count: number;
 }
 
 function mapCollaborator(row: CollaboratorRow): CollaboratorRecord {
@@ -150,24 +186,38 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async getUserById(userId) {
       const rows = await postgrest.getRows<UserRow>(
-        `users?id=eq.${userId}&select=id,email,display_name&limit=1`,
+        `users?id=eq.${encodeURIComponent(userId)}&select=id,email,display_name&limit=1`,
         'getUserById',
       );
       const row = rows[0];
       return row ? mapUser(row) : null;
     },
 
+    async getUsersByIds(userIds) {
+      const uniqueIds = [...new Set(userIds)];
+      if (uniqueIds.length === 0) return [];
+      const rows = await postgrest.getRows<UserRow>(
+        `users?id=in.(${uniqueIds.map(encodeURIComponent).join(',')})` +
+          `&select=id,email,display_name`,
+        'getUsersByIds',
+      );
+      return rows.map(mapUser);
+    },
+
     async getOwnerTier(ownerId) {
-      const rows = await postgrest.getRows<{ tier: Tier }>(
-        `subscriptions?user_id=eq.${ownerId}&select=tier&limit=1`,
+      const rows = await postgrest.getRows<{
+        tier: Tier;
+        status: SubscriptionStatus;
+      }>(
+        `subscriptions?user_id=eq.${encodeURIComponent(ownerId)}&select=tier,status&limit=1`,
         'getOwnerTier',
       );
-      return rows[0]?.tier ?? 'free';
+      return rows[0] ? entitledTier(rows[0].tier, rows[0].status) : 'free';
     },
 
     async listCollaborators(widgetId) {
       const rows = await postgrest.getRows<CollaboratorRow>(
-        `widget_collaborators?widget_id=eq.${widgetId}` +
+        `widget_collaborators?widget_id=eq.${encodeURIComponent(widgetId)}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&order=invited_at.asc`,
         'listCollaborators',
       );
@@ -176,7 +226,8 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async getCollaborator(widgetId, userId) {
       const rows = await postgrest.getRows<CollaboratorRow>(
-        `widget_collaborators?widget_id=eq.${widgetId}&user_id=eq.${userId}` +
+        `widget_collaborators?widget_id=eq.${encodeURIComponent(widgetId)}` +
+          `&user_id=eq.${encodeURIComponent(userId)}` +
           `&select=id,widget_id,user_id,role,accepted,invited_at,accepted_at&limit=1`,
         'getCollaborator',
       );
@@ -205,7 +256,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async updateCollaboratorRole(id, role) {
       const res = await postgrest.request(
-        `widget_collaborators?id=eq.${id}`,
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
         'updateCollaboratorRole',
         {
           method: 'PATCH',
@@ -218,7 +269,7 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
 
     async acceptCollaborator(id, acceptedAt) {
       const res = await postgrest.request(
-        `widget_collaborators?id=eq.${id}`,
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
         'acceptCollaborator',
         {
           method: 'PATCH',
@@ -230,16 +281,51 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
     },
 
     async deleteCollaborator(id) {
-      await postgrest.request(`widget_collaborators?id=eq.${id}`, 'deleteCollaborator', {
-        method: 'DELETE',
-      });
+      await postgrest.request(
+        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
+        'deleteCollaborator',
+        { method: 'DELETE' },
+      );
     },
 
-    async setWidgetOwner(widgetId, newOwnerId) {
-      await postgrest.request(`widgets?id=eq.${widgetId}`, 'setWidgetOwner', {
-        method: 'PATCH',
-        body: JSON.stringify({ owner_id: newOwnerId, updated_at: new Date().toISOString() }),
-      });
+    async transferWidgetOwnership(input) {
+      const res = await postgrest.request(
+        'rpc/transfer_widget_ownership',
+        'transferWidgetOwnership',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            p_widget_id: input.widgetId,
+            p_actor_user_id: input.actorUserId,
+            p_new_owner_user_id: input.newOwnerUserId,
+            p_confirmed: input.confirmed,
+          }),
+        },
+      );
+      const rows = (await res.json()) as TransferOwnershipRpcRow[];
+      if (rows.length !== 1) {
+        throw new Error(
+          `transferWidgetOwnership returned ${rows.length} rows; expected exactly one`,
+        );
+      }
+      const row = rows[0] as TransferOwnershipRpcRow;
+      if (
+        row.widget_id !== input.widgetId ||
+        row.previous_owner_id !== input.actorUserId ||
+        row.new_owner_id !== input.newOwnerUserId ||
+        row.previous_owner_new_role !== 'editor' ||
+        !Number.isInteger(row.collaborator_count) ||
+        row.collaborator_count < 0
+      ) {
+        throw new Error('transferWidgetOwnership returned an invalid result row');
+      }
+      return {
+        widgetId: row.widget_id,
+        previousOwnerId: row.previous_owner_id,
+        newOwnerId: row.new_owner_id,
+        previousOwnerNewRole: row.previous_owner_new_role,
+        collaboratorCount: row.collaborator_count,
+      };
     },
 
     insertAuditLog: (input) => postgrest.insertAuditLog(input),

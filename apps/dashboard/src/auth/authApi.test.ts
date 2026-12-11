@@ -105,3 +105,59 @@ describe('requestPasswordReset', () => {
     expect(options.redirectTo).toContain('/update-password');
   });
 });
+
+describe('mapSupabaseUser metadata narrowing', () => {
+  it('ignores non-string display-name metadata instead of passing it through', () => {
+    const supa = {
+      id: 'u3',
+      email: 'x@y.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+      created_at: '2025-12-01T00:00:00Z',
+      user_metadata: { display_name: 42, full_name: { nested: true }, name: 'Real Name' },
+    } as unknown as SupabaseAuthUser;
+    expect(mapSupabaseUser(supa).displayName).toBe('Real Name');
+  });
+});
+
+describe('resolveSession tier validation', () => {
+  // Builds the minimal from/select/eq/maybeSingle chain the tier loader uses.
+  function clientWithTierRow(row: { tier: unknown } | null) {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: row, error: null });
+    const chain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle,
+      upsert: vi.fn().mockResolvedValue({ error: null }),
+    };
+    const client = {
+      auth,
+      from: vi.fn().mockReturnValue(chain),
+    } as unknown as import('@supabase/supabase-js').SupabaseClient;
+    return client;
+  }
+
+  const verifiedSession = {
+    user: {
+      id: 'u1',
+      email: 'a@b.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+      created_at: '2025-12-01T00:00:00Z',
+      user_metadata: {},
+    },
+  } as unknown as import('@supabase/supabase-js').Session;
+
+  it('returns a valid stored tier', async () => {
+    const { resolveSession } = await import('./authApi.js');
+    const resolved = await resolveSession(clientWithTierRow({ tier: 'premium' }), verifiedSession);
+    expect(resolved.tier).toBe('premium');
+  });
+
+  it('falls back to free when the stored tier is malformed', async () => {
+    const { resolveSession } = await import('./authApi.js');
+    const resolved = await resolveSession(
+      clientWithTierRow({ tier: 'enterprise-deluxe' }),
+      verifiedSession,
+    );
+    expect(resolved.tier).toBe('free');
+  });
+});

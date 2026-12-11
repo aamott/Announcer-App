@@ -4,10 +4,11 @@ import { cn } from '../utils/cn.js';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
-const buttonVariants = cva(
+export const buttonVariants = cva(
   `
     inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border
     border-transparent px-4 py-2 font-semibold transition-feedback
+    focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
     disabled:cursor-not-allowed disabled:opacity-50
   `,
   {

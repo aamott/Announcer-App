@@ -22,9 +22,9 @@
  * setup focus mode instead of rendering this management surface.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
-import { Button, EmptyState, Skeleton, StatusMessage } from '@announceit/ui';
+import { Button, Skeleton, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
 import { useWidget, type WidgetState } from '../../widgets/useWidgets.js';
 import { useBillingStatus } from '../../api/billing.js';
@@ -39,7 +39,7 @@ import { AnnouncementsSection } from './AnnouncementsSection.js';
 import { SitePreviewCard } from './SitePreviewCard.js';
 import { ShareSheet } from './ShareSheet.js';
 import { rowVerbPatch, type RowVerb } from './widgetPageCopy.js';
-import { BackArrowIcon } from './widgetIcons.js';
+import { WidgetLoadErrorState, WidgetUnavailableState } from './WidgetRouteStates.js';
 
 type EditorState =
   | { readonly mode: 'create' }
@@ -51,17 +51,72 @@ export function WidgetPage() {
   const widgetState = useWidget(widgetId);
   return (
     <WidgetRoleProvider widgetId={widgetId}>
-      <WidgetPageInner widgetId={widgetId} widgetState={widgetState} />
+      <WidgetPageShareBoundary widgetId={widgetId} widgetState={widgetState} />
     </WidgetRoleProvider>
+  );
+}
+
+/**
+ * Owns the share-sheet query-param state above the page's loading/missing/
+ * error branches. Keeping the sheet mounted outside those branches is the
+ * reachability boundary for emailed invitation links: a pending invitee cannot
+ * read the widget row yet, but must still be able to review and accept their
+ * own invitation through the worker-backed membership endpoint.
+ */
+function WidgetPageShareBoundary({
+  widgetId,
+  widgetState,
+}: {
+  readonly widgetId: string;
+  readonly widgetState: WidgetState;
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const shareOpen = searchParams.get('share') === '1';
+
+  const openShare = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('share', '1');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  const closeShare = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('share');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  return (
+    <>
+      <WidgetPageInner widgetId={widgetId} widgetState={widgetState} onShareOpen={openShare} />
+      <ShareSheet
+        widgetId={widgetId}
+        widgetName={widgetState.widget?.name ?? 'this widget'}
+        open={shareOpen}
+        onClose={closeShare}
+        onAccepted={widgetState.reload}
+      />
+    </>
   );
 }
 
 function WidgetPageInner({
   widgetId,
   widgetState,
+  onShareOpen,
 }: {
   readonly widgetId: string;
   readonly widgetState: WidgetState;
+  readonly onShareOpen: () => void;
 }) {
   const { widget, loading, error, reload } = widgetState;
   const roleState = useWidgetRole();
@@ -88,34 +143,6 @@ function WidgetPageInner({
   const allowanceRestricted = Boolean(servingRestriction?.allowanceRestricted);
 
   const [editor, setEditor] = useState<EditorState>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const shareOpen = searchParams.get('share') === '1';
-
-  const openShare = useCallback(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('share', '1');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
-
-  const closeShare = useCallback(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('share');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
-
-  // Defensive deep-link hygiene: a share link is meaningless for a widget that
-  // failed to load, but harmless — the sheet simply never opens because the
-  // page renders the unavailable/error states instead.
 
   const counts = useMemo(() => {
     // Group counts for the status line, derived through the SAME shared helper
@@ -169,41 +196,12 @@ function WidgetPageInner({
 
   // --- Definitive miss: deleted or no access (never alarm copy for a 404). ---
   if (!loading && !error && !widget) {
-    return (
-      <EmptyState
-        title="Widget unavailable"
-        description="This widget does not exist, has been deleted, or you no longer have access to it. Deleted widgets can only be restored by support."
-        action={
-          <Link to="/widgets">
-            <Button variant="secondary">Back to widgets</Button>
-          </Link>
-        }
-      />
-    );
+    return <WidgetUnavailableState />;
   }
 
   // --- Transient failure: keep the shell, offer inline retry. ---------------
   if (!loading && error && !widget) {
-    return (
-      <section>
-        <Link
-          to="/widgets"
-          className="
-            inline-flex items-center gap-1.5 text-caption font-semibold text-muted
-            hover:text-foreground
-          "
-        >
-          <BackArrowIcon className="size-4" />
-          Widgets
-        </Link>
-        <div className="mt-6 flex flex-col items-start gap-3">
-          <StatusMessage tone="error">{error}</StatusMessage>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      </section>
-    );
+    return <WidgetLoadErrorState error={error} onRetry={reload} />;
   }
 
   // --- Loading: fixed-geometry skeleton of header + list (no layout shift). --
@@ -211,11 +209,16 @@ function WidgetPageInner({
     return <WidgetPageSkeleton />;
   }
 
-  // --- Setup gate: unverified widgets never render the management page. -----
+  // --- Setup gate: unverified OWNER widgets start in guided setup. ----------
   // The redirect is deliberately after the definitive miss/transient failure/
-  // loading branches so those states retain their established behavior.
+  // loading branches so those states retain their established behavior. It is
+  // owner-only: invited collaborators did not create the embed and must land on
+  // the shared widget after accepting rather than being routed into owner
+  // onboarding. While role resolution is still in flight, keep the loading
+  // skeleton so an owner does not flash the wrong surface.
   if (widget.firstServedAt === null) {
-    return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
+    if (roleState?.status === 'loading') return <WidgetPageSkeleton />;
+    if (role === 'owner') return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
 
   // Advisory client gating through the shared permissions matrix (the same
@@ -236,7 +239,7 @@ function WidgetPageInner({
         views={monthlyViews.views}
         restricted={restricted}
         allowanceRestricted={allowanceRestricted}
-        onShareOpen={openShare}
+        onShareOpen={onShareOpen}
       />
 
       {actions.notice ? (
@@ -283,7 +286,12 @@ function WidgetPageInner({
         {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
         <div className="hidden lg:mt-21 lg:block">
           <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
-            <SitePreviewCard widget={widget} announcements={announcements} canDesign={canDesign} />
+            <SitePreviewCard
+              widget={widget}
+              announcements={announcements}
+              canDesign={canDesign}
+              restricted={restricted}
+            />
           </div>
         </div>
       </div>
@@ -311,13 +319,6 @@ function WidgetPageInner({
             : null
         }
         onDelete={editing ? () => handleDelete(editing) : undefined}
-      />
-
-      <ShareSheet
-        widgetId={widgetId}
-        widgetName={widget.name}
-        open={shareOpen}
-        onClose={closeShare}
       />
     </section>
   );

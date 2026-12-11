@@ -124,4 +124,25 @@ run('Widget tier quota via direct PostgREST inserts (DB trigger-enforced)', () =
     }
     expect(await countLiveWidgets()).toBe(FREE_WIDGET_LIMIT);
   });
+
+  it('retains standard entitlement while past_due but loses it when canceled', async () => {
+    // past_due is the deliberate Stripe dunning grace window: the user may
+    // create the third widget because standard allows five.
+    let update = await admin
+      .from('subscriptions')
+      .update({ tier: 'standard', status: 'past_due' })
+      .eq('user_id', userId);
+    expect(update.error).toBeNull();
+    const pastDueInsert = await insertWidget('Quota past-due entitlement widget');
+    expect(pastDueInsert.error).toBeNull();
+    expect(await countLiveWidgets()).toBe(FREE_WIDGET_LIMIT + 1);
+
+    // Once canceled, the mirrored standard tier no longer grants capacity;
+    // the effective free entitlement is already full at two live widgets.
+    update = await admin.from('subscriptions').update({ status: 'canceled' }).eq('user_id', userId);
+    expect(update.error).toBeNull();
+    const canceledInsert = await insertWidget('Quota canceled over-cap widget');
+    expect(canceledInsert.error?.message ?? '').toContain('tier_limit_exceeded');
+    expect(await countLiveWidgets()).toBe(FREE_WIDGET_LIMIT + 1);
+  });
 });

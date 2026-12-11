@@ -45,7 +45,11 @@ export function EmbedTestPage() {
       <section className="mt-8 rounded-card border border-border bg-surface p-4 shadow-card">
         <h2 className="m-0 text-title font-semibold">Embedded widget</h2>
         <div className="mt-4 rounded-control border border-border bg-canvas p-4">
-          <div data-announceit={widgetId} />
+          {/* Force a fresh mount node when the dev route's widget id changes.
+              The injected loader cannot be cancelled after it starts fetching;
+              replacing the element keeps a late response for the previous id
+              writing only to the detached old node. */}
+          <div key={widgetId} data-announceit={widgetId} />
         </div>
       </section>
 

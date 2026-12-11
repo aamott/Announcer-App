@@ -4,6 +4,7 @@ import { buildAnnouncementFeedMarkup } from '@announceit/widget-renderer';
 import {
   buildEffectiveCss,
   buildPreviewDocument,
+  buildRestrictedPreviewDocument,
   selectPreviewAnnouncements,
   type PreviewAnnouncement,
 } from './preview.js';
@@ -67,6 +68,20 @@ describe('preview renderer', () => {
     expect(doc).toContain('.banner{color:red}');
   });
 
+  it('uses the runtime CSS sanitizer so preview iframes cannot load external custom-CSS resources', () => {
+    const doc = buildPreviewDocument(
+      makeConfig({
+        customCss:
+          '@import url("https://evil.example/x.css"); .banner{background:image-set("https://evil.example/pixel" 1x);color:red}',
+      }),
+      SAMPLE_ANNOUNCEMENTS,
+    );
+
+    expect(doc).not.toContain('https://evil.example');
+    expect(doc).not.toContain('@import');
+    expect(doc).toContain('color:red');
+  });
+
   it('cannot let custom CSS terminate the preview style element', () => {
     const doc = buildPreviewDocument(
       makeConfig({ customCss: '</style><script>bad()</script>' }),
@@ -115,6 +130,21 @@ describe('preview renderer', () => {
     const doc = buildPreviewDocument(makeConfig(), []);
     expect(doc).toContain('data-announceit-state="empty"');
     expect(doc).toContain('No published announcements yet.');
+  });
+
+  it('renders nothing for a blank restricted message', () => {
+    const doc = buildRestrictedPreviewDocument('   ');
+    expect(doc).not.toContain('<p');
+    expect(doc).not.toContain('announceit-feed');
+  });
+
+  it('renders restricted copy as escaped neutral status text without widget CSS', () => {
+    const doc = buildRestrictedPreviewDocument('  <strong>Back soon</strong> & thanks  ');
+    expect(doc).toContain('class="announceit-message announceit-message--restricted"');
+    expect(doc).toContain('role="status"');
+    expect(doc).toContain('&lt;strong&gt;Back soon&lt;/strong&gt; &amp; thanks');
+    expect(doc).not.toContain('<strong>Back soon</strong>');
+    expect(doc).not.toContain('announceit-theme');
   });
 });
 

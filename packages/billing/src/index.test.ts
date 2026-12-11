@@ -8,7 +8,9 @@ import {
   includedAllowanceExhausted,
   includedViews,
   overageViews,
+  parsePaygCentsPerView,
   paygChargeCents,
+  resolveUsagePeriodStartIso,
 } from './index.js';
 
 const snapshot = (accruedCents: number, viewsThisPeriod = 0): UsageSnapshot => ({
@@ -32,6 +34,22 @@ describe('usage calculations', () => {
     expect(paygChargeCents(2_500, 0.1)).toBe(250);
     expect(paygChargeCents(333, 0.1)).toBe(33);
   });
+
+  it('treats malformed views as no overage', () => {
+    expect(overageViews('free', Number.NaN)).toBe(0);
+    expect(overageViews('free', -1)).toBe(0);
+    expect(overageViews('free', Number.POSITIVE_INFINITY)).toBe(0);
+    expect(overageViews('free', Number.NEGATIVE_INFINITY)).toBe(0);
+  });
+
+  it('treats malformed inputs as no PAYG charge', () => {
+    expect(paygChargeCents(Number.NaN, 0.1)).toBe(0);
+    expect(paygChargeCents(-5, 0.1)).toBe(0);
+    expect(paygChargeCents(Number.POSITIVE_INFINITY, 0.1)).toBe(0);
+    expect(paygChargeCents(100, Number.NaN)).toBe(0);
+    expect(paygChargeCents(100, -0.1)).toBe(0);
+    expect(paygChargeCents(100, Number.POSITIVE_INFINITY)).toBe(0);
+  });
 });
 
 describe('included allowance serving restriction', () => {
@@ -40,6 +58,13 @@ describe('included allowance serving restriction', () => {
     expect(includedAllowanceExhausted('free', 10_000)).toBe(true);
     expect(includedAllowanceExhausted('standard', 99_999)).toBe(false);
     expect(includedAllowanceExhausted('standard', 100_000)).toBe(true);
+  });
+
+  it('is never exhausted for malformed views', () => {
+    expect(includedAllowanceExhausted('free', Number.NaN)).toBe(false);
+    expect(includedAllowanceExhausted('free', -1)).toBe(false);
+    expect(includedAllowanceExhausted('free', Number.POSITIVE_INFINITY)).toBe(false);
+    expect(includedAllowanceExhausted('free', Number.NEGATIVE_INFINITY)).toBe(false);
   });
 
   it('restricts serving at exhaustion while PAYG is disabled for the account', () => {
@@ -101,6 +126,37 @@ describe('serving restriction composition', () => {
   });
 });
 
+describe('usage period resolution', () => {
+  const now = new Date('2026-06-15T12:30:00.000Z');
+
+  it('uses the mirrored Stripe period for an entitled paid subscription', () => {
+    expect(
+      resolveUsagePeriodStartIso(
+        {
+          effectiveTier: 'standard',
+          currentPeriodStart: '2026-06-07T08:00:00.000Z',
+        },
+        now,
+      ),
+    ).toBe('2026-06-07T08:00:00.000Z');
+  });
+
+  it('uses the current UTC calendar month for free-effective accounts', () => {
+    for (const inputs of [
+      {
+        effectiveTier: 'free' as const,
+        currentPeriodStart: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        effectiveTier: 'standard' as const,
+        currentPeriodStart: null,
+      },
+    ]) {
+      expect(resolveUsagePeriodStartIso(inputs, now)).toBe('2026-06-01T00:00:00.000Z');
+    }
+  });
+});
+
 describe('spending cap evaluation', () => {
   it('is ok with no cap, but still flags threshold billing', () => {
     const e = evaluateSpending(snapshot(800), null, 600);
@@ -126,5 +182,35 @@ describe('spending cap evaluation', () => {
   it('flags threshold billing at $5.00 of unbilled spend', () => {
     expect(evaluateSpending(snapshot(0), 1000, 499).thresholdBillingDue).toBe(false);
     expect(evaluateSpending(snapshot(0), 1000, 500).thresholdBillingDue).toBe(true);
+  });
+});
+
+describe('parsePaygCentsPerView', () => {
+  it('parses valid positive rates, including partial numeric prefixes', () => {
+    expect(parsePaygCentsPerView('0.05')).toBe(0.05);
+    expect(parsePaygCentsPerView('1')).toBe(1);
+    expect(parsePaygCentsPerView('0.25abc')).toBe(0.25);
+  });
+
+  it('accepts zero as a valid rate', () => {
+    expect(parsePaygCentsPerView('0')).toBe(0);
+    expect(parsePaygCentsPerView('0.0')).toBe(0);
+  });
+
+  it('falls back to the 0.05 default for negative rates', () => {
+    expect(parsePaygCentsPerView('-1')).toBe(0.05);
+    expect(parsePaygCentsPerView('-0.001')).toBe(0.05);
+  });
+
+  it('falls back to the 0.05 default for NaN/non-numeric values', () => {
+    expect(parsePaygCentsPerView('abc')).toBe(0.05);
+    expect(parsePaygCentsPerView('NaN')).toBe(0.05);
+    expect(parsePaygCentsPerView('Infinity')).toBe(0.05);
+  });
+
+  it('falls back to the 0.05 default for empty or undefined values', () => {
+    expect(parsePaygCentsPerView('')).toBe(0.05);
+    expect(parsePaygCentsPerView(undefined)).toBe(0.05);
+    expect(parsePaygCentsPerView('   ')).toBe(0.05);
   });
 });

@@ -10,6 +10,8 @@
 import type {
   BudgetWarningEmailInput,
   CollaboratorRemovedEmailInput,
+  EmailContent,
+  EmailKind,
   InviteAcceptedEmailInput,
   InviteDeclinedEmailInput,
   InviteRevokedEmailInput,
@@ -104,91 +106,30 @@ function envelope(req: DeliveryEnvelope): DeliveryEnvelope {
  * @returns A typed service exposing one method per Phase 1 notification.
  */
 export function createEmailService(deps: NotificationDeps): EmailService {
+  const send =
+    <TInput>(kind: EmailKind, build: (input: TInput) => EmailContent) =>
+    (req: Request<TInput>): Promise<SendNotificationResult> =>
+      sendNotification(deps, { ...envelope(req), kind, content: build(req) });
+
   return {
-    sendVerification(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'account.verification',
-        content: buildVerificationEmail(req),
-      });
-    },
-    sendPasswordReset(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'account.password_reset',
-        content: buildPasswordResetEmail(req),
-      });
-    },
-    sendBudgetWarning80(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'billing.budget_warning_80',
-        content: buildBudgetWarning80Email(req),
-      });
-    },
-    sendBudgetWarning90(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'billing.budget_warning_90',
-        content: buildBudgetWarning90Email(req),
-      });
-    },
-    sendPaymentFailure(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'billing.payment_failure',
-        content: buildPaymentFailureEmail(req),
-      });
-    },
-    sendInviteSent(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.invite_sent',
-        content: buildInviteSentEmail(req),
-      });
-    },
-    sendInviteAccepted(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.invite_accepted',
-        content: buildInviteAcceptedEmail(req),
-      });
-    },
-    sendInviteDeclined(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.invite_declined',
-        content: buildInviteDeclinedEmail(req),
-      });
-    },
-    sendInviteRevoked(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.invite_revoked',
-        content: buildInviteRevokedEmail(req),
-      });
-    },
-    sendCollaboratorRemoved(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.collaborator_removed',
-        content: buildCollaboratorRemovedEmail(req),
-      });
-    },
-    sendRoleChanged(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.role_changed',
-        content: buildRoleChangedEmail(req),
-      });
-    },
-    sendOwnershipTransferred(req) {
-      return sendNotification(deps, {
-        ...envelope(req),
-        kind: 'collaboration.ownership_transferred',
-        content: buildOwnershipTransferredEmail(req),
-      });
-    },
+    sendVerification: send('account.verification', buildVerificationEmail),
+    sendPasswordReset: send('account.password_reset', buildPasswordResetEmail),
+    sendBudgetWarning80: send('billing.budget_warning_80', buildBudgetWarning80Email),
+    sendBudgetWarning90: send('billing.budget_warning_90', buildBudgetWarning90Email),
+    sendPaymentFailure: send('billing.payment_failure', buildPaymentFailureEmail),
+    sendInviteSent: send('collaboration.invite_sent', buildInviteSentEmail),
+    sendInviteAccepted: send('collaboration.invite_accepted', buildInviteAcceptedEmail),
+    sendInviteDeclined: send('collaboration.invite_declined', buildInviteDeclinedEmail),
+    sendInviteRevoked: send('collaboration.invite_revoked', buildInviteRevokedEmail),
+    sendCollaboratorRemoved: send(
+      'collaboration.collaborator_removed',
+      buildCollaboratorRemovedEmail,
+    ),
+    sendRoleChanged: send('collaboration.role_changed', buildRoleChangedEmail),
+    sendOwnershipTransferred: send(
+      'collaboration.ownership_transferred',
+      buildOwnershipTransferredEmail,
+    ),
     retry(notificationId) {
       return retryNotification(deps, notificationId);
     },

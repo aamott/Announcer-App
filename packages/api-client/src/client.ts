@@ -13,27 +13,33 @@ export interface SupabaseEnv {
 }
 
 let cached: SupabaseClient | null = null;
+let cachedEnv: SupabaseEnv | null = null;
 
 /**
  * Creates (and memoizes) a browser Supabase client.
+ *
+ * The memoized client is bound to the first env it is created with. Calling
+ * again with the same url/anonKey returns the same client; calling with a
+ * DIFFERENT env throws loudly rather than silently returning a client pointed
+ * at the wrong project (which would mask configuration bugs).
  *
  * @param env - Public Supabase URL + anon key (from Vite env).
  * @returns A configured Supabase client.
  */
 export function getSupabaseClient(env: SupabaseEnv): SupabaseClient {
-  if (cached) return cached;
+  if (cached && cachedEnv) {
+    if (cachedEnv.url !== env.url || cachedEnv.anonKey !== env.anonKey) {
+      throw new Error(
+        'getSupabaseClient was already initialized with a different Supabase url/anonKey.',
+      );
+    }
+    return cached;
+  }
   cached = createClient(env.url, env.anonKey, {
     auth: { persistSession: true, autoRefreshToken: true },
   });
+  // Copy the env shape: a mutable caller-owned object must not retroactively
+  // change the identity the singleton is bound to.
+  cachedEnv = { url: env.url, anonKey: env.anonKey };
   return cached;
-}
-
-/** Reads the public Supabase env from Vite's `import.meta.env`. */
-export function readViteSupabaseEnv(env: Record<string, string | undefined>): SupabaseEnv {
-  const url = env['VITE_SUPABASE_URL'];
-  const anonKey = env['VITE_SUPABASE_ANON_KEY'];
-  if (!url || !anonKey) {
-    throw new Error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY');
-  }
-  return { url, anonKey };
 }

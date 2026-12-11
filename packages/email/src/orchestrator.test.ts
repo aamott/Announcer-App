@@ -138,6 +138,42 @@ describe('sendNotification', () => {
     expect(store.all()).toHaveLength(2);
   });
 
+  it('normalizes control characters in the subject for the stored payload and transport input', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+    const dirty = { ...content, subject: 'Verify\r\nBcc: evil@example.com\tnow' };
+
+    await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content: dirty,
+    });
+
+    // Persisted payload holds the normalized, single-line subject.
+    const persisted = (d.store.all()[0]?.payload.email as { subject: string }).subject;
+    expect(persisted).toBe('Verify Bcc: evil@example.com now');
+    expect(persisted).not.toMatch(/[\r\n\t]/);
+    // The transport receives the same normalized subject.
+    expect(transport.sent[0]?.subject).toBe('Verify Bcc: evil@example.com now');
+  });
+
+  it('preserves normal subjects exactly', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    expect(transport.sent[0]?.subject).toBe(content.subject);
+    const persisted = (d.store.all()[0]?.payload.email as { subject: string }).subject;
+    expect(persisted).toBe(content.subject);
+  });
+
   it('retries an existing failed row (same key) instead of creating a duplicate', async () => {
     // Fails on the first attempt, succeeds on the second.
     const transport = new RecordingTransport({ failFirst: 1 });
@@ -193,6 +229,32 @@ describe('retryNotification', () => {
     const retried = await retryNotification(d, first.notificationId);
     expect(retried.deduplicated).toBe(true);
     expect(transport.sent).toHaveLength(1);
+  });
+
+  it('normalizes the subject when retrying a legacy payload persisted before normalization', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    // Simulate a row persisted before subject normalization existed: the stored
+    // payload still carries raw CR/LF/control characters.
+    const legacy = await d.store.create({
+      userId: 'user_1',
+      recipientEmail: 'a@example.com',
+      channel: 'email',
+      kind: 'account.verification',
+      payload: {
+        email: {
+          to: 'a@example.com',
+          subject: 'Reset\r\nBcc: evil@example.com',
+          html: content.html,
+          text: content.text,
+        },
+      },
+    });
+
+    const retried = await retryNotification(d, legacy.id);
+    expect(retried.status).toBe('sent');
+    expect(transport.sent[0]?.subject).toBe('Reset Bcc: evil@example.com');
   });
 
   it('throws for an unknown notification id', async () => {

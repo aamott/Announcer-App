@@ -12,6 +12,12 @@ if (!key) {
   console.error('STRIPE_SECRET_KEY missing');
   process.exit(1);
 }
+// This script writes seed prices into the local .env for test integration runs.
+// A live-mode key must never create production products/prices here.
+if (!key.startsWith('sk_test_') && !key.startsWith('rk_test_')) {
+  console.error('STRIPE_SECRET_KEY is not a TEST-mode key; stripe-setup is test-mode only.');
+  process.exit(1);
+}
 const stripe = new Stripe(key);
 
 async function ensurePrice(tier) {

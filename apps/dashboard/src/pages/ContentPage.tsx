@@ -131,6 +131,11 @@ export function ContentPage() {
   // unauthorized deep links silently no-op (fail closed).
   useEffect(() => {
     if (rolesStatus !== 'ready') return;
+    // Wait for the lists the deep links resolve against: `?edit=` needs the
+    // announcement rows and `?create=1` needs the publishable widgets. Without
+    // this gate the params were consumed while data was still loading and the
+    // deep link silently no-op'ed.
+    if (loading || widgetsLoading) return;
     const createParam = searchParams.get('create');
     const editParam = searchParams.get('edit');
     if (createParam !== '1' && !editParam) return;
@@ -153,7 +158,15 @@ export function ContentPage() {
       },
       { replace: true },
     );
-  }, [searchParams, setSearchParams, rolesStatus, canPublishAnywhere, rowById]);
+  }, [
+    searchParams,
+    setSearchParams,
+    rolesStatus,
+    canPublishAnywhere,
+    rowById,
+    loading,
+    widgetsLoading,
+  ]);
 
   const widgetMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -166,6 +179,12 @@ export function ContentPage() {
     () => publishable.map((widget) => ({ id: widget.id, name: widget.name })),
     [publishable],
   );
+  // The URL widget filter is also the creation preselection contract. Only a
+  // publishable id may preselect the picker; unknown/denied ids fail closed to
+  // the editor's normal first publishable option.
+  const initialCreateWidgetId = widgetOptions.some((option) => option.id === query.widget)
+    ? query.widget
+    : undefined;
   const viewerOnly = rolesStatus === 'ready' && hasWidgets && !canPublishAnywhere;
 
   function openCreate() {
@@ -401,6 +420,7 @@ export function ContentPage() {
             : null
         }
         widgetOptions={editing ? undefined : widgetOptions}
+        initialWidgetId={editing ? undefined : initialCreateWidgetId}
         widgetLabel={editing ? widgetMap.get(editing.widgetId) : undefined}
         announcementId={editing?.id}
         onDelete={

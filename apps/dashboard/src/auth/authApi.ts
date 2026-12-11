@@ -12,6 +12,7 @@
  */
 import type { Session, SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabase-js';
 import type { Tier, User } from '@announceit/types';
+import { TIERS } from '@announceit/types';
 import { getDashboardSupabase, authRedirectUrl } from './supabaseClient.js';
 
 /** Resolved client state used by the session provider after a sign-in. */
@@ -54,11 +55,14 @@ function requireClient(): SupabaseClient {
  */
 export function mapSupabaseUser(u: SupabaseAuthUser): User {
   const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  // Metadata is user-influenced JSON: narrow to real strings instead of
+  // casting, so a non-string value can never reach the domain model.
+  const stringMeta = (key: string): string | undefined => {
+    const value = meta[key];
+    return typeof value === 'string' ? value : undefined;
+  };
   const displayName =
-    (meta['display_name'] as string | undefined) ??
-    (meta['full_name'] as string | undefined) ??
-    (meta['name'] as string | undefined) ??
-    null;
+    stringMeta('display_name') ?? stringMeta('full_name') ?? stringMeta('name') ?? null;
   return {
     id: u.id,
     email: u.email ?? '',
@@ -76,7 +80,12 @@ async function fetchTier(client: SupabaseClient, userId: string): Promise<Tier> 
     .eq('user_id', userId)
     .maybeSingle();
   if (error || !data) return 'free';
-  return (data.tier as Tier) ?? 'free';
+  // Validate rather than cast: a malformed/legacy tier string in the row must
+  // not flow into client quota logic as a bogus `Tier`.
+  const raw: unknown = data.tier;
+  return typeof raw === 'string' && (TIERS as readonly string[]).includes(raw)
+    ? (raw as Tier)
+    : 'free';
 }
 
 /**

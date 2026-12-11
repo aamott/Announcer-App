@@ -119,7 +119,12 @@ export function OnboardingChecklist({
           <span className="font-semibold text-foreground">
             {completedCount} of {totalSteps}
           </span>
-          <progress className="h-2 w-20 progress-primary sm:w-28" value={percent} max={100}>
+          <progress
+            className="h-2 w-20 progress-primary sm:w-28"
+            value={percent}
+            max={100}
+            aria-label="Setup progress"
+          >
             {percent}%
           </progress>
           <span className="hidden text-micro text-muted sm:inline">usually 5–8 min</span>

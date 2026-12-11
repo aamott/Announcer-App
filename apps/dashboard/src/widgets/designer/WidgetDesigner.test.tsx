@@ -20,6 +20,8 @@ vi.mock('../../content/useAnnouncements.js', () => ({
   useAnnouncements: () => announcementsState,
 }));
 
+vi.mock('./monacoSetup.js', () => ({}));
+
 vi.mock('@monaco-editor/react', () => ({
   default: ({
     value,
@@ -69,11 +71,11 @@ function makeAnnouncement(id: string): Announcement {
 
 function renderDesigner({
   canEdit = true,
-  onSave = vi.fn(async () => {}),
+  onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig),
   config = makeConfig(),
 }: {
   readonly canEdit?: boolean;
-  readonly onSave?: (config: WidgetConfig) => Promise<void>;
+  readonly onSave?: (config: WidgetConfig) => Promise<WidgetConfig>;
   readonly config?: WidgetConfig;
 } = {}) {
   const router = createMemoryRouter(
@@ -154,7 +156,7 @@ describe('routed WidgetDesigner shell', () => {
   });
 
   it('saves exactly one complete config write, preserving Settings-owned fields', async () => {
-    const onSave = vi.fn(async () => {});
+    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
     renderDesigner({ onSave });
 
     chooseMidnightTheme();
@@ -173,8 +175,34 @@ describe('routed WidgetDesigner shell', () => {
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   });
 
+  it('commits the server-authoritative merged config as the baseline for later saves', async () => {
+    const onSave = vi.fn(async (nextConfig: WidgetConfig) => ({
+      ...nextConfig,
+      maxItems: 3,
+      restrictedMessage: 'Changed in Settings',
+    }));
+    renderDesigner({ onSave });
+
+    chooseMidnightTheme();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/live embed now uses this design/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        themeId: 'default',
+        maxItems: 3,
+        restrictedMessage: 'Changed in Settings',
+      }),
+    );
+  });
+
   it('Ctrl+S uses the same explicit save path', async () => {
-    const onSave = vi.fn(async () => {});
+    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
     renderDesigner({ onSave });
 
     chooseMidnightTheme();
@@ -184,7 +212,7 @@ describe('routed WidgetDesigner shell', () => {
   });
 
   it('confirms Discard and restores the saved theme without saving', async () => {
-    const onSave = vi.fn(async () => {});
+    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
     renderDesigner({ onSave });
 
     chooseMidnightTheme();
@@ -261,7 +289,7 @@ describe('routed WidgetDesigner shell', () => {
     renderDesigner();
 
     fireEvent.click(await screen.findByRole('radio', { name: '</> Code' }));
-    fireEvent.change(screen.getByLabelText('CSS editor'), {
+    fireEvent.change(await screen.findByLabelText('CSS editor'), {
       target: { value: '.announceit-feed { display }' },
     });
 

@@ -211,6 +211,42 @@ describe('embed loader execution', () => {
     expect(localStorage.getItem('announceit:widget-1')).toBeNull();
   });
 
+  it('does not cache malformed payloads that render as errors', async () => {
+    stubFetchOnce({ widgetId: 'widget-1' });
+    mountEl();
+    runScript();
+    await flush();
+
+    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+  });
+
+  it('does not cache restricted responses (transitional billing state)', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', restricted: true, message: 'Back soon.' });
+    mountEl();
+    runScript();
+    await flush();
+
+    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+  });
+
+  it('caches valid legacy announcements-array payloads', async () => {
+    stubFetchOnce({
+      widgetId: 'widget-1',
+      config: { themeId: 'default' },
+      announcements: [{ title: 'Legacy', content: 'body' }],
+      cacheTtlSeconds: 30,
+    });
+    mountEl();
+    runScript();
+    await flush();
+
+    const cached = localStorage.getItem('announceit:widget-1');
+    expect(cached).not.toBeNull();
+    expect(JSON.parse(cached ?? '{}')).toEqual(
+      expect.objectContaining({ data: expect.objectContaining({ widgetId: 'widget-1' }) }),
+    );
+  });
+
   it('continues to cache normal active content for short-lived first paint', async () => {
     stubFetchOnce(contentPayload());
     mountEl();

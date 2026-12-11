@@ -1,5 +1,6 @@
 // Verifies the applied schema. Run: node --env-file=.env scripts/db-verify.mjs
 import pg from 'pg';
+import { postgresSslOption } from './postgres-ssl.mjs';
 const { Client } = pg;
 
 const connectionString = process.env.DATABASE_URL;
@@ -8,13 +9,9 @@ if (!connectionString) {
   process.exit(1);
 }
 
-const isLoopback = /^(postgres(?:ql)?:\/\/[^@]*@)(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(
-  connectionString,
-);
-
 const client = new Client({
   connectionString,
-  ssl: isLoopback ? false : { rejectUnauthorized: false },
+  ssl: postgresSslOption(connectionString),
 });
 
 await client.connect();

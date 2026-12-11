@@ -7,8 +7,8 @@
  * repeat load within the TTL is satisfied locally and never reaches the
  * runtime (hence is not billable), while the unconditional fetch below stays
  * cache-aware and free of any forgeable "cache hit" signalling. Custom CSS
- * is sanitized server-side before serving; see `sanitize-css.ts` for the
- * trusted-collaborator threat model.
+ * is sanitized by the shared renderer before serving; see the widget-renderer
+ * sanitizer for the trusted-collaborator threat model.
  */
 /**
  * Builds the embed loader script. Visitor-facing states are machine-readable
@@ -49,6 +49,13 @@ export function embedScript(widgetId: string, origin: string): string {
     return data && data.rendered && typeof data.rendered.css==='string' &&
       typeof data.rendered.markup==='string' &&
       (data.rendered.state==='content' || data.rendered.state==='empty');
+  }
+  // Only renderable active payloads are worth a first-paint cache entry:
+  // restricted/unavailable states are transitional and malformed payloads
+  // would poison the cache with content that renders as a visitor-facing error.
+  function isCacheablePayload(data){
+    if(!data || data.unavailable || data.restricted){ return false; }
+    return hasRendered(data) || Array.isArray(data.announcements);
   }
   function renderLegacy(data, mount){
     if(!data || !Array.isArray(data.announcements)){ status(mount, 'error', 'Unable to load announcements.', 'alert'); return; }
@@ -133,10 +140,11 @@ export function embedScript(widgetId: string, origin: string): string {
     return r.json();
   }).then(function(data){
     render(data, mount);
-    // Lifecycle-unavailable responses are transitional and contain no reusable
-    // content. Never write them over a previously useful content cache entry;
-    // normal active content keeps the short first-paint cache behavior.
-    if(!data || !data.unavailable){ toCache(data, (data&&data.cacheTtlSeconds)||30); }
+    // Transitional states (lifecycle-unavailable, restricted) and malformed
+    // payloads contain no reusable content. Never write them over a previously
+    // useful content cache entry; valid active content keeps the short
+    // first-paint cache behavior.
+    if(isCacheablePayload(data)){ toCache(data, (data&&data.cacheTtlSeconds)||30); }
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see

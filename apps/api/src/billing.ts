@@ -12,15 +12,18 @@ import type {
   Tier,
   UpdatePaygRequest,
 } from '@announceit/types';
-import { DEFAULT_TIER_PRICE_CENTS, TIER_LIMITS, TIERS } from '@announceit/types';
+import { TIER_LIMITS, TIERS } from '@announceit/types';
 import {
+  baseSubscriptionCents,
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
   evaluateSpending,
+  mapStripeStatus,
   overageViews,
   paygActiveForTier,
   paygChargeCents,
+  resolveUsagePeriodStartIso,
 } from '@announceit/billing';
 import {
   attachTestCard,
@@ -41,29 +44,30 @@ import {
   type SubscriptionRow,
 } from './supabase.js';
 
-/** Base subscription cost for a tier (free = 0). */
-function baseCentsForTier(tier: Tier): number {
-  if (tier === 'standard') return DEFAULT_TIER_PRICE_CENTS.standard;
-  if (tier === 'premium') return DEFAULT_TIER_PRICE_CENTS.premium;
-  return 0;
-}
-
 /** Builds the billing status for a user from the subscription mirror + usage. */
 export async function buildStatus(env: Env, userId: string): Promise<BillingStatus> {
   const sub = await getSubscription(env, userId);
   const tier: Tier = sub?.tier ?? 'free';
-  const periodStart = sub?.current_period_start ?? new Date(0).toISOString();
+  // The mirrored tier says which price Stripe last confirmed, but entitlement
+  // depends on subscription status. Every allowance, PAYG, and accrued-cost
+  // figure below uses the effective tier so the API agrees with the edge.
+  const effectiveTier = entitledTier(tier, sub?.status);
+  const periodStart = resolveUsagePeriodStartIso({
+    effectiveTier,
+    currentPeriodStart: sub?.current_period_start ?? null,
+  });
 
   const widgetIds = await getOwnedWidgetIds(env, userId);
   const viewsThisPeriod = await sumViewsSince(env, widgetIds, periodStart);
 
-  const overage = overageViews(tier, viewsThisPeriod);
+  const overage = overageViews(effectiveTier, viewsThisPeriod);
   const paygEnabled = sub?.payg_enabled ?? false;
+  const effectivePaygEnabled = entitledPaygEnabled(paygEnabled, sub?.status);
   const rateCentsPerView = paygCentsPerView(env);
-  const paygCents = paygActiveForTier(tier, paygEnabled)
+  const paygCents = paygActiveForTier(effectiveTier, effectivePaygEnabled)
     ? paygChargeCents(overage, rateCentsPerView)
     : 0;
-  const baseCents = baseCentsForTier(tier);
+  const baseCents = baseSubscriptionCents(effectiveTier);
   const accruedCents = baseCents + paygCents;
 
   const spending = evaluateSpending(
@@ -71,13 +75,12 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     sub?.spending_cap_cents ?? null,
     paygCents,
   );
-  // Display figures mirror the subscription row, but the serving verdict must
-  // match the edge: re-apply subscription-status entitlement before composing
-  // the allowance and money-cap boundaries.
+  // Compose the serving verdict from exactly the same effective entitlement
+  // inputs used for the display/accrued figures above.
   const servingRestriction = evaluateServing({
-    tier: entitledTier(tier, sub?.status),
+    tier: effectiveTier,
     viewsThisPeriod,
-    paygEnabled: entitledPaygEnabled(paygEnabled, sub?.status),
+    paygEnabled: effectivePaygEnabled,
     paygCentsPerView: rateCentsPerView,
     spendingCapCents: sub?.spending_cap_cents ?? null,
   }).restriction;
@@ -86,9 +89,9 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     tier,
     status: sub?.status ?? 'active',
     paygEnabled,
-    paygAvailable: TIER_LIMITS[tier].paygAvailable,
+    paygAvailable: TIER_LIMITS[effectiveTier].paygAvailable,
     spendingCapCents: sub?.spending_cap_cents ?? null,
-    includedViews: TIER_LIMITS[tier].includedMonthlyViews,
+    includedViews: TIER_LIMITS[effectiveTier].includedMonthlyViews,
     viewsThisPeriod,
     baseCents,
     paygCents,
@@ -114,8 +117,12 @@ export async function updatePayg(
   userId: string,
   body: UpdatePaygRequest,
 ): Promise<BillingStatus | HandlerError> {
+  if (!body || typeof body.enabled !== 'boolean') {
+    return badRequest('enabled must be a boolean.');
+  }
+
   const sub = await ensureSubscription(env, userId);
-  const tier: Tier = sub.tier;
+  const tier: Tier = entitledTier(sub.tier, sub.status);
 
   if (body.enabled && !TIER_LIMITS[tier].paygAvailable) {
     return badRequest(`PAYG is not available on the ${tier} tier.`);
@@ -143,11 +150,12 @@ export async function changeSubscription(
   userEmail: string | null,
   body: ChangeSubscriptionRequest,
 ): Promise<BillingStatus | HandlerError> {
-  if (!TIERS.includes(body.tier)) return badRequest('Unknown tier.');
+  if (!body || !TIERS.includes(body.tier)) return badRequest('Unknown tier.');
 
   const sub = await ensureSubscription(env, userId);
   const stripe = createStripe(env.STRIPE_SECRET_KEY);
-  const isTestMode = env.STRIPE_SECRET_KEY.includes('test');
+  const isTestMode =
+    env.STRIPE_SECRET_KEY.startsWith('sk_test_') || env.STRIPE_SECRET_KEY.startsWith('rk_test_');
 
   // Downgrade to free: cancel any active Stripe subscription, keep the customer.
   if (body.tier === 'free') {
@@ -180,22 +188,18 @@ export async function changeSubscription(
   // that point would grant the tier before payment. When payment later completes,
   // the Stripe webhook (POST /billing/webhook) reconciles the tier. Test mode
   // attaches a test card above, so test subscriptions activate immediately.
+  const stripeSub = sub.stripe_subscription_id
+    ? await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId)
+    : await createSubscription(stripe, customer.id, priceId);
+  const mirroredStatus = mapStripeStatus(stripeSub.status);
+  const active = mirroredStatus === 'active';
+
   const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
     stripe_customer_id: customer.id,
+    ...(sub.stripe_subscription_id ? {} : { stripe_subscription_id: stripeSub.id }),
+    status: mirroredStatus,
+    ...(active ? { tier: body.tier } : {}),
   };
-
-  const stripeActive = (status: string) => status === 'active' || status === 'trialing';
-
-  if (sub.stripe_subscription_id) {
-    const updated = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
-    patch.status = stripeActive(updated.status) ? 'active' : 'incomplete';
-    if (stripeActive(updated.status)) patch.tier = body.tier;
-  } else {
-    const created = await createSubscription(stripe, customer.id, priceId);
-    patch.stripe_subscription_id = created.id;
-    patch.status = stripeActive(created.status) ? 'active' : 'incomplete';
-    if (stripeActive(created.status)) patch.tier = body.tier;
-  }
 
   await updateSubscription(env, userId, patch);
   return buildStatus(env, userId);

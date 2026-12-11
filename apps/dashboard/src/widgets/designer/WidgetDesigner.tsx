@@ -5,18 +5,19 @@
  * dedicated page with the control column and preview stage side-by-side on desktop and
  * honestly stacked/horizontally-scrollable on phones. It preserves the proven
  * internals — shared draft state, code/token sync, sandboxed renderer preview —
- * while making Save a single design-config persistence call. Settings-owned
- * behavior fields are carried through untouched and are not editable here.
+ * while keeping Save one logical design-config persistence operation.
+ * Settings-owned behavior fields are carried through untouched, are not
+ * editable here, and survive concurrent Settings writes through the shared
+ * optimistic merge helper.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import type { WidgetConfig } from '@announceit/types';
-import { Button, ConfirmDialog, StatusMessage, cn } from '@announceit/ui';
+import { Button, ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
 import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { useSession } from '../../auth/SessionContext.js';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
-import { CodeEditor } from './CodeEditor.js';
 import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
 import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
@@ -29,11 +30,17 @@ export interface WidgetDesignerProps {
   readonly config: WidgetConfig;
   /** Editors/owners receive edit controls; other deep-linked roles get read-only. */
   readonly canEdit: boolean;
-  /** Persists the complete config in exactly one write; rejects to surface an error. */
-  readonly onSave: (config: WidgetConfig) => Promise<void>;
+  /** Persists the config and returns the authoritative saved document; rejects to surface an error. */
+  readonly onSave: (config: WidgetConfig) => Promise<WidgetConfig>;
 }
 
 const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
+
+// Monaco is large even when self-hosted; design-mode users should not download
+// it until they explicitly open Code mode.
+const LazyCodeEditor = lazy(() =>
+  import('./CodeEditor.js').then((module) => ({ default: module.CodeEditor })),
+);
 
 function sessionStorageOrNull(): Storage | null {
   try {
@@ -129,10 +136,11 @@ export function WidgetDesigner({
     setNotice(null);
     const persisted = designer.toPersisted();
     try {
-      // One whole-config write: design fields change while Settings-owned fields
-      // are preserved verbatim in the same document.
-      await onSave(persisted);
-      designer.commit(persisted);
+      // The persistence layer may merge this design patch with a concurrent
+      // Settings write; commit the authoritative document it returns rather
+      // than the pre-merge draft.
+      const savedConfig = await onSave(persisted);
+      designer.commit(savedConfig);
       setNotice('Saved — your live embed now uses this design.');
     } catch (saveError) {
       setError(messageOf(saveError));
@@ -269,11 +277,13 @@ export function WidgetDesigner({
                   </Button>
                 </div>
                 <div className="flex min-h-96 flex-1 flex-col lg:min-h-0">
-                  <CodeEditor
-                    cssText={designer.cssText}
-                    onCssChange={designer.setCssText}
-                    onSave={() => void handleSave()}
-                  />
+                  <Suspense fallback={<Spinner label="Loading code editor" />}>
+                    <LazyCodeEditor
+                      cssText={designer.cssText}
+                      onCssChange={designer.setCssText}
+                      onSave={() => void handleSave()}
+                    />
+                  </Suspense>
                 </div>
                 <div className="border-t border-border bg-surface px-3 py-2.5">
                   {cssIssue ? (

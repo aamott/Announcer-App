@@ -11,6 +11,7 @@ import {
   renameWidget,
   updateWidgetConfig,
 } from './widgets.js';
+import type { WidgetConfig } from '@announceit/types';
 import type { WidgetRow } from './mappers.js';
 
 function row(overrides: Partial<WidgetRow> = {}): WidgetRow {
@@ -43,6 +44,55 @@ function fakeClient(result: Record<string, unknown>) {
   builder['then'] = (resolve: (v: unknown) => unknown) => resolve(result);
   const from = vi.fn(() => builder);
   return { client: { from } as unknown as SupabaseClient, from, builder };
+}
+
+/**
+ * Stateful CAS fake for config writes. It models the two operations the merge
+ * helper needs: an update that succeeds only when the JSON compare token still
+ * matches, and a subsequent detail read of the latest upstream row.
+ */
+function fakeConfigCasClient(initialConfig: WidgetConfig) {
+  let current = row({ config: initialConfig });
+  const writtenConfigs: WidgetConfig[] = [];
+
+  const client = {
+    from: vi.fn(() => {
+      const filters = new Map<string, unknown>();
+      let updatePayload: { config: WidgetConfig; updated_at: string } | null = null;
+      const builder: Record<string, unknown> = {};
+      const chain = () => builder;
+      builder['select'] = vi.fn(chain);
+      builder['is'] = vi.fn(chain);
+      builder['eq'] = vi.fn((key: string, value: unknown) => {
+        filters.set(key, value);
+        return builder;
+      });
+      builder['update'] = vi.fn((payload: { config: WidgetConfig; updated_at: string }) => {
+        updatePayload = payload;
+        return builder;
+      });
+      builder['maybeSingle'] = vi.fn(async () => {
+        if (!updatePayload) return { data: current, error: null };
+        writtenConfigs.push(updatePayload.config);
+        const compareToken = filters.get('config');
+        if (filters.get('id') !== current.id || compareToken !== JSON.stringify(current.config)) {
+          return { data: null, error: null };
+        }
+        current = { ...current, ...updatePayload };
+        return { data: current, error: null };
+      });
+      return builder;
+    }),
+  } as unknown as SupabaseClient;
+
+  return {
+    client,
+    writtenConfigs,
+    writeUpstream(config: WidgetConfig) {
+      current = { ...current, config };
+    },
+    currentConfig: () => current.config,
+  };
 }
 
 /** Fake client with independent thenable builders for the two role-resolution tables. */
@@ -119,10 +169,45 @@ describe('widget data-access', () => {
       maxItems: null,
     };
     const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
-    const widget = await updateWidgetConfig(client, 'w1', newConfig);
+    const widget = await updateWidgetConfig(client, 'w1', newConfig, defaultWidgetConfig());
     expect(widget.config).toEqual(newConfig);
     expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ config: newConfig }));
     expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
+  });
+
+  it('preserves concurrent upstream fields while reapplying only the caller-owned patch', async () => {
+    const base = defaultWidgetConfig();
+    const upstream = {
+      ...base,
+      themeId: 'midnight',
+      tokens: { accentColor: '#123456' },
+      customCss: '.x{color:red}',
+    };
+    const desiredSettingsPatch = { ...base, maxItems: 5, restrictedMessage: 'Paused' };
+    const fixture = fakeConfigCasClient(base);
+
+    // Simulate a designer save landing after Settings loaded but before its
+    // first write. The first CAS loses, the helper refetches, and the retry
+    // must carry the upstream design forward rather than resurrecting base.
+    fixture.writeUpstream(upstream);
+    const saved = await updateWidgetConfig(fixture.client, 'w1', desiredSettingsPatch, base);
+
+    expect(fixture.writtenConfigs).toHaveLength(2);
+    expect(saved.config).toEqual({ ...upstream, maxItems: 5, restrictedMessage: 'Paused' });
+    expect(fixture.currentConfig()).toEqual(saved.config);
+  });
+
+  it('does not claim absent nullable settings fields as a designer-owned null patch', async () => {
+    const base = { ...defaultWidgetConfig() };
+    Reflect.deleteProperty(base, 'restrictedMessage');
+    const desiredDesignPatch = { ...base, themeId: 'midnight' };
+    const upstream = { ...base, restrictedMessage: 'Usage is paused' };
+    const fixture = fakeConfigCasClient(base);
+
+    fixture.writeUpstream(upstream);
+    const saved = await updateWidgetConfig(fixture.client, 'w1', desiredDesignPatch, base);
+
+    expect(saved.config).toEqual({ ...upstream, themeId: 'midnight' });
   });
 
   it('exposes no browser hard-delete path (soft delete is API-worker only)', async () => {

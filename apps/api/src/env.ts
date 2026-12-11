@@ -1,3 +1,5 @@
+import { parsePaygCentsPerView } from '@announceit/billing';
+
 /** API worker environment. Secrets via `wrangler secret put`; vars in wrangler.toml. */
 export interface Env {
   readonly SUPABASE_URL: string;
@@ -45,6 +47,6 @@ export function dashboardUrl(env: Env): string {
 
 /** Parsed PAYG rate (cents per view) with a safe default. */
 export function paygCentsPerView(env: Env): number {
-  const n = Number.parseFloat(env.PAYG_CENTS_PER_VIEW ?? '');
-  return Number.isFinite(n) && n >= 0 ? n : 0.05;
+  // Pure parser shared with the widget runtime; both enforce the same rate.
+  return parsePaygCentsPerView(env.PAYG_CENTS_PER_VIEW);
 }

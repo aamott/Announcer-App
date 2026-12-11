@@ -20,7 +20,8 @@
  * (still full-state reconciliation, never incremental mutation).
  */
 import Stripe from 'stripe';
-import type { SubscriptionStatus, Tier } from '@announceit/types';
+import type { Tier } from '@announceit/types';
+import { mapStripeStatus } from '@announceit/billing';
 import { createStripe } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
 import {
@@ -35,26 +36,7 @@ export interface WebhookResult {
   readonly body: Record<string, unknown>;
 }
 
-/** Maps a Stripe subscription status onto the local mirror's status enum. */
-export function mapStripeStatus(stripeStatus: string): SubscriptionStatus {
-  switch (stripeStatus) {
-    case 'active':
-    case 'trialing':
-      return 'active';
-    case 'past_due':
-    case 'unpaid':
-      return 'past_due';
-    case 'canceled':
-    case 'incomplete_expired':
-      // incomplete_expired means the subscription died without ever being paid;
-      // locally that is equivalent to canceled (frees the dead subscription id
-      // so the user can start a fresh checkout).
-      return 'canceled';
-    default:
-      // incomplete, paused, or anything new.
-      return 'incomplete';
-  }
-}
+export { mapStripeStatus };
 
 interface SubscriptionTierSource {
   readonly items?: {

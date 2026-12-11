@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Announcement, Widget } from '@announceit/types';
-import { selectLivePreviewContent } from './SitePreviewCard.js';
+import { buildSitePreviewDocument, selectLivePreviewContent } from './SitePreviewCard.js';
 
 const NOW = Date.parse('2026-06-11T12:00:00Z');
 
@@ -79,5 +79,38 @@ describe('selectLivePreviewContent', () => {
 
     const selected = selectLivePreviewContent(widget, announcements, NOW);
     expect(selected.map((item) => item.title)).toEqual(['Title one', 'Title two']);
+  });
+});
+
+describe('buildSitePreviewDocument', () => {
+  it('renders live content when billing is unrestricted or unavailable', () => {
+    const doc = buildSitePreviewDocument(makeWidget(), [makeAnnouncement('live')], NOW, false);
+    expect(doc).toContain('Title live');
+    expect(doc).toContain('Body live');
+    expect(doc).not.toContain('announceit-message--restricted');
+  });
+
+  it('renders nothing instead of the normal feed for blank-message restricted widgets', () => {
+    const doc = buildSitePreviewDocument(makeWidget(), [makeAnnouncement('live')], NOW, true);
+    expect(doc).not.toContain('Title live');
+    expect(doc).not.toContain('Body live');
+    expect(doc).not.toContain('announceit-feed');
+    expect(doc).not.toContain('announceit-message--restricted');
+  });
+
+  it('renders owner-configured restricted copy instead of the normal feed', () => {
+    const widget = makeWidget({
+      config: {
+        themeId: 'default',
+        tokens: {},
+        customCss: null,
+        maxItems: null,
+        restrictedMessage: 'Temporarily closed for inventory.',
+      },
+    });
+    const doc = buildSitePreviewDocument(widget, [makeAnnouncement('live')], NOW, true);
+    expect(doc).toContain('Temporarily closed for inventory.');
+    expect(doc).toContain('announceit-message--restricted');
+    expect(doc).not.toContain('Body live');
   });
 });

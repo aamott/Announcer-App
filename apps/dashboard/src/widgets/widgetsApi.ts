@@ -55,9 +55,13 @@ export function renameWidget(id: string, name: string): Promise<Widget> {
   return renameWidgetRow(requireClient(), id, name);
 }
 
-/** Persists the Design-tab configuration (WP-16) for a widget. */
-export function updateWidgetConfig(id: string, config: WidgetConfig): Promise<Widget> {
-  return updateWidgetConfigRow(requireClient(), id, config);
+/** Persists widget configuration with optimistic protection for unrelated fields. */
+export function updateWidgetConfig(
+  id: string,
+  config: WidgetConfig,
+  baseConfig: WidgetConfig,
+): Promise<Widget> {
+  return updateWidgetConfigRow(requireClient(), id, config, baseConfig);
 }
 
 /**

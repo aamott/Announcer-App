@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Announcement, Role, Widget } from '@announceit/types';
 import type { ReactNode } from 'react';
@@ -229,6 +229,20 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('preselects the publishable widget named by the creation deep link', () => {
+    twoWidgetSetup();
+    renderPage('owner', { w1: 'owner', w2: 'owner' }, ['/content?create=1&widget=w2']);
+    const picker = within(screen.getByRole('dialog')).getByLabelText('Widget');
+    expect(picker).toHaveValue('w2');
+  });
+
+  it('falls back to a publishable widget when the deep-linked widget is not publishable', () => {
+    twoWidgetSetup();
+    renderPage('owner', { w1: 'owner', w2: 'viewer' }, ['/content?create=1&widget=w2']);
+    const picker = within(screen.getByRole('dialog')).getByLabelText('Widget');
+    expect(picker).toHaveValue('w1');
+  });
+
   it('opens the edit editor from the ?edit deep link when the role allows', () => {
     listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
     renderPage('owner', undefined, ['/content?edit=a1']);
@@ -266,7 +280,7 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.queryByRole('button', { name: 'Actions for Second' })).not.toBeInTheDocument();
   });
 
-  it('asks for confirmation before deleting from the row menu', () => {
+  it('asks for confirmation before deleting from the row menu', async () => {
     listState = { ...listState, announcements: [announcement('a1', 'w1', 'First')] };
     renderPage();
     fireEvent.click(screen.getAllByRole('button', { name: 'Actions for First' })[0] as HTMLElement);
@@ -276,6 +290,11 @@ describe('ContentPage (Content hub)', () => {
     expect(actions.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete announcement' }));
     expect(actions.remove).toHaveBeenCalled();
+    // The mocked removal resolves asynchronously; let the success path close
+    // the dialog inside React's act batching instead of after the test body.
+    await waitFor(() =>
+      expect(screen.queryByText(/This cannot be undone/)).not.toBeInTheDocument(),
+    );
   });
 
   it('limits the create-editor picker to publishable widgets', () => {

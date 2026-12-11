@@ -60,7 +60,7 @@ export function countsSummary(liveCount: number, scheduledCount: number): string
 
 /** Formats a views count for the status line segment ("1,204 views this month"). */
 export function viewsSummary(views: number): string {
-  return `${views.toLocaleString()} views this month`;
+  return `${views.toLocaleString()} ${views === 1 ? 'view' : 'views'} this month`;
 }
 
 // ---------------------------------------------------------------------------

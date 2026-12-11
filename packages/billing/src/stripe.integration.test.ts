@@ -5,7 +5,7 @@
  * API — no deployment or webhook required:
  *   1. Generate usage with the billing harness (10/100/1000/10000 views).
  *   2. Compute overage + PAYG cents with the pure billing logic.
- *   3. Run threshold billing ($5.00 trigger): invoice item -> finalize -> pay.
+ *   3. Run threshold billing ($5.00 trigger): add invoice line -> finalize -> pay.
  *   4. Assert the invoice is paid for the exact accrued amount.
  *   5. Verify spending-cap enforcement blocks billable usage at 100%.
  *
@@ -46,6 +46,7 @@ run('PAYG threshold billing (Stripe test mode)', () => {
       customerId: customer.id,
       unbilledCents: THRESHOLD_BILLING_CENTS - 1,
       description: 'below threshold',
+      idempotencyKey: `payg-below-${crypto.randomUUID()}`,
     });
     expect(result.triggered).toBe(false);
     expect(result.invoice).toBeNull();
@@ -65,12 +66,36 @@ run('PAYG threshold billing (Stripe test mode)', () => {
       customerId: customer.id,
       unbilledCents: accruedCents,
       description: 'AnnounceIt PAYG widget views',
+      // Unique per test run: these are independent logical charges, so each
+      // must NOT replay a previous run's responses.
+      idempotencyKey: `payg-cross-${crypto.randomUUID()}`,
     });
 
     expect(result.triggered).toBe(true);
     expect(result.invoice).not.toBeNull();
     expect(result.invoice?.status).toBe('paid');
     expect(result.invoice?.amount_paid).toBe(accruedCents);
+  });
+
+  it('replays a retried logical charge instead of double-charging', async () => {
+    const customer = await createTestCustomerWithCard(stripe, 'payg-replay@example.test');
+    const input = {
+      customerId: customer.id,
+      unbilledCents: THRESHOLD_BILLING_CENTS,
+      description: 'AnnounceIt PAYG retry replay',
+      // Stable across the two calls: this simulates a worker retrying the SAME
+      // logical charge after a timeout, not two independent test runs.
+      idempotencyKey: `payg-replay-${crypto.randomUUID()}`,
+    };
+
+    const first = await runThresholdBilling(stripe, input);
+    const replayed = await runThresholdBilling(stripe, input);
+
+    expect(first.invoice?.status).toBe('paid');
+    expect(replayed.invoice?.id).toBe(first.invoice?.id);
+    const invoices = await stripe.invoices.list({ customer: customer.id, limit: 10 });
+    expect(invoices.data).toHaveLength(1);
+    expect(invoices.data[0]?.amount_paid).toBe(THRESHOLD_BILLING_CENTS);
   });
 
   it('creates and upgrades subscriptions across tiers', async () => {

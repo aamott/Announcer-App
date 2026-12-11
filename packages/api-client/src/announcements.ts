@@ -106,6 +106,19 @@ export async function getAnnouncement(
   return data ? mapAnnouncement(data as AnnouncementRow) : null;
 }
 
+/** Copies provided optional announcement fields into snake_case DB columns. */
+function assignAnnouncementFields(
+  row: Record<string, unknown>,
+  fields: UpdateAnnouncementInput,
+): void {
+  if (fields.title !== undefined) row['title'] = fields.title;
+  if (fields.content !== undefined) row['content'] = fields.content;
+  if (fields.published !== undefined) row['published'] = fields.published;
+  if (fields.startsAt !== undefined) row['starts_at'] = fields.startsAt;
+  if (fields.endsAt !== undefined) row['ends_at'] = fields.endsAt;
+  if (fields.sortOrder !== undefined) row['sort_order'] = fields.sortOrder;
+}
+
 /** Persists a new announcement row and returns the created announcement. */
 export async function createAnnouncement(
   client: SupabaseClient,
@@ -113,15 +126,8 @@ export async function createAnnouncement(
 ): Promise<Announcement> {
   // Build the row with only the columns we set; the DB fills `published`/
   // `sort_order` defaults when those optional fields are omitted.
-  const row: Record<string, unknown> = {
-    widget_id: input.widgetId,
-    title: input.title,
-    content: input.content,
-  };
-  if (input.published !== undefined) row['published'] = input.published;
-  if (input.startsAt !== undefined) row['starts_at'] = input.startsAt;
-  if (input.endsAt !== undefined) row['ends_at'] = input.endsAt;
-  if (input.sortOrder !== undefined) row['sort_order'] = input.sortOrder;
+  const row: Record<string, unknown> = { widget_id: input.widgetId };
+  assignAnnouncementFields(row, input);
 
   const { data, error } = await client
     .from(ANNOUNCEMENTS_TABLE)
@@ -145,12 +151,7 @@ export async function updateAnnouncement(
   patch: UpdateAnnouncementInput,
 ): Promise<Announcement> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (patch.title !== undefined) row['title'] = patch.title;
-  if (patch.content !== undefined) row['content'] = patch.content;
-  if (patch.published !== undefined) row['published'] = patch.published;
-  if (patch.startsAt !== undefined) row['starts_at'] = patch.startsAt;
-  if (patch.endsAt !== undefined) row['ends_at'] = patch.endsAt;
-  if (patch.sortOrder !== undefined) row['sort_order'] = patch.sortOrder;
+  assignAnnouncementFields(row, patch);
 
   const { data, error } = await client
     .from(ANNOUNCEMENTS_TABLE)

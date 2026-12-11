@@ -13,6 +13,7 @@ function originMatches(allowedOrigin: string, requestOrigin: string): boolean {
   try {
     const allowedUrl = new URL(allowedOrigin);
     const requestUrl = new URL(requestOrigin);
+    if (requestUrl.origin !== requestOrigin) return false;
     if (!allowedUrl.hostname.startsWith('*.') || allowedUrl.pathname !== '/') return false;
     if (allowedUrl.protocol !== requestUrl.protocol || allowedUrl.port !== requestUrl.port) {
       return false;

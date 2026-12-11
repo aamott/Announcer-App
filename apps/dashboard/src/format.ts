@@ -6,14 +6,20 @@
  * never computes billable charges (Stripe is the billing source of truth).
  */
 
+/** Shared USD formatter: grouping separators, sign before the currency symbol. */
+const usdFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+});
+
 /**
- * Formats whole cents as dollars with cents precision (`$9.60`).
+ * Formats whole cents as dollars with cents precision (`$9.60`, `$1,200.00`).
  *
  * @param cents - Amount in whole cents.
  * @returns Dollar string with two fraction digits.
  */
 export function formatUsdCents(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return usdFormatter.format(cents / 100);
 }
 
 /**

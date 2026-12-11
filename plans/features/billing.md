@@ -12,13 +12,19 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 
 Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change. The cap is enforced authoritatively at the database layer because widget creation is a direct browser write — see `features/database.md`.
 
+Paid-tier entitlements apply only while the mirrored subscription status is `active` or `past_due` (the Stripe dunning grace window). `canceled` and `incomplete` rows are effectively Free for widget/collaborator quotas, included usage, PAYG, and accrued-cost estimates; the mirrored paid tier may remain visible for reconciliation, but it must not grant capacity.
+
 ## Included usage
 
-Each tier includes a monthly view allowance (configurable constants in `packages/types`). At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
+Each tier includes a monthly view allowance (configurable constants in `packages/types`). Entitled paid subscriptions measure usage from the mirrored Stripe period start. Free-effective accounts have no renewing Stripe period, so their usage month resets at the current UTC calendar-month boundary; never treat a missing period as all-time usage. At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
 
 ## Billable view
 
 Counts when: an active widget content payload request reaches the runtime and is served (not entirely satisfied by the browser cache). The server cannot verify client-side render success — "served active payload = billable" is the honest definition. Draft, archived, and soft-deleted widgets serve only lifecycle-unavailable responses and are never billable; fraud-filtered and serving-restricted responses are also unbillable.
+
+## Ownership transfer attribution
+
+Widget ownership determines which account's subscription, included-view allowance, PAYG state, spending cap, and tier quotas govern serving. When ownership transfer commits, future usage billing and serving-limit responsibility move to the new owner; their plan and spending controls apply immediately. Stripe subscriptions themselves remain account-level and are never moved by widget transfer.
 
 ## Restricted widget state
 

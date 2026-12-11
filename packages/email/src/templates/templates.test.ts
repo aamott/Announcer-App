@@ -13,7 +13,7 @@ import {
   buildRoleChangedEmail,
   buildVerificationEmail,
 } from './index.js';
-import { escapeHtml, formatCents } from './shared.js';
+import { assertSafeCtaUrl, escapeHtml, formatCents, renderHtmlLayout } from './shared.js';
 
 describe('shared helpers', () => {
   it('escapes HTML-unsafe characters', () => {
@@ -24,6 +24,36 @@ describe('shared helpers', () => {
     expect(formatCents(0)).toBe('$0.00');
     expect(formatCents(500)).toBe('$5.00');
     expect(formatCents(1234)).toBe('$12.34');
+  });
+
+  it('renders a valid https CTA URL into the button href', () => {
+    const html = renderHtmlLayout({
+      heading: 'Hi',
+      greetingLine: 'Hi there,',
+      bodyHtml: '<p>body</p>',
+      cta: { label: 'Open', url: 'https://app.example.com/path?q=1' },
+    });
+    expect(html).toContain('href="https://app.example.com/path?q=1"');
+  });
+
+  it('rejects javascript: and data: CTA URLs instead of rendering them', () => {
+    const base = { heading: 'Hi', greetingLine: 'Hi there,', bodyHtml: '<p>body</p>' };
+    for (const url of ['javascript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x']) {
+      expect(() => renderHtmlLayout({ ...base, cta: { label: 'Open', url } })).toThrow(
+        /scheme must be http: or https:/,
+      );
+    }
+  });
+
+  it('rejects relative and malformed CTA URLs', () => {
+    for (const url of ['/relative/path', 'not a url', '']) {
+      expect(() => assertSafeCtaUrl(url)).toThrow(/absolute http\(s\) URL/);
+    }
+  });
+
+  it('passes http: and https: URLs through unchanged', () => {
+    expect(assertSafeCtaUrl('https://x.example.com/a')).toBe('https://x.example.com/a');
+    expect(assertSafeCtaUrl('http://localhost:3000/a')).toBe('http://localhost:3000/a');
   });
 });
 

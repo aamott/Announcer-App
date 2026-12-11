@@ -81,8 +81,17 @@ export function useEmbedProgress(): EmbedProgress {
 
   useEffect(() => {
     const refresh = () => setProgress(readEmbedProgress());
+    const refreshAfterStorageWrite = (event: StorageEvent) => {
+      // `storage` fires in every OTHER same-origin document, complementing the
+      // custom event used in the writing document.
+      if (event.key === STORAGE_KEY || event.key === null) refresh();
+    };
     window.addEventListener(PROGRESS_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(PROGRESS_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', refreshAfterStorageWrite);
+    return () => {
+      window.removeEventListener(PROGRESS_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', refreshAfterStorageWrite);
+    };
   }, []);
 
   return progress;

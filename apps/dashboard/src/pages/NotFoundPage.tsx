@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { EmptyState, Button } from '@announceit/ui';
+import { EmptyState, buttonVariants } from '@announceit/ui';
 import { Page } from '../components/Page.js';
 
 export function NotFoundPage() {
@@ -9,8 +9,10 @@ export function NotFoundPage() {
         title="Page not found"
         description="The page you are looking for does not exist."
         action={
-          <Link to="/overview">
-            <Button variant="secondary">Back to Overview</Button>
+          // A real link styled as the secondary button: nesting an actual
+          // <button> inside <a> is invalid interactive content for AT users.
+          <Link to="/overview" className={buttonVariants({ variant: 'secondary' })}>
+            Back to Overview
           </Link>
         }
       />

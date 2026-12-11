@@ -513,7 +513,7 @@ export function SetupSuccess({
 
       <div className="mx-auto mt-7 grid max-w-copy gap-2">
         <Link
-          to={`/widgets/${widgetId}`}
+          to={`/content?create=1&widget=${widgetId}`}
           className={cn(
             'inline-flex w-full items-center justify-center gap-2 rounded-card border',
             'border-transparent bg-primary px-5 py-3',

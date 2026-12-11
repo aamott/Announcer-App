@@ -24,7 +24,7 @@ const RANGE_OPTIONS = [
 ];
 
 export function AnalyticsPage() {
-  const { events, widgets, loading, error } = useAnalytics();
+  const { events, widgets, loading, error, reload } = useAnalytics();
   const [searchParams, setSearchParams] = useSearchParams();
   const range = parseAnalyticsRange(searchParams.get('range'));
 
@@ -54,7 +54,12 @@ export function AnalyticsPage() {
       {loading ? (
         <Spinner label="Loading analytics" />
       ) : error ? (
-        <StatusMessage tone="error">{error}</StatusMessage>
+        <StatusMessage tone="error">
+          {error}{' '}
+          <button type="button" className="font-semibold underline" onClick={reload}>
+            Try again
+          </button>
+        </StatusMessage>
       ) : widgets.length === 0 && !report.hasAnyData ? (
         <EmptyState
           title="No analytics yet"
