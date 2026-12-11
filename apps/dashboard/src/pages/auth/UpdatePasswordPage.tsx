@@ -2,7 +2,7 @@
  * Password reset — update step. Reached from the emailed recovery link, which
  * establishes a short-lived recovery session that authorizes the password change.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, StatusMessage } from '@announceit/ui';
 import { updatePassword } from '../../auth/authApi.js';
@@ -30,6 +30,13 @@ export function UpdatePasswordPage() {
   const [fieldErrors, setFieldErrors] = useState<UpdatePasswordErrors>({});
 
   useDesktopAutofocus('password');
+
+  // Pending success redirect. Cleared on unmount so a user who navigates away
+  // (e.g. via "Back to sign in") within the redirect window is not yanked back.
+  const redirectTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    return () => window.clearTimeout(redirectTimer.current);
+  }, []);
 
   function clearFieldError(field: UpdatePasswordField) {
     setFieldErrors((current) => {
@@ -66,7 +73,10 @@ export function UpdatePasswordPage() {
       await updatePassword(password);
       setDone(true);
       // Recovery session is now a full session; send them into the app shortly.
-      window.setTimeout(() => navigate('/overview', { replace: true }), 1200);
+      redirectTimer.current = window.setTimeout(
+        () => navigate('/overview', { replace: true }),
+        1200,
+      );
     } catch (error) {
       setServerError(
         mapAuthError(

@@ -29,7 +29,8 @@ export async function authenticate(request: Request, env: Env): Promise<AuthUser
   const token = authz?.startsWith('Bearer ') ? authz.slice(7) : null;
   if (!token) return null;
 
-  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+  const base = env.SUPABASE_URL.replace(/\/$/, '');
+  const res = await fetch(`${base}/auth/v1/user`, {
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;

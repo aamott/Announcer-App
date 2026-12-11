@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { postgresSslOption } from './postgres-ssl.mjs';
 
 const { Client } = pg;
 
@@ -15,16 +16,11 @@ if (!connectionString) {
 
 const MIGRATIONS_DIR = path.resolve('supabase/migrations');
 
-// Hosted Supabase requires TLS; the managed cert chain isn't in the local
-// trust store. Loopback Postgres (local CLI dev database) does not support
-// SSL at all, so it must be disabled there.
-const isLoopback = /^(postgres(?:ql)?:\/\/[^@]*@)(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(
-  connectionString,
-);
-
+// Hosted connections use verified TLS; loopback Postgres (the local Supabase
+// CLI database) does not support TLS and is the only exception.
 const client = new Client({
   connectionString,
-  ssl: isLoopback ? false : { rejectUnauthorized: false },
+  ssl: postgresSslOption(connectionString),
 });
 
 async function main() {

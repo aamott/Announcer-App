@@ -29,7 +29,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === 'loading') return <BootstrapLoader />;
   if (status === 'unauthenticated') {
-    return <Navigate to="/signin" replace state={{ from: location.pathname }} />;
+    // Preserve the query string so deep links (e.g. `/widgets/:id?share=1`)
+    // survive the sign-in round trip instead of losing their intent.
+    return (
+      <Navigate to="/signin" replace state={{ from: `${location.pathname}${location.search}` }} />
+    );
   }
   if (status === 'unverified') return <Navigate to="/verify-email" replace />;
   return <>{children}</>;

@@ -4,6 +4,7 @@ import { buildAnnouncementFeedMarkup } from '@announceit/widget-renderer';
 import {
   buildEffectiveCss,
   buildPreviewDocument,
+  buildRestrictedPreviewDocument,
   selectPreviewAnnouncements,
   type PreviewAnnouncement,
 } from './preview.js';
@@ -67,6 +68,20 @@ describe('preview renderer', () => {
     expect(doc).toContain('.banner{color:red}');
   });
 
+  it('uses the runtime CSS sanitizer so preview iframes cannot load external custom-CSS resources', () => {
+    const doc = buildPreviewDocument(
+      makeConfig({
+        customCss:
+          '@import url("https://evil.example/x.css"); .banner{background:image-set("https://evil.example/pixel" 1x);color:red}',
+      }),
+      SAMPLE_ANNOUNCEMENTS,
+    );
+
+    expect(doc).not.toContain('https://evil.example');
+    expect(doc).not.toContain('@import');
+    expect(doc).toContain('color:red');
+  });
+
   it('cannot let custom CSS terminate the preview style element', () => {
     const doc = buildPreviewDocument(
       makeConfig({ customCss: '</style><script>bad()</script>' }),
@@ -116,26 +131,52 @@ describe('preview renderer', () => {
     expect(doc).toContain('data-announceit-state="empty"');
     expect(doc).toContain('No published announcements yet.');
   });
+
+  it('renders nothing for a blank restricted message', () => {
+    const doc = buildRestrictedPreviewDocument('   ');
+    expect(doc).not.toContain('<p');
+    expect(doc).not.toContain('announceit-feed');
+  });
+
+  it('renders restricted copy as escaped neutral status text without widget CSS', () => {
+    const doc = buildRestrictedPreviewDocument('  <strong>Back soon</strong> & thanks  ');
+    expect(doc).toContain('class="announceit-message announceit-message--restricted"');
+    expect(doc).toContain('role="status"');
+    expect(doc).toContain('&lt;strong&gt;Back soon&lt;/strong&gt; &amp; thanks');
+    expect(doc).not.toContain('<strong>Back soon</strong>');
+    expect(doc).not.toContain('announceit-theme');
+  });
 });
 
 describe('selectPreviewAnnouncements', () => {
+  const at = '2026-12-10T12:00:00.000Z';
+  const now = Date.parse(at);
+  const unscheduled = { startsAt: null, endsAt: null };
   const ordered = [
-    { title: 'First', content: 'one', published: true },
-    { title: 'Draft', content: 'not live', published: false },
-    { title: 'Second', content: 'two', published: true },
-    { title: 'Third', content: 'three', published: true },
+    {
+      ...unscheduled,
+      title: 'Future',
+      content: 'not yet',
+      published: true,
+      startsAt: '2026-12-11T12:00:00.000Z',
+    },
+    { ...unscheduled, title: 'Ended', content: 'already ended', published: true, endsAt: at },
+    { ...unscheduled, title: 'First', content: 'one', published: true, startsAt: at },
+    { ...unscheduled, title: 'Draft', content: 'not live', published: false },
+    { ...unscheduled, title: 'Second', content: 'two', published: true },
+    { ...unscheduled, title: 'Third', content: 'three', published: true },
   ];
 
-  it('keeps the data-access runtime order and filters unpublished rows', () => {
-    expect(selectPreviewAnnouncements(ordered, null)).toEqual([
+  it('keeps the runtime order and only shows published rows inside their serving window', () => {
+    expect(selectPreviewAnnouncements(ordered, null, now)).toEqual([
       { title: 'First', content: 'one' },
       { title: 'Second', content: 'two' },
       { title: 'Third', content: 'three' },
     ]);
   });
 
-  it('applies the edited maxItems cap after filtering', () => {
-    expect(selectPreviewAnnouncements(ordered, 2)).toEqual([
+  it('applies the saved maxItems cap after filtering', () => {
+    expect(selectPreviewAnnouncements(ordered, 2, now)).toEqual([
       { title: 'First', content: 'one' },
       { title: 'Second', content: 'two' },
     ]);
@@ -143,7 +184,7 @@ describe('selectPreviewAnnouncements', () => {
 
   it('treats missing, non-finite, non-positive, and sub-integer caps as unbounded', () => {
     for (const cap of [undefined, null, Number.POSITIVE_INFINITY, Number.NaN, 0, -2, 0.5]) {
-      expect(selectPreviewAnnouncements(ordered, cap)).toHaveLength(3);
+      expect(selectPreviewAnnouncements(ordered, cap, now)).toHaveLength(3);
     }
   });
 });

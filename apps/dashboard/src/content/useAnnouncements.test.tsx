@@ -6,7 +6,7 @@
  * harness that displays the notice the same way the pages do.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Announcement } from '@announceit/types';
 import { useAnnouncementActions } from './useAnnouncements.js';
 import { createAnnouncement, updateAnnouncement } from './announcementsApi.js';
@@ -66,7 +66,7 @@ describe('useAnnouncementActions success confirmation', () => {
   it('confirms a create with a live-view link to the runtime payload', async () => {
     vi.mocked(createAnnouncement).mockResolvedValue(announcement('w1'));
     render(<Harness action="create" />);
-    screen.getByRole('button', { name: 'go' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
 
     await waitFor(() => expect(screen.getByTestId('notice')).toBeInTheDocument());
     expect(screen.getByTestId('notice')).toHaveTextContent('Announcement published.');
@@ -79,7 +79,7 @@ describe('useAnnouncementActions success confirmation', () => {
   it('confirms an update with a live-view link', async () => {
     vi.mocked(updateAnnouncement).mockResolvedValue(announcement('w9'));
     render(<Harness action="update" />);
-    screen.getByRole('button', { name: 'go' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
 
     await waitFor(() => expect(screen.getByTestId('notice')).toBeInTheDocument());
     expect(screen.getByTestId('notice')).toHaveTextContent('Announcement saved.');
@@ -92,7 +92,7 @@ describe('useAnnouncementActions success confirmation', () => {
   it('shows an error and no notice when the mutation fails', async () => {
     vi.mocked(createAnnouncement).mockRejectedValue(new Error('Network down'));
     render(<Harness action="create" />);
-    screen.getByRole('button', { name: 'go' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
 
     await waitFor(() => expect(screen.getByTestId('error')).toBeInTheDocument());
     expect(screen.getByTestId('error')).toHaveTextContent('Network down');

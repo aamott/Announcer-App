@@ -1,0 +1,5 @@
+- name: Reuse the serving evaluation for billing status
+- file: /media/adam/extex/projects/Announcer-App/apps/api/src/billing.ts, /media/adam/extex/projects/Announcer-App/packages/billing/src/index.ts
+- lines: billing.ts:50–105, index.ts:202–239
+- description: The billing status endpoint computes PAYG, base cost, accrued cost, and spending state before calling the serving evaluator, which computes all four again. Return the expense breakdown from the evaluator and use its single spending and restriction verdict in the response.
+- verification: Both paths use the same effective tier, PAYG flag, usage count, rate, and spending cap. The widget runtime already delegates to the shared evaluator. The API tests cover the response amounts for incomplete and past-due subscriptions.

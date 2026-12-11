@@ -9,6 +9,8 @@ import { TIER_LIMITS } from '@announceit/types';
 import { ROLE_CAPABILITIES } from './matrix.js';
 
 export { ROLE_CAPABILITIES } from './matrix.js';
+export { ROLE_PRESENTATION, rolePresentationLabel } from './rolePresentation.js';
+export type { RolePresentation } from './rolePresentation.js';
 
 /**
  * Returns whether `role` is granted `capability`.

@@ -4,6 +4,8 @@
 - **Difficulty:** small
 - **Urgency:** high — security/privacy
 
+**Routing decision (2026-12-09):** owner approved fixing this structurally rather than with a uniform-ack patch. The enumeration channel includes pending-row visibility in the Share dialog, which only email-keyed invitations close. This story completes when `plan:invitation-owner-activation` (slice 4 of `plan:collaboration-invitation-flow`) lands uniform creation responses + email-keyed pending rows; its acceptance criteria merge into that slice.
+
 ## Goal
 
 Prevent the collaborator invitation endpoint from revealing whether an arbitrary email address has an AnnounceIt account.

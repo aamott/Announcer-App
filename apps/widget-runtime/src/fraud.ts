@@ -133,6 +133,9 @@ export function classifyView(
   return { billable: reasons.length === 0, reasons };
 }
 
+/** Hard cap on distinct client keys tracked in memory to prevent isolate OOM under floods. */
+const MAX_TRACKED_CLIENTS = 10_000;
+
 /**
  * Stateful, per-isolate fraud guard.
  *
@@ -161,11 +164,16 @@ export class FraudGuard {
     const prior = this.history.get(key) ?? [];
     const decision = classifyView(prior, signal, this.config);
 
-    // Record this attempt, prune stale entries, and cap memory per key.
+    // Record this attempt, prune stale entries, and cap memory per key and overall.
     const pruned = prior.filter((t) => signal.now - t < this.config.spikeWindowMs);
     pruned.push(signal.now);
     if (pruned.length > this.config.historyCap) {
       pruned.splice(0, pruned.length - this.config.historyCap);
+    }
+    this.history.delete(key);
+    if (this.history.size >= MAX_TRACKED_CLIENTS) {
+      const oldest = this.history.keys().next().value;
+      if (oldest !== undefined) this.history.delete(oldest);
     }
     this.history.set(key, pruned);
 
@@ -193,10 +201,10 @@ export function signalFromRequest(
   // CF-Connecting-IP is set by Cloudflare on every worker request and cannot be
   // spoofed through the edge. No X-Forwarded-For fallback: it is client-controlled
   // and would let an attacker rotate IPs per request, defeating per-IP heuristics.
-  const ip = request.headers.get('CF-Connecting-IP') ?? null;
+  const ip = request.headers.get('CF-Connecting-IP');
   return {
     widgetId,
-    ip: ip ? (ip.split(',')[0]?.trim() ?? null) : null,
+    ip: ip?.split(',')[0]?.trim() || null,
     userAgent: request.headers.get('User-Agent'),
     now,
   };

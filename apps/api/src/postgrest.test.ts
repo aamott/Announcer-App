@@ -1,7 +1,7 @@
 /** Contract tests for the shared API-worker PostgREST plumbing. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
-import { createPostgrestClient } from './postgrest.js';
+import { PostgrestError, createPostgrestClient } from './postgrest.js';
 
 const env = {
   SUPABASE_URL: 'https://supabase.test/',
@@ -56,6 +56,32 @@ describe('createPostgrestClient', () => {
     await expect(client.getRows('widgets?select=id', 'readWidgets')).rejects.toThrow(
       'readWidgets failed: 503',
     );
+  });
+
+  it('carries the response body on failures so callers can map typed DB errors', async () => {
+    const body =
+      '{"code":"P0001","details":null,"hint":null,' +
+      '"message":"tier_limit_exceeded: free plan allows at most 2 widgets"}';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({}),
+          text: async () => body,
+        } as Response;
+      }),
+    );
+    const client = createPostgrestClient(env);
+
+    const failure = await client
+      .request('widget_collaborators', 'insertCollaborator', { method: 'POST' })
+      .catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(PostgrestError);
+    expect((failure as PostgrestError).status).toBe(400);
+    expect((failure as PostgrestError).body).toBe(body);
+    expect((failure as PostgrestError).message).toBe('insertCollaborator failed: 400');
   });
 
   it('centralizes immutable audit-log insertion', async () => {

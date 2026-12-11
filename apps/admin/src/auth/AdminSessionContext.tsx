@@ -46,16 +46,23 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
-    void client.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      if (data.session) {
-        setAccessToken(data.session.access_token);
-        setUserEmail(data.session.user.email ?? null);
-        setStatus('authenticated');
-      } else {
-        setStatus('unauthenticated');
-      }
-    });
+    void client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        if (data.session) {
+          setAccessToken(data.session.access_token);
+          setUserEmail(data.session.user.email ?? null);
+          setStatus('authenticated');
+        } else {
+          setStatus('unauthenticated');
+        }
+      })
+      .catch(() => {
+        // A failed bootstrap (e.g. offline) must not wedge the app on the
+        // loading spinner — fall back to the sign-in form.
+        if (active) setStatus('unauthenticated');
+      });
 
     const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
       if (session) {

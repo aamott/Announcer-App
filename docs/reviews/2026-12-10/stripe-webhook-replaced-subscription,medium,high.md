@@ -1,0 +1,5 @@
+- name: Protect a replacement subscription from late webhooks
+- file: /media/adam/extex/projects/Announcer-App/apps/api/src/webhook.ts, /media/adam/extex/projects/Announcer-App/apps/api/src/billing.ts, /media/adam/extex/projects/Announcer-App/apps/api/src/supabase.ts
+- lines: webhook.ts:107–151, billing.ts:160–205, supabase.ts:87–104
+- description: Downgrading keeps the Stripe customer and clears the subscription ID. Buying a plan again creates a new subscription for the same customer. A delayed cancellation for the previous subscription still resolves to the current row by customer ID and clears the replacement subscription, paid tier, and PAYG state. Check the mirror's subscription identity before reconciliation and predicate the write on the identity seen during the read.
+- verification: Traced the downgrade and resubscribe paths through the shared customer ID and the webhook's unconditional patch by user ID. Refreshing the canceled subscription still returns the canceled object for that previous ID, so the existing refresh does not protect the replacement.

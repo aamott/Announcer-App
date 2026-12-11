@@ -30,7 +30,7 @@ Busy submissions disable their fieldset, expose `aria-busy`, preserve input valu
 
 ## Ownership rules
 
-Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Editor.
+Exactly one Owner per widget. Transfer requires explicit confirmation and an already-accepted collaborator recipient; the prior Owner becomes an active Editor. The service-role-only database transfer transaction validates the live widget, current owner, recipient, and recipient's own widget/collaborator quotas before mutation, reconciles membership and audit state atomically, and never drops collaborators to make an over-cap transfer fit. Future usage billing and serving-limit responsibility move to the new owner when the transfer commits.
 
 ## Collaboration limits
 
@@ -39,6 +39,8 @@ Exactly one Owner per widget. Transfer requires confirmation; prior Owner → Ed
 | Free     | 1                              |
 | Standard | 5                              |
 | Premium  | Unlimited                      |
+
+Pending invitations consume seats: every collaborator row counts regardless of acceptance. The caps are enforced authoritatively at the database layer (`features/database.md`); the API worker's application-level invite check is a friendly pre-check, and its seat limit always comes from the widget owner's tier, never the invitee's.
 
 ## Sharing
 

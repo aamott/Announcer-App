@@ -178,33 +178,69 @@ export async function createWidget(
   return mapWidget(data as WidgetRow);
 }
 
+/** Thrown when repeated compare-and-swap retries keep losing to concurrent writes. */
+export class WidgetConfigConflictError extends Error {
+  constructor() {
+    super(
+      'Widget configuration changed in another session. Reload the latest values and try again.',
+    );
+    this.name = 'WidgetConfigConflictError';
+  }
+}
+
+const CONFIG_WRITE_ATTEMPTS = 3;
+
 /**
- * Persists a widget's visual {@link WidgetConfig} (routed designer / WP-16) and
- * returns the updated row.
+ * Writes `config` only if the database document still exactly equals `baseConfig`.
  *
- * The config object is written verbatim to the `widgets.config` JSONB column;
- * RLS (migrations 0001/0002) restricts updates to the owner + editors, so a
- * viewer/announcement_manager attempting this surfaces a Supabase error rather
- * than silently succeeding. The client-side capability gate is advisory UX only.
- *
- * @param client - Supabase client bound to the caller's session.
- * @param id - Id of the widget whose design is being saved.
- * @param config - The complete, typed configuration to persist.
- * @returns The updated {@link Widget}.
+ * The whole JSONB document is the compare token rather than `updated_at`: it is
+ * precise for the data being protected, cannot collide because of timestamp
+ * granularity or client clock skew, and PostgreSQL jsonb equality ignores key
+ * order. A zero-row result is a conflict/missing-row signal, not an error.
  */
-export async function updateWidgetConfig(
+async function writeConfigCas(
   client: SupabaseClient,
   id: string,
   config: WidgetConfig,
-): Promise<Widget> {
+  baseConfig: WidgetConfig,
+): Promise<Widget | null> {
   const { data, error } = await client
     .from(WIDGETS_TABLE)
     .update({ config, updated_at: new Date().toISOString() })
     .eq('id', id)
+    .eq('config', JSON.stringify(baseConfig))
     .select(WIDGET_COLUMNS)
-    .single();
-  assertNoError(error, 'update widget design');
-  return mapWidget(data as WidgetRow);
+    .maybeSingle();
+  assertNoError(error, 'update widget config');
+  return data ? mapWidget(data as WidgetRow) : null;
+}
+
+/**
+ * Applies the fields explicitly edited by the caller. If the document changed,
+ * reapply the same patch to the latest config. JSONB equality protects each
+ * write, and unrelated fields (including older or newer config keys) survive.
+ */
+export async function updateWidgetConfig(
+  client: SupabaseClient,
+  id: string,
+  patch: Partial<WidgetConfig>,
+  baseConfig: WidgetConfig,
+): Promise<Widget> {
+  let current = baseConfig;
+  for (let attempt = 0; attempt < CONFIG_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      const widget = await getWidget(client, id);
+      if (!widget) {
+        throw new Error('Failed to update widget config: widget is unavailable or access changed.');
+      }
+      current = widget.config;
+    }
+
+    const saved = await writeConfigCas(client, id, { ...current, ...patch }, current);
+    if (saved) return saved;
+  }
+
+  throw new WidgetConfigConflictError();
 }
 
 /** Renames a widget and returns the updated row. */

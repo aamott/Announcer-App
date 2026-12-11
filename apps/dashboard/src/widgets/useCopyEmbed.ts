@@ -7,7 +7,7 @@
  * also recorded in browser-local onboarding progress; there is deliberately no
  * backend click schema.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { writeTextToClipboard } from './clipboard.js';
 import { buildEmbedSnippet } from './embed.js';
 import { markEmbedCopied } from './useEmbedProgress.js';
@@ -31,12 +31,33 @@ export interface CopyEmbedState {
  */
 export function useCopyEmbed(widgetId: string): CopyEmbedState {
   const [copied, setCopied] = useState(false);
+  const resetTimeoutRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (resetTimeoutRef.current !== null) {
+        window.clearTimeout(resetTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const copyAction = useCallback(async () => {
     await writeTextToClipboard(buildEmbedSnippet(widgetId));
     markEmbedCopied(widgetId);
+    if (resetTimeoutRef.current !== null) {
+      window.clearTimeout(resetTimeoutRef.current);
+    }
+    if (!mountedRef.current) return;
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    // Repeated copies restart the feedback window rather than letting an
+    // earlier timeout clear the newer copy's confirmation.
+    resetTimeoutRef.current = window.setTimeout(() => {
+      resetTimeoutRef.current = null;
+      if (mountedRef.current) setCopied(false);
+    }, 2000);
   }, [widgetId]);
 
   const copy = useCallback(async () => {
@@ -45,7 +66,7 @@ export function useCopyEmbed(widgetId: string): CopyEmbedState {
     } catch {
       // Clipboard may be unavailable (e.g. insecure context); fail quietly — the
       // Settings tab exposes the full, selectable embed snippet as a fallback.
-      setCopied(false);
+      if (mountedRef.current) setCopied(false);
     }
   }, [copyAction]);
 

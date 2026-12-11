@@ -4,6 +4,7 @@ import type { Env } from './env.js';
 vi.mock('./supabase.js', () => ({
   fetchWidget: vi.fn(async () => ({
     id: 'widget-1',
+    owner_id: 'owner-1',
     config: {
       themeId: 'midnight',
       tokens: { accentColor: '#abcdef' },
@@ -19,16 +20,28 @@ vi.mock('./supabase.js', () => ({
   markFirstServedAt: vi.fn(),
 }));
 
-import { loadWidgetRuntimeState } from './data.js';
+import { buildWidgetRuntimePayload } from './data.js';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
 
-/** Loads the ready payload, failing loudly for non-ready lifecycle states. */
-async function readyPayload(widgetId = 'widget-1') {
-  const result = await loadWidgetRuntimeState(env, widgetId, 30);
-  if (result.kind !== 'ready') throw new Error(`expected ready payload, got ${result.kind}`);
-  return result.payload;
+/** Builds the content payload for the mocked active fixture widget. */
+async function readyPayload() {
+  return buildWidgetRuntimePayload(
+    env,
+    {
+      id: 'widget-1',
+      owner_id: 'owner-1',
+      config: {
+        themeId: 'midnight',
+        tokens: { accentColor: '#abcdef' },
+        customCss: '.owner-rule { color: red; }',
+        maxItems: null,
+        restrictedMessage: null,
+      },
+    },
+    30,
+  );
 }
 
 describe('widget runtime rendered payload', () => {

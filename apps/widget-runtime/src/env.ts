@@ -1,3 +1,5 @@
+import { parsePaygCentsPerView } from '@announceit/billing';
+
 /** Worker environment bindings. Configured in wrangler.toml + `wrangler secret put`. */
 export interface Env {
   /** Default browser cache TTL (seconds); premium widgets may override per-widget. */
@@ -15,6 +17,6 @@ export interface Env {
 
 /** Parsed PAYG rate (cents per view) with a safe default matching the API worker. */
 export function paygCentsPerView(env: Env): number {
-  const n = Number.parseFloat(env.PAYG_CENTS_PER_VIEW ?? '');
-  return Number.isFinite(n) && n >= 0 ? n : 0.05;
+  // Pure parser shared with the API worker; both enforce the same rate.
+  return parsePaygCentsPerView(env.PAYG_CENTS_PER_VIEW);
 }

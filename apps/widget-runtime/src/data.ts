@@ -6,10 +6,13 @@
  * `recordBillableView`, and the serving-restriction guard (`billing-guard.ts`)
  * gates serving vs. the restricted state in `index.ts`.
  */
-import type { PublicAnnouncement, WidgetRuntimePayload } from '@announceit/types';
+import {
+  normalizeMaxItems,
+  type PublicAnnouncement,
+  type WidgetRuntimePayload,
+} from '@announceit/types';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
 import type { Env } from './env.js';
-import { sanitizeCustomCss } from './sanitize-css.js';
 import {
   fetchPublishedAnnouncements,
   fetchWidget,
@@ -17,61 +20,55 @@ import {
   markFirstServedAt,
   type WidgetRow,
 } from './supabase.js';
-import { normalizeMaxItemsLimit } from './maxItems.js';
 
 /**
- * Caps an announcement feed to `maxItems` entries. `null`, non-positive, or
- * non-finite `maxItems` means unbounded (returns the input unchanged). Very
- * large values are clamped to `Number.MAX_SAFE_INTEGER` before flooring to
- * avoid scientific-notation rendering downstream. Flooring happens BEFORE the
- * positivity check so fractional values `0 < maxItems < 1` floor to `0` and
- * are treated as unbounded. This is a defensive guard — the fetch path also
- * applies a query limit — so the contract holds even if the fetch path changes.
+ * Defensively caps the feed even if the fetch path stops applying a query limit.
  */
 export function capAnnouncements(
   announcements: readonly PublicAnnouncement[],
   maxItems: number | null,
 ): PublicAnnouncement[] {
-  const limit = normalizeMaxItemsLimit(maxItems);
+  const limit = normalizeMaxItems(maxItems);
   return limit === null ? [...announcements] : announcements.slice(0, limit);
 }
 
 /**
- * Lifecycle-aware result of loading a widget for public serving.
+ * Lifecycle-aware result of loading the widget row for public serving.
  *
  * - `missing` — no such widget (404).
  * - `unavailable` — draft/archived/soft-deleted. NEVER billable, never counts
  *   usage, never evaluates billing. `state` is the visitor-facing rendering
  *   hint only; it never reveals archived-vs-deleted or billing detail.
- * - `ready` — an active, live widget payload plus the `first_served_at` value
- *   read with it, so the caller can instrument browser-embed first-served
- *   evidence exactly once.
+ * - `active` — an active, live widget row. The caller evaluates billing before
+ *   paying the announcement/rendering cost, then instruments browser-embed
+ *   first-served evidence exactly once through `firstServedAt`.
  */
-export type WidgetRuntimeState =
+export type WidgetServingState =
   | { readonly kind: 'missing' }
   | { readonly kind: 'unavailable'; readonly state: 'empty' | 'unavailable' }
   | {
-      readonly kind: 'ready';
-      readonly payload: WidgetRuntimePayload;
+      readonly kind: 'active';
+      readonly widget: WidgetRow;
       readonly firstServedAt: string | null;
     };
 
 /**
  * Builds the runtime payload (config + published announcements) for a widget
- * row that is already known to be active and live.
+ * row that is already known to be active, live, and allowed to serve content.
  */
-async function buildPayload(
+export async function buildWidgetRuntimePayload(
   env: Env,
   widget: WidgetRow,
   defaultTtl: number,
 ): Promise<WidgetRuntimePayload> {
   const announcements = await fetchPublishedAnnouncements(env, widget.id, widget.config.maxItems);
   const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
-  // The worker sanitizes collaborator CSS before giving it to the shared
-  // renderer. Announcement fields are escaped inside that renderer, so the
-  // embed loader receives one trusted rendering contract rather than rebuilding
-  // user content in the browser.
-  const config = { ...widget.config, customCss: sanitizeCustomCss(widget.config.customCss) };
+  // The canonical renderer sanitizes collaborator CSS and escapes
+  // announcement fields, so the embed loader receives one trusted rendering
+  // contract rather than rebuilding user content in the browser. Raw config
+  // and announcement fields remain transitional compatibility data and are
+  // not trusted rendering input.
+  const config = widget.config;
   return {
     widgetId: widget.id,
     config,
@@ -86,7 +83,7 @@ async function buildPayload(
 }
 
 /**
- * Loads a widget's runtime state, applying lifecycle semantics:
+ * Loads a widget row and applies lifecycle semantics without fetching content:
  *
  * - `draft` renders nothing yet (`empty`).
  * - `archived` and soft-deleted widgets share one generic unavailable
@@ -94,15 +91,16 @@ async function buildPayload(
  * - Rows missing lifecycle columns (pre-migration fixtures/rows) are treated
  *   as active + live, matching the migration backfill.
  *
+ * Content loading is deliberately separate so the serving path can evaluate
+ * billing first and avoid announcement/rendering work for restricted widgets.
+ *
  * @param env - Worker environment (Supabase creds).
  * @param widgetId - Public widget identifier from the request path.
- * @param defaultTtl - Default browser cache TTL in seconds.
  */
-export async function loadWidgetRuntimeState(
+export async function loadWidgetServingState(
   env: Env,
   widgetId: string,
-  defaultTtl: number,
-): Promise<WidgetRuntimeState> {
+): Promise<WidgetServingState> {
   const widget = await fetchWidget(env, widgetId);
   if (!widget) return { kind: 'missing' };
 
@@ -115,8 +113,7 @@ export async function loadWidgetRuntimeState(
     return { kind: 'unavailable', state: 'empty' };
   }
 
-  const payload = await buildPayload(env, widget, defaultTtl);
-  return { kind: 'ready', payload, firstServedAt: widget.first_served_at ?? null };
+  return { kind: 'active', widget, firstServedAt: widget.first_served_at ?? null };
 }
 
 /**

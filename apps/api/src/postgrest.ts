@@ -18,6 +18,24 @@ export interface InsertAuditLogInput {
   readonly metadata: Record<string, unknown>;
 }
 
+/**
+ * Error thrown for a non-OK PostgREST response. Carries the response body so
+ * callers can map typed database failures (e.g. the `tier_limit_exceeded`
+ * quota triggers) — and so server-side logs keep the diagnosis. The body never
+ * reaches clients: the worker boundary sanitizes untyped errors to a generic
+ * 500 (see `index.ts`).
+ */
+export class PostgrestError extends Error {
+  constructor(
+    action: string,
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`${action} failed: ${status}`);
+    this.name = 'PostgrestError';
+  }
+}
+
 /** Common fetch primitives shared by service-role PostgREST stores. */
 export interface PostgrestClient {
   /** GETs rows from a PostgREST query path, throwing on a non-OK response. */
@@ -63,7 +81,17 @@ export function createPostgrestClient(env: Env): PostgrestClient {
       ...init,
       headers: headers(extraHeaders),
     });
-    if (!res.ok) throw new Error(`${action} failed: ${res.status}`);
+    if (!res.ok) {
+      // Best-effort body capture: failure to read it must never mask the real
+      // HTTP failure being reported.
+      let body = '';
+      try {
+        body = await res.text();
+      } catch {
+        body = '';
+      }
+      throw new PostgrestError(action, res.status, body);
+    }
     return res;
   }
 

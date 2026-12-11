@@ -37,7 +37,7 @@ export interface WidgetsTableViewProps {
   readonly sort: { readonly key: WidgetSortKey; readonly dir: WidgetSortDir };
   readonly onSortChange: (key: WidgetSortKey, dir: WidgetSortDir) => void;
   readonly roleFor: (widget: Widget) => Role | null;
-  readonly busyId: string | null;
+  readonly busyIds: ReadonlySet<string>;
   readonly onClone: (widget: Widget) => void;
   readonly onDelete: (widget: Widget) => void;
   readonly onLifecycle: (widget: Widget, action: WidgetLifecycleAction) => void;
@@ -51,7 +51,7 @@ export function WidgetsTableView({
   sort,
   onSortChange,
   roleFor,
-  busyId,
+  busyIds,
   onClone,
   onDelete,
   onLifecycle,
@@ -152,7 +152,7 @@ export function WidgetsTableView({
           <WidgetRowMenu
             row={row}
             role={roleFor(row.widget)}
-            busy={busyId === row.widget.id}
+            busy={busyIds.has(row.widget.id)}
             onClone={onClone}
             onDelete={onDelete}
             onLifecycle={onLifecycle}

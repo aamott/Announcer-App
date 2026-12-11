@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Role, Widget, WidgetConfig } from '@announceit/types';
+import type { WidgetDesignPatch } from '../../widgets/designer/config.js';
 import { withSession } from '../../test/session.js';
 import type { WidgetState } from '../../widgets/useWidgets.js';
 
@@ -22,29 +23,18 @@ vi.mock('../../widgets/widgetsApi.js', () => ({
 
 let designerProps: {
   readonly canEdit: boolean;
-  readonly onSave: (config: WidgetConfig) => Promise<void>;
+  readonly onSave: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
 } | null = null;
 vi.mock('../../widgets/designer/WidgetDesigner.js', () => ({
   WidgetDesigner: (props: {
     readonly canEdit: boolean;
-    readonly onSave: (config: WidgetConfig) => Promise<void>;
+    readonly onSave: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
   }) => {
     designerProps = props;
     return (
       <div>
         <span>{props.canEdit ? 'designer editable' : 'designer read-only'}</span>
-        <button
-          type="button"
-          onClick={() =>
-            void props.onSave({
-              themeId: 'midnight',
-              tokens: {},
-              customCss: null,
-              maxItems: 3,
-              restrictedMessage: 'Closed',
-            })
-          }
-        >
+        <button type="button" onClick={() => void props.onSave({ themeId: 'midnight' })}>
           invoke save
         </button>
       </div>
@@ -99,9 +89,9 @@ beforeEach(() => {
     refresh: vi.fn(),
     setWidget: vi.fn(),
   };
-  updateWidgetConfigMock.mockImplementation(async (_id: string, config: WidgetConfig) => ({
+  updateWidgetConfigMock.mockImplementation(async (_id: string, patch: WidgetDesignPatch) => ({
     ...makeWidget(),
-    config,
+    config: { ...makeWidget().config, ...patch },
   }));
 });
 
@@ -117,14 +107,15 @@ describe('WidgetDesignPage', () => {
     expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
   });
 
-  it('persists design through the single config update path and refreshes widget state', async () => {
+  it('persists design through the optimistic config path and refreshes widget state', async () => {
     renderPage('owner');
     fireEvent.click(screen.getByRole('button', { name: 'invoke save' }));
 
     await waitFor(() => expect(updateWidgetConfigMock).toHaveBeenCalledTimes(1));
     expect(updateWidgetConfigMock).toHaveBeenCalledWith(
       'w1',
-      expect.objectContaining({ themeId: 'midnight', maxItems: 3 }),
+      { themeId: 'midnight' },
+      makeWidget().config,
     );
     expect(widgetState.setWidget).toHaveBeenCalledWith(
       expect.objectContaining({ config: expect.objectContaining({ themeId: 'midnight' }) }),

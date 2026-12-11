@@ -37,8 +37,13 @@ export interface NotificationDeps {
 
 /** Parameters for a single notification send. */
 export interface SendNotificationParams {
-  /** The account the notification belongs to (FK into `notifications.user_id`). */
-  readonly userId: string;
+  /**
+   * The account the notification belongs to (FK into `notifications.user_id`),
+   * or `null` when the recipient has no account (invitation lifecycle emails).
+   * The delivery address is always persisted to `notifications.recipient_email`
+   * either way, so accountless sends remain logged and auditable.
+   */
+  readonly userId: string | null;
   /** Recipient email address. */
   readonly to: string;
   /** Notification kind, persisted to `notifications.kind`. */
@@ -67,13 +72,45 @@ export interface SendNotificationResult {
   readonly error?: string;
 }
 
+/**
+ * Normalizes an email subject for safe transport and persistence.
+ *
+ * Defense-in-depth against header injection: CR/LF and other control characters
+ * in a subject can split or forge MIME headers at some providers. They carry no
+ * legitimate meaning in a single-line subject, so they are collapsed to spaces
+ * and the result trimmed. Subjects without control characters or edge whitespace
+ * are preserved exactly.
+ *
+ * @param subject - Raw subject string.
+ * @returns The normalized, single-line subject.
+ */
+export function normalizeSubject(subject: string): string {
+  // Implemented as a char scan (no control-char regex literal) so every C0
+  // control, CR, LF, and DEL becomes a space. Only control runs are collapsed,
+  // so ordinary subjects — including intentional double spaces — pass through
+  // unchanged apart from the trim.
+  let normalized = '';
+  let lastWasControl = false;
+  for (const char of subject) {
+    const code = char.codePointAt(0) ?? 0;
+    const isControl = code < 0x20 || code === 0x7f;
+    if (isControl) {
+      if (!lastWasControl) normalized += ' ';
+    } else {
+      normalized += char;
+    }
+    lastWasControl = isControl;
+  }
+  return normalized.trim();
+}
+
 /** Builds the persisted payload for a notification. */
 function buildPayload(params: SendNotificationParams): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     // Persist the rendered email so a retry can resend without re-templating.
     email: {
       to: params.to,
-      subject: params.content.subject,
+      subject: normalizeSubject(params.content.subject),
       html: params.content.html,
       text: params.content.text,
     },
@@ -135,7 +172,12 @@ async function attemptDelivery(
   }
 
   try {
-    const result = await deps.transport.send(email);
+    // Normalize at the transport boundary too: rows persisted before subject
+    // normalization existed may still hold raw CR/LF/control characters.
+    const result = await deps.transport.send({
+      ...email,
+      subject: normalizeSubject(email.subject),
+    });
     const sent = await deps.store.markSent(record, result.id);
     logger.info('email.send.ok', {
       notificationId: sent.id,
@@ -197,6 +239,7 @@ export async function sendNotification(
 
   const record = await deps.store.create({
     userId: params.userId,
+    recipientEmail: params.to,
     channel: 'email',
     kind: params.kind,
     payload: buildPayload(params),

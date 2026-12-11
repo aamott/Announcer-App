@@ -2,10 +2,10 @@
  * Dashboard-scoped Supabase client accessor.
  *
  * Wraps the shared factory in `@announceit/api-client` and reads the public env
- * exposed by Vite. Unlike the factory's strict reader, this resolves to `null`
- * when the env is absent (e.g. in unit tests or a misconfigured dev shell) so the
- * session bootstrap can degrade gracefully to "unauthenticated" instead of
- * throwing at module load.
+ * exposed by Vite. Unlike the factory (which requires a valid env), this resolves
+ * to `null` when the env is absent (e.g. in unit tests or a misconfigured dev
+ * shell) so the session bootstrap can degrade gracefully to "unauthenticated"
+ * instead of throwing at module load.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@announceit/api-client';

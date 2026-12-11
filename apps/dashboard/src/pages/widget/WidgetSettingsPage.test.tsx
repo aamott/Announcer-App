@@ -4,7 +4,7 @@
  * Covers the acceptance-critical behavior at the page level: section rendering
  * by role (owner gets Lifecycle & danger; editors get General + Install only;
  * viewers/announcement managers get the read-only variant), and the mutation
- * flows — rename, the single whole-document config save, lifecycle, delete
+ * flows — rename, the optimistic merged config save, lifecycle, delete
  * with its accurate soft-delete copy, and the dedicated transfer-ownership
  * dialog. Hook-level data seams are mocked; role resolution stays REAL through
  * the StaticWidgetRolesProvider map so gating matches production.
@@ -25,17 +25,22 @@ vi.mock('../../widgets/useWidgets.js', () => ({
 
 const mutations = {
   renameWidget: vi.fn(async (_id: string, _name: string) => widgetState.widget as Widget),
-  updateWidgetConfig: vi.fn(async (_id: string, config: Widget['config']) => {
-    if (!widgetState.widget) throw new Error('no widget');
-    return { ...widgetState.widget, config };
-  }),
+  updateWidgetConfig: vi.fn(
+    async (_id: string, patch: Partial<Widget['config']>, baseConfig: Widget['config']) => {
+      if (!widgetState.widget) throw new Error('no widget');
+      return { ...widgetState.widget, config: { ...baseConfig, ...patch } };
+    },
+  ),
   changeWidgetLifecycle: vi.fn(async (_id: string, _action: string) => {}),
   deleteWidget: vi.fn(async (_id: string) => {}),
 };
 vi.mock('../../widgets/widgetsApi.js', () => ({
   renameWidget: (id: string, name: string) => mutations.renameWidget(id, name),
-  updateWidgetConfig: (id: string, config: Widget['config']) =>
-    mutations.updateWidgetConfig(id, config),
+  updateWidgetConfig: (
+    id: string,
+    patch: Partial<Widget['config']>,
+    baseConfig: Widget['config'],
+  ) => mutations.updateWidgetConfig(id, patch, baseConfig),
   changeWidgetLifecycle: (id: string, action: string) =>
     mutations.changeWidgetLifecycle(id, action),
   deleteWidget: (id: string) => mutations.deleteWidget(id),
@@ -223,7 +228,7 @@ describe('WidgetSettingsPage — General mutations', () => {
     expect((input as HTMLInputElement).value).toBe('Broken rename');
   });
 
-  it('saves maxItems + restricted message as one merged config write', async () => {
+  it('saves maxItems + restricted message with the loaded config as its optimistic base', async () => {
     renderPage('owner');
     fireEvent.change(screen.getByLabelText('Items shown at once'), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText('Restricted message'), {
@@ -231,14 +236,14 @@ describe('WidgetSettingsPage — General mutations', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
     await waitFor(() =>
-      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith('w1', {
-        // Designer-owned fields are preserved verbatim in the whole-document write.
-        themeId: 'default',
-        tokens: { accent: 'red' },
-        customCss: '.x{}',
-        maxItems: 5,
-        restrictedMessage: 'Back soon.',
-      }),
+      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
+        'w1',
+        {
+          maxItems: 5,
+          restrictedMessage: 'Back soon.',
+        },
+        makeWidget().config,
+      ),
     );
   });
 
@@ -249,6 +254,18 @@ describe('WidgetSettingsPage — General mutations', () => {
     expect(select.value).toBe('7');
     // No config save affordance while nothing is dirty.
     expect(screen.queryByRole('button', { name: 'Save configuration' })).not.toBeInTheDocument();
+  });
+
+  it('treats a legacy config with maxItems absent as unlimited', () => {
+    const legacyConfig: Partial<Widget['config']> = { ...makeWidget().config };
+    Reflect.deleteProperty(legacyConfig, 'maxItems');
+    widgetState = stateFor(makeWidget({ config: legacyConfig as Widget['config'] }));
+
+    renderPage('owner');
+
+    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(screen.queryByRole('option', { name: 'undefined' })).not.toBeInTheDocument();
   });
 });
 
@@ -312,9 +329,9 @@ describe('WidgetSettingsPage — Lifecycle & danger', () => {
     renderPage('owner');
     fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership…' }));
     const dialog = await screen.findByRole('alertdialog');
-    // Copy contract: former owner becomes an editor-equivalent, billing stays.
+    // Copy contract: former owner becomes an editor-equivalent; billing responsibility moves.
     expect(dialog).toHaveTextContent(/Can edit widget/);
-    expect(dialog).toHaveTextContent(/Billing stays on your account/i);
+    expect(dialog).toHaveTextContent(/Future usage billing for this widget moves/i);
 
     // Wait for members to load; pending invitations are not eligible targets.
     const select = await screen.findByLabelText('New owner');

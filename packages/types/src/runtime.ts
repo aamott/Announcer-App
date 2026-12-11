@@ -58,3 +58,43 @@ export interface WidgetUnavailablePayload {
 
 export type WidgetRuntimeResponse =
   WidgetRuntimePayload | WidgetRestrictedPayload | WidgetUnavailablePayload;
+
+/**
+ * Normalizes `maxItems` into a positive integer limit, or `null` when the
+ * feed is unbounded. `null`, non-finite, non-positive, and fractional values
+ * below one are unbounded; large finite values are clamped before flooring so
+ * they never render in scientific notation in a PostgREST query.
+ */
+export function normalizeMaxItems(maxItems: number | null | undefined): number | null {
+  if (maxItems == null || !Number.isFinite(maxItems)) return null;
+  const n = Math.floor(Math.min(maxItems, Number.MAX_SAFE_INTEGER));
+  return n > 0 ? n : null;
+}
+
+/**
+ * Unparseable bounds fail closed. Missing bounds preserve published-only
+ * serving for legacy announcements.
+ *
+ * Returns true when `now` is inside the half-open scheduling window.
+ *
+ * @param startsAt - ISO-8601 window start, or null/undefined for "started".
+ * @param endsAt - ISO-8601 window end, or null/undefined for "no end".
+ * @param now - The serving instant (epoch ms).
+ */
+export function isWithinScheduleWindow(
+  startsAt: string | null | undefined,
+  endsAt: string | null | undefined,
+  now: number,
+): boolean {
+  if (startsAt != null) {
+    const start = Date.parse(startsAt);
+    // Inclusive lower bound: exactly at the start instant the item is live.
+    if (Number.isNaN(start) || now < start) return false;
+  }
+  if (endsAt != null) {
+    const end = Date.parse(endsAt);
+    // Exclusive upper bound: exactly at the end instant the item has ended.
+    if (Number.isNaN(end) || now >= end) return false;
+  }
+  return true;
+}

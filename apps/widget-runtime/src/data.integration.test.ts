@@ -9,15 +9,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Env } from './env.js';
-import { loadWidgetRuntimeState, recordBillableView } from './data.js';
+import { buildWidgetRuntimePayload, loadWidgetServingState, recordBillableView } from './data.js';
 
 /** Loads the ready payload for the live fixture widget (fails loudly otherwise). */
-async function loadReadyPayload(env: Parameters<typeof loadWidgetRuntimeState>[0], id: string) {
-  const result = await loadWidgetRuntimeState(env, id, 30);
-  if (result.kind !== 'ready') {
-    throw new Error(`expected ready payload for ${id}, got ${result.kind}`);
+async function loadReadyPayload(env: Parameters<typeof loadWidgetServingState>[0], id: string) {
+  const result = await loadWidgetServingState(env, id);
+  if (result.kind !== 'active') {
+    throw new Error(`expected active widget for ${id}, got ${result.kind}`);
   }
-  return result.payload;
+  return buildWidgetRuntimePayload(env, result.widget, 30);
 }
 
 const env: Env = {

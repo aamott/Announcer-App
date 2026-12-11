@@ -27,7 +27,7 @@ Rules: few roles (four, no more); capability language beside every role at the p
 ## Owner surfaces
 
 - **Share dialog** — opened from the widget page toolbar's Share button (faces visible without a click). **Not in Settings.** Contents: one honest people list — owner row first, then active members and pending invitations together — each with name/email, capability label, status, and invited/expiry dates; per-row actions (change role, resend, copy invite link, revoke/remove); the invite form (email + role picker with capability descriptions, defaulting to "Can manage announcements"); and the seat disclosure ("1 of 1 seats used") before sending. No hidden advanced screen.
-- **Settings → Lifecycle/Danger** — transfer ownership lives here, as a dedicated confirmed flow (never a dropdown role): target must be an active collaborator first; copy states exactly what changes, what happens to the current owner (becomes "Can edit widget"), and what happens to billing (nothing — billing is account-scoped and does not move).
+- **Settings → Lifecycle/Danger** — transfer ownership lives here, as a dedicated confirmed flow (never a dropdown role): target must be an active collaborator first; copy states exactly what changes, what happens to the current owner (becomes "Can edit widget"), and what happens to billing (future usage billing and serving-limit responsibility move to the new owner).
 - Removal dialog states consequences plainly: access ends immediately; announcements they created remain.
 
 ## Collaborator surfaces

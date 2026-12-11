@@ -19,7 +19,8 @@
  *
  * Widget selection is editor-optional:
  *   - Pass `widgetOptions` (hub "create") to render a required widget picker;
- *     the chosen id is returned in the submitted values.
+ *     the chosen id is returned in the submitted values. `initialWidgetId` may
+ *     preselect one of those options for a canonical deep link.
  *   - Pass `widgetLabel` (widget page, or any edit) to show the fixed widget as
  *     read-only context with no picker.
  */
@@ -32,7 +33,6 @@ import {
   saveDraft,
   snapshotsEqual,
   type AnnouncementDraftSnapshot,
-  type DraftEndsMode,
   type DraftTiming,
 } from './announcementDrafts.js';
 import {
@@ -77,6 +77,8 @@ export interface AnnouncementEditorProps {
   readonly announcementId?: string | undefined;
   /** When provided, renders a required widget picker (cross-widget create). */
   readonly widgetOptions?: readonly AnnouncementWidgetOption[] | undefined;
+  /** Preselected picker value for creation deep links; must be one of widgetOptions. */
+  readonly initialWidgetId?: string | undefined;
   /** Fixed widget name shown read-only when no picker is rendered. */
   readonly widgetLabel?: string | undefined;
   /** Submit button label (e.g. "Publish announcement" / "Save changes"). */
@@ -103,11 +105,6 @@ function timingOf(initial: Partial<AnnouncementFormValues> | null | undefined): 
   return 'live';
 }
 
-/** Derives timing for a restored draft written before scheduling existed. */
-function legacyTimingOf(snapshot: AnnouncementDraftSnapshot): DraftTiming {
-  return snapshot.published === false ? 'draft' : 'live';
-}
-
 const TIMING_OPTIONS: readonly { value: DraftTiming; label: string }[] = [
   { value: 'live', label: 'Live now' },
   { value: 'schedule', label: 'Schedule' },
@@ -118,6 +115,7 @@ export function AnnouncementEditor({
   initial,
   announcementId,
   widgetOptions,
+  initialWidgetId,
   widgetLabel,
   submitLabel = 'Save announcement',
   busy = false,
@@ -135,12 +133,12 @@ export function AnnouncementEditor({
   // the fields differ from it, and a stored draft that matches the baseline is
   // discarded silently — which is exactly what happens when reopening an edit
   // after a successful save, since the saved values become the new baseline.
-  const [baseline] = useState<AnnouncementDraftSnapshot>(() => ({
+  const [baseline] = useState<Required<AnnouncementDraftSnapshot>>(() => ({
     title: initial?.title ?? '',
     content: initial?.content ?? '',
     published: initial?.published ?? true,
     sortOrder: initial?.sortOrder ?? 0,
-    widgetId: initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
+    widgetId: initial?.widgetId ?? initialWidgetId ?? widgetOptions?.[0]?.id ?? '',
     timing: timingOf(initial),
     startInput: isoToLocalDateTimeInput(initial?.startsAt ?? null),
     endsMode: initial?.endsAt ? 'auto' : 'manual',
@@ -162,7 +160,7 @@ export function AnnouncementEditor({
 
   // Synchronous one-shot restore on mount: hydrate only when the stored draft
   // actually differs from the baseline (otherwise it is stale — drop it).
-  const [restoredDraft] = useState<AnnouncementDraftSnapshot | null>(() => {
+  const [restoredDraft] = useState(() => {
     const stored = loadDraft(draftKey);
     if (!stored) return null;
     if (snapshotsEqual(stored, baseline)) {
@@ -173,27 +171,15 @@ export function AnnouncementEditor({
   });
   const [draftRestored, setDraftRestored] = useState(restoredDraft !== null);
 
-  const [title, setTitle] = useState(restoredDraft?.title ?? initial?.title ?? '');
-  const [content, setContent] = useState(restoredDraft?.content ?? initial?.content ?? '');
-  const [sortOrder] = useState(initial?.sortOrder ?? 0);
-  const [widgetId, setWidgetId] = useState(
-    restoredDraft?.widgetId ?? initial?.widgetId ?? widgetOptions?.[0]?.id ?? '',
-  );
-
-  // Scheduling UI state. Restored drafts written before scheduling existed
-  // derive their timing from the legacy `published` flag.
-  const [timing, setTiming] = useState<DraftTiming>(
-    restoredDraft?.timing ?? (restoredDraft ? legacyTimingOf(restoredDraft) : timingOf(initial)),
-  );
-  const [startInput, setStartInput] = useState(
-    restoredDraft?.startInput ?? isoToLocalDateTimeInput(initial?.startsAt ?? null),
-  );
-  const [endsMode, setEndsMode] = useState<DraftEndsMode>(
-    restoredDraft?.endsMode ?? (initial?.endsAt ? 'auto' : 'manual'),
-  );
-  const [endInput, setEndInput] = useState(
-    restoredDraft?.endInput ?? isoToDateInput(initial?.endsAt ?? null),
-  );
+  const seed = restoredDraft ?? baseline;
+  const [title, setTitle] = useState(seed.title);
+  const [content, setContent] = useState(seed.content);
+  const [widgetId, setWidgetId] = useState(seed.widgetId);
+  const [timing, setTiming] = useState(seed.timing);
+  const [startInput, setStartInput] = useState(seed.startInput);
+  const [endsMode, setEndsMode] = useState(seed.endsMode);
+  const [endInput, setEndInput] = useState(seed.endInput);
+  const { sortOrder } = baseline;
 
   const published = timing !== 'draft';
 
@@ -232,10 +218,10 @@ export function AnnouncementEditor({
     setTitle(baseline.title);
     setContent(baseline.content);
     setWidgetId(baseline.widgetId);
-    setTiming(baseline.timing ?? 'live');
-    setStartInput(baseline.startInput ?? '');
-    setEndsMode(baseline.endsMode ?? 'manual');
-    setEndInput(baseline.endInput ?? '');
+    setTiming(baseline.timing);
+    setStartInput(baseline.startInput);
+    setEndsMode(baseline.endsMode);
+    setEndInput(baseline.endInput);
     setDeleteArmed(false);
   }
 
@@ -244,8 +230,20 @@ export function AnnouncementEditor({
   const trimmedContent = content.trim();
 
   // --- Scheduling derivation + validation ------------------------------------
-  const startsAtIso = timing === 'schedule' ? localDateTimeInputToIso(startInput) : null;
-  const endsAtIso = endsMode === 'auto' ? dateInputToEndOfDayIso(endInput) : null;
+  // The controls show dates and local minutes. Preserve exact saved instants
+  // until the scheduling controls change, including a cutoff set by End now.
+  const startsAtIso =
+    timing === baseline.timing && startInput === baseline.startInput
+      ? (initial?.startsAt ?? null)
+      : timing === 'schedule'
+        ? localDateTimeInputToIso(startInput)
+        : null;
+  const endsAtIso =
+    endsMode === baseline.endsMode && endInput === baseline.endInput
+      ? (initial?.endsAt ?? null)
+      : endsMode === 'auto'
+        ? dateInputToEndOfDayIso(endInput)
+        : null;
 
   const startMissing = timing === 'schedule' && startsAtIso === null;
   const endMissing = endsMode === 'auto' && endsAtIso === null;
@@ -380,7 +378,7 @@ export function AnnouncementEditor({
                   value={option.value}
                   checked={checked}
                   disabled={busy}
-                  className="sr-only"
+                  className="peer sr-only"
                   onChange={() => setTiming(option.value)}
                 />
                 <span
@@ -388,6 +386,8 @@ export function AnnouncementEditor({
                     `
                       block rounded-control px-2 py-1.5 text-center text-caption font-semibold
                       transition-feedback
+                      peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1
+                      peer-focus-visible:outline-primary
                     `,
                     checked
                       ? 'border border-primary bg-primary-subtle text-primary'

@@ -3,7 +3,7 @@ export { AlertBanner } from './components/AlertBanner.js';
 export type { AlertBannerProps, AlertBannerTone } from './components/AlertBanner.js';
 export { Badge } from './components/Badge.js';
 export type { BadgeProps, BadgeTone } from './components/Badge.js';
-export { Button } from './components/Button.js';
+export { Button, buttonVariants } from './components/Button.js';
 export type { ButtonProps, ButtonVariant } from './components/Button.js';
 export { Checklist, ChecklistItem } from './components/Checklist.js';
 export type {

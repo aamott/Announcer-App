@@ -7,8 +7,8 @@
  * repeat load within the TTL is satisfied locally and never reaches the
  * runtime (hence is not billable), while the unconditional fetch below stays
  * cache-aware and free of any forgeable "cache hit" signalling. Custom CSS
- * is sanitized server-side before serving; see `sanitize-css.ts` for the
- * trusted-collaborator threat model.
+ * is sanitized by the shared renderer before serving; see the widget-renderer
+ * sanitizer for the trusted-collaborator threat model.
  */
 /**
  * Builds the embed loader script. Visitor-facing states are machine-readable
@@ -133,10 +133,12 @@ export function embedScript(widgetId: string, origin: string): string {
     return r.json();
   }).then(function(data){
     render(data, mount);
-    // Lifecycle-unavailable responses are transitional and contain no reusable
-    // content. Never write them over a previously useful content cache entry;
-    // normal active content keeps the short first-paint cache behavior.
-    if(!data || !data.unavailable){ toCache(data, (data&&data.cacheTtlSeconds)||30); }
+    // An explicit withdrawal supersedes the short first-paint cache.
+    if(data && (data.unavailable || data.restricted)){
+      try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    }else if(data && (hasRendered(data) || Array.isArray(data.announcements))){
+      toCache(data, data.cacheTtlSeconds||30);
+    }
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see

@@ -38,7 +38,7 @@ export interface AnnouncementDraftSnapshot {
   /**
    * Raw scheduling UI state (input values, not ISO instants). Optional because
    * drafts written before scheduling existed carry no such fields — loaders
-   * default them and the editor derives timing/endsMode when absent.
+   * supply defaults when reading them.
    */
   readonly timing?: DraftTiming;
   readonly startInput?: string;
@@ -47,7 +47,7 @@ export interface AnnouncementDraftSnapshot {
 }
 
 /** A persisted draft plus the timestamp it was last written. */
-export interface StoredAnnouncementDraft extends AnnouncementDraftSnapshot {
+export interface StoredAnnouncementDraft extends Required<AnnouncementDraftSnapshot> {
   readonly savedAt: number;
 }
 
@@ -135,8 +135,7 @@ export function saveDraft(key: string, snapshot: AnnouncementDraftSnapshot): voi
   const store = storage();
   if (!store) return;
   try {
-    const record: StoredAnnouncementDraft = { ...snapshot, savedAt: Date.now() };
-    store.setItem(key, JSON.stringify(record));
+    store.setItem(key, JSON.stringify({ ...snapshot, savedAt: Date.now() }));
   } catch {
     // Quota/private-mode failure: the editor still works, just without drafts.
   }

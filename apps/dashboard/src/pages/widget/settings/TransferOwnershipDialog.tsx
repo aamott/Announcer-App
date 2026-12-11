@@ -3,7 +3,8 @@
  * confirmed ownership-transfer flow — deliberately NOT a role dropdown in the
  * people list. The target must be an already-active (accepted) member;
  * pending invitations cannot receive ownership. On transfer the former owner
- * becomes "Can edit widget" (editor) and billing stays on their account.
+ * becomes "Can edit widget" (editor), and future usage billing moves to the
+ * new owner's account.
  *
  * This component owns its own orchestration (loading members + the transfer
  * mutation) because both go through the same owner-only collaborators API;
@@ -79,8 +80,9 @@ export function TransferOwnershipDialog({
     <span className="flex flex-col gap-3">
       <span className="block">
         The new owner gains full control of this widget, including settings, people, and lifecycle.
-        You become &ldquo;Can edit widget&rdquo;. Billing stays on your account. This cannot be
-        undone by you — only the new owner can transfer it back.
+        You become &ldquo;Can edit widget&rdquo;. Future usage billing for this widget moves to the
+        new owner&apos;s account, and their plan and spending controls apply immediately. This
+        cannot be undone by you — only the new owner can transfer it back.
       </span>
       {members === null && !loadError ? (
         <Spinner label="Loading members" />

@@ -37,6 +37,40 @@ describe('sendNotification', () => {
     expect(rows[0]?.payload.providerMessageId).toBe('msg_1');
   });
 
+  it('persists recipient_email and a null user_id for accountless recipients', async () => {
+    const transport = new RecordingTransport({ messageId: 'msg_1' });
+    const d = deps(transport);
+
+    const result = await sendNotification(d, {
+      userId: null,
+      to: 'invitee@example.com',
+      kind: 'collaboration.invite_revoked',
+      content,
+    });
+
+    expect(result.status).toBe('sent');
+    const row = d.store.all()[0];
+    expect(row?.userId).toBeNull();
+    expect(row?.recipientEmail).toBe('invitee@example.com');
+    expect(transport.sent[0]?.to).toBe('invitee@example.com');
+  });
+
+  it('persists recipient_email alongside user_id when the account is known', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    const row = d.store.all()[0];
+    expect(row?.userId).toBe('user_1');
+    expect(row?.recipientEmail).toBe('a@example.com');
+  });
+
   it('marks the row failed (not thrown) when the transport fails, preserving it for retry', async () => {
     const transport = new RecordingTransport({ failFirst: 1 });
     const d = deps(transport);
@@ -76,6 +110,68 @@ describe('sendNotification', () => {
     expect(second.notificationId).toBe(first.notificationId);
     expect(transport.sent).toHaveLength(1); // sent exactly once
     expect(d.store.all()).toHaveLength(1); // no duplicate row
+  });
+
+  it('dedupe expires after the window: a repeat transition re-notifies', async () => {
+    // Concurrent duplicate invocations of one transition must collapse, but a
+    // genuine repeat of the same transition later (re-role to the same role,
+    // removal after re-invite) is a distinct event and must send.
+    let now = new Date('2026-01-01T00:00:00.000Z');
+    const transport = new RecordingTransport();
+    const store = new InMemoryNotificationStore({ now: () => now });
+    const d: NotificationDeps & { store: InMemoryNotificationStore } = { store, transport };
+    const params = {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification' as const,
+      content,
+      idempotencyKey: 'verify:user_1',
+    };
+
+    const first = await sendNotification(d, params);
+    now = new Date(now.getTime() + 61 * 60 * 1000); // beyond the 1h window
+    const repeat = await sendNotification(d, params);
+
+    expect(repeat.deduplicated).toBe(false);
+    expect(repeat.notificationId).not.toBe(first.notificationId);
+    expect(transport.sent).toHaveLength(2);
+    expect(store.all()).toHaveLength(2);
+  });
+
+  it('normalizes control characters in the subject for the stored payload and transport input', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+    const dirty = { ...content, subject: 'Verify\r\nBcc: evil@example.com\tnow' };
+
+    await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content: dirty,
+    });
+
+    // Persisted payload holds the normalized, single-line subject.
+    const persisted = (d.store.all()[0]?.payload.email as { subject: string }).subject;
+    expect(persisted).toBe('Verify Bcc: evil@example.com now');
+    expect(persisted).not.toMatch(/[\r\n\t]/);
+    // The transport receives the same normalized subject.
+    expect(transport.sent[0]?.subject).toBe('Verify Bcc: evil@example.com now');
+  });
+
+  it('preserves normal subjects exactly', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    await sendNotification(d, {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification',
+      content,
+    });
+
+    expect(transport.sent[0]?.subject).toBe(content.subject);
+    const persisted = (d.store.all()[0]?.payload.email as { subject: string }).subject;
+    expect(persisted).toBe(content.subject);
   });
 
   it('retries an existing failed row (same key) instead of creating a duplicate', async () => {
@@ -133,6 +229,32 @@ describe('retryNotification', () => {
     const retried = await retryNotification(d, first.notificationId);
     expect(retried.deduplicated).toBe(true);
     expect(transport.sent).toHaveLength(1);
+  });
+
+  it('normalizes the subject when retrying a legacy payload persisted before normalization', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+
+    // Simulate a row persisted before subject normalization existed: the stored
+    // payload still carries raw CR/LF/control characters.
+    const legacy = await d.store.create({
+      userId: 'user_1',
+      recipientEmail: 'a@example.com',
+      channel: 'email',
+      kind: 'account.verification',
+      payload: {
+        email: {
+          to: 'a@example.com',
+          subject: 'Reset\r\nBcc: evil@example.com',
+          html: content.html,
+          text: content.text,
+        },
+      },
+    });
+
+    const retried = await retryNotification(d, legacy.id);
+    expect(retried.status).toBe('sent');
+    expect(transport.sent[0]?.subject).toBe('Reset Bcc: evil@example.com');
   });
 
   it('throws for an unknown notification id', async () => {

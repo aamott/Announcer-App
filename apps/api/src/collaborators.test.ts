@@ -6,7 +6,7 @@
  * (`InMemoryNotificationStore` + `RecordingTransport`), so we assert both the
  * audit-log writes and the email triggers without a DB or network.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Role, Tier } from '@announceit/types';
 import { createEmailService, type EmailService } from '@announceit/email';
 import { InMemoryNotificationStore, RecordingTransport } from '@announceit/email/testing';
@@ -21,12 +21,12 @@ import {
   type CollaborationDeps,
 } from './collaborators.js';
 import type { CollaboratorStore, UserRecord } from './collaboratorsStore.js';
-import type { InsertAuditLogInput } from './postgrest.js';
+import { PostgrestError, type InsertAuditLogInput } from './postgrest.js';
 import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
-const OWNER = 'u-owner';
-const INVITEE = 'u-invitee';
-const WIDGET = 'w1';
+const OWNER = '00000000-0000-4000-8000-000000000001';
+const INVITEE = '00000000-0000-4000-8000-000000000002';
+const WIDGET = '10000000-0000-4000-8000-000000000001';
 
 /** Mutable in-test collaborator row (the public record type is readonly). */
 interface MutableCollab {
@@ -67,6 +67,12 @@ function setup(
     },
     async getUserById(id) {
       return users.get(id) ?? null;
+    },
+    async getUsersByIds(ids) {
+      return ids.flatMap((id) => {
+        const user = users.get(id);
+        return user ? [user] : [];
+      });
     },
     async getOwnerTier() {
       return options.tier ?? 'standard';
@@ -109,8 +115,63 @@ function setup(
       const idx = collaborators.findIndex((c) => c.id === id);
       if (idx >= 0) collaborators.splice(idx, 1);
     },
-    async setWidgetOwner(_widgetId, newOwnerId) {
-      widget.ownerId = newOwnerId;
+    async transferWidgetOwnership(input) {
+      const target = collaborators.find(
+        (c) => c.widgetId === input.widgetId && c.userId === input.newOwnerUserId,
+      );
+      if (!target?.accepted) {
+        throw new PostgrestError(
+          'transferWidgetOwnership',
+          400,
+          JSON.stringify({
+            code: 'P0001',
+            message: 'ownership_transfer_target_not_accepted_collaborator',
+          }),
+        );
+      }
+
+      // The fake mirrors the production RPC's atomic contract closely enough
+      // for handler tests: ownership, membership reconciliation, and audit all
+      // change as one store-level operation rather than through handler steps.
+      widget.ownerId = input.newOwnerUserId;
+      collaborators.splice(collaborators.indexOf(target), 1);
+      const prior = collaborators.find(
+        (c) => c.widgetId === input.widgetId && c.userId === input.actorUserId,
+      );
+      if (prior) {
+        prior.role = 'editor';
+        prior.accepted = true;
+        prior.acceptedAt ??= '2026-02-01T00:00:00.000Z';
+      } else {
+        seq += 1;
+        collaborators.push({
+          id: `c-${seq}`,
+          widgetId: input.widgetId,
+          userId: input.actorUserId,
+          role: 'editor',
+          accepted: true,
+          invitedAt: '2026-02-01T00:00:00.000Z',
+          acceptedAt: '2026-02-01T00:00:00.000Z',
+        });
+      }
+      const audit = {
+        widgetId: input.widgetId,
+        actorUserId: input.actorUserId,
+        action: 'ownership.transferred' as const,
+        metadata: {
+          previousOwnerId: input.actorUserId,
+          newOwnerId: input.newOwnerUserId,
+          previousOwnerNewRole: 'editor',
+        },
+      };
+      audits.push(audit);
+      return {
+        widgetId: input.widgetId,
+        previousOwnerId: input.actorUserId,
+        newOwnerId: input.newOwnerUserId,
+        previousOwnerNewRole: 'editor',
+        collaboratorCount: collaborators.filter((c) => c.widgetId === input.widgetId).length,
+      };
     },
     async insertAuditLog(input) {
       audits.push(input);
@@ -199,6 +260,100 @@ describe('inviteCollaborator', () => {
     expect(res.canInvite).toBe(false);
   });
 
+  it('maps a database tier_limit_exceeded insert rejection to the typed 409', async () => {
+    // Simulates the enforce_collaborator_quota trigger backstop: the application
+    // check passes (count below limit), but a concurrent invite won the race and
+    // the database rejects the insert with the stable machine-matchable marker.
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        400,
+        '{"code":"P0001","details":null,"hint":null,' +
+          '"message":"tier_limit_exceeded: standard plan allows at most 5 collaborators per widget"}',
+      );
+    };
+
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      message:
+        'You have reached the standard plan limit of 5 collaborators. ' +
+        'Upgrade your plan to invite more.',
+    });
+
+    // A rejected insert must not audit a share or email the invitee.
+    expect(ctx.collaborators).toHaveLength(0);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('maps a raced unique-constraint insert rejection to the duplicate-collaborator 409', async () => {
+    // Simulates a concurrent invite winning the read-then-write race: the
+    // application-level duplicate check passes, but the widget_collaborators
+    // unique constraint rejects the insert (PostgREST HTTP 409, SQLSTATE 23505).
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        409,
+        '{"code":"23505","details":null,"hint":null,' +
+          '"message":"duplicate key value violates unique constraint \\"widget_collaborators_widget_id_user_id_key\\""}',
+      );
+    };
+
+    await expect(
+      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: 'That user is already a collaborator or has a pending invite.',
+    });
+
+    // A rejected insert must not audit a share or email the invitee.
+    expect(ctx.collaborators).toHaveLength(0);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('does not confuse a non-unique integrity conflict with the duplicate-invite race', async () => {
+    // PostgREST can use HTTP 409 for other constraint failures (for example a
+    // foreign-key violation after a concurrent delete). Only SQLSTATE 23505 is
+    // the duplicate-collaborator conflict; anything else must rethrow.
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError(
+        'insertCollaborator',
+        409,
+        '{"code":"23503","message":"insert or update on table violates foreign key constraint",' +
+          '"details":"conflicting input mentioned 23505"}',
+      );
+    };
+
+    const failure = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'viewer',
+    }).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(PostgrestError);
+    expect(failure).not.toBeInstanceOf(CollaborationError);
+    expect(ctx.audits).toHaveLength(0);
+  });
+
+  it('rethrows non-quota insert failures without mapping them to 409', async () => {
+    const ctx = setup({ tier: 'standard' });
+    ctx.deps.store.insertCollaborator = async () => {
+      throw new PostgrestError('insertCollaborator', 503, 'upstream unavailable');
+    };
+
+    const failure = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+      email: 'invitee@example.com',
+      role: 'viewer',
+    }).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(PostgrestError);
+    expect(failure).not.toBeInstanceOf(CollaborationError);
+    expect(ctx.audits).toHaveLength(0);
+  });
+
   it('rejects an unknown email with 404', async () => {
     const ctx = setup();
     await expect(
@@ -228,11 +383,63 @@ describe('changeCollaboratorRole', () => {
     );
   });
 
+  it('emails the affected active member with old→new role capability copy', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    expect(ctx.transport.sent).toHaveLength(1);
+    const message = ctx.transport.sent[0];
+    expect(message?.to).toBe('invitee@example.com');
+    expect(message?.subject).toMatch(/role on "Product updates" changed/i);
+    expect(message?.text).toMatch(/from Viewer to Editor/);
+    expect(message?.text).toContain('Cannot manage people or transfer ownership.');
+    // The editor custom-CSS power-path warning is included for editor roles.
+    expect(message?.text).toMatch(/custom CSS/i);
+
+    // The notification row carries the stable per-transition idempotency key.
+    const row = ctx.notifications.all()[0];
+    expect(row?.kind).toBe('collaboration.role_changed');
+    expect(row?.userId).toBe(INVITEE);
+    expect(row?.recipientEmail).toBe('invitee@example.com');
+    expect(row?.payload.idempotencyKey).toBe(`role-changed:${WIDGET}:${INVITEE}:viewer:editor`);
+  });
+
+  it('does not email when re-roling a pending (not yet accepted) invite', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', false)] });
+    await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    // The role change itself still applies and is audited.
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'role.changed' }));
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('succeeds even when the email transport fails', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    // Rewire the email service to a transport that always throws: the
+    // orchestration records the failure instead of failing the mutation.
+    const failingTransport = new RecordingTransport({ failFirst: 10 });
+    const notifications = new InMemoryNotificationStore();
+    const deps: CollaborationDeps = {
+      ...ctx.deps,
+      email: createEmailService({ store: notifications, transport: failingTransport }),
+    };
+
+    const res = await changeCollaboratorRole(deps, OWNER, WIDGET, INVITEE, 'editor');
+
+    expect(res.collaborators.length).toBeGreaterThan(0);
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'role.changed' }));
+    // The failure is persisted for retry, not thrown.
+    expect(notifications.all()[0]?.status).toBe('failed');
+  });
+
   it('rejects non-owners', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
     await expect(
       changeCollaboratorRole(ctx.deps, INVITEE, WIDGET, INVITEE, 'editor'),
     ).rejects.toMatchObject({ status: 403 });
+    expect(ctx.transport.sent).toHaveLength(0);
   });
 });
 
@@ -243,6 +450,50 @@ describe('removeCollaborator', () => {
 
     expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
     expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.removed' }));
+  });
+
+  it('emails the removed active member that their access ended', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
+
+    expect(ctx.transport.sent).toHaveLength(1);
+    const message = ctx.transport.sent[0];
+    expect(message?.to).toBe('invitee@example.com');
+    expect(message?.subject).toMatch(/access to "Product updates" has ended/i);
+    expect(message?.text).toContain('Owner Olive has removed you');
+    expect(message?.text).toMatch(/no longer open or work with/i);
+
+    const row = ctx.notifications.all()[0];
+    expect(row?.kind).toBe('collaboration.collaborator_removed');
+    expect(row?.userId).toBe(INVITEE);
+    expect(row?.recipientEmail).toBe('invitee@example.com');
+    expect(row?.payload.idempotencyKey).toBe(`collaborator-removed:${WIDGET}:${INVITEE}`);
+  });
+
+  it('does not email when deleting a pending row (de-facto revoke)', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', false)] });
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
+
+    // The row is removed and audited, but no "you've been removed" email:
+    // the invitee never had access.
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'collaborator.removed' }));
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('succeeds even when the email transport fails', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    const failingTransport = new RecordingTransport({ failFirst: 10 });
+    const notifications = new InMemoryNotificationStore();
+    const deps: CollaborationDeps = {
+      ...ctx.deps,
+      email: createEmailService({ store: notifications, transport: failingTransport }),
+    };
+
+    await removeCollaborator(deps, OWNER, WIDGET, INVITEE);
+
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
+    expect(notifications.all()[0]?.status).toBe('failed');
   });
 });
 
@@ -274,6 +525,23 @@ describe('transferOwnership', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it('rejects truthy non-boolean confirmation values (untyped JSON at runtime)', async () => {
+    // The request body is untyped JSON: a truthy string like "true" must not
+    // satisfy the explicit-confirmation rule — only the exact boolean true.
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, {
+        newOwnerUserId: INVITEE,
+        confirmed: 'true' as unknown as boolean,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // No mutation, audit, or email side effects from the rejected transfer.
+    expect(ctx.widget.ownerId).toBe(OWNER);
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
   it('rejects non-owners', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
     await expect(
@@ -281,9 +549,30 @@ describe('transferOwnership', () => {
     ).rejects.toMatchObject({ status: 403 });
   });
 
+  it('trims surrounding whitespace from the target user id before mutation', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    await transferOwnership(ctx.deps, OWNER, WIDGET, {
+      newOwnerUserId: `  ${INVITEE}\n`,
+      confirmed: true,
+    });
+
+    expect(ctx.widget.ownerId).toBe(INVITEE);
+    expect(ctx.audits[0]?.metadata).toMatchObject({ newOwnerId: INVITEE });
+  });
+
   it('transfers ownership, demotes the prior owner to editor, and emails both parties', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    const transferSpy = vi.spyOn(ctx.deps.store, 'transferWidgetOwnership');
     const res = await transferOwnership(ctx.deps, OWNER, WIDGET, {
+      newOwnerUserId: INVITEE,
+      confirmed: true,
+    });
+
+    // The handler delegates the mutation invariant as one database-owned call;
+    // it must not reintroduce separate owner/member/audit write steps.
+    expect(transferSpy).toHaveBeenCalledWith({
+      widgetId: WIDGET,
+      actorUserId: OWNER,
       newOwnerUserId: INVITEE,
       confirmed: true,
     });
@@ -314,6 +603,100 @@ describe('transferOwnership', () => {
     expect(res.collaborators[0]?.isOwner).toBe(true);
     expect(res.collaborators[0]?.userId).toBe(INVITEE);
   });
+
+  it('maps the database recipient widget-quota rejection to a typed conflict without side effects', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(
+      new PostgrestError(
+        'transferWidgetOwnership',
+        400,
+        JSON.stringify({ code: 'P0001', message: 'ownership_transfer_widget_quota_exceeded' }),
+      ),
+    );
+
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: INVITEE, confirmed: true }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'ownership_transfer_widget_quota_exceeded',
+      message: "The new owner's plan cannot fit another widget. No ownership changes were made.",
+    });
+    expect(ctx.widget.ownerId).toBe(OWNER);
+    expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeDefined();
+    expect(ctx.collaborators.find((c) => c.userId === OWNER)).toBeUndefined();
+    expect(ctx.audits).toHaveLength(0);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('maps the database collaborator-quota rejection without implying seats were removed', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(
+      new PostgrestError(
+        'transferWidgetOwnership',
+        400,
+        JSON.stringify({
+          code: 'P0001',
+          message: 'ownership_transfer_collaborator_quota_exceeded',
+        }),
+      ),
+    );
+
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: INVITEE, confirmed: true }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'ownership_transfer_collaborator_quota_exceeded',
+      message:
+        "The new owner's plan cannot fit this widget's current collaborators. No collaborators were removed.",
+    });
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('maps a pending recipient rejection from the authoritative RPC to 409', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', false)] });
+
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: INVITEE, confirmed: true }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'ownership_transfer_target_not_accepted_collaborator',
+    });
+    expect(ctx.widget.ownerId).toBe(OWNER);
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
+  it('rethrows unknown store failures so the worker boundary sanitizes them as 500s', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    const unknown = new PostgrestError(
+      'transferWidgetOwnership',
+      500,
+      JSON.stringify({ code: 'XX000', message: 'database exploded with sensitive detail' }),
+    );
+    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(unknown);
+
+    const failure = await transferOwnership(ctx.deps, OWNER, WIDGET, {
+      newOwnerUserId: INVITEE,
+      confirmed: true,
+    }).catch((err: unknown) => err);
+    expect(failure).toBe(unknown);
+    expect(failure).not.toBeInstanceOf(CollaborationError);
+  });
+
+  it('rejects malformed UUID inputs before invoking the atomic RPC', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
+    const transferSpy = vi.spyOn(ctx.deps.store, 'transferWidgetOwnership');
+
+    await expect(
+      transferOwnership(ctx.deps, OWNER, 'not-a-widget', {
+        newOwnerUserId: INVITEE,
+        confirmed: true,
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'ownership_transfer_invalid_input' });
+    await expect(
+      transferOwnership(ctx.deps, OWNER, WIDGET, { newOwnerUserId: 'not-a-user', confirmed: true }),
+    ).rejects.toMatchObject({ status: 400, code: 'ownership_transfer_invalid_input' });
+    expect(transferSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('listCollaborators', () => {
@@ -330,6 +713,18 @@ describe('listCollaborators', () => {
     expect(res.collaborators).toHaveLength(2);
     expect(res.collaboratorLimit).toBe(5);
     expect(res.canInvite).toBe(true);
+  });
+
+  it('hydrates collaborator users with one batched store lookup', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    const batchSpy = vi.spyOn(ctx.deps.store, 'getUsersByIds');
+    const individualSpy = vi.spyOn(ctx.deps.store, 'getUserById');
+
+    await listCollaborators(ctx.deps, OWNER, WIDGET);
+
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+    expect(batchSpy).toHaveBeenCalledWith([OWNER, INVITEE]);
+    expect(individualSpy).not.toHaveBeenCalled();
   });
 });
 

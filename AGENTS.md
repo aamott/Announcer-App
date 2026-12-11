@@ -15,6 +15,13 @@ End-state product direction: embed each widget once, then manage its content fro
 
 This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change this file without explicit user direction, except to keep the File Map accurate after structural changes.
 
+## Branching and promotion
+
+- Feature and fix work merges into `develop`; promote validated work from `develop` into `main`.
+- `develop` is the long-lived integration branch for hosted development. `main` is the long-lived production branch. Never delete either branch during routine cleanup.
+- Do not merge feature branches directly to `main` unless the owner explicitly declares a hotfix. If `main` diverges, merge it back into `develop` with a merge commit before the next promotion so Git records the reconciliation.
+- Do not squash synchronization merges between `main` and `develop`; squashing loses ancestry and recreates merge conflicts later.
+
 ## File Map
 
 ```text
@@ -63,6 +70,7 @@ This is the repository's only `AGENTS.md`; do not create scoped copies. Do not c
 - Prefer native browser elements over scripted ARIA widgets: same-name radio inputs for single-select groups, real buttons for actions, semantic tables for tabular data. Reserve scripted roving-tabindex/managed-focus patterns for widgets with no native equivalent (menus, tab lists) — they are easy to get wrong, and single-select in particular is never one of them.
 - Keep `plans/REFACTOR-BACKLOG.md` current: add entries when you notice bloat or structural decay mid-story rather than fixing it in the story diff, and prefer picking up one small backlog item between stories.
 - Search for existing implementations before adding new systems.
+- Prioritize maintainability, efficiency, and supabase cost.
 
 ## Development and verification
 

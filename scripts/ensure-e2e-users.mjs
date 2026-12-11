@@ -1,12 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseEnv } from 'node:util';
+import { normalizeSupabaseUrl, requireDevSupabaseUrl } from './dev-project-guard.mjs';
 
 export const E2E_ENV_PATH = fileURLToPath(new URL('../.env.e2e', import.meta.url));
 
-// This ref is embedded in both deployed production Pages apps. An env override
-// must never turn it into an approved test target.
-const PRODUCTION_REF = 'crwwooqrhfpolyzrblfz';
 const PAGE_SIZE = 100;
 const DEFAULT_WIDGET_ID = '10000000-0000-0000-0000-000000000001';
 const FIXTURE_WIDGET_NAME = 'Main Website Announcements';
@@ -27,25 +25,12 @@ export function readE2eEnv() {
 
 /** Validates both targets before a key is sent or a browser server is started. */
 export function requireDevProject(env) {
-  const workerUrl = env.SUPABASE_URL?.replace(/\/$/, '');
-  const dashboardUrl = env.VITE_SUPABASE_URL?.replace(/\/$/, '');
+  const workerUrl = normalizeSupabaseUrl(env.SUPABASE_URL);
+  const dashboardUrl = normalizeSupabaseUrl(env.VITE_SUPABASE_URL);
   if (!workerUrl || workerUrl !== dashboardUrl) {
     throw new Error('Set SUPABASE_URL and VITE_SUPABASE_URL to the same dev project in .env.e2e.');
   }
-
-  const hosted = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(workerUrl);
-  const ref = hosted?.[1];
-  if (ref === PRODUCTION_REF) {
-    throw new Error(
-      `Refusing to run E2E against the production Supabase project (${PRODUCTION_REF}).`,
-    );
-  }
-  const isLocal = /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/.test(workerUrl);
-  if (!isLocal && (!ref || ref !== env.E2E_DEV_SUPABASE_REF)) {
-    throw new Error(
-      'Use a local Supabase URL or set E2E_DEV_SUPABASE_REF to an independently verified hosted dev project ref in .env.e2e.',
-    );
-  }
+  requireDevSupabaseUrl(workerUrl, env.E2E_DEV_SUPABASE_REF);
 
   const { SUPABASE_SERVICE_ROLE_KEY: serviceKey, VITE_SUPABASE_ANON_KEY: publicKey } = env;
   if (!serviceKey || !publicKey) {

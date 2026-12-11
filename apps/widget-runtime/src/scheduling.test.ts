@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
-import { isWithinScheduleWindow } from './scheduling.js';
+import { isWithinScheduleWindow } from '@announceit/types';
 import { fetchPublishedAnnouncements } from './supabase.js';
 
 const NOW = Date.parse('2030-06-15T12:00:00Z');

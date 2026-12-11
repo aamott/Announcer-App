@@ -42,7 +42,20 @@ export function WidgetsPage() {
   const list = useWidgetListState(widgets, viewsByWidgetId);
 
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set<string>());
+
+  /** Tracks overlapping row mutations independently instead of letting row B re-enable row A. */
+  function setRowBusy(widgetId: string, busy: boolean): void {
+    setBusyIds((current) => {
+      const next = new Set(current);
+      if (busy) {
+        next.add(widgetId);
+      } else {
+        next.delete(widgetId);
+      }
+      return next;
+    });
+  }
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -68,12 +81,12 @@ export function WidgetsPage() {
   }
 
   async function handleClone(widget: Widget): Promise<void> {
-    setBusyId(widget.id);
+    setRowBusy(widget.id, true);
     setActionError(null);
     setNotice(null);
     if (atCap) {
       setActionError(capMessage);
-      setBusyId(null);
+      setRowBusy(widget.id, false);
       return;
     }
     try {
@@ -83,12 +96,12 @@ export function WidgetsPage() {
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Failed to clone widget.');
     } finally {
-      setBusyId(null);
+      setRowBusy(widget.id, false);
     }
   }
 
   async function handleDelete(widget: Widget): Promise<void> {
-    setBusyId(widget.id);
+    setRowBusy(widget.id, true);
     setActionError(null);
     setNotice(null);
     try {
@@ -101,12 +114,12 @@ export function WidgetsPage() {
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Failed to delete widget.');
     } finally {
-      setBusyId(null);
+      setRowBusy(widget.id, false);
     }
   }
 
   async function handleLifecycle(widget: Widget, action: WidgetLifecycleAction): Promise<void> {
-    setBusyId(widget.id);
+    setRowBusy(widget.id, true);
     setActionError(null);
     setNotice(null);
     try {
@@ -120,7 +133,7 @@ export function WidgetsPage() {
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Failed to update the widget.');
     } finally {
-      setBusyId(null);
+      setRowBusy(widget.id, false);
     }
   }
 
@@ -130,7 +143,7 @@ export function WidgetsPage() {
 
   const rowViewProps = {
     roleFor,
-    busyId,
+    busyIds,
     onClone: handleClone,
     onDelete: handleDelete,
     onLifecycle: handleLifecycle,

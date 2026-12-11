@@ -32,13 +32,20 @@ import { useAdminSession } from '../auth/AdminSessionContext.js';
  */
 function subscriptionStatusTone(status: string): BadgeTone {
   switch (status) {
+    case 'active':
+    case 'trialing':
+      return 'success';
     case 'past_due':
     case 'incomplete':
+    case 'unpaid':
+    case 'paused':
       return 'warning';
     case 'canceled':
+    case 'incomplete_expired':
       return 'danger';
     default:
-      return 'success';
+      // Unknown/future Stripe statuses must not read as healthy.
+      return 'neutral';
   }
 }
 
@@ -262,15 +269,17 @@ function Detail({
 }
 
 function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
+  // `new Date()` never throws — invalid input yields NaN time, which formats as
+  // "Invalid Date", so guard explicitly and fall back to the raw value.
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
     return iso;
   }
+  return parsed.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

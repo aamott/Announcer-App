@@ -3,6 +3,8 @@
 // Run: node --env-file=.env scripts/seed-test-data.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
+import { requireDevSupabaseUrl, requireMatchingDevDatabaseUrl } from './dev-project-guard.mjs';
+import { postgresSslOption } from './postgres-ssl.mjs';
 
 const { Client } = pg;
 
@@ -11,6 +13,20 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!SUPABASE_URL || !SERVICE_KEY || !DATABASE_URL) {
   console.error('Need SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL');
+  process.exit(1);
+}
+
+// This script creates users and mutates fixtures; it must never target the
+// production project or an unapproved hosted project, regardless of .env contents.
+let devSupabaseUrl;
+try {
+  devSupabaseUrl = requireDevSupabaseUrl(SUPABASE_URL, process.env.SUPABASE_DEV_REF);
+  // The Auth API uses SUPABASE_URL but the fixture mutations use DATABASE_URL;
+  // guarding only one side would still let a mismatched production DB be mutated.
+  requireMatchingDevDatabaseUrl(DATABASE_URL, devSupabaseUrl);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  console.error('For hosted dev, set SUPABASE_DEV_REF to that project ref in .env.');
   process.exit(1);
 }
 
@@ -25,7 +41,7 @@ const adminHeaders = {
 
 /** Creates the auth user, or finds the existing one by email. Returns its id. */
 async function ensureAuthUser() {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+  const res = await fetch(`${devSupabaseUrl}/auth/v1/admin/users`, {
     method: 'POST',
     headers: adminHeaders,
     body: JSON.stringify({ email: TEST_EMAIL, password: 'Test-Passw0rd!', email_confirm: true }),
@@ -35,7 +51,7 @@ async function ensureAuthUser() {
     return user.id;
   }
   // Already exists (or similar) — locate by listing.
-  const list = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?per_page=200`, {
+  const list = await fetch(`${devSupabaseUrl}/auth/v1/admin/users?per_page=200`, {
     headers: adminHeaders,
   });
   const data = await list.json();
@@ -52,7 +68,7 @@ function setEnvVar(content, key, value) {
 
 const userId = await ensureAuthUser();
 
-const client = new Client({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } });
+const client = new Client({ connectionString: DATABASE_URL, ssl: postgresSslOption(DATABASE_URL) });
 await client.connect();
 try {
   await client.query(

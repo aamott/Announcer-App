@@ -10,13 +10,26 @@
  * `apps/api/src/supabase.ts` / `apps/widget-runtime/src/supabase.ts` so it works
  * from Cloudflare Workers without the Node `pg` driver.
  */
+/** Window in which an idempotency key dedupes notification creation (1h).
+ * Long enough to absorb concurrent duplicate invocations of one transition;
+ * short enough that a genuine repeat of the same transition (re-role, remove
+ * after re-invite) still notifies. Matches the intent of Resend's own 24h
+ * send-level dedupe without permanently suppressing distinct lifecycle events. */
+export const IDEMPOTENCY_WINDOW_MS = 60 * 60 * 1000;
+
 import type { NotificationChannel, NotificationStatus } from '@announceit/types';
 import type { FetchLike } from './transport.js';
 
 /** A persisted notification row, mapped to camelCase. */
 export interface NotificationRecord {
   readonly id: string;
-  readonly userId: string;
+  /** Null when the recipient has no account (invitation lifecycle emails). */
+  readonly userId: string | null;
+  /**
+   * The delivery address, persisted whether or not the recipient has an
+   * account. Null only for rows written before the column existed.
+   */
+  readonly recipientEmail: string | null;
   readonly channel: NotificationChannel;
   /** The {@link import('./types.js').EmailKind} value, stored as text. */
   readonly kind: string;
@@ -29,7 +42,10 @@ export interface NotificationRecord {
 
 /** Fields required to insert a new pending notification. */
 export interface CreateNotificationInput {
-  readonly userId: string;
+  /** Recipient account id, or `null` when the recipient has no account. */
+  readonly userId: string | null;
+  /** Delivery address — always persisted so accountless sends are auditable. */
+  readonly recipientEmail: string;
   readonly channel: NotificationChannel;
   readonly kind: string;
   readonly payload: Record<string, unknown>;
@@ -59,7 +75,8 @@ export interface NotificationStore {
 /** Shape of the `notifications` table row as returned by PostgREST. */
 interface NotificationRow {
   id: string;
-  user_id: string;
+  user_id: string | null;
+  recipient_email: string | null;
   channel: NotificationChannel;
   kind: string;
   status: NotificationStatus;
@@ -73,6 +90,7 @@ function mapRow(row: NotificationRow): NotificationRecord {
   return {
     id: row.id,
     userId: row.user_id,
+    recipientEmail: row.recipient_email,
     channel: row.channel,
     kind: row.kind,
     status: row.status,
@@ -132,6 +150,7 @@ export class SupabaseNotificationStore implements NotificationStore {
       headers: this.headers({ Prefer: 'return=representation' }),
       body: JSON.stringify({
         user_id: input.userId,
+        recipient_email: input.recipientEmail,
         channel: input.channel,
         kind: input.kind,
         status: 'pending',
@@ -165,11 +184,14 @@ export class SupabaseNotificationStore implements NotificationStore {
   }
 
   private async patch(id: string, patch: Record<string, unknown>): Promise<NotificationRecord> {
-    const res = await this.fetchImpl(`${this.baseUrl}/rest/v1/notifications?id=eq.${id}`, {
-      method: 'PATCH',
-      headers: this.headers({ Prefer: 'return=representation' }),
-      body: JSON.stringify(patch),
-    });
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: this.headers({ Prefer: 'return=representation' }),
+        body: JSON.stringify(patch),
+      },
+    );
     if (!res.ok) throw new Error(`notifications.patch failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
     const row = rows[0];
@@ -179,7 +201,10 @@ export class SupabaseNotificationStore implements NotificationStore {
 
   async findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null> {
     const filter = `payload->>${IDEMPOTENCY_PAYLOAD_KEY}=eq.${encodeURIComponent(idempotencyKey)}`;
-    const url = `${this.baseUrl}/rest/v1/notifications?${filter}&limit=1`;
+    const cutoff = encodeURIComponent(
+      new Date(this.now().getTime() - IDEMPOTENCY_WINDOW_MS).toISOString(),
+    );
+    const url = `${this.baseUrl}/rest/v1/notifications?${filter}&created_at=gte.${cutoff}&order=created_at.desc&limit=1`;
     const res = await this.fetchImpl(url, { method: 'GET', headers: this.headers() });
     if (!res.ok) throw new Error(`notifications.findByIdempotencyKey failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
@@ -188,7 +213,7 @@ export class SupabaseNotificationStore implements NotificationStore {
   }
 
   async findById(id: string): Promise<NotificationRecord | null> {
-    const url = `${this.baseUrl}/rest/v1/notifications?id=eq.${id}&limit=1`;
+    const url = `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}&limit=1`;
     const res = await this.fetchImpl(url, { method: 'GET', headers: this.headers() });
     if (!res.ok) throw new Error(`notifications.findById failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
