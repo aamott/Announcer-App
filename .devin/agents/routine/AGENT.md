@@ -1,6 +1,6 @@
 ---
 name: routine
-description: Medium-low difficulty tier. Smaller routine feature implementation.
+description: Routine feature implementation.
 model: swe-2-1-high
 ---
 
