@@ -8,6 +8,8 @@
 
 Reduce the cost and abuse potential of recording one database row per billable view without changing billable-view totals or losing required auditability.
 
+The daily rollup in `plan:runtime-usage-rollup` reduces read cost. It keeps each raw event and adds a transactional daily-total update, so raw write volume remains a separate decision.
+
 ## Scope
 
 - Measure the current write path and define a realistic write-volume target.

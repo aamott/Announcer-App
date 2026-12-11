@@ -60,6 +60,8 @@ e2e/                  Playwright critical-path specs
 
 Embed once → runtime worker serves config + announcements. Usage metering (`usage_events`) is always on — it feeds analytics at launch and becomes the PAYG input at release 1.1. Billable views recorded per `plans/features/billing-payg.md`. Restricted state is enforced at the included-view allowance while PAYG is inactive, and independently at the owner-set spending cap. The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
+The runtime and Billing status read usage through one lookup over per-widget daily totals and, for a mid-day start, the opening partial day's raw events. The raw event transaction maintains the totals. Entitlement and period selection stay in the shared billing package.
+
 ### Trust boundaries (widget runtime)
 
 - **Billable view = a request that reaches the runtime and is served** (modulo fraud screening). Payload responses are `Cache-Control: private, max-age=<ttl>`: repeat loads in the same browser within the TTL never reach the worker, which is how the "not billable when cache-satisfied" spec is implemented. Shared/edge caching of payloads is deliberately OFF — a shared cache hit would serve content across visitors with no billing and could poison the restricted state across the cap transition. For the same reason there is no client cache-hit signalling: it would be a forgeable billing bypass.

@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./harness": "./src/harness.ts",
-    "./stripe": "./src/stripe.ts"
+    "./stripe": "./src/stripe.ts",
+    "./usage": "./src/usage.ts"
   },
   "scripts": {
     "test": "vitest run"

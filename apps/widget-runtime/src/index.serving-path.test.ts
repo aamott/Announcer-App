@@ -2,7 +2,7 @@
  * Offline serving-path integration test: routing, data loading, billing, and
  * payload construction run together against a scripted PostgREST boundary.
  * These tests pin the cost contract that motivated the serving refactor: the
- * widget row is read once, and restricted widgets never fetch/render content.
+ * widget row and usage total are each read once, and restricted widgets skip content.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
@@ -23,25 +23,18 @@ const CONFIG = {
   restrictedMessage: 'Temporarily unavailable',
 };
 
-interface ScriptedFetch {
-  readonly urls: string[];
-  readonly methods: string[];
-}
-
 function jsonResponse(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as unknown as Response;
 }
 
 /** Scripts the minimum successful PostgREST responses for an active widget serve. */
-function stubServingPath(options: { readonly viewCount: number }): ScriptedFetch {
+function stubServingPath(options: { readonly viewCount: number }): string[] {
   const urls: string[] = [];
-  const methods: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
       urls.push(url);
-      methods.push(init?.method ?? 'GET');
       if (init?.method === 'POST' && url.includes('/usage_events')) return jsonResponse({});
       if (url.includes('/widgets?id=eq.')) {
         return jsonResponse([
@@ -66,13 +59,14 @@ function stubServingPath(options: { readonly viewCount: number }): ScriptedFetch
           },
         ]);
       }
-      if (url.includes('/widgets?owner_id=eq.')) return jsonResponse([{ id: 'w1' }]);
-      if (url.includes('/usage_events?')) return jsonResponse([{ view_count: options.viewCount }]);
+      if (url.endsWith('/rpc/sum_owner_widget_views_since')) {
+        return jsonResponse(options.viewCount);
+      }
       if (url.includes('/announcements?')) return jsonResponse([]);
       throw new Error(`unscripted fetch: ${url}`);
     }),
   );
-  return { urls, methods };
+  return urls;
 }
 
 function ctx() {
@@ -88,7 +82,7 @@ function ctx() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('widget serving path PostgREST cost', () => {
-  it('reads the widget once before a normal content serve', async () => {
+  it('uses one widget read and one usage lookup before a normal content serve', async () => {
     const scripted = stubServingPath({ viewCount: 0 });
     const context = ctx();
     const res = await worker.fetch(new Request('https://widgets.test/widget/w1'), env, context);
@@ -99,12 +93,15 @@ describe('widget serving path PostgREST cost', () => {
       widgetId: 'w1',
       announcements: [],
     });
-    const getUrls = scripted.urls.filter((_, index) => scripted.methods[index] === 'GET');
-    expect(getUrls.filter((url) => url.includes('/widgets?id=eq.'))).toHaveLength(1);
-    expect(getUrls.filter((url) => url.includes('/widgets?owner_id=eq.'))).toHaveLength(1);
-    expect(getUrls.filter((url) => url.includes('/subscriptions?'))).toHaveLength(1);
-    expect(getUrls.filter((url) => url.includes('/usage_events?'))).toHaveLength(1);
-    expect(getUrls.filter((url) => url.includes('/announcements?'))).toHaveLength(1);
+    const lookups = scripted
+      .map((url) => new URL(url).pathname)
+      .filter((path) => path !== '/rest/v1/usage_events');
+    expect(lookups).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/subscriptions',
+      '/rest/v1/rpc/sum_owner_widget_views_since',
+      '/rest/v1/announcements',
+    ]);
   });
 
   it('skips announcement loading entirely for a restricted serve', async () => {
@@ -117,7 +114,10 @@ describe('widget serving path PostgREST cost', () => {
       restricted: true,
       message: 'Temporarily unavailable',
     });
-    expect(scripted.urls.some((url) => url.includes('/announcements?'))).toBe(false);
-    expect(scripted.methods).not.toContain('POST');
+    expect(scripted.map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/subscriptions',
+      '/rest/v1/rpc/sum_owner_widget_views_since',
+    ]);
   });
 });
