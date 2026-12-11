@@ -108,11 +108,8 @@ run('Widget CRUD via Supabase (RLS-enforced)', () => {
         .eq('id', created.id);
       expect(upstreamWrite.error).toBeNull();
 
-      // This desired document is derived from the stale pre-designer snapshot,
-      // but only maxItems/restrictedMessage changed there. The helper must
-      // refetch and preserve midnight/tokens on retry.
-      const desired = { ...base, maxItems: 5, restrictedMessage: 'Paused' };
-      const saved = await updateWidgetConfig(anon, created.id, desired, base);
+      const patch = { maxItems: 5, restrictedMessage: 'Paused' };
+      const saved = await updateWidgetConfig(anon, created.id, patch, base);
       expect(saved.config).toEqual({ ...upstream, maxItems: 5, restrictedMessage: 'Paused' });
     } finally {
       await admin.from('widgets').delete().eq('id', created.id);

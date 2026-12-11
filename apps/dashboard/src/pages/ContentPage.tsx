@@ -198,25 +198,11 @@ export function ContentPage() {
   }
 
   async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
+    const { widgetId, ...fields } = values;
     const ok =
       dialog?.mode === 'edit'
-        ? await actions.update(dialog.announcement.id, {
-            title: values.title,
-            content: values.content,
-            published: values.published,
-            startsAt: values.startsAt,
-            endsAt: values.endsAt,
-            sortOrder: values.sortOrder,
-          })
-        : await actions.create({
-            widgetId: values.widgetId ?? '',
-            title: values.title,
-            content: values.content,
-            published: values.published,
-            startsAt: values.startsAt,
-            endsAt: values.endsAt,
-            sortOrder: values.sortOrder,
-          });
+        ? await actions.update(dialog.announcement.id, fields)
+        : await actions.create({ ...fields, widgetId: widgetId ?? '' });
     if (ok) setDialog(null);
   }
 
@@ -406,19 +392,7 @@ export function ContentPage() {
         busy={actions.busy}
         error={actions.error}
         submitLabel={editing ? 'Save changes' : 'Publish announcement'}
-        initial={
-          editing
-            ? {
-                title: editing.title,
-                content: editing.content,
-                published: editing.published,
-                startsAt: editing.startsAt,
-                endsAt: editing.endsAt,
-                sortOrder: editing.sortOrder,
-                widgetId: editing.widgetId,
-              }
-            : null
-        }
+        initial={editing}
         widgetOptions={editing ? undefined : widgetOptions}
         initialWidgetId={editing ? undefined : initialCreateWidgetId}
         widgetLabel={editing ? widgetMap.get(editing.widgetId) : undefined}

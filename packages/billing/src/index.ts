@@ -202,8 +202,11 @@ export interface ServingEvaluationInputs {
   readonly spendingCapCents: number | null;
 }
 
-/** Complete serving decision: money-cap evaluation plus composite restriction. */
+/** Accrued costs and the corresponding money-cap and serving decisions. */
 export interface ServingEvaluation {
+  readonly baseCents: number;
+  readonly paygCents: number;
+  readonly accruedCents: number;
   readonly spending: SpendingEvaluation;
   readonly restriction: ServingRestrictionStatus;
   readonly canServe: boolean;
@@ -219,7 +222,8 @@ export function evaluateServing(inputs: ServingEvaluationInputs): ServingEvaluat
   const paygCents = paygActiveForTier(inputs.tier, inputs.paygEnabled)
     ? paygChargeCents(overage, inputs.paygCentsPerView)
     : 0;
-  const accruedCents = baseSubscriptionCents(inputs.tier) + paygCents;
+  const baseCents = baseSubscriptionCents(inputs.tier);
+  const accruedCents = baseCents + paygCents;
   const spending = evaluateSpending(
     { viewsThisPeriod: inputs.viewsThisPeriod, accruedCents },
     inputs.spendingCapCents,
@@ -232,6 +236,9 @@ export function evaluateServing(inputs: ServingEvaluationInputs): ServingEvaluat
     spendingCapBlocked: spending.billableUsageBlocked,
   });
   return {
+    baseCents,
+    paygCents,
+    accruedCents,
     spending,
     restriction,
     canServe: !restriction.billableUsageBlocked,

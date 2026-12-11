@@ -14,15 +14,10 @@ import type {
 } from '@announceit/types';
 import { TIER_LIMITS, TIERS } from '@announceit/types';
 import {
-  baseSubscriptionCents,
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
-  evaluateSpending,
   mapStripeStatus,
-  overageViews,
-  paygActiveForTier,
-  paygChargeCents,
   resolveUsagePeriodStartIso,
 } from '@announceit/billing';
 import {
@@ -60,44 +55,29 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
   const widgetIds = await getOwnedWidgetIds(env, userId);
   const viewsThisPeriod = await sumViewsSince(env, widgetIds, periodStart);
 
-  const overage = overageViews(effectiveTier, viewsThisPeriod);
   const paygEnabled = sub?.payg_enabled ?? false;
-  const effectivePaygEnabled = entitledPaygEnabled(paygEnabled, sub?.status);
-  const rateCentsPerView = paygCentsPerView(env);
-  const paygCents = paygActiveForTier(effectiveTier, effectivePaygEnabled)
-    ? paygChargeCents(overage, rateCentsPerView)
-    : 0;
-  const baseCents = baseSubscriptionCents(effectiveTier);
-  const accruedCents = baseCents + paygCents;
-
-  const spending = evaluateSpending(
-    { viewsThisPeriod, accruedCents },
-    sub?.spending_cap_cents ?? null,
-    paygCents,
-  );
-  // Compose the serving verdict from exactly the same effective entitlement
-  // inputs used for the display/accrued figures above.
-  const servingRestriction = evaluateServing({
+  const spendingCapCents = sub?.spending_cap_cents ?? null;
+  const { baseCents, paygCents, accruedCents, spending, restriction } = evaluateServing({
     tier: effectiveTier,
     viewsThisPeriod,
-    paygEnabled: effectivePaygEnabled,
-    paygCentsPerView: rateCentsPerView,
-    spendingCapCents: sub?.spending_cap_cents ?? null,
-  }).restriction;
+    paygEnabled: entitledPaygEnabled(paygEnabled, sub?.status),
+    paygCentsPerView: paygCentsPerView(env),
+    spendingCapCents,
+  });
 
   return {
     tier,
     status: sub?.status ?? 'active',
     paygEnabled,
     paygAvailable: TIER_LIMITS[effectiveTier].paygAvailable,
-    spendingCapCents: sub?.spending_cap_cents ?? null,
+    spendingCapCents,
     includedViews: TIER_LIMITS[effectiveTier].includedMonthlyViews,
     viewsThisPeriod,
     baseCents,
     paygCents,
     accruedCents,
     spending,
-    servingRestriction,
+    servingRestriction: restriction,
     currentPeriodEnd: sub?.current_period_end ?? new Date().toISOString(),
   };
 }

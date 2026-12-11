@@ -36,4 +36,4 @@ The embed uses semantic regions/feed markup, text rather than HTML injection for
 
 ## Caching and failure behavior
 
-Browser HTTP caching remains the billing-correctness boundary for normal active content. Local storage is only a short-lived first-paint optimization. Cache never suppresses a fresh network request and never transmits cache-hit state to the runtime. Lifecycle-unavailable responses are served `no-store` and are never written into the loader's reusable local content cache, so a draft/archive/delete transition cannot become pinned as reusable content.
+Browser HTTP caching remains the billing-correctness boundary for normal active content. Local storage is only a short-lived first-paint optimization. Cache never suppresses a fresh network request and never transmits cache-hit state to the runtime. Lifecycle-unavailable and billing-restricted responses clear the local first-paint cache once received. Transient request failures preserve cached content within its TTL.

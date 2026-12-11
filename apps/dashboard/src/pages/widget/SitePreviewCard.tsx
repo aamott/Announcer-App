@@ -1,10 +1,8 @@
 /**
  * "On your site now" side-rail preview card (plan:widget-page), rendered by
  * the page only at ≥1024px. Read-only: the same shared renderer contract the
- * runtime serves. Unrestricted content comes from the Live now group — i.e.
- * exactly the runtime serving rule (published AND inside the [startsAt, endsAt)
- * window), derived through `groupAnnouncements` rather than duplicating the
- * comparison logic — capped by the widget's `maxItems`. A billing-restricted
+ * runtime serves. The preview shares the designer's live-content selection
+ * and applies the widget's `maxItems` cap. A billing-restricted
  * active widget instead models the runtime's blank/owner-copy restricted state.
  *
  * The document renders inside a sandboxed iframe (no scripts), so the widget's
@@ -16,13 +14,12 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Announcement, Widget } from '@announceit/types';
-import { groupAnnouncements } from '../../content/announcementGroups.js';
 import {
   buildPreviewDocument,
   buildRestrictedPreviewDocument,
+  selectPreviewAnnouncements,
   type PreviewAnnouncement,
 } from '../../widgets/designer/preview.js';
-import { normalizeMaxItems } from '../../widgets/designer/config.js';
 import { BrushIcon } from './widgetIcons.js';
 
 export interface SitePreviewCardProps {
@@ -46,10 +43,7 @@ export function selectLivePreviewContent(
 ): PreviewAnnouncement[] {
   // Non-active widgets render nothing publicly — the honest preview is empty.
   if (widget.status !== 'active') return [];
-  const live = groupAnnouncements(announcements, now).live;
-  const cap = normalizeMaxItems(widget.config.maxItems ?? null);
-  const selected = cap === null ? live : live.slice(0, cap);
-  return selected.map(({ title, content }) => ({ title, content }));
+  return selectPreviewAnnouncements(announcements, widget.config.maxItems, now);
 }
 
 /**

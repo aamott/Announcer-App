@@ -26,9 +26,9 @@ vi.mock('../../widgets/useWidgets.js', () => ({
 const mutations = {
   renameWidget: vi.fn(async (_id: string, _name: string) => widgetState.widget as Widget),
   updateWidgetConfig: vi.fn(
-    async (_id: string, config: Widget['config'], _baseConfig: Widget['config']) => {
+    async (_id: string, patch: Partial<Widget['config']>, baseConfig: Widget['config']) => {
       if (!widgetState.widget) throw new Error('no widget');
-      return { ...widgetState.widget, config };
+      return { ...widgetState.widget, config: { ...baseConfig, ...patch } };
     },
   ),
   changeWidgetLifecycle: vi.fn(async (_id: string, _action: string) => {}),
@@ -36,8 +36,11 @@ const mutations = {
 };
 vi.mock('../../widgets/widgetsApi.js', () => ({
   renameWidget: (id: string, name: string) => mutations.renameWidget(id, name),
-  updateWidgetConfig: (id: string, config: Widget['config'], baseConfig: Widget['config']) =>
-    mutations.updateWidgetConfig(id, config, baseConfig),
+  updateWidgetConfig: (
+    id: string,
+    patch: Partial<Widget['config']>,
+    baseConfig: Widget['config'],
+  ) => mutations.updateWidgetConfig(id, patch, baseConfig),
   changeWidgetLifecycle: (id: string, action: string) =>
     mutations.changeWidgetLifecycle(id, action),
   deleteWidget: (id: string) => mutations.deleteWidget(id),
@@ -236,11 +239,6 @@ describe('WidgetSettingsPage — General mutations', () => {
       expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
         'w1',
         {
-          // The desired document carries the designer fields forward; the helper
-          // uses the third argument to avoid resurrecting them after a race.
-          themeId: 'default',
-          tokens: { accent: 'red' },
-          customCss: '.x{}',
           maxItems: 5,
           restrictedMessage: 'Back soon.',
         },

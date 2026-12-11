@@ -202,26 +202,31 @@ describe('embed loader execution', () => {
     expect(mount.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('does not write lifecycle-unavailable responses into the reusable content cache', async () => {
-    stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'unavailable' });
+  it.each([
+    { unavailable: true, state: 'unavailable' },
+    { unavailable: true, state: 'empty' },
+    { restricted: true, message: 'Back soon.' },
+  ])('evicts cached content after receiving %j', async (payload) => {
+    localStorage.setItem(
+      'announceit:widget-1',
+      JSON.stringify({ exp: Date.now() + 30_000, data: contentPayload() }),
+    );
+    stubFetchOnce({ widgetId: 'widget-1', ...payload });
     mountEl();
     runScript();
     await flush();
 
     expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+
+    stubFetchOnce(null, false);
+    const nextMount = mountEl();
+    runScript();
+    await flush();
+    expect(nextMount.querySelector('article')).toBeNull();
   });
 
   it('does not cache malformed payloads that render as errors', async () => {
     stubFetchOnce({ widgetId: 'widget-1' });
-    mountEl();
-    runScript();
-    await flush();
-
-    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
-  });
-
-  it('does not cache restricted responses (transitional billing state)', async () => {
-    stubFetchOnce({ widgetId: 'widget-1', restricted: true, message: 'Back soon.' });
     mountEl();
     runScript();
     await flush();

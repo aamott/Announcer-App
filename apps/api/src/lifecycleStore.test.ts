@@ -61,21 +61,26 @@ describe('createSupabaseLifecycleStore.getWidgetLifecycle', () => {
 });
 
 describe('createSupabaseLifecycleStore.setWidgetLifecycle', () => {
-  it('patches only lifecycle columns plus updated_at through the service-role filter', async () => {
-    const fetchMock = vi.fn(
-      async () => ({ ok: true, status: 204 }) as Response,
-    ) as unknown as typeof fetch;
+  it('conditions lifecycle writes on the widget still being live with the observed owner and status', async () => {
+    const fetchMock = vi.fn(async () => jsonRows([{ id: 'w space' }])) as unknown as typeof fetch;
     vi.stubGlobal('fetch', fetchMock);
 
     const store = createSupabaseLifecycleStore(env);
-    await store.setWidgetLifecycle('w space', { status: 'archived', deletedAt: null });
+    await expect(
+      store.setWidgetLifecycle(
+        { id: 'w space', ownerId: 'u1', status: 'active', deletedAt: null },
+        { status: 'archived', deletedAt: null },
+      ),
+    ).resolves.toBe(true);
 
     const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://supabase.test/rest/v1/widgets?id=eq.w%20space');
+    expect(url).toBe(
+      'https://supabase.test/rest/v1/widgets?id=eq.w%20space&owner_id=eq.u1&status=eq.active&deleted_at=is.null&select=id',
+    );
     expect(init.method).toBe('PATCH');
     expect(init.headers).toMatchObject({
       Authorization: 'Bearer service-key',
-      Prefer: 'return=minimal',
+      Prefer: 'return=representation',
     });
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(body['status']).toBe('archived');

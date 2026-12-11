@@ -18,7 +18,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { WidgetConfig } from '@announceit/types';
 import { composeCss, decomposeCss } from './codeSync.js';
-import { configsEqual, normalizeConfig } from './config.js';
+import { getDesignPatch, type WidgetDesignPatch } from './config.js';
 
 /** Imperative surface returned by {@link useDesignerState}. */
 export interface DesignerState {
@@ -44,8 +44,8 @@ export interface DesignerState {
   readonly reset: () => void;
   /** Marks the current draft as saved (call after a successful persist). */
   readonly commit: (config: WidgetConfig) => void;
-  /** The normalised config to persist (empty CSS collapsed to null). */
-  readonly toPersisted: () => WidgetConfig;
+  /** Only the changed design fields, with normalized CSS. */
+  readonly patch: WidgetDesignPatch;
 }
 
 /**
@@ -119,18 +119,13 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     setCssTextRaw(composeCss(config.tokens, config.customCss));
   }, []);
 
-  const toPersisted = useCallback(() => normalizeConfig(draft), [draft]);
-
-  const dirty = useMemo(
-    () => !configsEqual(normalizeConfig(draft), normalizeConfig(saved)),
-    [draft, saved],
-  );
+  const patch = useMemo(() => getDesignPatch(saved, draft), [saved, draft]);
 
   return {
     draft,
     cssText,
     saved,
-    dirty,
+    dirty: Object.keys(patch).length > 0,
     setThemeId,
     setToken,
     resetToken,
@@ -138,6 +133,6 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     setCssText,
     reset,
     commit,
-    toPersisted,
+    patch,
   };
 }

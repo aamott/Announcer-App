@@ -14,14 +14,18 @@
  * (`.announceit-feed > article > h3 + p`, theme class `announceit-theme-<id>`)
  * so what the user designs matches what the worker serves.
  */
-import type { WidgetConfig } from '@announceit/types';
+import {
+  isWithinScheduleWindow,
+  normalizeMaxItems,
+  type Announcement,
+  type WidgetConfig,
+} from '@announceit/types';
 import {
   buildAnnouncementFeedMarkup,
   buildEffectiveCss,
   escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
-import { normalizeMaxItems } from './config.js';
 
 /** Minimal announcement shape the preview needs (title + body). */
 export interface PreviewAnnouncement {
@@ -70,9 +74,10 @@ ${markup}
 }
 
 /** An announcement row already ordered by the dashboard data-access layer. */
-export type RuntimeOrderedAnnouncement = PreviewAnnouncement & {
-  readonly published: boolean;
-};
+export type RuntimeOrderedAnnouncement = Pick<
+  Announcement,
+  'title' | 'content' | 'published' | 'startsAt' | 'endsAt'
+>;
 
 /**
  * Selects the announcements the live runtime would serve for the current edit.
@@ -80,20 +85,20 @@ export type RuntimeOrderedAnnouncement = PreviewAnnouncement & {
  * The dashboard announcement query already applies the runtime ordering
  * (`sort_order ASC`, then `created_at DESC`), so this function deliberately
  * preserves input order instead of reimplementing that ordering. It applies the
- * two remaining runtime semantics: only published rows are served, and the
- * in-progress `maxItems` value caps the already-ordered feed. Cap normalization
- * reuses the Designer's existing persisted-shape helper rather than duplicating
- * the runtime's edge-case coercion here. Unsaved announcement-editor drafts are
+ * runtime schedule window before capping the ordered feed. Unsaved announcement-editor drafts are
  * intentionally excluded because they are localStorage editor recovery state,
  * not content the runtime can serve.
  */
 export function selectPreviewAnnouncements(
   orderedAnnouncements: readonly RuntimeOrderedAnnouncement[],
   maxItems: number | null | undefined,
+  now: number,
 ): PreviewAnnouncement[] {
-  const published = orderedAnnouncements.filter((announcement) => announcement.published);
-  const cap = normalizeMaxItems(maxItems ?? null);
-  const selected = cap === null ? published : published.slice(0, cap);
+  const live = orderedAnnouncements.filter(
+    ({ published, startsAt, endsAt }) => published && isWithinScheduleWindow(startsAt, endsAt, now),
+  );
+  const cap = normalizeMaxItems(maxItems);
+  const selected = cap === null ? live : live.slice(0, cap);
   return selected.map(({ title, content }) => ({ title, content }));
 }
 

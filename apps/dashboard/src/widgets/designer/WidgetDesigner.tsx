@@ -19,6 +19,7 @@ import { useSession } from '../../auth/SessionContext.js';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
 import { DesignerEditor } from './DesignerEditor.js';
 import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
+import type { WidgetDesignPatch } from './config.js';
 import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
 import { usePreviewPreferences } from './previewPreferences.js';
@@ -31,7 +32,7 @@ export interface WidgetDesignerProps {
   /** Editors/owners receive edit controls; other deep-linked roles get read-only. */
   readonly canEdit: boolean;
   /** Persists the config and returns the authoritative saved document; rejects to surface an error. */
-  readonly onSave: (config: WidgetConfig) => Promise<WidgetConfig>;
+  readonly onSave: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
 }
 
 const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
@@ -113,7 +114,7 @@ export function WidgetDesigner({
       status: 'ready',
       // The cap is Settings-owned. The preview applies the SAVED cap; it is no
       // longer an in-progress designer field.
-      announcements: selectPreviewAnnouncements(announcements, config.maxItems),
+      announcements: selectPreviewAnnouncements(announcements, config.maxItems, Date.now()),
     };
   }, [
     announcements,
@@ -134,12 +135,11 @@ export function WidgetDesigner({
     setSaving(true);
     setError(null);
     setNotice(null);
-    const persisted = designer.toPersisted();
     try {
       // The persistence layer may merge this design patch with a concurrent
       // Settings write; commit the authoritative document it returns rather
       // than the pre-merge draft.
-      const savedConfig = await onSave(persisted);
+      const savedConfig = await onSave(designer.patch);
       designer.commit(savedConfig);
       setNotice('Saved — your live embed now uses this design.');
     } catch (saveError) {

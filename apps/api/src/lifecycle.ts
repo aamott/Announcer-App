@@ -86,35 +86,25 @@ export async function transitionWidgetLifecycle(
   }
   assertNotTombstoned(widget);
 
-  const now = (deps.now ?? (() => new Date()))().toISOString();
-
   // Soft-delete: archive + tombstone in one mutation. Never hard-deletes, so
   // usage/billing/audit history is preserved by construction.
-  if (body.action === 'delete') {
-    await deps.store.setWidgetLifecycle(widgetId, { status: 'archived', deletedAt: now });
-    await deps.store.insertAuditLog({
-      widgetId,
-      actorUserId: actorId,
-      action: 'widget.changed',
-      metadata: {
-        lifecycle: { from: widget.status, to: 'archived', deleted: true },
-      },
-    });
-    return { widgetId, status: 'archived', deletedAt: now };
-  }
-
-  const target = TARGET_STATUS[body.action];
+  const next =
+    body.action === 'delete'
+      ? { status: 'archived' as const, deletedAt: (deps.now?.() ?? new Date()).toISOString() }
+      : { status: TARGET_STATUS[body.action], deletedAt: null };
   // Idempotent no-op: re-applying the current state succeeds without writes.
-  if (widget.status === target) {
-    return { widgetId, status: widget.status, deletedAt: null };
-  }
+  if (!next.deletedAt && widget.status === next.status) return { widgetId, ...next };
 
-  await deps.store.setWidgetLifecycle(widgetId, { status: target, deletedAt: null });
+  if (!(await deps.store.setWidgetLifecycle(widget, next))) {
+    throw new LifecycleError('Widget changed while saving. Reload and try again.', 409);
+  }
   await deps.store.insertAuditLog({
     widgetId,
     actorUserId: actorId,
     action: 'widget.changed',
-    metadata: { lifecycle: { from: widget.status, to: target, deleted: false } },
+    metadata: {
+      lifecycle: { from: widget.status, to: next.status, deleted: next.deletedAt !== null },
+    },
   });
-  return { widgetId, status: target, deletedAt: null };
+  return { widgetId, ...next };
 }

@@ -108,6 +108,25 @@ describe('AnnouncementEditor', () => {
   });
 
   describe('scheduling validation', () => {
+    it('preserves the exact schedule when editing only the title of an ended announcement', () => {
+      const onSubmit = vi.fn();
+      const startsAt = new Date(2025, 0, 2, 8, 30, 15).toISOString();
+      const endsAt = new Date(2025, 0, 2, 12, 34, 56).toISOString();
+      render(
+        <AnnouncementEditor
+          onSubmit={onSubmit}
+          initial={{ title: 'Existing', content: 'Body', published: true, startsAt, endsAt }}
+        />,
+      );
+
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Revised' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save announcement' }));
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Revised', published: true, startsAt, endsAt }),
+      );
+    });
+
     function fillRequiredFields() {
       fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Scheduled' } });
       fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Body' } });

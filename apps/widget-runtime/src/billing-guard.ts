@@ -19,53 +19,16 @@
  * delivery; caps are enforced as protection, not as gates that can take a
  * widget offline on infra hiccups.
  */
-import type {
-  ServingRestrictionStatus,
-  SpendingEvaluation,
-  SubscriptionStatus,
-  Tier,
-} from '@announceit/types';
+import type { SubscriptionStatus, Tier } from '@announceit/types';
 import {
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
   resolveUsagePeriodStartIso,
-  type ServingEvaluationInputs,
+  type ServingEvaluation,
 } from '@announceit/billing';
 import type { Env } from './env.js';
 import { paygCentsPerView } from './env.js';
-
-// Keep the established runtime API stable while the shared implementation
-// lives in the billing package.
-export { entitledPaygEnabled, entitledTier } from '@announceit/billing';
-
-/** Inputs needed to derive an account's spending state for a billing period. */
-export type WidgetSpendingInputs = ServingEvaluationInputs;
-
-/** Result of a spending decision: the evaluation plus a serve/skip verdict. */
-export interface ServingDecision {
-  readonly evaluation: SpendingEvaluation;
-  /** Composite verdict for the allowance and owner-set money-cap boundaries. */
-  readonly restriction: ServingRestrictionStatus;
-  /** Whether the runtime may serve billable content (false ⇒ restricted state). */
-  readonly canServe: boolean;
-}
-
-/**
- * Pure serving decision: delegates accrued-spend derivation and both boundary
- * verdicts to the billing core. This remains the runtime's stable testable seam.
- *
- * @param inputs - The account's tier, usage, PAYG state and cap.
- * @returns The money-cap evaluation, composite restriction, and serve verdict.
- */
-export function decideServing(inputs: WidgetSpendingInputs): ServingDecision {
-  const serving = evaluateServing(inputs);
-  return {
-    evaluation: serving.spending,
-    restriction: serving.restriction,
-    canServe: serving.canServe,
-  };
-}
 
 function authHeaders(serviceKey: string): Record<string, string> {
   return {
@@ -230,17 +193,17 @@ async function fetchViewsThisPeriod(
 /**
  * Evaluates whether a widget may serve billable content given its owner's
  * included-view allowance and spending cap. Loads usage from Supabase and
- * delegates to {@link decideServing}.
+ * delegates to {@link evaluateServing}.
  *
  * @param env - Worker environment (Supabase service-role creds).
  * @param ownerId - The owner read with the served widget row snapshot.
- * @returns A {@link ServingDecision}, or `null` when billing data is unavailable
+ * @returns A {@link ServingEvaluation}, or `null` when billing data is unavailable
  *   (the caller should fail open and serve content).
  */
 export async function evaluateWidgetSpending(
   env: Env,
   ownerId: string,
-): Promise<ServingDecision | null> {
+): Promise<ServingEvaluation | null> {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const url = env.SUPABASE_URL;
   const headers = authHeaders(env.SUPABASE_SERVICE_ROLE_KEY);
@@ -258,7 +221,7 @@ export async function evaluateWidgetSpending(
     // Fail open when usage data is unavailable: never evaluate caps against a
     // fabricated zero-usage figure.
     if (viewsThisPeriod === null) return null;
-    return decideServing({
+    return evaluateServing({
       // Entitlement stripping happened once while composing the billing facts.
       tier: owner.effectiveTier,
       viewsThisPeriod,

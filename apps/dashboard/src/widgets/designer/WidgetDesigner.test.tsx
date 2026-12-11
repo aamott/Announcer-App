@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { Announcement, WidgetConfig } from '@announceit/types';
+import type { WidgetDesignPatch } from './config.js';
 import { withSession } from '../../test/session.js';
 import type { AnnouncementsListState } from '../../content/useAnnouncements.js';
 
@@ -71,11 +72,11 @@ function makeAnnouncement(id: string): Announcement {
 
 function renderDesigner({
   canEdit = true,
-  onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig),
+  onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch })),
   config = makeConfig(),
 }: {
   readonly canEdit?: boolean;
-  readonly onSave?: (config: WidgetConfig) => Promise<WidgetConfig>;
+  readonly onSave?: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
   readonly config?: WidgetConfig;
 } = {}) {
   const router = createMemoryRouter(
@@ -155,29 +156,25 @@ describe('routed WidgetDesigner shell', () => {
     );
   });
 
-  it('saves exactly one complete config write, preserving Settings-owned fields', async () => {
-    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
-    renderDesigner({ onSave });
+  it('saves only the changed design field, even when saved Settings values need normalization', async () => {
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
+    const config = makeConfig({ maxItems: 7.9, restrictedMessage: ' Temporarily unavailable ' });
+    renderDesigner({ onSave, config });
 
     chooseMidnightTheme();
     expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        themeId: 'midnight',
-        maxItems: 7,
-        restrictedMessage: 'Temporarily unavailable',
-      }),
-    );
+    expect(onSave).toHaveBeenCalledWith({ themeId: 'midnight' });
     expect(await screen.findByText(/live embed now uses this design/i)).toBeInTheDocument();
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   });
 
   it('commits the server-authoritative merged config as the baseline for later saves', async () => {
-    const onSave = vi.fn(async (nextConfig: WidgetConfig) => ({
-      ...nextConfig,
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({
+      ...makeConfig(),
+      ...patch,
       maxItems: 3,
       restrictedMessage: 'Changed in Settings',
     }));
@@ -191,18 +188,11 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
-    expect(onSave).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        themeId: 'default',
-        maxItems: 3,
-        restrictedMessage: 'Changed in Settings',
-      }),
-    );
+    expect(onSave).toHaveBeenNthCalledWith(2, { themeId: 'default' });
   });
 
   it('Ctrl+S uses the same explicit save path', async () => {
-    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave });
 
     chooseMidnightTheme();
@@ -212,7 +202,7 @@ describe('routed WidgetDesigner shell', () => {
   });
 
   it('confirms Discard and restores the saved theme without saving', async () => {
-    const onSave = vi.fn(async (nextConfig: WidgetConfig) => nextConfig);
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave });
 
     chooseMidnightTheme();

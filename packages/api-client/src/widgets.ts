@@ -190,63 +190,6 @@ export class WidgetConfigConflictError extends Error {
 
 const CONFIG_WRITE_ATTEMPTS = 3;
 
-/** Structural equality for the plain JSON values stored in WidgetConfig. */
-function jsonEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  // Missing and null are the same persisted WidgetConfig contract for the
-  // nullable behavior fields (`restrictedMessage`, and legacy absent
-  // `maxItems`); treating them as different would make a designer save claim
-  // keys it does not own and overwrite a concurrent Settings value with null.
-  const aEmpty = a === null || a === undefined;
-  const bEmpty = b === null || b === undefined;
-  if (aEmpty || bEmpty) return aEmpty && bEmpty;
-  if (typeof a !== 'object' || typeof b !== 'object') return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((value, index) => jsonEqual(value, b[index]))
-    );
-  }
-  const aRecord = a as Record<string, unknown>;
-  const bRecord = b as Record<string, unknown>;
-  const aKeys = Object.keys(aRecord);
-  const bKeys = Object.keys(bRecord);
-  return (
-    aKeys.length === bKeys.length &&
-    aKeys.every((key) => Object.hasOwn(bRecord, key) && jsonEqual(aRecord[key], bRecord[key]))
-  );
-}
-
-function asConfigRecord(config: WidgetConfig): Record<string, unknown> {
-  return config as unknown as Record<string, unknown>;
-}
-
-/** Top-level config fields the caller actually changed relative to its loaded snapshot. */
-function changedConfigKeys(base: WidgetConfig, desired: WidgetConfig): string[] {
-  const baseRecord = asConfigRecord(base);
-  const desiredRecord = asConfigRecord(desired);
-  return Array.from(new Set([...Object.keys(baseRecord), ...Object.keys(desiredRecord)])).filter(
-    (key) => !jsonEqual(baseRecord[key], desiredRecord[key]),
-  );
-}
-
-/** Applies only the caller-owned changed fields onto the latest upstream document. */
-function mergeConfigPatch(
-  latest: WidgetConfig,
-  desired: WidgetConfig,
-  patchKeys: readonly string[],
-): WidgetConfig {
-  const merged = { ...asConfigRecord(latest) };
-  const desiredRecord = asConfigRecord(desired);
-  for (const key of patchKeys) {
-    if (Object.hasOwn(desiredRecord, key)) merged[key] = desiredRecord[key];
-    else delete merged[key];
-  }
-  return merged as unknown as WidgetConfig;
-}
-
 /**
  * Writes `config` only if the database document still exactly equals `baseConfig`.
  *
@@ -273,41 +216,28 @@ async function writeConfigCas(
 }
 
 /**
- * Persists widget configuration while preserving fields owned by other surfaces.
- *
- * Settings edits only `maxItems`/`restrictedMessage`; the designer edits only
- * `themeId`/`tokens`/`customCss`. Both pass the complete config they edited plus
- * the snapshot it was derived from. The first write is an optimistic
- * compare-and-swap against that snapshot. If an upstream write wins the race,
- * the helper refetches once per retry, reapplies only the caller-changed
- * top-level fields onto the latest document, and tries again. Unrelated upstream
- * fields therefore survive instead of being silently resurrected from a stale
- * whole-document snapshot. Repeated contention fails loudly rather than spinning.
- *
- * RLS remains the authorization boundary; no server-side merge RPC or elevated
- * privilege is introduced. `baseConfig` must be the exact config object whose
- * values were presented to the user when editing began.
+ * Applies the fields explicitly edited by the caller. If the document changed,
+ * reapply the same patch to the latest config. JSONB equality protects each
+ * write, and unrelated fields (including older or newer config keys) survive.
  */
 export async function updateWidgetConfig(
   client: SupabaseClient,
   id: string,
-  config: WidgetConfig,
+  patch: Partial<WidgetConfig>,
   baseConfig: WidgetConfig,
 ): Promise<Widget> {
-  const patchKeys = changedConfigKeys(baseConfig, config);
-  let latestBase = baseConfig;
-  let desired = config;
-
+  let current = baseConfig;
   for (let attempt = 0; attempt < CONFIG_WRITE_ATTEMPTS; attempt += 1) {
-    const saved = await writeConfigCas(client, id, desired, latestBase);
-    if (saved) return saved;
-
-    const latest = await getWidget(client, id);
-    if (!latest) {
-      throw new Error('Failed to update widget config: widget is unavailable or access changed.');
+    if (attempt > 0) {
+      const widget = await getWidget(client, id);
+      if (!widget) {
+        throw new Error('Failed to update widget config: widget is unavailable or access changed.');
+      }
+      current = widget.config;
     }
-    desired = mergeConfigPatch(latest.config, config, patchKeys);
-    latestBase = latest.config;
+
+    const saved = await writeConfigCas(client, id, { ...current, ...patch }, current);
+    if (saved) return saved;
   }
 
   throw new WidgetConfigConflictError();

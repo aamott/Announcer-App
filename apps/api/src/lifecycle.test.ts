@@ -37,11 +37,12 @@ function setup(widget: Partial<MutableWidget> = {}) {
     async getWidgetLifecycle(widgetId) {
       return widgetId === record.id ? { ...record } : null;
     },
-    async setWidgetLifecycle(widgetId, update) {
-      if (widgetId !== record.id) throw new Error('unexpected widget write');
+    async setWidgetLifecycle(observed, update) {
+      if (observed.id !== record.id) throw new Error('unexpected widget write');
       record.status = update.status;
       record.deletedAt = update.deletedAt;
       writes.push(update);
+      return true;
     },
     async insertAuditLog(input) {
       audits.push(input);
@@ -132,6 +133,14 @@ describe('transitionWidgetLifecycle transitions', () => {
     const result = await act(deps, 'activate');
     expect(result.status).toBe('active');
     expect(writes).toHaveLength(0);
+    expect(audits).toHaveLength(0);
+  });
+
+  it('reports a concurrent change without auditing a rejected write', async () => {
+    const { deps, record, audits } = setup();
+    deps.store.setWidgetLifecycle = async () => false;
+    await expect(act(deps, 'draft')).rejects.toMatchObject({ status: 409 });
+    expect(record.status).toBe('active');
     expect(audits).toHaveLength(0);
   });
 });
