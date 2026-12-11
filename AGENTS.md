@@ -15,6 +15,13 @@ End-state product direction: embed each widget once, then manage its content fro
 
 This is the repository's only `AGENTS.md`; do not create scoped copies. Do not change this file without explicit user direction, except to keep the File Map accurate after structural changes.
 
+## Branching and promotion
+
+- Feature and fix work merges into `develop`; promote validated work from `develop` into `main`.
+- `develop` is the long-lived integration branch for hosted development. `main` is the long-lived production branch. Never delete either branch during routine cleanup.
+- Do not merge feature branches directly to `main` unless the owner explicitly declares a hotfix. If `main` diverges, merge it back into `develop` with a merge commit before the next promotion so Git records the reconciliation.
+- Do not squash synchronization merges between `main` and `develop`; squashing loses ancestry and recreates merge conflicts later.
+
 ## File Map
 
 ```text
