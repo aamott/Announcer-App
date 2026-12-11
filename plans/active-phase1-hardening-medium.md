@@ -24,3 +24,7 @@ See `plans/phase1-hardening/` — status is visible in filenames. The proposed g
 ## Lifecycle slice
 
 `plan:widget-lifecycle-status` is complete: lifecycle state affects runtime serving, dashboard badges, billing eligibility, and deletion semantics. The remaining hardening stories stay pending and retain their existing dependencies.
+
+## Runtime usage
+
+`plan:runtime-usage-metering-plan` selected exact per-widget daily totals. `plan:runtime-usage-rollup` implements the read optimization before the separate event-write volume work.

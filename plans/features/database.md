@@ -34,6 +34,8 @@ Roles: owner, editor, announcement_manager, viewer. Customer collaboration and o
 
 Store: widget ID, timestamp, view count, billing status. Used for analytics, billing reporting, auditing. **Stripe remains billing source of truth.**
 
+`private.widget_usage_daily` holds derived UTC-day totals by widget. A trigger maintains it in the raw event transaction, and the migration backfills existing events before allowing writes to resume. The service-role-only usage RPC sums complete days and uses raw events only for a partial start day. It resolves ownership from current widget rows, including tombstones retained for usage history.
+
 ## Browser write surface (invariant)
 
 Direct browser/PostgREST writes stay narrow: widget creation (`INSERT` owner/type/name/config), announcement CRUD for members with content roles, `users.display_name`, and `widgets.{name, config, updated_at}`. Browser widget hard-delete is retired. **Privileged mutations — including `status`, `deleted_at`, `first_served_at`, collaborators, billing, and audit writes — go through trusted workers with the service role.** Customer lifecycle transitions use the API worker, which re-checks ownership in application code. Enforced by column-level grants/privileges plus RLS — see migrations `0007` and `0009`, plus `revoke_unintended_mutation_grants` which removes the platform-default table-level mutation grants (anon mutations everywhere, notifications/usage_events CRUD, users DELETE, and all TRUNCATE/TRIGGER) so the privilege layer matches this invariant; `npm run db:verify` asserts the matrix. Any new table/column must decide its write surface explicitly; default to service-role-only.
