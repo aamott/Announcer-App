@@ -254,6 +254,8 @@ Keep `db.seed.enabled` false and do not add `remotes` entries just to connect pr
 4. Require the existing CI checks. If preview branching is enabled later, also require its migration validation check. Watch Supabase deployment logs and subscribe to failure notifications; failed deployment is not a successful rollback of earlier migrations.
 5. Destructive or large migrations require a separate approved change window. Prefer expand/migrate/contract: additive schema, dependent code, then cleanup after old paths are retired.
 
+The daily widget usage migration backfills totals from `usage_events` under a write lock and installs the maintenance trigger in the same transaction. Test the backfill duration on representative data before promotion. Verify the service-role `sum_owner_widget_views_since` RPC is live before deploying its worker callers. Rolling back the workers restores the raw-event reader while the additive migration continues maintaining totals.
+
 ## Recommended first deploy
 
 Do one manual deploy first so you can verify Cloudflare resources and secrets before relying on automation.
