@@ -83,14 +83,16 @@ export async function ensureSubscription(env: Env, userId: string): Promise<Subs
   return refetched;
 }
 
-/** Patches a user's subscription row and returns the updated row. */
-export async function updateSubscription(
+type SubscriptionPatch = Partial<Omit<SubscriptionRow, 'user_id'>>;
+
+async function patchSubscription(
   env: Env,
   userId: string,
-  patch: Partial<Omit<SubscriptionRow, 'user_id'>>,
-): Promise<SubscriptionRow> {
+  patch: SubscriptionPatch,
+  identityFilter = '',
+): Promise<SubscriptionRow | null> {
   const res = await createPostgrestClient(env).request(
-    `subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
+    `subscriptions?user_id=eq.${encodeURIComponent(userId)}${identityFilter}`,
     'updateSubscription',
     {
       method: 'PATCH',
@@ -99,9 +101,32 @@ export async function updateSubscription(
     { Prefer: 'return=representation' },
   );
   const rows = (await res.json()) as SubscriptionRow[];
-  const row = rows[0];
+  return rows[0] ?? null;
+}
+
+/** Patches a user's subscription row and returns the updated row. */
+export async function updateSubscription(
+  env: Env,
+  userId: string,
+  patch: SubscriptionPatch,
+): Promise<SubscriptionRow> {
+  const row = await patchSubscription(env, userId, patch);
   if (!row) throw new Error('updateSubscription returned no row');
   return row;
+}
+
+/** Patches only while the row still tracks the subscription observed by the caller. */
+export function updateSubscriptionForStripeSubscription(
+  env: Env,
+  userId: string,
+  expectedStripeSubscriptionId: string | null,
+  patch: SubscriptionPatch,
+): Promise<SubscriptionRow | null> {
+  const expected =
+    expectedStripeSubscriptionId === null
+      ? 'is.null'
+      : `eq.${encodeURIComponent(expectedStripeSubscriptionId)}`;
+  return patchSubscription(env, userId, patch, `&stripe_subscription_id=${expected}`);
 }
 
 /** Returns the ids of widgets owned by a user. */
