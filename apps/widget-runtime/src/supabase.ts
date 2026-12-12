@@ -121,6 +121,8 @@ async function retryWithoutSubscription(response: Response): Promise<boolean> {
  * consumed by `loadWidgetRuntimeState`.
  */
 export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow | null> {
+  // PostgreSQL accepts optional hyphens between groups of four hex digits.
+  if (!/^[a-f0-9]{4}(?:-?[a-f0-9]{4}){7}$/i.test(widgetId)) return null;
   const c = creds(env);
   const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
   const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at`;

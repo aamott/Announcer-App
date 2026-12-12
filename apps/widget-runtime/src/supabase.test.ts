@@ -31,12 +31,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const WIDGET_ID = '10000000-0000-0000-0000-000000000001';
+
 describe('fetchWidget', () => {
   it('selects the subscription and lifecycle columns with the config', async () => {
     const calls = stubFetch({ ok: true, body: [] });
-    await fetchWidget(env, 'w1');
+    await fetchWidget(env, WIDGET_ID);
     expect(calls[0]?.url).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
     expect(calls[0]?.url).toContain('subscription:subscriptions!subscriptions_user_id_fkey');
+  });
+
+  it.each([
+    'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11',
+    'a0eebc999c0b4ef8bb6d6bb9bd380a11',
+    'a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11',
+  ])('passes supported PostgreSQL UUID format %s through to the database', async (widgetId) => {
+    const calls = stubFetch({ ok: true });
+    await fetchWidget(env, widgetId);
+    expect(calls[0]?.url).toContain(`id=eq.${widgetId}`);
   });
 
   it('falls back to the legacy projection when lifecycle columns do not exist yet', async () => {
@@ -54,13 +66,15 @@ describe('fetchWidget', () => {
         return {
           ok: true,
           status: 200,
-          json: async () => [{ id: 'w1', owner_id: 'owner-1', config: { themeId: 'default' } }],
+          json: async () => [
+            { id: WIDGET_ID, owner_id: 'owner-1', config: { themeId: 'default' } },
+          ],
         } as Response;
       }),
     );
 
-    const widget = await fetchWidget(env, 'w1');
-    expect(widget).toEqual({ id: 'w1', owner_id: 'owner-1', config: { themeId: 'default' } });
+    const widget = await fetchWidget(env, WIDGET_ID);
+    expect(widget).toEqual({ id: WIDGET_ID, owner_id: 'owner-1', config: { themeId: 'default' } });
     expect(calls).toHaveLength(2);
     expect(calls[0]).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
     expect(calls[1]).toContain('select=id,owner_id,config');
@@ -68,14 +82,14 @@ describe('fetchWidget', () => {
   });
 
   it('reads lifecycle metadata separately when the relationship is unavailable', async () => {
-    const row = { id: 'w1', owner_id: 'owner-1', status: 'archived' };
+    const row = { id: WIDGET_ID, owner_id: 'owner-1', status: 'archived' };
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(Response.json({ code: 'PGRST200' }, { status: 400 }))
       .mockResolvedValueOnce(Response.json([row]));
     vi.stubGlobal('fetch', fetch);
 
-    expect(await fetchWidget(env, 'w1')).toEqual(row);
+    expect(await fetchWidget(env, WIDGET_ID)).toEqual(row);
     const fallbackUrl = new URL(String(fetch.mock.calls[1]?.[0]));
     expect(fallbackUrl.searchParams.get('select')).toBe(
       'id,owner_id,config,status,deleted_at,first_served_at',
@@ -88,7 +102,7 @@ describe('fetchWidget', () => {
       status: 400,
       body: { code: 'PGRST100', message: ' malformed query' },
     });
-    await expect(fetchWidget(env, 'w1')).rejects.toThrow(/fetchWidget failed: 400/);
+    await expect(fetchWidget(env, WIDGET_ID)).rejects.toThrow(/fetchWidget failed: 400/);
     expect(calls).toHaveLength(1);
   });
 });
