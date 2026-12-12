@@ -84,6 +84,8 @@ export function UsageMeter({
   const percent = Math.round(ratio * 100);
   const clampedPercent = Math.min(Math.max(percent, 0), 100);
   const resolvedState = state ?? deriveUsageMeterState(ratio, warningAt);
+  const ariaMax = Math.max(max, 1);
+  const ariaNow = Math.min(Math.max(value, 0), ariaMax);
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -96,8 +98,8 @@ export function UsageMeter({
       <div
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={value}
+        aria-valuemax={ariaMax}
+        aria-valuenow={ariaNow}
         aria-valuetext={`${percent}% used`}
         aria-labelledby={labelId}
         className="h-2.5 w-full overflow-hidden rounded-full bg-border"

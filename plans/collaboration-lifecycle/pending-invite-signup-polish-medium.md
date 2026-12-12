@@ -23,5 +23,6 @@ The polished non-account-invitee path: locked-email signup, token carried throug
 ## Acceptance
 
 - Full `plan:collaboration-invitation-flow` acceptance criteria pass (only intended invitee accepts; expired/revoked/replayed tokens grant nothing; quota rechecked at acceptance; no existence disclosure; consequences clear pre-acceptance).
+- A collaborator-only account never receives owner onboarding for somebody else's widget; onboarding eligibility distinguishes owned widgets from accepted collaborations rather than using any visible widget as proof of ownership.
 - Specs final: `auth.md`, `email.md`, `security.md`, `database.md`, `ui-design-widgets.md`; `DEPLOYMENT.md` redirect config.
 - `npm run verify` + `verify:email` green; delete the umbrella story file after review.

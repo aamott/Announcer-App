@@ -208,6 +208,7 @@ async function writeConfigCas(
     .from(WIDGETS_TABLE)
     .update({ config, updated_at: new Date().toISOString() })
     .eq('id', id)
+    .is('deleted_at', null)
     .eq('config', JSON.stringify(baseConfig))
     .select(WIDGET_COLUMNS)
     .maybeSingle();
@@ -253,6 +254,7 @@ export async function renameWidget(
     .from(WIDGETS_TABLE)
     .update({ name, updated_at: new Date().toISOString() })
     .eq('id', id)
+    .is('deleted_at', null)
     .select(WIDGET_COLUMNS)
     .single();
   assertNoError(error, 'rename widget');

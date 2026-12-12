@@ -159,6 +159,7 @@ describe('widget data-access', () => {
     const widget = await renameWidget(client, 'w1', 'Renamed');
     expect(widget.name).toBe('Renamed');
     expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ name: 'Renamed' }));
+    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
   });
 
   it('updates a widget config from the routed designer', async () => {
@@ -170,6 +171,7 @@ describe('widget data-access', () => {
     expect(widget.config).toEqual(newConfig);
     expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ config: newConfig }));
     expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
+    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
   });
 
   it('preserves concurrent upstream fields while reapplying only the caller-owned patch', async () => {
