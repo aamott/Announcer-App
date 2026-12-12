@@ -2,7 +2,7 @@
  * Offline serving-path integration test: routing, data loading, billing, and
  * payload construction run together against a scripted PostgREST boundary.
  * These tests pin the cost contract that motivated the serving refactor: the
- * widget row and usage total are each read once, and restricted widgets skip content.
+ * widget and subscription share one read, and restricted widgets skip content.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
@@ -14,6 +14,11 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   PAYG_CENTS_PER_VIEW: '0.05',
 } satisfies Env;
+
+const WIDGET_ID = '10000000-0000-0000-0000-000000000001';
+const WIDGET_URL = `https://widgets.test/widget/${WIDGET_ID}`;
+const SAMPLED_WIDGET_ID = '10000000-0000-0000-0000-000000000002';
+const FAIL_OPEN_WIDGET_ID = '10000000-0000-0000-0000-000000000003';
 
 const CONFIG = {
   themeId: 'default',
@@ -31,6 +36,8 @@ function jsonResponse(body: unknown): Response {
 function stubServingPath(options: {
   readonly viewCount: number;
   readonly billingUnavailable?: boolean;
+  readonly subscriptionMissing?: boolean;
+  readonly subscriptionUnavailable?: boolean;
   readonly writeUnavailable?: boolean;
 }): string[] {
   const urls: string[] = [];
@@ -43,6 +50,10 @@ function stubServingPath(options: {
         return options.writeUnavailable ? new Response(null, { status: 503 }) : jsonResponse({});
       }
       if (url.includes('/widgets?id=eq.')) {
+        const withSubscription = url.includes('subscription:subscriptions');
+        if (withSubscription && options.subscriptionUnavailable) {
+          return new Response(null, { status: 403 });
+        }
         return jsonResponse([
           {
             id: new URL(url).searchParams.get('id')?.slice('eq.'.length),
@@ -51,19 +62,24 @@ function stubServingPath(options: {
             status: 'active',
             deleted_at: null,
             first_served_at: '2026-01-01T00:00:00.000Z',
+            ...(withSubscription && {
+              owner: {
+                subscription: options.subscriptionMissing
+                  ? null
+                  : {
+                      tier: 'free',
+                      status: 'active',
+                      payg_enabled: false,
+                      spending_cap_cents: null,
+                      current_period_start: '2026-06-01T00:00:00.000Z',
+                    },
+              },
+            }),
           },
         ]);
       }
       if (url.includes('/subscriptions?')) {
-        return jsonResponse([
-          {
-            tier: 'free',
-            status: 'active',
-            payg_enabled: false,
-            spending_cap_cents: null,
-            current_period_start: '2026-06-01T00:00:00.000Z',
-          },
-        ]);
+        return new Response(null, { status: 403 });
       }
       if (url.endsWith('/rpc/sum_owner_widget_views_since')) {
         return options.billingUnavailable
@@ -99,23 +115,31 @@ afterEach(() => {
 });
 
 describe('widget serving path PostgREST cost', () => {
+  it('returns 404 for a malformed widget ID without a database request', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const request = new Request('https://widgets.test/widget/not-a-widget-id');
+    const res = await worker.fetch(request, env, ctx());
+
+    expect(res.status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('uses one widget read and one usage lookup before a normal content serve', async () => {
     const scripted = stubServingPath({ viewCount: 0 });
     const context = ctx();
-    const res = await worker.fetch(new Request('https://widgets.test/widget/w1'), env, context);
+    const res = await worker.fetch(new Request(WIDGET_URL), env, context);
     await Promise.all(context.pending);
 
     expect(res.status).toBe(200);
-    expect((await res.json()) as Record<string, unknown>).toMatchObject({
-      widgetId: 'w1',
-      announcements: [],
-    });
+    const payload = await res.json();
+    expect(payload).toMatchObject({ widgetId: WIDGET_ID, announcements: [] });
+    expect(payload).not.toHaveProperty('owner');
     const lookups = scripted
       .map((url) => new URL(url).pathname)
       .filter((path) => path !== '/rest/v1/usage_events');
     expect(lookups).toEqual([
       '/rest/v1/widgets',
-      '/rest/v1/subscriptions',
       '/rest/v1/rpc/sum_owner_widget_views_since',
       '/rest/v1/announcements',
     ]);
@@ -125,17 +149,16 @@ describe('widget serving path PostgREST cost', () => {
   it('skips announcement loading entirely for a restricted serve', async () => {
     vi.mocked(Math.random).mockReturnValue(0);
     const scripted = stubServingPath({ viewCount: 10_000 });
-    const res = await worker.fetch(new Request('https://widgets.test/widget/w1'), env, ctx());
+    const res = await worker.fetch(new Request(WIDGET_URL), env, ctx());
 
     expect(res.status).toBe(200);
     expect((await res.json()) as Record<string, unknown>).toMatchObject({
-      widgetId: 'w1',
+      widgetId: WIDGET_ID,
       restricted: true,
       message: 'Temporarily unavailable',
     });
     expect(scripted.map((url) => new URL(url).pathname)).toEqual([
       '/rest/v1/widgets',
-      '/rest/v1/subscriptions',
       '/rest/v1/rpc/sum_owner_widget_views_since',
     ]);
     expect(console.info).toHaveBeenCalledExactlyOnceWith({
@@ -147,11 +170,38 @@ describe('widget serving path PostgREST cost', () => {
     });
   });
 
+  it('uses the free allowance without a second subscription read when the mirror is missing', async () => {
+    const scripted = stubServingPath({ viewCount: 1_000, subscriptionMissing: true });
+    const res = await worker.fetch(new Request(WIDGET_URL), env, ctx());
+
+    expect(await res.json()).toMatchObject({ restricted: true });
+    expect(scripted.map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/rpc/sum_owner_widget_views_since',
+    ]);
+  });
+
+  it('serves content through the separate reads when the subscription lookup fails', async () => {
+    const scripted = stubServingPath({ viewCount: 10_000, subscriptionUnavailable: true });
+    const context = ctx();
+    const res = await worker.fetch(new Request(WIDGET_URL), env, context);
+    await Promise.all(context.pending);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ announcements: [] });
+    expect(scripted.slice(0, 4).map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/widgets',
+      '/rest/v1/subscriptions',
+      '/rest/v1/announcements',
+    ]);
+  });
+
   it('samples timing for each successful operation in an eligible serve', async () => {
     vi.mocked(Math.random).mockReturnValue(0);
     stubServingPath({ viewCount: 0 });
     const context = ctx();
-    const request = new Request('https://widgets.test/widget/sampled-w1', {
+    const request = new Request(`https://widgets.test/widget/${SAMPLED_WIDGET_ID}`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
     });
     await worker.fetch(request, env, context);
@@ -176,14 +226,14 @@ describe('widget serving path PostgREST cost', () => {
   it('emits unsampled billing and metering warnings while serving through failures', async () => {
     stubServingPath({ viewCount: 0, billingUnavailable: true, writeUnavailable: true });
     const context = ctx();
-    const request = new Request('https://widgets.test/widget/fail-open-w1', {
+    const request = new Request(`https://widgets.test/widget/${FAIL_OPEN_WIDGET_ID}`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
     });
     const res = await worker.fetch(request, env, context);
     await Promise.all(context.pending);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ widgetId: 'fail-open-w1', announcements: [] });
+    expect(await res.json()).toMatchObject({ widgetId: FAIL_OPEN_WIDGET_ID, announcements: [] });
     expect(console.info).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalledTimes(2);
     for (const [operation, outcome] of [

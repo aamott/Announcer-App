@@ -168,7 +168,7 @@ Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare en
 
 ### Widget billing monitoring
 
-Both widget workers enable Workers Logs and retain application warnings. The runtime samples healthy operations at 1% and leaves invocation logs disabled. In the worker's Observability view, filter on `event = widget_billing` and chart p95 of `duration_ms` per `operation` for healthy outcomes. The operations are `billing_read`, `announcement_read`, and `usage_write`. To estimate either failure rate, divide its warning count by that count plus 100 times the matching operation's healthy sample count. Check sample volume before interpreting percentiles or rates.
+Both widget workers enable Workers Logs and retain application warnings. The runtime samples healthy operations at 1% and leaves invocation logs disabled. In the worker's Observability view, filter on `event = widget_billing` and chart p95 of `duration_ms` per `operation` for healthy outcomes. The operations are `billing_read`, `announcement_read`, and `usage_write`. Normal subscription reads are part of the widget query. `billing_read` measures the usage lookup and any fallback subscription read. To estimate either failure rate, divide its warning count by that count plus 100 times the matching operation's healthy sample count. Check sample volume before interpreting percentiles or rates.
 
 In [Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitors/), create two account-scoped threshold monitors on Workers Logs, if the dataset is available. Filter both to the target worker, warning severity, and `event = widget_billing`. Count matching records.
 

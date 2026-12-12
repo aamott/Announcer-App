@@ -39,7 +39,10 @@ function headers(c: SupabaseCreds, extra: Record<string, string> = {}): Record<s
   };
 }
 
-interface OwnerSubscription {
+const OWNER_SUBSCRIPTION_COLUMNS =
+  'tier,status,payg_enabled,spending_cap_cents,current_period_start';
+
+export interface OwnerSubscription {
   readonly tier: Tier;
   readonly status: SubscriptionStatus;
   readonly payg_enabled: boolean;
@@ -55,7 +58,7 @@ export async function fetchOwnerSubscription(
   const c = creds(env);
   const response = await fetch(
     `${c.url}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(ownerId)}` +
-      '&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1',
+      `&select=${OWNER_SUBSCRIPTION_COLUMNS}&limit=1`,
     { headers: headers(c) },
   );
   if (!response.ok) throw new Error(`Subscription lookup failed: ${response.status}`);
@@ -68,6 +71,7 @@ export interface WidgetRow {
   readonly id: string;
   /** Account whose subscription, allowance, and spending controls govern serving. */
   readonly owner_id: string;
+  readonly owner?: { readonly subscription: OwnerSubscription | null } | null;
   readonly config: WidgetConfig;
   /** Lifecycle columns. Optional so pre-lifecycle rows/fixtures remain valid. */
   readonly status?: WidgetStatus;
@@ -95,8 +99,19 @@ async function isUnknownColumnError(res: Response, columnPattern: RegExp): Promi
   }
 }
 
+async function retryWithoutSubscription(response: Response): Promise<boolean> {
+  if (response.status !== 400) return true;
+  const error = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  if (typeof error !== 'object' || error === null || !('code' in error)) return false;
+  return error.code === 'PGRST200' || error.code === 'PGRST201';
+}
+
 /**
- * Loads a widget's config + lifecycle state, or `null` if it does not exist.
+ * Loads metadata and the owner's subscription in one read. If the subscription
+ * join fails, fall back to metadata so billing can fail open separately.
  *
  * Deploy-order fallback: additive migration 0009 should be applied before this
  * runtime, but a brief skew must not become a public widget outage. If the
@@ -106,17 +121,24 @@ async function isUnknownColumnError(res: Response, columnPattern: RegExp): Promi
  * consumed by `loadWidgetRuntimeState`.
  */
 export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow | null> {
+  // PostgreSQL accepts optional hyphens between groups of four hex digits.
+  if (!/^[a-f0-9]{4}(?:-?[a-f0-9]{4}){7}$/i.test(widgetId)) return null;
   const c = creds(env);
   const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
-  const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at&limit=1`;
-  const res = await fetch(lifecycleUrl, { headers: headers(c) });
+  const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at`;
+  const subscription = `owner:users!widgets_owner_id_fkey(subscription:subscriptions!subscriptions_user_id_fkey(${OWNER_SUBSCRIPTION_COLUMNS}))`;
+  const options = { headers: headers(c) };
+  let res = await fetch(`${lifecycleUrl},${subscription}&limit=1`, options);
+  if (!res.ok && (await retryWithoutSubscription(res))) {
+    res = await fetch(`${lifecycleUrl}&limit=1`, options);
+  }
 
   if (!res.ok) {
     if (!(await isUnknownColumnError(res, /status|deleted_at|first_served_at/))) {
       throw new Error(`fetchWidget failed: ${res.status}`);
     }
     const legacyUrl = `${baseQuery}&select=id,owner_id,config&limit=1`;
-    const legacyRes = await fetch(legacyUrl, { headers: headers(c) });
+    const legacyRes = await fetch(legacyUrl, options);
     if (!legacyRes.ok) throw new Error(`fetchWidget legacy fallback failed: ${legacyRes.status}`);
     const rows = (await legacyRes.json()) as WidgetRow[];
     return rows[0] ?? null;

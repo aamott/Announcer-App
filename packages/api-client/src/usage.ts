@@ -1,91 +1,55 @@
-/**
- * Read-only access to `usage_events` for INFORMATIONAL analytics (WP-10).
- *
- * IMPORTANT: this data is informational only. It is **NOT** the billing source
- * of truth — Stripe is (see `plans/features/database.md` and
- * `plans/features/billing.md`). Never compute billable usage from these
- * rows; billing is reconciled from Stripe-verified billing events (WP-11).
- *
- * Reads run with the caller's anon session; Row Level Security (migration 0002,
- * `usage_events_select_member`) limits visibility to widgets the user is a
- * member of. These helpers never bypass RLS — a denied read surfaces as an
- * error rather than leaking another tenant's data.
- *
- * The functions are pure data-access (they take an explicit `SupabaseClient`),
- * which keeps them framework-agnostic and unit-testable with a fake client.
- */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-/** Table + the minimal column set needed to aggregate view counts. */
-const USAGE_EVENTS_TABLE = 'usage_events';
-const USAGE_VIEW_COLUMNS = 'widget_id, occurred_at, view_count';
-
-/**
- * A single recorded usage event, slimmed to just what view aggregation needs.
- *
- * We intentionally omit `id` and `billing_reported`: analytics must not surface
- * or depend on billing-reporting state (Stripe owns billing).
- */
+/** Informational daily usage for a widget, scoped by the caller's RLS policies. */
 export interface UsageView {
   readonly widgetId: string;
-  /** ISO-8601 timestamp (UTC) the views occurred at. */
+  /** ISO-8601 timestamp at the beginning of the UTC day. */
   readonly occurredAt: string;
-  /** Number of views recorded by this event (>= 1). */
   readonly views: number;
 }
 
-/** Shape of a `usage_events` row (selected columns) as returned by Supabase. */
-interface UsageViewRow {
-  widget_id: string;
-  occurred_at: string;
-  view_count: number;
+interface UsageDayRow {
+  readonly widget_id: string;
+  readonly usage_date: string;
+  readonly view_count: number;
 }
 
-/** Optional filters for {@link listUsageViews}. */
 export interface UsageQuery {
-  /** Restrict to a single widget (the widget-detail Analytics tab). */
   readonly widgetId?: string;
-  /** Only include events at/after this ISO-8601 timestamp. */
-  readonly since?: string;
+  /** Inclusive lower bound as a YYYY-MM-DD UTC date. */
+  readonly sinceDay?: string;
 }
 
-/**
- * Lists usage events visible to the current user, oldest first.
- *
- * Visibility is enforced by RLS, not by this query. The result is intended to
- * be aggregated client-side into the Phase 1 metrics (total / monthly /
- * per-widget views). For larger datasets this should move to a DB-side
- * aggregate (RPC or materialized view); Phase 1's internal MVP volume does not
- * require it yet.
- *
- * @param client - Supabase client (anon session).
- * @param query - Optional widget + time-window filters.
- * @returns Slim, camelCased usage views ready for aggregation.
- */
+// Keep in sync with list_widget_usage_days. The scalar response bypasses the
+// PostgREST row cap, so a short page always means the query is exhausted.
+const USAGE_PAGE_SIZE = 500;
+
 export async function listUsageViews(
   client: SupabaseClient,
   query: UsageQuery = {},
 ): Promise<UsageView[]> {
-  let request = client
-    .from(USAGE_EVENTS_TABLE)
-    .select(USAGE_VIEW_COLUMNS)
-    .order('occurred_at', { ascending: true });
+  const views: UsageView[] = [];
+  let cursor: UsageDayRow | undefined;
 
-  if (query.widgetId) {
-    request = request.eq('widget_id', query.widgetId);
-  }
-  if (query.since) {
-    request = request.gte('occurred_at', query.since);
-  }
+  for (;;) {
+    const { data, error } = await client.rpc('list_widget_usage_days', {
+      p_widget_id: query.widgetId,
+      p_since: query.sinceDay,
+      p_after_widget: cursor?.widget_id,
+      p_after_day: cursor?.usage_date,
+    });
+    if (error) throw new Error(`Failed to load daily usage: ${error.message}`);
+    if (!Array.isArray(data)) throw new Error('Expected a page of daily usage totals');
 
-  const { data, error } = await request;
-  if (error) {
-    throw new Error(`Failed to load usage events: ${error.message}`);
+    const page = data as UsageDayRow[];
+    for (const row of page) {
+      views.push({
+        widgetId: row.widget_id,
+        occurredAt: `${row.usage_date}T00:00:00Z`,
+        views: row.view_count,
+      });
+    }
+    if (page.length < USAGE_PAGE_SIZE) return views;
+    cursor = page.at(-1);
   }
-
-  return ((data ?? []) as UsageViewRow[]).map((row) => ({
-    widgetId: row.widget_id,
-    occurredAt: row.occurred_at,
-    views: row.view_count,
-  }));
 }

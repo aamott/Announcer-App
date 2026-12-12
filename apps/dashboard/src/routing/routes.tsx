@@ -24,16 +24,27 @@ import { ResetPasswordRequestPage } from '../pages/auth/ResetPasswordRequestPage
 import { UpdatePasswordPage } from '../pages/auth/UpdatePasswordPage.js';
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage.js';
 import { OverviewPage } from '../pages/OverviewPage.js';
-import { ContentPage } from '../pages/ContentPage.js';
 import { WidgetsPage } from '../pages/WidgetsPage.js';
-import { AnalyticsPage } from '../pages/AnalyticsPage.js';
-import { BillingPage } from '../pages/BillingPage.js';
 import { AccountPage } from '../pages/AccountPage.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { WidgetPage } from '../pages/widget/WidgetPage.js';
-import { WidgetSettingsPage } from '../pages/widget/WidgetSettingsPage.js';
 import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
 import { EmbedTestPage } from '../pages/widget/EmbedTestPage.js';
+
+const ContentPage = lazy(() =>
+  import('../pages/ContentPage.js').then((module) => ({ default: module.ContentPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import('../pages/AnalyticsPage.js').then((module) => ({ default: module.AnalyticsPage })),
+);
+const BillingPage = lazy(() =>
+  import('../pages/BillingPage.js').then((module) => ({ default: module.BillingPage })),
+);
+const WidgetSettingsPage = lazy(() =>
+  import('../pages/widget/WidgetSettingsPage.js').then((module) => ({
+    default: module.WidgetSettingsPage,
+  })),
+);
 
 // Monaco and the designer internals are substantial; keep them out of both the
 // ordinary dashboard entry bundle and this shared route module's initial graph.

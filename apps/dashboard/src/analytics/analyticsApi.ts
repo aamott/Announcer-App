@@ -2,8 +2,8 @@
  * Dashboard-side analytics service (WP-10).
  *
  * Thin wrapper that resolves the browser Supabase client and delegates to the
- * typed, read-only `usage_events` access in `@announceit/api-client`. Reads run
- * with the caller's anon session; RLS is the authoritative visibility layer.
+ * read-only daily totals in `@announceit/api-client`. RLS scopes usage
+ * to the caller's session.
  *
  * Analytics is INFORMATIONAL only — never the billing source of truth (Stripe
  * is). This service intentionally exposes no write paths.

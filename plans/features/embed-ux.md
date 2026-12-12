@@ -36,4 +36,6 @@ The embed uses semantic regions/feed markup, text rather than HTML injection for
 
 ## Caching and failure behavior
 
+Payload requests with malformed widget IDs return 404 before a database lookup.
+
 Browser HTTP caching remains the billing-correctness boundary for normal active content. Local storage is only a short-lived first-paint optimization. Cache never suppresses a fresh network request and never transmits cache-hit state to the runtime. Lifecycle-unavailable and billing-restricted responses clear the local first-paint cache once received. Transient request failures preserve cached content within its TTL.

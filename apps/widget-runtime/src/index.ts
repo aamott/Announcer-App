@@ -103,7 +103,11 @@ export default {
           // boundary is reached, serve the restricted state and do NOT count a view.
           // Fails open (serves content) when billing data is unavailable.
           const billingStartedAt = performance.now();
-          const serving = await evaluateWidgetSpending(env, result.widget.owner_id);
+          const serving = await evaluateWidgetSpending(
+            env,
+            result.widget.owner_id,
+            result.widget.owner?.subscription,
+          );
           let billingOutcome: 'allowed' | 'restricted' | 'fail_open' = 'fail_open';
           if (serving) billingOutcome = serving.canServe ? 'allowed' : 'restricted';
           logBillingOperation('billing_read', billingOutcome, billingStartedAt);

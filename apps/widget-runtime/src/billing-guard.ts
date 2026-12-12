@@ -13,18 +13,20 @@ import {
 } from '@announceit/billing';
 import { sumOwnerWidgetViewsSince } from '@announceit/billing/usage';
 import { paygCentsPerView, type Env } from './env.js';
-import { fetchOwnerSubscription } from './supabase.js';
+import { fetchOwnerSubscription, type OwnerSubscription } from './supabase.js';
 
-/** Uses the owner read with the served widget so the widget needs only one read. */
+/** An omitted subscription means the widget was loaded without the relationship. */
 export async function evaluateWidgetSpending(
   env: Env,
   ownerId: string,
+  subscription?: OwnerSubscription | null,
 ): Promise<ServingEvaluation | null> {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey } = env;
   if (!url || !serviceRoleKey) return null;
 
   try {
-    const sub = await fetchOwnerSubscription(env, ownerId);
+    const sub =
+      subscription === undefined ? await fetchOwnerSubscription(env, ownerId) : subscription;
     const tier = entitledTier(sub?.tier ?? 'free', sub?.status);
     const periodStart = resolveUsagePeriodStartIso({
       effectiveTier: tier,
