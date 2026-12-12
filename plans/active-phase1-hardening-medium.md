@@ -27,4 +27,4 @@ See `plans/phase1-hardening/` — status is visible in filenames. The proposed g
 
 ## Runtime usage
 
-`plan:runtime-usage-metering-plan` selected exact per-widget daily totals. `plan:runtime-usage-rollup` implements the read optimization before the separate event-write volume work.
+`plan:runtime-usage-metering-plan` selected exact per-widget daily totals. `plan:runtime-usage-rollup` implemented and locally verified the read optimization. Deploy the schema before its worker callers. Event-write volume remains a separate story.

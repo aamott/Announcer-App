@@ -54,15 +54,14 @@ interface CapturedPatch {
 
 function stubSupabase(
   row: Record<string, unknown>,
-  options: { widgets?: Record<string, unknown>[]; usage?: Record<string, unknown>[] } = {},
-): { patches: CapturedPatch[]; urls: string[] } {
+  views = 0,
+): { patches: CapturedPatch[]; usageQueries: Record<string, unknown>[] } {
   const patches: CapturedPatch[] = [];
-  const urls: string[] = [];
+  const usageQueries: Record<string, unknown>[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: { method?: string; body?: string }) => {
       const url = String(input);
-      urls.push(url);
       if (init?.method === 'PATCH') {
         patches.push({ body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
         return {
@@ -73,13 +72,14 @@ function stubSupabase(
       if (url.includes('subscriptions?')) {
         return { ok: true, json: async () => [row] } as unknown as Response;
       }
-      if (url.includes('widgets?')) {
-        return { ok: true, json: async () => options.widgets ?? [] } as unknown as Response;
+      if (url.endsWith('/rpc/sum_owner_widget_views_since') && init?.method === 'POST') {
+        usageQueries.push(JSON.parse(init.body ?? '{}') as Record<string, unknown>);
+        return Response.json(views);
       }
-      return { ok: true, json: async () => options.usage ?? [] } as unknown as Response;
+      throw new Error(`Unexpected billing request: ${url}`);
     }),
   );
-  return { patches, urls };
+  return { patches, usageQueries };
 }
 
 describe('changeSubscription tier mirroring', () => {
@@ -165,7 +165,7 @@ describe('changeSubscription tier mirroring', () => {
         status: 'incomplete',
         payg_enabled: true,
       },
-      { widgets: [{ id: 'w1' }], usage: [{ view_count: 100_500 }] },
+      100_500,
     );
 
     const status = await buildStatus(baseEnv, 'user-1');
@@ -183,44 +183,33 @@ describe('changeSubscription tier mirroring', () => {
   it('uses the current UTC month rather than a static/epoch period for free-effective rows', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
-    const { urls } = stubSupabase(
-      { ...freeRow, current_period_start: new Date(0).toISOString() },
-      { widgets: [{ id: 'w1' }], usage: [] },
-    );
+    const { usageQueries } = stubSupabase({
+      ...freeRow,
+      current_period_start: new Date(0).toISOString(),
+    });
 
     await buildStatus(baseEnv, 'user-1');
 
-    const usageUrl = urls.find((url) => url.includes('usage_events?'));
-    expect(decodeURIComponent(usageUrl ?? '')).toContain(
-      'occurred_at=gte.2026-06-01T00:00:00.000Z',
-    );
-    expect(decodeURIComponent(usageUrl ?? '')).not.toContain('occurred_at=gte.1970-01-01');
+    expect(usageQueries).toEqual([{ p_owner_id: 'user-1', p_since: '2026-06-01T00:00:00.000Z' }]);
     vi.useRealTimers();
   });
 
   it('uses the mirrored Stripe period for an entitled paid subscription', async () => {
     const stripePeriodStart = '2026-06-07T08:00:00.000Z';
-    const { urls } = stubSupabase(
-      {
-        ...freeRow,
-        tier: 'standard',
-        stripe_subscription_id: 'sub_1',
-        current_period_start: stripePeriodStart,
-      },
-      { widgets: [{ id: 'w1' }], usage: [] },
-    );
+    const { usageQueries } = stubSupabase({
+      ...freeRow,
+      tier: 'standard',
+      stripe_subscription_id: 'sub_1',
+      current_period_start: stripePeriodStart,
+    });
 
     await buildStatus(baseEnv, 'user-1');
 
-    const usageUrl = urls.find((url) => url.includes('usage_events?'));
-    expect(decodeURIComponent(usageUrl ?? '')).toContain(`occurred_at=gte.${stripePeriodStart}`);
+    expect(usageQueries).toEqual([{ p_owner_id: 'user-1', p_since: stripePeriodStart }]);
   });
 
   it('keeps paid-tier entitlements during the past_due dunning window', async () => {
-    stubSupabase(
-      { ...freeRow, tier: 'standard', status: 'past_due', payg_enabled: true },
-      { widgets: [{ id: 'w1' }], usage: [{ view_count: 100_500 }] },
-    );
+    stubSupabase({ ...freeRow, tier: 'standard', status: 'past_due', payg_enabled: true }, 100_500);
 
     const status = await buildStatus(baseEnv, 'user-1');
 
