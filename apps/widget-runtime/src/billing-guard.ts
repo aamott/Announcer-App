@@ -7,6 +7,7 @@ import {
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
+  isPaygActivated,
   resolveUsagePeriodStartIso,
   type ServingEvaluation,
 } from '@announceit/billing';
@@ -38,7 +39,9 @@ export async function evaluateWidgetSpending(
     return evaluateServing({
       tier,
       viewsThisPeriod,
-      paygEnabled: entitledPaygEnabled(sub?.payg_enabled ?? false, sub?.status),
+      paygEnabled:
+        isPaygActivated(env.PAYG_ACTIVATED) &&
+        entitledPaygEnabled(sub?.payg_enabled ?? false, sub?.status),
       paygCentsPerView: paygCentsPerView(env),
       spendingCapCents: sub?.spending_cap_cents ?? null,
     });

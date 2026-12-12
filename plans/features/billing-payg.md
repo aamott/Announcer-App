@@ -8,6 +8,8 @@ Principles and tiers: `features/billing.md`.
 
 **Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship as an independent cost-control boundary alongside the launch view-allowance cap. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
 
+The API and widget runtime both require `PAYG_ACTIVATED=true` before honoring account opt-ins. With the switch off, the API rejects new enablement and the widget applies the included allowance even if a stored mirror says PAYG is enabled. Spending cap changes and opt-outs remain available.
+
 When 1.1 ships: disabled by default. User must: enable PAYG → configure spending cap → confirm.
 
 ## Spending cap
