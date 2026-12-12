@@ -7,6 +7,7 @@
 import { expect, isConfigured, SEEDED_WIDGET_ID, test } from './fixtures/auth.fixture.js';
 import { clickRadioLabel } from './helpers/utils.js';
 
+// These tests need both a Supabase URL and anon key; skip when either is absent.
 test.skip(!isConfigured, 'Supabase env vars are not configured');
 
 test.describe('widget designer route', () => {

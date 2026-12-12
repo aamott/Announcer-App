@@ -46,14 +46,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ['e2e/**/*.spec.ts'],
-    rules: {
-      // Playwright specs use conditional skips with explicit reasons to gate
-      // hosted-environment tests when local Supabase/E2E config is absent.
-      'sonarjs/no-skipped-tests': 'off',
-    },
-  },
-  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       parserOptions: {
