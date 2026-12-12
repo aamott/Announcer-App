@@ -8,7 +8,7 @@
  * date-range picker and no charting library. Read-only and INFORMATIONAL —
  * not the billing source of truth (Stripe is).
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, FilterChips, Spinner, StatusMessage } from '@announceit/ui';
 import { Page } from '../components/Page.js';
@@ -38,6 +38,34 @@ export function AnalyticsPage() {
     setSearchParams(next === '30d' ? {} : { range: next }, { replace: true });
   }
 
+  let body: ReactNode;
+  if (loading) {
+    body = <Spinner label="Loading analytics" />;
+  } else if (error) {
+    body = (
+      <StatusMessage tone="error">
+        {error}{' '}
+        <button type="button" className="font-semibold underline" onClick={reload}>
+          Try again
+        </button>
+      </StatusMessage>
+    );
+  } else if (widgets.length === 0 && !report.hasAnyData) {
+    body = (
+      <EmptyState
+        title="No analytics yet"
+        description="Once your widgets receive traffic, view metrics will appear here."
+        action={
+          <Link to="/widgets" className="font-semibold text-primary underline">
+            Open widgets
+          </Link>
+        }
+      />
+    );
+  } else {
+    body = <AnalyticsDashboard report={report} />;
+  }
+
   return (
     <Page
       title="Analytics"
@@ -51,28 +79,7 @@ export function AnalyticsPage() {
         />
       }
     >
-      {loading ? (
-        <Spinner label="Loading analytics" />
-      ) : error ? (
-        <StatusMessage tone="error">
-          {error}{' '}
-          <button type="button" className="font-semibold underline" onClick={reload}>
-            Try again
-          </button>
-        </StatusMessage>
-      ) : widgets.length === 0 && !report.hasAnyData ? (
-        <EmptyState
-          title="No analytics yet"
-          description="Once your widgets receive traffic, view metrics will appear here."
-          action={
-            <Link to="/widgets" className="font-semibold text-primary underline">
-              Open widgets
-            </Link>
-          }
-        />
-      ) : (
-        <AnalyticsDashboard report={report} />
-      )}
+      {body}
     </Page>
   );
 }

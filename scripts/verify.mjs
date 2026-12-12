@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const npmCli = process.env.npm_execpath;
 const useShell = !npmCli && process.platform === 'win32';
-const command = npmCli ? process.execPath : useShell ? 'npm.cmd' : 'npm';
+const fallbackCommand = useShell ? 'npm.cmd' : 'npm';
+const command = npmCli ? process.execPath : fallbackCommand;
 
 async function runCheck(name, script, { args = [], env } = {}) {
   try {
@@ -58,15 +59,27 @@ async function runCheck(name, script, { args = [], env } = {}) {
   }
 }
 
+function failureStatus(result) {
+  return result.signal ? `failed (${result.signal})` : `failed (exit ${result.code})`;
+}
+
 function warningsOnly(output) {
   const lines = output.split(/\r?\n/);
   const included = new Set();
   // Match diagnostic prefixes, not words that also appear in passing test names.
-  const warning =
-    /^(?:\[warn(?:ing)?\]|(?:npm )?warn(?:ing)?\b|(?:\(node:\d+\) )?(?:\[\w+\] )?\w*Warning:|deprecat(?:ed|ion)\b|experimental\b|The CJS build of Vite's Node API is deprecated\b)/i;
+  // Split into sequential patterns so no single regex exceeds the complexity budget.
+  const warningPatterns = [
+    /^\[warn(?:ing)?\]/i,
+    /^(?:npm )?warn(?:ing)?\b/i,
+    /^(?:\(node:\d+\) )?(?:\[\w+\] )?\w*Warning:/i,
+    /^deprecat(?:ed|ion)\b/i,
+    /^experimental\b/i,
+    /^The CJS build of Vite's Node API is deprecated\b/i,
+  ];
+  const isWarningLine = (line) => warningPatterns.some((pattern) => pattern.test(line));
 
   for (let index = 0; index < lines.length; index += 1) {
-    if (!warning.test(lines[index].trimStart())) continue;
+    if (!isWarningLine(lines[index].trimStart())) continue;
     included.add(index);
 
     let previous = index - 1;
@@ -112,7 +125,7 @@ for (const result of results) {
     failures += 1;
     const status = result.error
       ? `could not start: ${result.error.message}`
-      : `failed${result.signal ? ` (${result.signal})` : ` (exit ${result.code})`}`;
+      : failureStatus(result);
     console.error(`\nverify: ${result.name} ${status}`);
     if (result.stdout.trim()) console.error(result.stdout.trim());
     if (result.stderr.trim()) console.error(result.stderr.trim());

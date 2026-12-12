@@ -37,7 +37,7 @@ run('Widget tier quota via direct PostgREST inserts (DB trigger-enforced)', () =
   let anon: SupabaseClient;
   let userId: string;
 
-  const email = `quota.widget.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@example.test`;
+  const email = `quota.widget.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
   const password = 'Sup3r-Secret-Pw!';
 
   /** Counts the owner's live (non-tombstoned) widgets via the service role. */

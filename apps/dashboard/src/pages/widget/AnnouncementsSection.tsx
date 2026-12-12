@@ -11,7 +11,7 @@
  * agree with what is actually served. Presentational: mutations are injected
  * by the page; role gating arrives as plain booleans (hide-never-disable).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Announcement } from '@announceit/types';
 import {
   Button,
@@ -276,6 +276,45 @@ function AnnouncementRow({
   const verb = rowVerbForGroup(group);
   const [confirming, setConfirming] = useState(false);
 
+  let rowActions: ReactNode = null;
+  if (canEdit) {
+    rowActions = confirming ? (
+      <InlineDeleteConfirm
+        busy={busy}
+        onConfirm={() => onDelete(announcement)}
+        onCancel={() => setConfirming(false)}
+      />
+    ) : (
+      <>
+        {/* The contextual verb collapses into the kebab below 640px. */}
+        <button
+          type="button"
+          className={cn(rowActionClasses, 'hidden sm:inline-flex')}
+          disabled={busy}
+          onClick={() => onVerb(announcement, verb)}
+        >
+          {ROW_VERB_LABELS[verb]}
+        </button>
+        <button
+          type="button"
+          className={rowActionClasses}
+          disabled={busy}
+          onClick={() => onEdit(announcement)}
+        >
+          Edit
+        </button>
+        <RowKebab
+          announcement={announcement}
+          verb={verb}
+          busy={busy}
+          onEdit={onEdit}
+          onVerb={onVerb}
+          onRequestDelete={() => setConfirming(true)}
+        />
+      </>
+    );
+  }
+
   return (
     <li className="flex items-center gap-3 px-4 py-3.5">
       <div className="min-w-0 flex-1">
@@ -285,43 +324,7 @@ function AnnouncementRow({
         <p className="m-0 mt-0.5 truncate text-micro text-muted">{announcement.content}</p>
         <RowMeta announcement={announcement} group={group} />
       </div>
-      {canEdit ? (
-        confirming ? (
-          <InlineDeleteConfirm
-            busy={busy}
-            onConfirm={() => onDelete(announcement)}
-            onCancel={() => setConfirming(false)}
-          />
-        ) : (
-          <>
-            {/* The contextual verb collapses into the kebab below 640px. */}
-            <button
-              type="button"
-              className={cn(rowActionClasses, 'hidden sm:inline-flex')}
-              disabled={busy}
-              onClick={() => onVerb(announcement, verb)}
-            >
-              {ROW_VERB_LABELS[verb]}
-            </button>
-            <button
-              type="button"
-              className={rowActionClasses}
-              disabled={busy}
-              onClick={() => onEdit(announcement)}
-            >
-              Edit
-            </button>
-            <RowKebab
-              announcement={announcement}
-              verb={verb}
-              busy={busy}
-              onEdit={onEdit}
-              onVerb={onVerb}
-              onRequestDelete={() => setConfirming(true)}
-            />
-          </>
-        )
-      ) : null}
+      {rowActions}
     </li>
   );
 }
@@ -336,37 +339,41 @@ function EndedRow({
   onDelete,
 }: Omit<RowProps, 'group'>) {
   const [confirming, setConfirming] = useState(false);
+
+  let rowActions: ReactNode = null;
+  if (canEdit) {
+    rowActions = confirming ? (
+      <InlineDeleteConfirm
+        busy={busy}
+        onConfirm={() => onDelete(announcement)}
+        onCancel={() => setConfirming(false)}
+      />
+    ) : (
+      <>
+        <button
+          type="button"
+          className="shrink-0 cursor-pointer font-semibold text-primary"
+          disabled={busy}
+          onClick={() => onVerb(announcement, 'republish')}
+        >
+          Republish
+        </button>
+        <RowKebab
+          announcement={announcement}
+          verb="republish"
+          busy={busy}
+          onEdit={onEdit}
+          onVerb={onVerb}
+          onRequestDelete={() => setConfirming(true)}
+        />
+      </>
+    );
+  }
+
   return (
     <li className="flex items-center gap-2 py-2 text-micro text-muted">
       <span className="min-w-0 flex-1 truncate">{announcement.title}</span>
-      {canEdit ? (
-        confirming ? (
-          <InlineDeleteConfirm
-            busy={busy}
-            onConfirm={() => onDelete(announcement)}
-            onCancel={() => setConfirming(false)}
-          />
-        ) : (
-          <>
-            <button
-              type="button"
-              className="shrink-0 cursor-pointer font-semibold text-primary"
-              disabled={busy}
-              onClick={() => onVerb(announcement, 'republish')}
-            >
-              Republish
-            </button>
-            <RowKebab
-              announcement={announcement}
-              verb="republish"
-              busy={busy}
-              onEdit={onEdit}
-              onVerb={onVerb}
-              onRequestDelete={() => setConfirming(true)}
-            />
-          </>
-        )
-      ) : null}
+      {rowActions}
     </li>
   );
 }

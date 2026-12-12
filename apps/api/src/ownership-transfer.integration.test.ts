@@ -65,7 +65,7 @@ interface Fixture {
 
 /** Creates a disposable confirmed auth user; profile/subscription triggers provision the rest. */
 async function createAuthUser(label: string): Promise<TestUser> {
-  const unique = `${Date.now()}.${Math.random().toString(16).slice(2, 10)}`;
+  const unique = `${Date.now()}.${crypto.randomUUID().slice(0, 8)}`;
   const email = `ownership.${label}.${unique}@example.test`;
   const password = 'Sup3r-Secret-Pw!';
   const res = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {

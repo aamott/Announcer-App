@@ -13,6 +13,7 @@ import { navigateToWidgetTab, uniqueEmail } from './helpers/utils.js';
 import { createConfirmedTestUser, deleteAuthUser } from './helpers/auth-admin.js';
 
 test.describe('Critical Path 5 — Collaborator Invitation', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('invites an existing-account collaborator who can accept through the share deep link', async ({

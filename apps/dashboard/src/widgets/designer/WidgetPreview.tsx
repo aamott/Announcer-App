@@ -274,6 +274,15 @@ export function WidgetPreview({
   const width = PREVIEW_WIDTHS[viewport];
   const announcementCount = readyAnnouncements?.length ?? 0;
 
+  let announcementSummary: string;
+  if (content.status === 'ready') {
+    announcementSummary = `${announcementCount} ${announcementCount === 1 ? 'announcement' : 'announcements'}`;
+  } else if (content.status === 'loading') {
+    announcementSummary = 'loading announcements';
+  } else {
+    announcementSummary = 'announcements unavailable';
+  }
+
   function reloadPreview(): void {
     setFrameReloadKey((key) => key + 1);
     onReloadContent?.();
@@ -414,13 +423,7 @@ export function WidgetPreview({
           </strong>
         </span>
         <span aria-hidden="true">·</span>
-        <span>
-          {content.status === 'ready'
-            ? `${announcementCount} ${announcementCount === 1 ? 'announcement' : 'announcements'}`
-            : content.status === 'loading'
-              ? 'loading announcements'
-              : 'announcements unavailable'}
-        </span>
+        <span>{announcementSummary}</span>
         <span aria-hidden="true">·</span>
         <span>context: {CONTEXT_LABELS[pageContext].replace('…', '').toLowerCase()}</span>
         <span className="ml-auto hidden md:inline">

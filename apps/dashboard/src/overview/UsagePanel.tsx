@@ -17,6 +17,27 @@ function formatMoney(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/** Per-widget views breakdown: dash while unavailable, hint when empty, rows otherwise. */
+function WidgetViewsBreakdown({ rows }: { rows: readonly UsagePanelRow[] | null }) {
+  if (rows === null) return <p className="m-0 mt-2 text-caption text-muted">–</p>;
+  if (rows.length === 0) {
+    return <p className="m-0 mt-2 text-caption text-muted">No views recorded yet.</p>;
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {rows.map((row) => (
+        <div key={row.widgetId} className="flex items-center justify-between gap-3 text-caption">
+          <span className="truncate text-muted">{row.name}</span>
+          <span className="font-semibold text-foreground">
+            {formatViews(row.views)}
+            {row.restricted ? <span className="text-warning"> ⚠</span> : null}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** One per-widget usage row for the breakdown. */
 export interface UsagePanelRow {
   readonly widgetId: string;
@@ -86,26 +107,7 @@ export function UsagePanel({ billing, rows }: UsagePanelProps) {
         <h3 className="m-0 text-micro font-semibold tracking-wider text-muted uppercase">
           Views by widget
         </h3>
-        {rows === null ? (
-          <p className="m-0 mt-2 text-caption text-muted">–</p>
-        ) : rows.length === 0 ? (
-          <p className="m-0 mt-2 text-caption text-muted">No views recorded yet.</p>
-        ) : (
-          <div className="mt-2 flex flex-col gap-2">
-            {rows.map((row) => (
-              <div
-                key={row.widgetId}
-                className="flex items-center justify-between gap-3 text-caption"
-              >
-                <span className="truncate text-muted">{row.name}</span>
-                <span className="font-semibold text-foreground">
-                  {formatViews(row.views)}
-                  {row.restricted ? <span className="text-warning"> ⚠</span> : null}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        <WidgetViewsBreakdown rows={rows} />
       </div>
     </aside>
   );

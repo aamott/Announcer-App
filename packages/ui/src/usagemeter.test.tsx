@@ -48,8 +48,10 @@ describe('UsageMeter', () => {
 
   it('clamps over-cap display width while reporting the true value', () => {
     render(<UsageMeter value={1200} max={1000} label="Included allowance" />);
+    const bar = screen.getByRole('progressbar');
     expect(barFill().style.width).toBe('100%');
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1200');
+    expect(bar.getAttribute('aria-valuenow')).toBe('1000');
+    expect(bar.getAttribute('aria-valuetext')).toBe('120% used');
     expect(screen.getByText('120%')).toBeTruthy();
   });
 
@@ -80,8 +82,11 @@ describe('UsageMeter', () => {
 
     const { rerender } = render(<UsageMeter value={0} max={0} label="Included allowance" />);
     expect(barFill().className).toContain('bg-primary');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('1');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
 
     rerender(<UsageMeter value={5} max={0} label="Included allowance" />);
     expect(barFill().className).toContain('bg-danger');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');
   });
 });

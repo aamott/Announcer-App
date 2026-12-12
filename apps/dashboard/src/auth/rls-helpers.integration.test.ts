@@ -35,9 +35,7 @@ run('private SECURITY DEFINER RLS helpers', () => {
   const password = 'Sup3r-Secret-Pw!';
 
   async function createUser(label: string): Promise<TestUser> {
-    const email = `rls-helper.${label}.${Date.now()}.${Math.random()
-      .toString(16)
-      .slice(2, 8)}@example.test`;
+    const email = `rls-helper.${label}.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
     const created = await admin.auth.admin.createUser({
       email,
       password,

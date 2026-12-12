@@ -277,6 +277,8 @@ Keep `db.seed.enabled` false and do not add `remotes` entries just to connect pr
 
 The daily widget usage migration backfills totals from `usage_events` under a write lock and installs the maintenance trigger in the same transaction. Test the backfill duration on representative data before promotion. Verify the service-role `sum_owner_widget_views_since` RPC is live before deploying its worker callers. Rolling back the workers restores the raw-event reader while the additive migration continues maintaining totals.
 
+Deploy the `dashboard_daily_usage` migration before the dashboard that calls `list_widget_usage_days`. In hosted dev, verify the RPC as a signed-in widget member before releasing the dashboard. The migration reuses existing daily totals and needs no backfill.
+
 ## Recommended first deploy
 
 Do one manual deploy first so you can verify Cloudflare resources and secrets before relying on automation.

@@ -64,7 +64,7 @@ async function listCollaboratorRows(): Promise<{ id: string; user_id: string }[]
 
 /** Creates a disposable invitee account through the Supabase admin API. */
 async function createInvitee(): Promise<{ id: string; email: string }> {
-  const email = `quota.collab.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@example.test`;
+  const email = `quota.collab.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
   const res = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
     method: 'POST',
     headers: serviceHeaders,
@@ -166,7 +166,7 @@ run('API collaborator quota (live, DB trigger-enforced)', () => {
       expect(res.status).toBe(200);
     }
     const rows = await listCollaboratorRows();
-    expect(rows.length).toBe(STANDARD_COLLABORATOR_LIMIT - RACE_SEATS);
+    expect(rows).toHaveLength(STANDARD_COLLABORATOR_LIMIT - RACE_SEATS);
   });
 
   it('never exceeds the cap under concurrent invites; losers get the typed 409', async () => {
@@ -190,7 +190,7 @@ run('API collaborator quota (live, DB trigger-enforced)', () => {
     // The cap invariant: exactly RACE_SEATS of the racers won, and the widget
     // sits exactly at the standard-tier cap — never beyond it.
     const rows = await listCollaboratorRows();
-    expect(rows.length).toBe(STANDARD_COLLABORATOR_LIMIT);
+    expect(rows).toHaveLength(STANDARD_COLLABORATOR_LIMIT);
 
     // Every losing invite carries the typed limit message, not a raw failure.
     for (const res of responses) {

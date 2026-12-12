@@ -36,7 +36,7 @@ run('Announcement CRUD via Supabase (RLS-enforced)', () => {
   let userId: string;
   let widgetId: string;
 
-  const email = `wp08.content.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@example.test`;
+  const email = `wp08.content.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
   const password = 'Sup3r-Secret-Pw!';
 
   beforeAll(async () => {

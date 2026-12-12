@@ -40,7 +40,14 @@ export function RelativeTime({ date, now, locale, ...rest }: RelativeTimeProps) 
   if (Number.isNaN(dateMs)) {
     return null;
   }
-  const nowMs = now === undefined ? Date.now() : now instanceof Date ? now.getTime() : now;
+  let nowMs: number;
+  if (now === undefined) {
+    nowMs = Date.now();
+  } else if (now instanceof Date) {
+    nowMs = now.getTime();
+  } else {
+    nowMs = now;
+  }
 
   const diffSeconds = (dateMs - nowMs) / 1000;
   const absSeconds = Math.abs(diffSeconds);

@@ -222,9 +222,16 @@ export async function ensureE2eWidgetFixture(env, ownerAccount, fetchImpl = fetc
     });
   }
 
+  let status = 'kept existing';
+  if (created) {
+    status = 'created';
+  } else if (repaired) {
+    status = 'repaired';
+  }
+
   return {
     id: widget.id ?? widgetId,
-    status: created ? 'created' : repaired ? 'repaired' : 'kept existing',
+    status,
   };
 }
 

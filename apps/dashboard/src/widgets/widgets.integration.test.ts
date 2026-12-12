@@ -35,7 +35,7 @@ run('Widget CRUD via Supabase (RLS-enforced)', () => {
   let anon: SupabaseClient;
   let userId: string;
 
-  const email = `wp07.widgets.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@example.test`;
+  const email = `wp07.widgets.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
   const password = 'Sup3r-Secret-Pw!';
 
   beforeAll(async () => {

@@ -24,7 +24,7 @@
  *   - Pass `widgetLabel` (widget page, or any edit) to show the fixed widget as
  *     read-only context with no picker.
  */
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Input, Select, StatusMessage, Textarea, cn } from '@announceit/ui';
 import {
   DRAFT_KEY_PREFIX,
@@ -232,18 +232,14 @@ export function AnnouncementEditor({
   // --- Scheduling derivation + validation ------------------------------------
   // The controls show dates and local minutes. Preserve exact saved instants
   // until the scheduling controls change, including a cutoff set by End now.
-  const startsAtIso =
-    timing === baseline.timing && startInput === baseline.startInput
-      ? (initial?.startsAt ?? null)
-      : timing === 'schedule'
-        ? localDateTimeInputToIso(startInput)
-        : null;
-  const endsAtIso =
-    endsMode === baseline.endsMode && endInput === baseline.endInput
-      ? (initial?.endsAt ?? null)
-      : endsMode === 'auto'
-        ? dateInputToEndOfDayIso(endInput)
-        : null;
+  let startsAtIso = initial?.startsAt ?? null;
+  if (timing !== baseline.timing || startInput !== baseline.startInput) {
+    startsAtIso = timing === 'schedule' ? localDateTimeInputToIso(startInput) : null;
+  }
+  let endsAtIso = initial?.endsAt ?? null;
+  if (endsMode !== baseline.endsMode || endInput !== baseline.endInput) {
+    endsAtIso = endsMode === 'auto' ? dateInputToEndOfDayIso(endInput) : null;
+  }
 
   const startMissing = timing === 'schedule' && startsAtIso === null;
   const endMissing = endsMode === 'auto' && endsAtIso === null;
@@ -286,6 +282,75 @@ export function AnnouncementEditor({
     });
   }
 
+  // Widget context block: a required picker in the hub create flow, or the
+  // fixed widget name as read-only context when no picker is rendered.
+  let widgetFieldNode: ReactNode = null;
+  if (showPicker) {
+    widgetFieldNode = (
+      <div className={fieldClass}>
+        <label htmlFor={fieldId('widget')}>Widget</label>
+        <Select
+          id={fieldId('widget')}
+          value={widgetId}
+          disabled={busy}
+          onChange={(e) => setWidgetId(e.target.value)}
+        >
+          {widgetOptions?.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+    );
+  } else if (widgetLabel) {
+    widgetFieldNode = (
+      <p className="text-caption text-muted">
+        Widget: <strong>{widgetLabel}</strong>
+      </p>
+    );
+  }
+
+  // Destructive delete action (edit mode only) with two-step inline confirm.
+  let deleteActionNode: ReactNode = null;
+  if (onDelete && deleteArmed) {
+    deleteActionNode = (
+      <span className="ml-auto flex items-center gap-2">
+        <span className="text-micro font-semibold text-danger">Delete this?</span>
+        <button
+          type="button"
+          className="cursor-pointer text-caption font-semibold text-danger underline"
+          disabled={busy}
+          onClick={() => {
+            clearDraft(draftKey);
+            onDelete();
+          }}
+        >
+          Yes, delete
+        </button>
+        <button
+          type="button"
+          className="cursor-pointer text-caption font-semibold text-foreground underline"
+          disabled={busy}
+          onClick={() => setDeleteArmed(false)}
+        >
+          Keep
+        </button>
+      </span>
+    );
+  } else if (onDelete) {
+    deleteActionNode = (
+      <button
+        type="button"
+        className="ml-auto cursor-pointer text-caption font-semibold text-danger"
+        disabled={busy}
+        onClick={() => setDeleteArmed(true)}
+      >
+        Delete…
+      </button>
+    );
+  }
+
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Announcement editor">
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
@@ -304,27 +369,7 @@ export function AnnouncementEditor({
         </StatusMessage>
       ) : null}
 
-      {showPicker ? (
-        <div className={fieldClass}>
-          <label htmlFor={fieldId('widget')}>Widget</label>
-          <Select
-            id={fieldId('widget')}
-            value={widgetId}
-            disabled={busy}
-            onChange={(e) => setWidgetId(e.target.value)}
-          >
-            {widgetOptions?.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      ) : widgetLabel ? (
-        <p className="text-caption text-muted">
-          Widget: <strong>{widgetLabel}</strong>
-        </p>
-      ) : null}
+      {widgetFieldNode}
 
       <div className={fieldClass}>
         <label htmlFor={fieldId('title')}>Title</label>
@@ -480,41 +525,7 @@ export function AnnouncementEditor({
             Cancel
           </Button>
         ) : null}
-        {onDelete ? (
-          deleteArmed ? (
-            <span className="ml-auto flex items-center gap-2">
-              <span className="text-micro font-semibold text-danger">Delete this?</span>
-              <button
-                type="button"
-                className="cursor-pointer text-caption font-semibold text-danger underline"
-                disabled={busy}
-                onClick={() => {
-                  clearDraft(draftKey);
-                  onDelete();
-                }}
-              >
-                Yes, delete
-              </button>
-              <button
-                type="button"
-                className="cursor-pointer text-caption font-semibold text-foreground underline"
-                disabled={busy}
-                onClick={() => setDeleteArmed(false)}
-              >
-                Keep
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="ml-auto cursor-pointer text-caption font-semibold text-danger"
-              disabled={busy}
-              onClick={() => setDeleteArmed(true)}
-            >
-              Delete…
-            </button>
-          )
-        ) : null}
+        {deleteActionNode}
       </div>
     </form>
   );

@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
+import sonarjs from 'eslint-plugin-sonarjs';
 
 const tailwindRecommended = betterTailwindcss.configs['recommended-error'];
 
@@ -30,6 +31,20 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // SonarQube's JS/TS rules ported to ESLint, so pre-push verify catches the
+  // same class of findings SonarCloud reports on PRs. Must precede blocks that
+  // override settings (its recommended config sets react.version to a sentinel).
+  sonarjs.configs.recommended,
+  {
+    rules: {
+      // Deferred intentionally: complexity remediation is planned as focused
+      // follow-up work rather than large mechanical extractions in this pass.
+      'sonarjs/cognitive-complexity': 'off',
+      // Documented aliases such as IsoTimestamp carry domain meaning in the
+      // shared contracts even when their underlying TypeScript type is string.
+      'sonarjs/redundant-type-aliases': 'off',
+    },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

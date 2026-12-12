@@ -9,6 +9,7 @@
 import { test, expect, isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
 
 test.describe('Critical Path 3 — Announcement Publishing', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('creates and publishes an announcement from the Content hub', async ({

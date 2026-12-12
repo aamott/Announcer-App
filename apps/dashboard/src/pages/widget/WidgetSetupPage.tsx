@@ -99,8 +99,12 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     waitingSince,
   });
   const platform = progress ? getSetupPlatform(progress.platformId) : null;
-  const step: 1 | 2 | 3 =
-    verification.phase === 'verified' || verification.phase === 'stale' ? 3 : platform ? 2 : 1;
+  let step: 1 | 2 | 3 = 1;
+  if (verification.phase === 'verified' || verification.phase === 'stale') {
+    step = 3;
+  } else if (platform) {
+    step = 2;
+  }
 
   function handlePlatformSelect(platformId: SetupPlatformId): void {
     const next = selectGuidedSetupPlatform(widgetId, platformId);

@@ -141,15 +141,18 @@ export function OnboardingChecklist({
 
       <section className="mt-4" aria-label="Your setup journey">
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
-          {progress.steps.map((step, index) => (
-            <StepCard key={step.id} stepNumber={index + 1} status={step.status}>
-              {step.status === 'complete' ? (
+          {progress.steps.map((step, index) => {
+            let body: ReactNode;
+            if (step.status === 'complete') {
+              body = (
                 <CompletedStepBody
                   stepId={step.id}
                   widgets={widgets}
                   firstPublishedTitle={firstPublished?.title ?? null}
                 />
-              ) : step.status === 'incomplete' ? (
+              );
+            } else if (step.status === 'incomplete') {
+              body = (
                 <div className="flex min-h-8 items-center">
                   <div className="min-w-0">
                     <h3 className="text-body font-semibold text-foreground">
@@ -162,7 +165,9 @@ export function OnboardingChecklist({
                     </p>
                   </div>
                 </div>
-              ) : (
+              );
+            } else {
+              body = (
                 <CurrentStepBody
                   stepId={step.id}
                   targetWidget={targetWidget}
@@ -170,9 +175,14 @@ export function OnboardingChecklist({
                   onCreateWidget={onCreateWidget}
                   parallel={step.id === 'install-embed' && publishCurrent}
                 />
-              )}
-            </StepCard>
-          ))}
+              );
+            }
+            return (
+              <StepCard key={step.id} stepNumber={index + 1} status={step.status}>
+                {body}
+              </StepCard>
+            );
+          })}
         </ol>
       </section>
     </div>
@@ -183,6 +193,13 @@ interface StepCardProps {
   readonly stepNumber: number;
   readonly status: ChecklistItemStatus;
   readonly children: ReactNode;
+}
+
+/** Screen-reader label for a step's status. */
+function stepStatusLabel(status: ChecklistItemStatus): string {
+  if (status === 'complete') return 'Done';
+  if (status === 'current') return 'Current';
+  return 'Incomplete';
 }
 
 /** One numbered step row: complete = success check, current = primary, incomplete = muted. */
@@ -209,9 +226,7 @@ function StepCard({ stepNumber, status, children }: StepCardProps) {
           {status === 'complete' ? '✓' : stepNumber}
         </span>
         <div className="min-w-0 flex-1">
-          <span className="sr-only">
-            {`${status === 'complete' ? 'Done' : status === 'current' ? 'Current' : 'Incomplete'}: `}
-          </span>
+          <span className="sr-only">{`${stepStatusLabel(status)}: `}</span>
           {children}
         </div>
         {status === 'complete' ? (
@@ -232,12 +247,12 @@ function CompletedStepBody({
   readonly widgets: readonly Widget[];
   readonly firstPublishedTitle: string | null;
 }) {
-  const detail =
-    stepId === 'create-widget'
-      ? (widgets[0]?.name ?? null)
-      : stepId === 'publish-announcement' && firstPublishedTitle
-        ? `“${firstPublishedTitle}”`
-        : null;
+  let detail: string | null = null;
+  if (stepId === 'create-widget') {
+    detail = widgets[0]?.name ?? null;
+  } else if (stepId === 'publish-announcement' && firstPublishedTitle) {
+    detail = `“${firstPublishedTitle}”`;
+  }
   return (
     <div className="flex min-h-8 items-center">
       <div className="min-w-0">

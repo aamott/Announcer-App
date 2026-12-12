@@ -43,24 +43,20 @@ export function usePassiveEmbedVerification({
   }, [active, onCheck]);
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      const visible = documentIsVisible();
-      setIsVisible(visible);
-      // Returning to the tab is the highest-signal moment: the customer has
-      // usually just visited their site in another tab, so check immediately.
-      if (visible) checkNow();
-    };
-    const handleFocus = () => {
+    // One handler for both wake signals (visibility change and window focus):
+    // returning to the tab is the highest-signal moment — the customer has
+    // usually just visited their site in another tab — so check immediately.
+    const handleWake = () => {
       const visible = documentIsVisible();
       setIsVisible(visible);
       if (visible) checkNow();
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', handleWake);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', handleWake);
     };
   }, [checkNow]);
 

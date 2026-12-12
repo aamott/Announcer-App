@@ -110,15 +110,17 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
   if (input.billing?.billableUsageBlocked) {
     const allowance = input.billing.allowanceRestricted;
     const moneyCap = input.billing.spendingCapBlocked;
+    let title = 'Your widgets are hidden — spending cap reached';
+    if (allowance) {
+      title = moneyCap
+        ? 'Your widgets are hidden — view allowance and spending cap reached'
+        : 'Your widgets are hidden — monthly view allowance reached';
+    }
     items.push({
       id: 'spending-capped',
       kind: 'spending-capped',
       severity: 'warning',
-      title: allowance
-        ? moneyCap
-          ? 'Your widgets are hidden — view allowance and spending cap reached'
-          : 'Your widgets are hidden — monthly view allowance reached'
-        : 'Your widgets are hidden — spending cap reached',
+      title,
       body: allowance
         ? 'Visitors may not see your content while enforcement is active. The included monthly view allowance is exhausted; usage enforcement is best-effort.'
         : 'Visitors may not see your content while enforcement is active. Usage enforcement is best-effort, but the account is currently over cap.',
@@ -181,6 +183,7 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
     const oldestAgeMs = oldest ? input.now - Date.parse(oldest.updatedAt) : 0;
     if (oldest && oldestAgeMs >= STALE_DRAFT_AGE_MS) {
       const days = wholeDays(oldestAgeMs);
+      const dayLabel = days === 1 ? 'day' : 'days';
       const widgetName = widgetNameOf.get(oldest.widgetId);
       const location = widgetName ? ` in ${widgetName}` : '';
       items.push({
@@ -189,12 +192,12 @@ export function deriveAttentionItems(input: AttentionInput): readonly AttentionI
         severity: 'neutral',
         title:
           drafts.length === 1
-            ? `A draft has been waiting ${days} ${days === 1 ? 'day' : 'days'}`
+            ? `A draft has been waiting ${days} ${dayLabel}`
             : `${drafts.length} drafts waiting to be published`,
         body:
           drafts.length === 1
             ? `“${oldest.title}” is still a draft${location}.`
-            : `Oldest is “${oldest.title}”${location} — waiting ${days} ${days === 1 ? 'day' : 'days'}.`,
+            : `Oldest is “${oldest.title}”${location} — waiting ${days} ${dayLabel}.`,
         actions: [
           {
             label: drafts.length === 1 ? 'Review draft' : 'Review drafts',

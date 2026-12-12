@@ -60,6 +60,15 @@ const STEP_ORDER: readonly OnboardingStepId[] = [
  *   passive — it only becomes current once the install step has local or
  *   verified progress, and completes solely on a verified serve.
  */
+/**
+ * Step status: complete when its evidence exists; otherwise current once the
+ * step is actionable, else not yet started.
+ */
+function stepStatus(complete: boolean, actionable: boolean): ChecklistItemStatus {
+  if (complete) return 'complete';
+  return actionable ? 'current' : 'incomplete';
+}
+
 export function deriveOnboardingProgress(input: OnboardingProgressInput): OnboardingProgressState {
   const target = input.widgets.find((widget) => widget.firstServedAt === null) ?? input.widgets[0];
   const verified = input.widgets.find((widget) => widget.firstServedAt !== null) ?? null;
@@ -84,23 +93,11 @@ export function deriveOnboardingProgress(input: OnboardingProgressInput): Onboar
   const statuses: Record<OnboardingStepId, ChecklistItemStatus> = {
     // Creation is the one serial gate: nothing else is actionable before it.
     'create-widget': completion['create-widget'] ? 'complete' : 'current',
-    'publish-announcement': completion['publish-announcement']
-      ? 'complete'
-      : hasWidget
-        ? 'current'
-        : 'incomplete',
-    'install-embed': completion['install-embed']
-      ? 'complete'
-      : hasWidget
-        ? 'current'
-        : 'incomplete',
+    'publish-announcement': stepStatus(completion['publish-announcement'], hasWidget),
+    'install-embed': stepStatus(completion['install-embed'], hasWidget),
     // Passive step: no user action lives here, so it is never "current" until
     // the install step shows progress and only verification remains.
-    'verify-embed': completion['verify-embed']
-      ? 'complete'
-      : completion['install-embed']
-        ? 'current'
-        : 'incomplete',
+    'verify-embed': stepStatus(completion['verify-embed'], completion['install-embed']),
   };
 
   const steps = STEP_ORDER.map((id) => ({ id, status: statuses[id] }));

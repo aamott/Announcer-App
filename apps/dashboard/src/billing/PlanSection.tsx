@@ -45,11 +45,10 @@ export function PlanSection({ status, busy, onChangeTier }: PlanSectionProps) {
       <div className="mt-3 flex flex-col divide-y divide-border">
         {planRows().map((row) => {
           const current = row.tier === status.tier;
-          const actionLabel = current
-            ? null
-            : TIER_ORDER[row.tier] < TIER_ORDER[status.tier]
-              ? 'Downgrade'
-              : 'Upgrade';
+          let actionLabel: string | null = null;
+          if (!current) {
+            actionLabel = TIER_ORDER[row.tier] < TIER_ORDER[status.tier] ? 'Downgrade' : 'Upgrade';
+          }
           return (
             <div key={row.tier} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">
