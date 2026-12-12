@@ -6,7 +6,7 @@ Supported: email/password, Google SSO. Email verification is required for email/
 
 Provider: Supabase Auth. Turnstile on signup/login/reset (`features/security.md`).
 
-The Auth trigger provisions profiles and free subscriptions. A verified dashboard session reads the account's profile and tier together in one RLS-scoped request. The browser attempts a conflict-safe profile repair only after a successful read confirms the profile is missing. A missing or unavailable tier defaults to Free in the dashboard.
+The dashboard bootstraps from Supabase Auth's initial session event and gives precedence to newer sign-in, sign-out, and refresh results. The Auth trigger provisions profiles and free subscriptions. A verified dashboard session reads the account's profile and tier together in one RLS-scoped request. The browser attempts a conflict-safe profile repair only after a successful read confirms the profile is missing. A missing or unavailable tier defaults to Free in the dashboard.
 
 Local Auth email is captured by the Supabase Mailpit inbox. Hosted development Auth needs custom SMTP configured in that Supabase project; the dashboard's Resend API transport does not configure Supabase Auth delivery. Hosted development Auth redirect rules cover the stable `develop` Pages aliases and Pages preview hostnames, while production redirect rules stay exact; see `DEPLOYMENT.md`.
 

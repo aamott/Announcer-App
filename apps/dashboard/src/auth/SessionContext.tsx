@@ -140,12 +140,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       };
     }
     let active = true;
-    const operation = ++operationGeneration.current;
-    void client.auth.getSession().then(({ data }) => {
-      if (operationGeneration.current === operation) void applySession(data.session, operation);
-    });
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
-      if (active) void applySession(session, ++operationGeneration.current);
+    const initialGeneration = ++operationGeneration.current;
+    const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      // Supabase also emits the stored session here. An earlier sign-in,
+      // refresh, or sign-out may already have resolved it or replaced it.
+      if (event === 'INITIAL_SESSION' && operationGeneration.current !== initialGeneration) return;
+      void applySession(session, ++operationGeneration.current);
     });
     return () => {
       active = false;

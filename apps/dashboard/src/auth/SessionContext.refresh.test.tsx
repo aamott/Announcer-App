@@ -65,13 +65,15 @@ describe('SessionProvider refresh', () => {
       user: staleUser,
     } as Session;
 
+    const getSession = vi.fn().mockResolvedValue({ data: { session }, error: null });
     mocks.client = {
       auth: {
-        getSession: vi.fn().mockResolvedValue({ data: { session }, error: null }),
+        getSession,
         getUser: vi.fn().mockResolvedValue({ data: { user: freshUser }, error: null }),
-        onAuthStateChange: vi.fn(() => ({
-          data: { subscription: { unsubscribe: vi.fn() } },
-        })),
+        onAuthStateChange: vi.fn((callback) => {
+          queueMicrotask(() => callback('INITIAL_SESSION', session));
+          return { data: { subscription: { unsubscribe: vi.fn() } } };
+        }),
       },
     } as unknown as SupabaseClient;
 
@@ -94,6 +96,8 @@ describe('SessionProvider refresh', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unverified'));
+    expect(getSession).not.toHaveBeenCalled();
+    expect(mocks.resolveSession).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     await waitFor(() =>
@@ -127,7 +131,6 @@ describe('SessionProvider ordering', () => {
     const session = { user: supabaseUser(true) } as Session;
     mocks.client = {
       auth: {
-        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
         onAuthStateChange: vi.fn((callback) => {
           listener = callback;
           return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -141,7 +144,8 @@ describe('SessionProvider ordering', () => {
         <RefreshProbe />
       </SessionProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    act(() => listener('INITIAL_SESSION', null));
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
     act(() => listener('SIGNED_IN', session));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await act(async () => {
@@ -162,15 +166,10 @@ describe('SessionProvider ordering', () => {
     expect(screen.getByTestId('user')).toBeEmptyDOMElement();
   });
 
-  it('ignores a bootstrap result that arrives after a newer auth event', async () => {
+  it('ignores an initial session that arrives after a newer auth event', () => {
     let listener: (event: string, session: Session | null) => void = () => {};
-    let finish!: (value: { data: { session: Session | null }; error: null }) => void;
-    const pending = new Promise<Parameters<typeof finish>[0]>((resolve) => {
-      finish = resolve;
-    });
     mocks.client = {
       auth: {
-        getSession: vi.fn().mockReturnValue(pending),
         onAuthStateChange: vi.fn((callback) => {
           listener = callback;
           return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -183,10 +182,7 @@ describe('SessionProvider ordering', () => {
       </SessionProvider>,
     );
     act(() => listener('SIGNED_OUT', null));
-    await act(async () => {
-      finish({ data: { session: { user: supabaseUser(true) } as Session }, error: null });
-      await pending;
-    });
+    act(() => listener('INITIAL_SESSION', { user: supabaseUser(true) } as Session));
     expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
     expect(mocks.resolveSession).not.toHaveBeenCalled();
   });
@@ -200,10 +196,7 @@ describe('SessionProvider ordering', () => {
     const session = { user: supabaseUser(true) } as Session;
     mocks.client = {
       auth: {
-        getSession: vi
-          .fn()
-          .mockResolvedValueOnce({ data: { session: null }, error: null })
-          .mockReturnValueOnce(pending),
+        getSession: vi.fn().mockReturnValue(pending),
         getUser: vi.fn().mockResolvedValue({ data: { user: session.user }, error: null }),
         onAuthStateChange: vi.fn((callback) => {
           listener = callback;
@@ -221,7 +214,7 @@ describe('SessionProvider ordering', () => {
         <RefreshProbe />
       </SessionProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    act(() => listener('INITIAL_SESSION', null));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     act(() => listener('SIGNED_OUT', null));
     await act(async () => {
@@ -234,12 +227,11 @@ describe('SessionProvider ordering', () => {
     expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
   });
 
-  it('ignores listener callbacks after cleanup', async () => {
+  it('ignores listener callbacks after cleanup', () => {
     let listener: (event: string, session: Session | null) => void = () => {};
     const unsubscribe = vi.fn();
     mocks.client = {
       auth: {
-        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
         onAuthStateChange: vi.fn((callback) => {
           listener = callback;
           return { data: { subscription: { unsubscribe } } };
@@ -251,7 +243,6 @@ describe('SessionProvider ordering', () => {
         <RefreshProbe />
       </SessionProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
     view.unmount();
     act(() => listener('SIGNED_IN', { user: supabaseUser(true) } as Session));
     expect(unsubscribe).toHaveBeenCalledOnce();
