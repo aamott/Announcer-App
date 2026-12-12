@@ -52,6 +52,14 @@ run('Widget CRUD via Supabase (RLS-enforced)', () => {
     });
     expect(error).toBeNull();
     userId = data.user?.id as string;
+
+    // The clone scenario needs two active widgets. Quota tests exercise Free.
+    const subscription = await admin
+      .from('subscriptions')
+      .update({ tier: 'standard', status: 'active' })
+      .eq('user_id', userId);
+    expect(subscription.error).toBeNull();
+
     // Authenticate the anon client so auth.uid() == userId for RLS checks.
     const signIn = await anon.auth.signInWithPassword({ email, password });
     expect(signIn.error).toBeNull();

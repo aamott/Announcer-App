@@ -98,7 +98,13 @@ run('Auth signup -> verify -> login (Supabase test project)', () => {
     expect(profile.data?.email_verified).toBe(true);
   });
 
-  it('logs in and resolves a verified session for the app shell', async () => {
+  it('logs in and resolves the stored tier for a verified account', async () => {
+    const subscription = await admin
+      .from('subscriptions')
+      .update({ tier: 'standard' })
+      .eq('user_id', userId);
+    expect(subscription.error).toBeNull();
+
     const { data, error } = await anon.auth.signInWithPassword({ email, password });
     expect(error).toBeNull();
     expect(data.session).toBeTruthy();
@@ -109,7 +115,23 @@ run('Auth signup -> verify -> login (Supabase test project)', () => {
 
     const resolved = await resolveSession(anon, data.session!);
     expect(resolved.emailVerified).toBe(true);
-    expect(resolved.tier).toBe('free');
+    expect(resolved.tier).toBe('standard');
     expect(resolved.user.id).toBe(userId);
+  });
+
+  it('repairs a missing profile under the signed-in account’s permissions', async () => {
+    const removed = await admin.from('users').delete().eq('id', userId);
+    expect(removed.error).toBeNull();
+
+    const { data, error } = await anon.auth.getSession();
+    expect(error).toBeNull();
+    expect(data.session).toBeTruthy();
+    const resolved = await resolveSession(anon, data.session!);
+
+    const profile = await anon.from('users').select('id').eq('id', userId).single();
+    expect(profile.error).toBeNull();
+    expect(profile.data?.id).toBe(userId);
+    expect(resolved.emailVerified).toBe(true);
+    expect(resolved.tier).toBe('free');
   });
 });
