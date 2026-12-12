@@ -12,6 +12,7 @@ import { isConfigured, SEEDED_WIDGET_ID } from './fixtures/auth.fixture.js';
 const RUNTIME_URL = process.env['VITE_WIDGET_RUNTIME_URL'] ?? 'http://localhost:8788';
 
 test.describe('Critical Path 4 — Widget Rendering', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('widget runtime returns a valid rendered payload for the seeded widget', async ({

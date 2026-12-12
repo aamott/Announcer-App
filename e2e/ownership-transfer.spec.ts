@@ -97,6 +97,7 @@ async function readOwnershipState(widgetId: string): Promise<{
 }
 
 test.describe('Critical Path 6 — Ownership Transfer', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('shows the transfer ownership flow in widget settings', async ({ authedPage: page }) => {

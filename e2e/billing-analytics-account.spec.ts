@@ -10,6 +10,7 @@ import { test, expect, isConfigured } from './fixtures/auth.fixture.js';
 import { clickRadioLabel } from './helpers/utils.js';
 
 test.describe('Billing / Analytics / Account consoles', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('billing renders the cost-control console without fabricated data', async ({

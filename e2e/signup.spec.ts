@@ -12,6 +12,7 @@ import { isConfigured } from './fixtures/auth.fixture.js';
 import { uniqueEmail } from './helpers/utils.js';
 
 test.describe('Critical Path 1 — User Signup', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('fills signup form and reaches email verification', async ({ page }) => {

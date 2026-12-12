@@ -9,6 +9,7 @@ import { retireCreatedWidget } from './helpers/cleanup.js';
 import { uniqueWidgetName } from './helpers/utils.js';
 
 test.describe('Critical Path 2 — Widget Creation', () => {
+  // These tests need both a Supabase URL and anon key; skip when either is absent.
   test.skip(!isConfigured, 'Supabase not configured');
 
   test('creates a widget via the wizard and enters guided setup', async ({ authedPage: page }) => {
