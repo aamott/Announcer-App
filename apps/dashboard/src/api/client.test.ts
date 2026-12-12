@@ -62,6 +62,21 @@ describe('api client authentication', () => {
     expect(sentHeaders()['X-Dev-User-Id']).toBeUndefined();
   });
 
+  it('normalizes trailing slashes in the configured API base URL', async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/');
+    vi.stubGlobal('fetch', fetchMock);
+    mockSession({ access_token: 'supabase-access-token' });
+    mockJsonResponse();
+
+    await api.get('/billing/status');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/billing/status',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
   it('prefers a real Bearer token over the dev fallback in development', async () => {
     vi.stubEnv('DEV', true);
     vi.stubEnv('VITE_DEV_USER_ID', 'dev-user');
