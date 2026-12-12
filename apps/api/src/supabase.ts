@@ -67,13 +67,13 @@ export async function ensureSubscription(env: Env, userId: string): Promise<Subs
   const existing = await getSubscription(env, userId);
   if (existing) return existing;
   const res = await createPostgrestClient(env).request(
-    'subscriptions',
+    'subscriptions?on_conflict=user_id',
     'ensureSubscription',
     {
       method: 'POST',
       body: JSON.stringify({ user_id: userId, tier: 'free', status: 'active' }),
     },
-    { Prefer: 'return=representation,resolution=merge-duplicates' },
+    { Prefer: 'return=representation,resolution=ignore-duplicates' },
   );
   const rows = (await res.json()) as SubscriptionRow[];
   const row = rows[0];
