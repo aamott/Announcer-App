@@ -43,8 +43,7 @@ export async function evaluateWidgetSpending(
       spendingCapCents: sub?.spending_cap_cents ?? null,
     });
   } catch {
-    // Avoid logging connection details or credentials from upstream errors.
-    console.warn('[billing-guard] billing lookup failed; failing open.');
+    // The serving boundary logs the fail-open outcome and elapsed time.
     return null;
   }
 }

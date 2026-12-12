@@ -160,6 +160,19 @@ Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare en
 - `DEFAULT_CACHE_TTL_SECONDS`
 - `PAYG_CENTS_PER_VIEW`
 
+### Widget billing monitoring
+
+Both widget workers enable Workers Logs and retain application warnings. The runtime samples healthy operations at 1% and leaves invocation logs disabled. In the worker's Observability view, filter on `event = widget_billing` and chart p95 of `duration_ms` per `operation` for healthy outcomes. The operations are `billing_read`, `announcement_read`, and `usage_write`. To estimate either failure rate, divide its warning count by that count plus 100 times the matching operation's healthy sample count. Check sample volume before interpreting percentiles or rates.
+
+In [Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitors/), create two account-scoped threshold monitors on Workers Logs, if the dataset is available. Filter both to the target worker, warning severity, and `event = widget_billing`. Count matching records.
+
+| Monitor                   | Operation      | Outcome     | Starting threshold       |
+| ------------------------- | -------------- | ----------- | ------------------------ |
+| Widget billing fails open | `billing_read` | `fail_open` | At least 3 in 15 minutes |
+| Widget usage writes fail  | `usage_write`  | `failed`    | At least 3 in 15 minutes |
+
+Choose an available evaluation interval within the window and an approved notification destination. Verify query matches and delivery in a disposable dev worker using a fixture backend returning 503 for the relevant operation. A failed billing read must still leave the widget payload available. Investigate either production alert before enabling PAYG reporting. During a write incident, failed usage events may be absent from the database.
+
 ## GitHub Actions CI/CD
 
 This repository includes two workflows.

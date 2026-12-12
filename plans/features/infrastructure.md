@@ -23,6 +23,8 @@ LocalStorage (default 30s) provides instant first paint only for normal content 
 
 Sentry: dashboard errors, widget runtime errors, API failures.
 
+The widget runtime emits structured `widget_billing` events to Workers Logs. Billing-read, announcement-read, and usage-write successes are sampled at 1%. Fail-open decisions and failed usage writes emit warnings with application sampling disabled. The records contain operation outcomes and durations. Configure and test the Cloudflare monitors using `DEPLOYMENT.md`.
+
 ## Phase 2
 
 Cron triggers: scheduled announcements, blog posts, billing maintenance.
