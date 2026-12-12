@@ -40,6 +40,16 @@ describe('dashboard routing', () => {
     }
   });
 
+  it.each([
+    ['/content', 'Content'],
+    ['/analytics', 'Analytics'],
+    ['/billing', 'Billing'],
+  ])('keeps navigation visible while loading the %s page', async (path, title) => {
+    renderAt(path);
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  });
+
   it('redirects index to /overview', () => {
     renderAt('/');
     // Assert the redirect target, not page content: a first-run account sees

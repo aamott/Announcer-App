@@ -22,12 +22,13 @@
  * - Collapse/expand is a keyboard-operable button whose state is exposed with
  *   `aria-expanded` and announced through a polite live region.
  */
-import { useCallback, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   DropdownMenu,
   DropdownMenuDivider,
   DropdownMenuItem,
+  Spinner,
   avatarInitials,
   cn,
   dropdownMenuItemVariants,
@@ -373,7 +374,9 @@ export function AppShell() {
             tabIndex={-1}
             className="mx-auto w-full max-w-app flex-1 px-4 pt-5 pb-24 md:p-6"
           >
-            <Outlet />
+            <Suspense fallback={<Spinner label="Loading page" />}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
 

@@ -26,6 +26,8 @@ User-facing label `Overview` (not Home) for account health, usage, recent widget
 
 The bare email/sign-out header controls are replaced by a compact user menu (avatar initials + email, shared `DropdownMenu`): Account, Analytics, Billing, divider, then a non-danger Sign out. Visible-on-focus skip links lead to main content everywhere and to navigation on phone, where the bottom bar is the last tab stop.
 
+The dashboard loads Content, Analytics, Billing, and widget settings when their routes open. The shell keeps navigation available while those pages load.
+
 ## Overview page
 
 Two mutually exclusive faces. **First-run:** while activation is incomplete the compact action-first checklist IS the page — no title chrome, no stat tiles. Four numbered steps (create widget → publish → install → verify); publishing and installing are parallel tracks once a widget exists, creation is the one serial gate, and the true zero state renders step 1 as an inline one-input creation form rather than a modal. Install/verify deep-link into guided setup (`/widgets/:id/setup`) and never duplicate its snippet-copy or verification UI; copy clicks are browser-local progress only, while verification uses `firstServedAt` as serve-path evidence rather than proof of installation/rendering on a particular page. Invite-driven signups skip this owner onboarding entirely and land on the shared widget.
