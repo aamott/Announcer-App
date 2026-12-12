@@ -8,7 +8,16 @@
  */
 import { getDashboardSupabase } from '../auth/supabaseClient.js';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787';
+function apiBaseUrl(): string {
+  // Hosted environment variables are operator input: a trailing slash must not
+  // turn every API route into an unrouted double-slash URL.
+  const configured = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787';
+  let end = configured.length;
+  while (end > 0 && configured.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return configured.slice(0, end);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -56,7 +65,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${apiBaseUrl()}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
