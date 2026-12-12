@@ -130,7 +130,7 @@ describe('widget route lifecycle orchestration', () => {
     expect(body.widgetId).toBe('w1');
     expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
-    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1');
+    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1', undefined);
     expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
   });
 

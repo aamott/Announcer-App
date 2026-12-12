@@ -2,7 +2,7 @@
  * Offline serving-path integration test: routing, data loading, billing, and
  * payload construction run together against a scripted PostgREST boundary.
  * These tests pin the cost contract that motivated the serving refactor: the
- * widget row and usage total are each read once, and restricted widgets skip content.
+ * widget and subscription share one read, and restricted widgets skip content.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from './index.js';
@@ -31,6 +31,8 @@ function jsonResponse(body: unknown): Response {
 function stubServingPath(options: {
   readonly viewCount: number;
   readonly billingUnavailable?: boolean;
+  readonly subscriptionMissing?: boolean;
+  readonly subscriptionUnavailable?: boolean;
   readonly writeUnavailable?: boolean;
 }): string[] {
   const urls: string[] = [];
@@ -43,6 +45,10 @@ function stubServingPath(options: {
         return options.writeUnavailable ? new Response(null, { status: 503 }) : jsonResponse({});
       }
       if (url.includes('/widgets?id=eq.')) {
+        const withSubscription = url.includes('subscription:subscriptions');
+        if (withSubscription && options.subscriptionUnavailable) {
+          return new Response(null, { status: 403 });
+        }
         return jsonResponse([
           {
             id: new URL(url).searchParams.get('id')?.slice('eq.'.length),
@@ -51,19 +57,24 @@ function stubServingPath(options: {
             status: 'active',
             deleted_at: null,
             first_served_at: '2026-01-01T00:00:00.000Z',
+            ...(withSubscription && {
+              owner: {
+                subscription: options.subscriptionMissing
+                  ? null
+                  : {
+                      tier: 'free',
+                      status: 'active',
+                      payg_enabled: false,
+                      spending_cap_cents: null,
+                      current_period_start: '2026-06-01T00:00:00.000Z',
+                    },
+              },
+            }),
           },
         ]);
       }
       if (url.includes('/subscriptions?')) {
-        return jsonResponse([
-          {
-            tier: 'free',
-            status: 'active',
-            payg_enabled: false,
-            spending_cap_cents: null,
-            current_period_start: '2026-06-01T00:00:00.000Z',
-          },
-        ]);
+        return new Response(null, { status: 403 });
       }
       if (url.endsWith('/rpc/sum_owner_widget_views_since')) {
         return options.billingUnavailable
@@ -106,16 +117,14 @@ describe('widget serving path PostgREST cost', () => {
     await Promise.all(context.pending);
 
     expect(res.status).toBe(200);
-    expect((await res.json()) as Record<string, unknown>).toMatchObject({
-      widgetId: 'w1',
-      announcements: [],
-    });
+    const payload = await res.json();
+    expect(payload).toMatchObject({ widgetId: 'w1', announcements: [] });
+    expect(payload).not.toHaveProperty('owner');
     const lookups = scripted
       .map((url) => new URL(url).pathname)
       .filter((path) => path !== '/rest/v1/usage_events');
     expect(lookups).toEqual([
       '/rest/v1/widgets',
-      '/rest/v1/subscriptions',
       '/rest/v1/rpc/sum_owner_widget_views_since',
       '/rest/v1/announcements',
     ]);
@@ -135,7 +144,6 @@ describe('widget serving path PostgREST cost', () => {
     });
     expect(scripted.map((url) => new URL(url).pathname)).toEqual([
       '/rest/v1/widgets',
-      '/rest/v1/subscriptions',
       '/rest/v1/rpc/sum_owner_widget_views_since',
     ]);
     expect(console.info).toHaveBeenCalledExactlyOnceWith({
@@ -145,6 +153,33 @@ describe('widget serving path PostgREST cost', () => {
       duration_ms: expect.any(Number),
       sample_rate: 0.01,
     });
+  });
+
+  it('uses the free allowance without a second subscription read when the mirror is missing', async () => {
+    const scripted = stubServingPath({ viewCount: 1_000, subscriptionMissing: true });
+    const res = await worker.fetch(new Request('https://widgets.test/widget/w1'), env, ctx());
+
+    expect(await res.json()).toMatchObject({ restricted: true });
+    expect(scripted.map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/rpc/sum_owner_widget_views_since',
+    ]);
+  });
+
+  it('serves content through the separate reads when the subscription lookup fails', async () => {
+    const scripted = stubServingPath({ viewCount: 10_000, subscriptionUnavailable: true });
+    const context = ctx();
+    const res = await worker.fetch(new Request('https://widgets.test/widget/w1'), env, context);
+    await Promise.all(context.pending);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ announcements: [] });
+    expect(scripted.slice(0, 4).map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/widgets',
+      '/rest/v1/subscriptions',
+      '/rest/v1/announcements',
+    ]);
   });
 
   it('samples timing for each successful operation in an eligible serve', async () => {

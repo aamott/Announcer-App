@@ -2,6 +2,8 @@
 
 Stripe is billing source of truth. Supabase/usage_events data is informational.
 
+The runtime loads the subscription with widget metadata, then checks the owner’s current-period usage before querying published announcements. If the join fails, the runtime can read metadata and billing separately so a billing failure still allows serving.
+
 ## Subscription tiers
 
 | Tier | Monthly price | Included views/month | Widgets | Collaborators | PAYG (1.1 — hidden at launch) |

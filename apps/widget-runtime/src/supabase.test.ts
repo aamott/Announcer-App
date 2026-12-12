@@ -19,11 +19,9 @@ function stubFetch(response: { ok: boolean; status?: number; body?: unknown }) {
     'fetch',
     vi.fn(async (url: string | URL, init?: RequestInit) => {
       calls.push({ url: String(url), init: init ?? {} });
-      return {
-        ok: response.ok,
+      return Response.json(response.body ?? [], {
         status: response.status ?? (response.ok ? 200 : 500),
-        json: async () => response.body ?? [],
-      } as Response;
+      });
     }),
   );
   return calls;
@@ -34,10 +32,11 @@ afterEach(() => {
 });
 
 describe('fetchWidget', () => {
-  it('selects the ownership and lifecycle columns with the config', async () => {
+  it('selects the subscription and lifecycle columns with the config', async () => {
     const calls = stubFetch({ ok: true, body: [] });
     await fetchWidget(env, 'w1');
     expect(calls[0]?.url).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
+    expect(calls[0]?.url).toContain('subscription:subscriptions!subscriptions_user_id_fkey');
   });
 
   it('falls back to the legacy projection when lifecycle columns do not exist yet', async () => {
@@ -47,14 +46,10 @@ describe('fetchWidget', () => {
       vi.fn(async (url: string | URL) => {
         calls.push(String(url));
         if (calls.length === 1) {
-          return {
-            ok: false,
-            status: 400,
-            json: async () => ({
-              code: '42703',
-              message: 'column widgets.status does not exist',
-            }),
-          } as Response;
+          return Response.json(
+            { code: '42703', message: 'column widgets.status does not exist' },
+            { status: 400 },
+          );
         }
         return {
           ok: true,
@@ -70,6 +65,21 @@ describe('fetchWidget', () => {
     expect(calls[0]).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
     expect(calls[1]).toContain('select=id,owner_id,config');
     expect(calls[1]).not.toContain('status');
+  });
+
+  it('reads lifecycle metadata separately when the relationship is unavailable', async () => {
+    const row = { id: 'w1', owner_id: 'owner-1', status: 'archived' };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ code: 'PGRST200' }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json([row]));
+    vi.stubGlobal('fetch', fetch);
+
+    expect(await fetchWidget(env, 'w1')).toEqual(row);
+    const fallbackUrl = new URL(String(fetch.mock.calls[1]?.[0]));
+    expect(fallbackUrl.searchParams.get('select')).toBe(
+      'id,owner_id,config,status,deleted_at,first_served_at',
+    );
   });
 
   it('does not retry ordinary PostgREST failures as pre-migration skew', async () => {
