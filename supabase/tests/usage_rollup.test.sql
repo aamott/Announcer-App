@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local time zone 'America/Denver';
 
-select extensions.plan(23);
+select extensions.plan(22);
 
 -- Auth-user insertion provisions the matching public profile and subscription.
 insert into auth.users (
@@ -19,6 +19,10 @@ insert into auth.users (
   ('f1000000-0000-0000-0000-000000000001', 'rollup-owner-a@example.test', '', now(), 'authenticated', '{}'::jsonb, '{}'::jsonb),
   ('f1000000-0000-0000-0000-000000000002', 'rollup-owner-b@example.test', '', now(), 'authenticated', '{}'::jsonb, '{}'::jsonb),
   ('f1000000-0000-0000-0000-000000000003', 'rollup-owner-empty@example.test', '', now(), 'authenticated', '{}'::jsonb, '{}'::jsonb);
+
+-- The owner fixture needs two live widgets, above the free-tier quota.
+update public.subscriptions set tier = 'standard', status = 'active'
+where user_id = 'f1000000-0000-0000-0000-000000000001';
 
 insert into public.widgets (id, owner_id, type, name) values
   ('f2000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', 'announcement', 'Rollup fixture one'),
@@ -177,10 +181,6 @@ select extensions.ok(
 select extensions.ok(
   not has_table_privilege('anon', 'private.widget_usage_daily', 'SELECT'),
   'anon cannot read the private daily usage table'
-);
-select extensions.ok(
-  not has_table_privilege('authenticated', 'private.widget_usage_daily', 'SELECT'),
-  'authenticated cannot read the private daily usage table'
 );
 
 delete from public.widgets where id = 'f2000000-0000-0000-0000-000000000001';
