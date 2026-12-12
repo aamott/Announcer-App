@@ -293,6 +293,8 @@ Before public traffic reaches the apps, verify:
 
 ## Billing and email checklist
 
+Keep `PAYG_ACTIVATED = "false"` in the API and widget Wrangler configs for launch. Review stored PAYG opt-ins and verify the reporting loop before enabling it in both workers. Test-account opt-ins must remain limited to test environments.
+
 Before using production billing/email:
 
 - decide whether Stripe should remain in test mode or switch to production keys

@@ -20,6 +20,7 @@ port = 8787
 ALLOWED_ORIGINS = "https://announceit-dashboard.pages.dev,https://announceit-admin.pages.dev"
 # PAYG rate in cents per view (0.05c => $0.50 / 1000 views).
 PAYG_CENTS_PER_VIEW = "0.05"
+PAYG_ACTIVATED = "false"
 # Dev-only auth bypass. MUST be "false" in production.
 ALLOW_DEV_AUTH = "false"
 # Public dashboard base URL for collaboration links (invite accept URL).
@@ -34,5 +35,6 @@ name = "announceit-api-dev"
 [env.dev.vars]
 ALLOWED_ORIGINS = "https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev,https://*.announceit-dashboard.pages.dev,https://*.announceit-admin.pages.dev"
 PAYG_CENTS_PER_VIEW = "0.05"
+PAYG_ACTIVATED = "false"
 ALLOW_DEV_AUTH = "false"
 DASHBOARD_URL = "https://develop.announceit-dashboard.pages.dev"

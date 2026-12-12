@@ -85,6 +85,13 @@ describe('widget serving billing', () => {
 
   it.each([
     { label: 'active', status: 'active', views: 50_000, state: 'ok', canServe: true },
+    {
+      label: 'active over allowance',
+      status: 'active',
+      views: 101_000,
+      state: 'ok',
+      canServe: true,
+    },
     { label: 'active at cap', status: 'active', views: 182_000, state: 'capped', canServe: false },
     { label: 'past due', status: 'past_due', views: 182_000, state: 'capped', canServe: false },
     { label: 'canceled', status: 'canceled', views: 182_000, state: 'ok', canServe: false },
@@ -96,7 +103,9 @@ describe('widget serving billing', () => {
         { ...subscription, status, payg_enabled: true, spending_cap_cents: 5_000 },
         Response.json(views),
       );
-      expect(await evaluateWidgetSpending(env, OWNER_ID)).toMatchObject({
+      expect(
+        await evaluateWidgetSpending({ ...env, PAYG_ACTIVATED: 'true' }, OWNER_ID),
+      ).toMatchObject({
         canServe,
         spending: {
           state,
@@ -105,6 +114,15 @@ describe('widget serving billing', () => {
       });
     },
   );
+
+  it('enforces the included allowance on a paid widget with a stored PAYG opt-in at launch', async () => {
+    stubBilling(
+      { ...subscription, payg_enabled: true, spending_cap_cents: 5_000 },
+      Response.json(100_000),
+    );
+
+    expect(await evaluateWidgetSpending(env, OWNER_ID)).toMatchObject({ canServe: false });
+  });
 
   it.each([
     { sub: null, since: '2026-06-01T00:00:00.000Z' },
