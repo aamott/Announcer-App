@@ -9,15 +9,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildStatus, changeSubscription, updatePayg } from './billing.js';
 import type { Env } from './env.js';
 
-const { createSubscriptionMock, changeTierMock } = vi.hoisted(() => ({
+const { createSubscriptionMock, changeTierMock, cancelMock } = vi.hoisted(() => ({
   createSubscriptionMock: vi.fn(),
   changeTierMock: vi.fn(),
+  cancelMock: vi.fn(),
 }));
 
 vi.mock('@announceit/billing/stripe', async () => {
-  const StripeReal = (await import('stripe')).default;
   return {
-    createStripe: () => new StripeReal('sk_test_x'),
+    createStripe: () => ({ subscriptions: { cancel: cancelMock } }),
     attachTestCard: vi.fn(async () => undefined),
     ensureCustomer: vi.fn(async () => ({ id: 'cus_123', deleted: false })),
     resolveTierPrices: vi.fn(async () => ({ standard: 'price_std', premium: 'price_prem' })),
@@ -89,6 +89,7 @@ describe('changeSubscription tier mirroring', () => {
     vi.unstubAllGlobals();
     createSubscriptionMock.mockReset();
     changeTierMock.mockReset();
+    cancelMock.mockReset();
   });
 
   it('mirrors the tier when Stripe reports the subscription active', async () => {
@@ -265,6 +266,84 @@ describe('changeSubscription tier mirroring', () => {
     });
 
     expect(patches).toEqual([{ body: { payg_enabled: false, spending_cap_cents: 5_000 } }]);
+  });
+
+  it.each([null, 'sub_old'])(
+    'does not clear a replacement after observing %s',
+    async (observedId) => {
+      let row = {
+        ...freeRow,
+        tier: 'premium',
+        stripe_subscription_id: observedId as string | null,
+      };
+      if (observedId) {
+        cancelMock.mockImplementation(async () => {
+          row = { ...row, stripe_subscription_id: 'sub_new' };
+        });
+      }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string | URL | Request, init?: { method?: string }) => {
+          const url = new URL(String(input));
+          if (init?.method === 'PATCH') {
+            if (!observedId) row = { ...row, stripe_subscription_id: 'sub_new' };
+            const expected = observedId ? `eq.${observedId}` : 'is.null';
+            expect(url.searchParams.get('stripe_subscription_id')).toBe(expected);
+            return Response.json([]);
+          }
+          return Response.json([row]);
+        }),
+      );
+
+      const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+
+      expect(result).toMatchObject({ status: 409 });
+      expect(row.stripe_subscription_id).toBe('sub_new');
+      expect(cancelMock).toHaveBeenCalledTimes(observedId ? 1 : 0);
+    },
+  );
+
+  it('accepts a cancellation webhook that already cleared the subscription', async () => {
+    let row = { ...freeRow, tier: 'premium', stripe_subscription_id: 'sub_old' as string | null };
+    cancelMock.mockImplementation(async () => {
+      row = { ...row, tier: 'free', status: 'canceled', stripe_subscription_id: null };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: { method?: string }) => {
+        if (init?.method === 'PATCH') return Response.json([]);
+        if (String(input).includes('/rpc/')) return Response.json(0);
+        return Response.json([row]);
+      }),
+    );
+
+    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    expect(result).toMatchObject({ tier: 'free', status: 'canceled' });
+  });
+
+  it('cancels and conditionally clears the observed subscription', async () => {
+    cancelMock.mockResolvedValue({});
+    const { patches } = stubSupabase({
+      ...freeRow,
+      tier: 'premium',
+      stripe_subscription_id: 'sub_old',
+    });
+    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    expect(cancelMock).toHaveBeenCalledWith('sub_old');
+    expect(patches[0]?.body).toMatchObject({
+      tier: 'free',
+      stripe_subscription_id: null,
+      payg_enabled: false,
+    });
+  });
+
+  it('does not update the mirror when cancellation fails', async () => {
+    cancelMock.mockRejectedValue(new Error('Stripe unavailable'));
+    const { patches } = stubSupabase({ ...freeRow, stripe_subscription_id: 'sub_old' });
+    await expect(
+      changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' }),
+    ).rejects.toThrow('Stripe unavailable');
+    expect(patches).toHaveLength(0);
   });
 
   it('downgrade to free mirrors free tier immediately (no payment involved)', async () => {

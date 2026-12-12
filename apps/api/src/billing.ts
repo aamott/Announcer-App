@@ -36,6 +36,7 @@ import {
   ensureSubscription,
   getSubscription,
   updateSubscription,
+  updateSubscriptionForStripeSubscription,
   type SubscriptionRow,
 } from './supabase.js';
 
@@ -150,12 +151,25 @@ export async function changeSubscription(
     if (sub.stripe_subscription_id) {
       await stripe.subscriptions.cancel(sub.stripe_subscription_id);
     }
-    await updateSubscription(env, userId, {
-      tier: 'free',
-      status: 'active',
-      stripe_subscription_id: null,
-      payg_enabled: false,
-    });
+    const updated = await updateSubscriptionForStripeSubscription(
+      env,
+      userId,
+      sub.stripe_subscription_id,
+      { tier: 'free', status: 'active', stripe_subscription_id: null, payg_enabled: false },
+    );
+    if (!updated) {
+      // A cancellation webhook may have already applied the same downgrade.
+      // Never overwrite a replacement subscription created in the meantime.
+      const current = await getSubscription(env, userId);
+      if (
+        !current ||
+        current.stripe_subscription_id !== null ||
+        current.tier !== 'free' ||
+        current.payg_enabled
+      ) {
+        return { status: 409, message: 'Subscription changed. Refresh and try again.' };
+      }
+    }
     return buildStatus(env, userId);
   }
 
