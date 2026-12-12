@@ -44,3 +44,36 @@ jobs:
         run: |
           ./node_modules/.bin/wrangler deploy --config apps/widget-runtime/wrangler.toml --dry-run
           ./node_modules/.bin/wrangler deploy --config apps/widget-runtime/wrangler.toml --env dev --dry-run
+
+  sonar:
+    # Runs on every PR and push. Branch protection requires the
+    # "SonarCloud Code Analysis" check on develop PRs too, so this job must
+    # not be gated by target branch. On the free SonarCloud plan, analyses of
+    # non-main branches and PRs not targeting main are stored but not
+    # viewable; the check still posts and the quality gate still applies.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history gives the scanner git blame data for issue authors.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Unit tests with coverage
+        run: npm run test:coverage
+
+      - name: SonarQube Cloud analysis
+        uses: SonarSource/sonarcloud-github-action@ffc3010689be73b8e5ae0c57ce35968afd7909e8 # v5.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
