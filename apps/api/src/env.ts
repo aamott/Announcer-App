@@ -14,6 +14,8 @@ export interface Env {
   readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly ALLOWED_ORIGINS: string;
   readonly PAYG_CENTS_PER_VIEW: string;
+  /** Deployment switch for PAYG. Omit or set to "false" until reporting is ready. */
+  readonly PAYG_ACTIVATED?: string;
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */
   readonly ALLOW_DEV_AUTH: string;
   /**

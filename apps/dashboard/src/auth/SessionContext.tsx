@@ -14,6 +14,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -64,36 +65,49 @@ const SIGNED_OUT: BootstrapState = {
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [boot, setBoot] = useState<BootstrapState>({ ...SIGNED_OUT, status: 'loading' });
+  const currentBoot = useRef(boot);
+  const generation = useRef(0);
 
-  const applySession = useCallback(async (session: Session | null): Promise<SessionStatus> => {
-    const client = getDashboardSupabase();
-    if (!session || !client) {
-      setBoot(SIGNED_OUT);
-      return 'unauthenticated';
+  const commit = useCallback((next: BootstrapState, operation: number): SessionStatus => {
+    if (generation.current === operation) {
+      currentBoot.current = next;
+      setBoot(next);
     }
-    const resolved = await resolveSession(client, session);
-    const status: SessionStatus = resolved.emailVerified ? 'authenticated' : 'unverified';
-    setBoot({
-      status,
-      user: resolved.user,
-      tier: resolved.tier,
-      emailVerified: resolved.emailVerified,
-    });
-    return status;
+    return currentBoot.current.status;
   }, []);
 
+  const applySession = useCallback(
+    async (session: Session | null, operation: number): Promise<SessionStatus> => {
+      const client = getDashboardSupabase();
+      if (!session || !client) {
+        return commit(SIGNED_OUT, operation);
+      }
+      const resolved = await resolveSession(client, session);
+      const status: SessionStatus = resolved.emailVerified ? 'authenticated' : 'unverified';
+      return commit(
+        {
+          status,
+          user: resolved.user,
+          tier: resolved.tier,
+          emailVerified: resolved.emailVerified,
+        },
+        operation,
+      );
+    },
+    [commit],
+  );
+
   const refresh = useCallback(async (): Promise<SessionStatus> => {
+    const operation = ++generation.current;
     const client = getDashboardSupabase();
     if (!client) {
-      setBoot(SIGNED_OUT);
-      return 'unauthenticated';
+      return commit(SIGNED_OUT, operation);
     }
 
     const { data, error: sessionError } = await client.auth.getSession();
     if (sessionError) throw sessionError;
     if (!data.session) {
-      setBoot(SIGNED_OUT);
-      return 'unauthenticated';
+      return commit(SIGNED_OUT, operation);
     }
 
     // `getSession()` intentionally reads local storage and can retain stale
@@ -103,37 +117,42 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError) throw userError;
     if (!userData.user) {
-      setBoot(SIGNED_OUT);
-      return 'unauthenticated';
+      return commit(SIGNED_OUT, operation);
     }
 
-    return applySession({ ...data.session, user: userData.user });
-  }, [applySession]);
+    return applySession({ ...data.session, user: userData.user }, operation);
+  }, [applySession, commit]);
 
   const signOut = useCallback(async (): Promise<void> => {
+    const operation = ++generation.current;
     await signOutApi();
-    setBoot(SIGNED_OUT);
-  }, []);
+    commit(SIGNED_OUT, operation);
+  }, [commit]);
 
   useEffect(() => {
+    const operationGeneration = generation;
     const client = getDashboardSupabase();
     if (!client) {
       // Unconfigured (tests / dev without env): resolve to signed-out, not loading.
-      setBoot(SIGNED_OUT);
-      return;
+      commit(SIGNED_OUT, ++operationGeneration.current);
+      return () => {
+        operationGeneration.current++;
+      };
     }
     let active = true;
+    const operation = ++operationGeneration.current;
     void client.auth.getSession().then(({ data }) => {
-      if (active) void applySession(data.session);
+      if (operationGeneration.current === operation) void applySession(data.session, operation);
     });
     const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
-      void applySession(session);
+      if (active) void applySession(session, ++operationGeneration.current);
     });
     return () => {
       active = false;
+      operationGeneration.current++;
       listener.subscription.unsubscribe();
     };
-  }, [applySession]);
+  }, [applySession, commit]);
 
   const value = useMemo<SessionContextValue>(
     () => ({

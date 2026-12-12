@@ -55,15 +55,17 @@ console.log(`audit_logs immutable (no UPDATE/DELETE policy): ${!mutable}`);
 
 // Table-level mutation privilege matrix for the browser-facing roles.
 // The browser write surface invariant (plans/features/database.md) allows
-// announcement CRUD for signed-in users only. Everything else — including all
-// anon mutation grants and every TRUNCATE/TRIGGER — is service-role-only.
+// announcement INSERT/DELETE for signed-in users only. Announcement UPDATE is
+// checked separately as a column-scoped grant below. Everything else —
+// including all anon mutation grants and every TRUNCATE/TRIGGER — is
+// service-role-only.
 // Column-level grants (users.display_name update, widget creation/update
 // columns) live in information_schema.column_privileges and never surface as
 // table-level privileges here, so users/widgets correctly show no table-level
 // mutation grants at all.
 const mutationPrivileges = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
 const privilegeMatrix = {
-  authenticated: { announcements: ['INSERT', 'UPDATE', 'DELETE'] },
+  authenticated: { announcements: ['INSERT', 'DELETE'] },
   anon: {},
 };
 
@@ -101,6 +103,66 @@ console.log(
   violations.length
     ? `UNEXPECTED GRANTS: ${violations.join(', ')}`
     : 'privilege matrix matches browser write surface invariant',
+);
+
+// Authenticated announcement UPDATE is column-scoped. Identity, ownership,
+// and creation metadata must not be writable through the browser Data API.
+const announcementColumnPrivileges = (
+  await client.query(`
+    select column_name,
+      has_column_privilege(
+        'authenticated',
+        'public.announcements',
+        column_name,
+        'UPDATE'
+      ) as granted
+    from information_schema.columns
+    where table_schema = 'public' and table_name = 'announcements'
+    order by column_name;
+  `)
+).rows;
+const announcementTableUpdateGrant = (
+  await client.query(
+    `select has_table_privilege('authenticated', 'public.announcements', 'UPDATE') as granted;`,
+  )
+).rows[0]?.granted;
+const expectedAnnouncementUpdateColumns = [
+  'title',
+  'content',
+  'published',
+  'starts_at',
+  'ends_at',
+  'sort_order',
+  'updated_at',
+];
+const announcementUpdateColumnProblems = [];
+if (announcementTableUpdateGrant) {
+  announcementUpdateColumnProblems.push(
+    'effective table-level UPDATE privilege exposes every announcement column',
+  );
+}
+const expectedAnnouncementUpdateColumnSet = new Set(expectedAnnouncementUpdateColumns);
+const effectiveAnnouncementUpdateColumns = announcementColumnPrivileges
+  .filter((column) => column.granted)
+  .map((column) => column.column_name);
+for (const column of effectiveAnnouncementUpdateColumns) {
+  if (!expectedAnnouncementUpdateColumnSet.has(column)) {
+    announcementUpdateColumnProblems.push(
+      `forbidden effective authenticated announcement UPDATE on ${column}`,
+    );
+  }
+}
+for (const column of expectedAnnouncementUpdateColumns) {
+  if (!effectiveAnnouncementUpdateColumns.includes(column)) {
+    announcementUpdateColumnProblems.push(
+      `missing effective authenticated announcement UPDATE on ${column}`,
+    );
+  }
+}
+console.log(
+  announcementUpdateColumnProblems.length
+    ? `ANNOUNCEMENT UPDATE COLUMN GRANTS MISMATCH: ${announcementUpdateColumnProblems.join(', ')}`
+    : 'authenticated announcement UPDATE is limited to mutable content columns',
 );
 
 // Invitation lifecycle foundations (migration 20261209210000): invite emails
@@ -163,6 +225,7 @@ if (
   rlsDisabled.length ||
   mutable ||
   violations.length ||
+  announcementUpdateColumnProblems.length ||
   columnProblems.length ||
   missingActions.length
 ) {

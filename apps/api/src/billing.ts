@@ -17,6 +17,7 @@ import {
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
+  isPaygActivated,
   mapStripeStatus,
   resolveUsagePeriodStartIso,
 } from '@announceit/billing';
@@ -58,7 +59,8 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     periodStart,
   );
 
-  const paygEnabled = sub?.payg_enabled ?? false;
+  const paygActivated = isPaygActivated(env.PAYG_ACTIVATED);
+  const paygEnabled = paygActivated && (sub?.payg_enabled ?? false);
   const spendingCapCents = sub?.spending_cap_cents ?? null;
   const { baseCents, paygCents, accruedCents, spending, restriction } = evaluateServing({
     tier: effectiveTier,
@@ -72,7 +74,7 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     tier,
     status: sub?.status ?? 'active',
     paygEnabled,
-    paygAvailable: TIER_LIMITS[effectiveTier].paygAvailable,
+    paygAvailable: paygActivated && TIER_LIMITS[effectiveTier].paygAvailable,
     spendingCapCents,
     includedViews: TIER_LIMITS[effectiveTier].includedMonthlyViews,
     viewsThisPeriod,
@@ -102,6 +104,9 @@ export async function updatePayg(
 ): Promise<BillingStatus | HandlerError> {
   if (!body || typeof body.enabled !== 'boolean') {
     return badRequest('enabled must be a boolean.');
+  }
+  if (body.enabled && !isPaygActivated(env.PAYG_ACTIVATED)) {
+    return { status: 403, message: 'Pay as you go is not currently available.' };
   }
 
   const sub = await ensureSubscription(env, userId);

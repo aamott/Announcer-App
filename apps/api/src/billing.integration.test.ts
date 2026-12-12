@@ -26,6 +26,7 @@ const env: Env = {
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? '',
   ALLOWED_ORIGINS: 'http://localhost:5173',
   PAYG_CENTS_PER_VIEW: '0.05',
+  PAYG_ACTIVATED: 'true',
   ALLOW_DEV_AUTH: 'true',
 };
 

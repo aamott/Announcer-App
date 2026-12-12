@@ -13,6 +13,8 @@ export interface Env {
    * Optional: when unset, a safe default is used.
    */
   readonly PAYG_CENTS_PER_VIEW?: string;
+  /** Deployment switch for PAYG, matching the API worker. Defaults to off. */
+  readonly PAYG_ACTIVATED?: string;
 }
 
 /** Parsed PAYG rate (cents per view) with a safe default matching the API worker. */

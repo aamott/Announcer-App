@@ -123,17 +123,19 @@ describe('resolveSession tier validation', () => {
   // Builds the minimal from/select/eq/maybeSingle chain the tier loader uses.
   function clientWithTierRow(row: { tier: unknown } | null) {
     const maybeSingle = vi.fn().mockResolvedValue({ data: row, error: null });
+    const upsert = vi.fn().mockResolvedValue({ error: null });
     const chain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       maybeSingle,
-      upsert: vi.fn().mockResolvedValue({ error: null }),
+      upsert,
     };
+    const from = vi.fn().mockReturnValue(chain);
     const client = {
       auth,
-      from: vi.fn().mockReturnValue(chain),
+      from,
     } as unknown as import('@supabase/supabase-js').SupabaseClient;
-    return client;
+    return { client, from, upsert };
   }
 
   const verifiedSession = {
@@ -148,16 +150,35 @@ describe('resolveSession tier validation', () => {
 
   it('returns a valid stored tier', async () => {
     const { resolveSession } = await import('./authApi.js');
-    const resolved = await resolveSession(clientWithTierRow({ tier: 'premium' }), verifiedSession);
+    const { client } = clientWithTierRow({ tier: 'premium' });
+    const resolved = await resolveSession(client, verifiedSession);
     expect(resolved.tier).toBe('premium');
   });
 
   it('falls back to free when the stored tier is malformed', async () => {
     const { resolveSession } = await import('./authApi.js');
-    const resolved = await resolveSession(
-      clientWithTierRow({ tier: 'enterprise-deluxe' }),
-      verifiedSession,
-    );
+    const { client } = clientWithTierRow({ tier: 'enterprise-deluxe' });
+    const resolved = await resolveSession(client, verifiedSession);
     expect(resolved.tier).toBe('free');
+  });
+
+  it('keeps profile fallback but does not attempt a browser subscription insert', async () => {
+    const { resolveSession } = await import('./authApi.js');
+    const { client, from, upsert } = clientWithTierRow(null);
+
+    const resolved = await resolveSession(client, verifiedSession);
+
+    expect(resolved.tier).toBe('free');
+    expect(from.mock.calls.map(([table]) => table)).toEqual(['users', 'subscriptions']);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        id: 'u1',
+        email: 'a@b.com',
+        display_name: null,
+        email_verified: true,
+      },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
   });
 });

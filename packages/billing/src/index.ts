@@ -62,6 +62,11 @@ export function paygActiveForTier(tier: Tier, paygEnabled: boolean): boolean {
   return paygEnabled && TIER_LIMITS[tier].paygAvailable;
 }
 
+/** Deployment switch. Each account must still opt in and carry entitlement. */
+export function isPaygActivated(flag: string | undefined): boolean {
+  return flag === 'true';
+}
+
 /**
  * Subscription statuses that carry tier entitlements at serve time.
  *
