@@ -11,7 +11,12 @@ import { getDashboardSupabase } from '../auth/supabaseClient.js';
 function apiBaseUrl(): string {
   // Hosted environment variables are operator input: a trailing slash must not
   // turn every API route into an unrouted double-slash URL.
-  return (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787').replace(/\/+$/, '');
+  const configured = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787';
+  let end = configured.length;
+  while (end > 0 && configured.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return configured.slice(0, end);
 }
 
 export class ApiError extends Error {
