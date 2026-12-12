@@ -100,21 +100,22 @@ export function loadDraft(key: string): StoredAnnouncementDraft | null {
     const timing = candidate.timing;
     const endsMode = candidate.endsMode;
     const published = candidate.published !== false;
+    // Drafts written before scheduling existed carry no timing fields: derive
+    // the equivalent mode from the legacy `published` flag so an unchanged
+    // restore still matches the baseline and is dropped silently.
+    let resolvedTiming: DraftTiming;
+    if (timing === 'live' || timing === 'schedule' || timing === 'draft') {
+      resolvedTiming = timing;
+    } else {
+      resolvedTiming = published ? 'live' : 'draft';
+    }
     return {
       title: candidate.title,
       content: candidate.content,
       published,
       sortOrder: typeof candidate.sortOrder === 'number' ? candidate.sortOrder : 0,
       widgetId: typeof candidate.widgetId === 'string' ? candidate.widgetId : '',
-      // Drafts written before scheduling existed carry no timing fields: derive
-      // the equivalent mode from the legacy `published` flag so an unchanged
-      // restore still matches the baseline and is dropped silently.
-      timing:
-        timing === 'live' || timing === 'schedule' || timing === 'draft'
-          ? timing
-          : published
-            ? 'live'
-            : 'draft',
+      timing: resolvedTiming,
       startInput: typeof candidate.startInput === 'string' ? candidate.startInput : '',
       endsMode: endsMode === 'manual' || endsMode === 'auto' ? endsMode : 'manual',
       endInput: typeof candidate.endInput === 'string' ? candidate.endInput : '',

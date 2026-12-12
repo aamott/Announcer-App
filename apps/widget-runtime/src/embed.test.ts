@@ -49,6 +49,7 @@ function mountEl(): HTMLElement {
 }
 
 function runScript(): void {
+  // eslint-disable-next-line sonarjs/code-eval -- intentionally executes the generated embed loader in jsdom
   new Function(embedScript('widget-1', 'https://widgets.test'))();
 }
 
@@ -113,7 +114,7 @@ describe('embed loader execution', () => {
     const section = mount.querySelector('section.announceit-widget');
     expect(section?.outerHTML).toBe(buildAnnouncementFeedMarkup(config, ANNOUNCEMENTS));
     expect(section?.getAttribute('aria-busy')).toBe('false');
-    expect(mount.querySelectorAll('article').length).toBe(2);
+    expect(mount.querySelectorAll('article')).toHaveLength(2);
     // Server-escaped content stays escaped through host-page insertion.
     expect(section?.innerHTML).toContain('First &lt;post&gt;');
     expect(mount.querySelector('script')).toBeNull();
@@ -154,7 +155,7 @@ describe('embed loader execution', () => {
 
     expect(mount.getAttribute('data-announceit-state')).toBe('content');
     expect(mount.querySelector('[role="alert"]')).toBeNull();
-    expect(mount.querySelectorAll('article').length).toBe(2);
+    expect(mount.querySelectorAll('article')).toHaveLength(2);
   });
 
   it('disappears by default when restricted and honors opt-in owner copy', async () => {

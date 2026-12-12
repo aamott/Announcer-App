@@ -150,8 +150,8 @@ describe('handleStripeWebhook signature verification', () => {
 
   it('rejects requests when STRIPE_WEBHOOK_SECRET is not configured', async () => {
     // exactOptionalPropertyTypes: omit the key entirely rather than setting undefined.
-    const { STRIPE_WEBHOOK_SECRET: _omitted, ...envWithoutSecret } = baseEnv;
-    void _omitted;
+    const { STRIPE_WEBHOOK_SECRET: omittedSecret, ...envWithoutSecret } = baseEnv;
+    expect(omittedSecret).toBe(WEBHOOK_SECRET);
     const result = await call('{}', 't=1,v1=abc', envWithoutSecret);
     expect(result.status).toBe(500);
     expect(result.body.error).toBe('webhook_not_configured');

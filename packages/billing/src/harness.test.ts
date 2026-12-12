@@ -11,7 +11,7 @@ describe('billing test harness', () => {
 
   it('spreads views across buckets while preserving the total', () => {
     const events = generateUsageEvents({ widgetId: 'w1', totalViews: 1000, buckets: 7 });
-    expect(events.length).toBe(7);
+    expect(events).toHaveLength(7);
     expect(totalViews(events)).toBe(1000);
   });
 

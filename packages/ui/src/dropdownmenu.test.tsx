@@ -82,7 +82,7 @@ describe('DropdownMenu', () => {
     const { trigger } = renderMenu();
     const menu = openWithClick(trigger);
     const items = menu.querySelectorAll('[role="menuitem"]');
-    expect(items.length).toBe(4);
+    expect(items).toHaveLength(4);
     expect(menu.querySelector('[role="separator"]')).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Clone' }).getAttribute('tabindex')).toBe('-1');
   });

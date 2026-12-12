@@ -26,10 +26,17 @@ function fakeEnv(overrides: Partial<Env> = {}): Env {
 const ADMIN_USER_ID = '00000000-0000-0000-0000-000000000001';
 const NON_ADMIN_USER_ID = '00000000-0000-0000-0000-000000000002';
 
+type FetchInput = string | URL | Request;
+
+function requestUrl(input: FetchInput): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
 function mockFetch(handler: (url: string) => unknown) {
-  return vi.fn(async (input: string | URL | Request) => {
-    const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  return vi.fn(async (input: FetchInput) => {
+    const url = requestUrl(input);
     const body = handler(url);
     return new Response(JSON.stringify(body), {
       status: 200,
@@ -98,9 +105,8 @@ describe('lookupAdmin', () => {
     const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: string | URL | Request) => {
-        const url =
-          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      vi.fn(async (input: FetchInput) => {
+        const url = requestUrl(input);
         urls.push(url);
         const isAdminCheck = url.includes('users?id=eq.') && url.includes('select=is_admin');
         return new Response(JSON.stringify(isAdminCheck ? [{ is_admin: true }] : []), {

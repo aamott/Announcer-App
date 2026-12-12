@@ -34,7 +34,7 @@ function hostedSupabaseRef(url) {
 }
 
 function isLocalSupabaseUrl(url) {
-  return /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/.test(url);
+  return /^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(url);
 }
 
 function isLoopbackHostname(hostname) {

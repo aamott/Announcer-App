@@ -13,7 +13,7 @@
  * Client gating is UX only — the API worker re-enforces ownership server-side
  * and writes immutable audit logs; RLS is the final guard.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { MembershipView } from '@announceit/types';
 import { can } from '@announceit/permissions';
@@ -61,6 +61,21 @@ export function ShareSheet({ widgetId, widgetName, open, onClose, onAccepted }: 
     onAccepted?.();
   }, [onAccepted]);
 
+  let sharingBody: ReactNode;
+  if (roleLoading) {
+    sharingBody = <Spinner label="Loading sharing permissions" />;
+  } else if (canManage) {
+    sharingBody = <OwnerSharing widgetId={widgetId} />;
+  } else {
+    sharingBody = (
+      <NonOwnerSharing
+        widgetId={widgetId}
+        accepted={invitationAccepted}
+        onAccepted={handleInvitationAccepted}
+      />
+    );
+  }
+
   return (
     <Sheet
       open={open}
@@ -71,17 +86,7 @@ export function ShareSheet({ widgetId, widgetName, open, onClose, onAccepted }: 
       className="md:max-w-xl"
       footer={canManage ? <TransferHomeNote widgetId={widgetId} /> : null}
     >
-      {roleLoading ? (
-        <Spinner label="Loading sharing permissions" />
-      ) : canManage ? (
-        <OwnerSharing widgetId={widgetId} />
-      ) : (
-        <NonOwnerSharing
-          widgetId={widgetId}
-          accepted={invitationAccepted}
-          onAccepted={handleInvitationAccepted}
-        />
-      )}
+      {sharingBody}
     </Sheet>
   );
 }

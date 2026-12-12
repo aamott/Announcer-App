@@ -236,6 +236,12 @@ function widgetCountLabel(count: number): string {
   return `${count} widget${count === 1 ? '' : 's'}`;
 }
 
+function collaboratorsLabel(count: number | null): string {
+  if (count === null) return 'unlimited collaborators';
+  const plural = count === 1 ? '' : 's';
+  return `${count} collaborator${plural}`;
+}
+
 /** Display names — tier ids are lowercase in the API, labels are capitalized. */
 export const TIER_DISPLAY_NAMES: Record<Tier, string> = {
   free: 'Free',
@@ -254,10 +260,7 @@ const TIER_PRICE_CENTS: Record<Tier, number> = { free: 0, ...DEFAULT_TIER_PRICE_
 export function planRows(): readonly PlanRowModel[] {
   return (['free', 'standard', 'premium'] as const).map((tier) => {
     const limits = TIER_LIMITS[tier];
-    const collaborators =
-      limits.maxCollaborators === null
-        ? 'unlimited collaborators'
-        : `${limits.maxCollaborators} collaborator${limits.maxCollaborators === 1 ? '' : 's'}`;
+    const collaborators = collaboratorsLabel(limits.maxCollaborators);
     return {
       tier,
       name: TIER_DISPLAY_NAMES[tier],
@@ -295,13 +298,10 @@ export function planChangeCopy(current: Tier, target: Tier): PlanChangeCopy {
   const currentLimits = TIER_LIMITS[current];
   const targetLimits = TIER_LIMITS[target];
 
-  const collaboratorLabel = (count: number | null) =>
-    count === null ? 'unlimited collaborators' : `${count} collaborator${count === 1 ? '' : 's'}`;
-
   const bullets: string[] = [
     `${targetLimits.includedMonthlyViews.toLocaleString('en-US')} included monthly views (currently ${currentLimits.includedMonthlyViews.toLocaleString('en-US')})`,
     `${widgetCountLabel(targetLimits.maxWidgets)} (currently ${widgetCountLabel(currentLimits.maxWidgets)})`,
-    `${collaboratorLabel(targetLimits.maxCollaborators)} per widget (currently ${collaboratorLabel(currentLimits.maxCollaborators)})`,
+    `${collaboratorsLabel(targetLimits.maxCollaborators)} per widget (currently ${collaboratorsLabel(currentLimits.maxCollaborators)})`,
   ];
   if (downgrade && target === 'free') {
     if (PAYG_CONTROLS_VISIBLE) bullets.unshift('Pay as you go turns off.');

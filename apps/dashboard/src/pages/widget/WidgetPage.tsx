@@ -21,7 +21,7 @@
  * loaded, unverified widgets (`firstServedAt == null`) redirect into guided
  * setup focus mode instead of rendering this management surface.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Announcement } from '@announceit/types';
 import { Button, Skeleton, StatusMessage } from '@announceit/ui';
@@ -214,6 +214,42 @@ function WidgetPageInner({
 
   const editing = editor?.mode === 'edit' ? editor.announcement : null;
 
+  // Announcements body: list skeleton while loading, an inline retry card on
+  // failure, or the grouped list itself — the page's main job.
+  let announcementsNode: ReactNode;
+  if (announcementsLoading) {
+    announcementsNode = <AnnouncementsSkeleton />;
+  } else if (announcementsError) {
+    announcementsNode = (
+      <section className="min-w-0" aria-label="Announcements">
+        <h2 className="m-0 mb-4 text-title font-semibold text-foreground">Announcements</h2>
+        <div
+          className="
+            flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-4
+          "
+        >
+          <StatusMessage tone="error">{announcementsError}</StatusMessage>
+          <Button variant="secondary" onClick={reloadAnnouncements}>
+            Try again
+          </Button>
+        </div>
+      </section>
+    );
+  } else {
+    announcementsNode = (
+      <AnnouncementsSection
+        announcements={announcements}
+        canCreate={canCreate}
+        canEdit={canEdit}
+        busy={actions.busy}
+        onCreate={openCreate}
+        onEdit={openEdit}
+        onVerb={handleVerb}
+        onDelete={handleDelete}
+      />
+    );
+  }
+
   return (
     <section>
       <WidgetPageHeader
@@ -239,34 +275,7 @@ function WidgetPageInner({
       ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-widget-body">
-        {announcementsLoading ? (
-          <AnnouncementsSkeleton />
-        ) : announcementsError ? (
-          <section className="min-w-0" aria-label="Announcements">
-            <h2 className="m-0 mb-4 text-title font-semibold text-foreground">Announcements</h2>
-            <div
-              className="
-                flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-4
-              "
-            >
-              <StatusMessage tone="error">{announcementsError}</StatusMessage>
-              <Button variant="secondary" onClick={reloadAnnouncements}>
-                Try again
-              </Button>
-            </div>
-          </section>
-        ) : (
-          <AnnouncementsSection
-            announcements={announcements}
-            canCreate={canCreate}
-            canEdit={canEdit}
-            busy={actions.busy}
-            onCreate={openCreate}
-            onEdit={openEdit}
-            onVerb={handleVerb}
-            onDelete={handleDelete}
-          />
-        )}
+        {announcementsNode}
 
         {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
         <div className="hidden lg:mt-21 lg:block">

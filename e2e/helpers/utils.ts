@@ -33,12 +33,12 @@ export async function navigateToWidgetTab(
   widgetId: string,
   tab: 'content' | 'design' | 'analytics' | 'sharing' | 'settings',
 ): Promise<void> {
-  const url =
-    tab === 'sharing'
-      ? `/widgets/${widgetId}?share=1`
-      : tab === 'design' || tab === 'settings'
-        ? `/widgets/${widgetId}/${tab}`
-        : `/widgets/${widgetId}`;
+  let url = `/widgets/${widgetId}`;
+  if (tab === 'sharing') {
+    url = `/widgets/${widgetId}?share=1`;
+  } else if (tab === 'design' || tab === 'settings') {
+    url = `/widgets/${widgetId}/${tab}`;
+  }
   await page.goto(url);
   await page.waitForLoadState('networkidle');
 }

@@ -37,7 +37,7 @@ run('Auth signup -> verify -> login (Supabase test project)', () => {
   let anon: SupabaseClient;
   let userId: string;
 
-  const email = `wp06.auth.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@example.test`;
+  const email = `wp06.auth.${Date.now()}.${crypto.randomUUID().slice(0, 8)}@example.test`;
   const password = 'Sup3r-Secret-Pw!';
 
   beforeAll(() => {

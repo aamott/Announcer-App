@@ -88,12 +88,12 @@ const ascendingIconPath = 'M10 4v12M5.5 9.5 10 4l4.5 5.5';
 const descendingIconPath = 'M10 16V4M5.5 10.5 10 16l4.5-5.5';
 
 function SortIcon({ direction }: { readonly direction: SortDirection | undefined }) {
-  const path =
-    direction === 'ascending'
-      ? ascendingIconPath
-      : direction === 'descending'
-        ? descendingIconPath
-        : sortableIconPath;
+  let path = sortableIconPath;
+  if (direction === 'ascending') {
+    path = ascendingIconPath;
+  } else if (direction === 'descending') {
+    path = descendingIconPath;
+  }
   return (
     <svg
       className={cn('size-3.5', direction ? 'text-primary' : 'opacity-40')}
