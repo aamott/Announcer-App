@@ -2,9 +2,8 @@
  * Pure aggregation + formatting for the analytics report (WP-10, reworked for
  * plan:billing-analytics-account-refresh).
  *
- * The report is derived from `usage_events` for INFORMATIONAL display only. It
- * is **not** the billing source of truth — Stripe is. Nothing here should ever
- * be used to compute billable usage.
+ * The report uses UTC daily totals for informational display. Stripe remains
+ * the source of truth for billing.
  *
  * Ranges are fixed (`7d` / `30d` / `month` / `all`) — there is deliberately no
  * custom date-range picker. Days are UTC because `usage_events.occurred_at` is
@@ -180,7 +179,7 @@ function rangeSpan(
 }
 
 /**
- * Aggregates raw usage events into a fixed-range analytics report.
+ * Aggregates daily widget usage totals into a fixed-range analytics report.
  *
  * Daily totals are exact (no fake precision): every UTC day in the range is
  * represented, including zero-view days, so time position stays meaningful.

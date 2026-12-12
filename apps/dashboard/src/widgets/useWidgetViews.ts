@@ -2,7 +2,7 @@
  * Second-pass monthly views rollup for the widgets list (`plan:widgets-table`).
  *
  * The base table renders immediately from the widget rows; this hook loads the
- * current-calendar-month `usage_events` rollup afterwards and the Views column
+ * current-calendar-month daily usage totals afterwards and the Views column
  * fills in when it lands. The rollup is best-effort display data: while loading
  * — or if the aggregation fails — consumers get `null` and render `–`. The
  * failure is logged, never thrown into the user's face, because the base list
@@ -25,7 +25,7 @@ export interface WidgetViewsState {
   readonly status: WidgetViewsStatus;
 }
 
-/** Sums events per widget id. Exported for unit tests. */
+/** Sums daily views per widget id. Exported for unit tests. */
 export function aggregateViewsByWidget(events: readonly UsageView[]): Map<string, number> {
   const totals = new Map<string, number>();
   for (const event of events) {
@@ -56,7 +56,7 @@ export function useWidgetViews(enabled: boolean): WidgetViewsState {
     // Defer into the promise chain so a synchronous "not configured" throw from
     // the data layer becomes the degraded error state instead of crashing React.
     Promise.resolve()
-      .then(() => listUsage({ since: startOfMonthUtc(new Date()) }))
+      .then(() => listUsage({ sinceDay: startOfMonthUtc(new Date()).slice(0, 10) }))
       .then((events) => {
         if (!current) return;
         setState({ viewsByWidgetId: aggregateViewsByWidget(events), status: 'ready' });
