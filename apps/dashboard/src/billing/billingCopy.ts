@@ -23,7 +23,7 @@
  *   not provide.
  */
 import type { BillingStatus, Tier } from '@announceit/types';
-import { TIER_LIMITS } from '@announceit/types';
+import { DEFAULT_TIER_PRICE_CENTS, TIER_LIMITS } from '@announceit/types';
 import { formatUsdCents } from '../format.js';
 
 // ---------------------------------------------------------------------------
@@ -215,9 +215,9 @@ export const SPENDING_CONTROLS_COPY = {
 export interface PlanRowModel {
   readonly tier: Tier;
   readonly name: string;
-  /** e.g. "$9/mo" or "$0". */
+  /** e.g. "$10/mo" or "$0". */
   readonly priceLabel: string;
-  /** e.g. "100k views · 5 widgets · 5 collaborators". */
+  /** e.g. "25k views · 5 widgets · 5 collaborators". */
   readonly limitsLabel: string;
 }
 
@@ -232,6 +232,10 @@ function priceLabelFor(tier: Tier, baseCents: number): string {
   return `${formatUsdCents(baseCents)}/mo`;
 }
 
+function widgetCountLabel(count: number): string {
+  return `${count} widget${count === 1 ? '' : 's'}`;
+}
+
 /** Display names — tier ids are lowercase in the API, labels are capitalized. */
 export const TIER_DISPLAY_NAMES: Record<Tier, string> = {
   free: 'Free',
@@ -239,8 +243,8 @@ export const TIER_DISPLAY_NAMES: Record<Tier, string> = {
   premium: 'Premium',
 };
 
-/** Monthly base prices in cents, mirroring `DEFAULT_TIER_PRICE_CENTS`. */
-const TIER_PRICE_CENTS: Record<Tier, number> = { free: 0, standard: 900, premium: 2900 };
+/** Monthly base prices in cents; Free has no Stripe price object. */
+const TIER_PRICE_CENTS: Record<Tier, number> = { free: 0, ...DEFAULT_TIER_PRICE_CENTS };
 
 /**
  * Builds the compact plan comparison rows in display order: current plan first
@@ -258,7 +262,7 @@ export function planRows(): readonly PlanRowModel[] {
       tier,
       name: TIER_DISPLAY_NAMES[tier],
       priceLabel: priceLabelFor(tier, TIER_PRICE_CENTS[tier]),
-      limitsLabel: `${compactViews(limits.includedMonthlyViews)} · ${limits.maxWidgets} widgets · ${collaborators}`,
+      limitsLabel: `${compactViews(limits.includedMonthlyViews)} · ${widgetCountLabel(limits.maxWidgets)} · ${collaborators}`,
     };
   });
 }
@@ -296,7 +300,7 @@ export function planChangeCopy(current: Tier, target: Tier): PlanChangeCopy {
 
   const bullets: string[] = [
     `${targetLimits.includedMonthlyViews.toLocaleString('en-US')} included monthly views (currently ${currentLimits.includedMonthlyViews.toLocaleString('en-US')})`,
-    `${targetLimits.maxWidgets} widgets (currently ${currentLimits.maxWidgets})`,
+    `${widgetCountLabel(targetLimits.maxWidgets)} (currently ${widgetCountLabel(currentLimits.maxWidgets)})`,
     `${collaboratorLabel(targetLimits.maxCollaborators)} per widget (currently ${collaboratorLabel(currentLimits.maxCollaborators)})`,
   ];
   if (downgrade && target === 'free') {
@@ -317,7 +321,7 @@ export function planChangeCopy(current: Tier, target: Tier): PlanChangeCopy {
   };
 }
 
-/** Short "Standard $9/mo → Premium $29/mo" transition line for the dialog. */
+/** Short "Standard $10/mo → Premium $20/mo" transition line for the dialog. */
 export function planChangeTransition(current: Tier, target: Tier): string {
   return `${TIER_DISPLAY_NAMES[current]} ${priceLabelFor(current, TIER_PRICE_CENTS[current])} → ${TIER_DISPLAY_NAMES[target]} ${priceLabelFor(target, TIER_PRICE_CENTS[target])}`;
 }

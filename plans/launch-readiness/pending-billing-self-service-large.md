@@ -12,7 +12,7 @@ PAYG is postponed to release 1.1 (`plan:release-1.1-payg`) — this story covers
 
 ## Scope
 
-- Stripe Checkout/Elements for initial payment-method collection
+- Stripe Checkout/Elements for initial payment-method collection, replacing the test-mode-only auto-attached-card shortcut; final key-permission removal is tracked in `plan:remove-payment-method-key-access`
 - Stripe Customer Portal (or first-party UI) for payment methods + invoices
 - Failed-payment recovery: dispatch payment-failure email on `invoice.payment_failed`, persistent dashboard banner, update-card link, defined grace period before widgets lose paid entitlements
 - Honest subscription status display (no raw Stripe status strings)

@@ -24,7 +24,7 @@ Source files: `apps/dashboard/src/pages/BillingPage.tsx`, `apps/dashboard/src/ap
 | Monthly spending cap | yes | `/billing/status` | Cap can be displayed and edited. |
 | Included monthly views | yes | `/billing/status` | Usage allowance meter can be real. |
 | Views this billing period | yes | `/billing/status` | Informational usage only; never client-computed billing truth. |
-| Base subscription cost this period | yes | `/billing/status` | `$9` Standard / `$29` Premium placeholder prices. |
+| Base subscription cost this period | yes | `/billing/status` | `$10` Standard / `$20` Premium launch prices. |
 | Estimated PAYG charge this period | yes | `/billing/status` | Render as estimate, with Stripe-source-of-truth footnote. |
 | Accrued cost (`base + PAYG`) | yes | `/billing/status` | Best primary money number. |
 | Spending evaluation (`ok`, `warn_80`, `warn_90`, `capped`, fraction, blocked, threshold due) | yes | `/billing/status` | Drives warning hierarchy. |
@@ -39,8 +39,8 @@ Source files: `apps/dashboard/src/pages/BillingPage.tsx`, `apps/dashboard/src/ap
 
 Important billing concepts:
 
-- Included monthly views: Free 10,000; Standard 100,000; Premium 1,000,000.
-- Widget/collaborator limits: Free 2/1; Standard 5/5; Premium 10/unlimited.
+- Included monthly views: Free 1,000; Standard 25,000; Premium 100,000.
+- Widget/collaborator limits: Free 1/1; Standard 5/5; Premium 10/unlimited.
 - PAYG overage rate defaults to `0.05` cents per view (`$0.0005`) when `PAYG_CENTS_PER_VIEW` is absent.
 - Spending cap includes subscription + PAYG charges.
 - Warnings at 80% and 90%; at 100%, additional billable usage is blocked.
@@ -50,6 +50,8 @@ Important billing concepts:
 **Spec discrepancy to resolve before implementation:** `plans/features/billing-payg.md` says PAYG is postponed to release 1.1 and launch is flat tiers + hard monthly view caps, while the API/dashboard already expose PAYG controls. This document follows the user-supplied design context and treats PAYG as a target surface. If launch remains pre-1.1, hide the PAYG enable control but keep the same cap/usage hierarchy.
 
 ### 1.2 Billing fixture used in the ASCII frames
+
+The fixture and frame amounts below preserve the original design exploration and are illustrative only; `plans/features/billing.md` is the current pricing/quota source.
 
 ```text
 Account: Shoreline Bakery

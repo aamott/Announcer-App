@@ -20,7 +20,7 @@ vi.mock('@announceit/billing/stripe', async () => {
     createStripe: () => new StripeReal('sk_test_x'),
     attachTestCard: vi.fn(async () => undefined),
     ensureCustomer: vi.fn(async () => ({ id: 'cus_123', deleted: false })),
-    ensureTierPrices: vi.fn(async () => ({ standard: 'price_std', premium: 'price_prem' })),
+    resolveTierPrices: vi.fn(async () => ({ standard: 'price_std', premium: 'price_prem' })),
     createSubscription: createSubscriptionMock,
     changeSubscriptionTier: changeTierMock,
   };
@@ -175,7 +175,7 @@ describe('changeSubscription tier mirroring', () => {
     expect(status.status).toBe('incomplete');
     expect(status.paygEnabled).toBe(true);
     expect(status.paygAvailable).toBe(false);
-    expect(status.includedViews).toBe(10_000);
+    expect(status.includedViews).toBe(1_000);
     expect(status.baseCents).toBe(0);
     expect(status.paygCents).toBe(0);
     expect(status.accruedCents).toBe(0);
@@ -210,15 +210,15 @@ describe('changeSubscription tier mirroring', () => {
   });
 
   it('keeps paid-tier entitlements during the past_due dunning window', async () => {
-    stubSupabase({ ...freeRow, tier: 'standard', status: 'past_due', payg_enabled: true }, 100_500);
+    stubSupabase({ ...freeRow, tier: 'standard', status: 'past_due', payg_enabled: true }, 30_000);
 
     const status = await buildStatus(paygEnv, 'user-1');
 
     expect(status.paygAvailable).toBe(true);
-    expect(status.includedViews).toBe(100_000);
-    expect(status.baseCents).toBe(900);
-    expect(status.paygCents).toBe(25);
-    expect(status.accruedCents).toBe(925);
+    expect(status.includedViews).toBe(25_000);
+    expect(status.baseCents).toBe(1000);
+    expect(status.paygCents).toBe(250);
+    expect(status.accruedCents).toBe(1250);
   });
 
   it('rejects PAYG enablement when a paid mirror is not currently entitled', async () => {

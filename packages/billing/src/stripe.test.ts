@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
-import { THRESHOLD_BILLING_CENTS } from '@announceit/types';
+import { DEFAULT_TIER_PRICE_CENTS, THRESHOLD_BILLING_CENTS } from '@announceit/types';
 import {
   attachTestCard,
+  changeSubscriptionTier,
   createStripe,
+  createSubscription,
   createTestCustomerWithCard,
+  ensureCustomer,
   ensureTierPrices,
+  paygCentsForViews,
+  resolveTierPrices,
   runThresholdBilling,
 } from './stripe.js';
 
@@ -152,13 +157,34 @@ describe('runThresholdBilling idempotency + precision', () => {
 });
 
 describe('ensureTierPrices race tolerance', () => {
+  function currentPrice(lookupKey: string, id = 'price_winner'): Stripe.Price {
+    const tier = lookupKey.includes('standard') ? 'standard' : 'premium';
+    return {
+      id,
+      active: true,
+      currency: 'usd',
+      unit_amount: DEFAULT_TIER_PRICE_CENTS[tier],
+      recurring: { interval: 'month', interval_count: 1 },
+      product: `prod_${tier}`,
+    } as unknown as Stripe.Price;
+  }
+
+  function stalePrice(lookupKey: string): Stripe.Price {
+    const tier = lookupKey.includes('standard') ? 'standard' : 'premium';
+    return {
+      ...currentPrice(lookupKey, `price_old_${tier}`),
+      unit_amount: tier === 'standard' ? 900 : 2900,
+    } as unknown as Stripe.Price;
+  }
+
   function mockPriceStripe(opts: { failFirstCreates?: boolean }) {
     let createAttempts = 0;
     const mocks = {
-      list: vi.fn(async () => {
+      list: vi.fn(async (params: { lookup_keys?: string[] }) => {
+        const lookupKey = params.lookup_keys?.[0] ?? '';
         // After the collision, the winner's price is visible on re-list.
         if (opts.failFirstCreates && createAttempts > 0) {
-          return { data: [{ id: 'price_winner' }] };
+          return { data: [currentPrice(lookupKey)] };
         }
         return { data: [] };
       }),
@@ -169,6 +195,10 @@ describe('ensureTierPrices race tolerance', () => {
         }
         return { id: `price_${params.lookup_key}` };
       }),
+      update: vi.fn(async (id: string, params: { active?: boolean }, _options: unknown) => ({
+        id,
+        active: params.active,
+      })),
     };
     const productsCreate = vi.fn(async (_params: unknown, _options: unknown) => ({ id: 'prod_1' }));
     const stripe = {
@@ -192,15 +222,94 @@ describe('ensureTierPrices race tolerance', () => {
       idempotencyKey: 'announceit-tier-product:announceit_premium_monthly',
     });
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ lookup_key: 'announceit_standard_monthly' }),
+      expect.objectContaining({
+        lookup_key: 'announceit_standard_monthly',
+        unit_amount: 1000,
+        transfer_lookup_key: true,
+      }),
       {
-        idempotencyKey: 'announceit-tier-price:announceit_standard_monthly',
+        idempotencyKey: 'announceit-tier-price:announceit_standard_monthly:usd:1000:month',
       },
     );
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ lookup_key: 'announceit_premium_monthly' }),
+      expect.objectContaining({
+        lookup_key: 'announceit_premium_monthly',
+        unit_amount: 2000,
+        transfer_lookup_key: true,
+      }),
       {
-        idempotencyKey: 'announceit-tier-price:announceit_premium_monthly',
+        idempotencyKey: 'announceit-tier-price:announceit_premium_monthly:usd:2000:month',
+      },
+    );
+  });
+
+  it('reuses current active prices without creating replacements', async () => {
+    const { stripe, mocks, productsCreate } = mockPriceStripe({});
+    mocks.list.mockImplementation(async (params: { lookup_keys?: string[] }) => ({
+      data: [
+        currentPrice(params.lookup_keys?.[0] ?? '', `price_current_${params.lookup_keys?.[0]}`),
+      ],
+    }));
+
+    const prices = await ensureTierPrices(stripe);
+
+    expect(prices).toEqual({
+      standard: 'price_current_announceit_standard_monthly',
+      premium: 'price_current_announceit_premium_monthly',
+    });
+    expect(productsCreate).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('transfers lookup keys to replacement prices and archives stale amounts', async () => {
+    const { stripe, mocks, productsCreate } = mockPriceStripe({});
+    mocks.list.mockImplementation(async (params: { lookup_keys?: string[] }) => ({
+      data: [stalePrice(params.lookup_keys?.[0] ?? '')],
+    }));
+    mocks.create.mockImplementation(async (params: { lookup_key?: string }) => ({
+      id: `price_new_${params.lookup_key}`,
+    }));
+
+    const prices = await ensureTierPrices(stripe);
+
+    expect(prices).toEqual({
+      standard: 'price_new_announceit_standard_monthly',
+      premium: 'price_new_announceit_premium_monthly',
+    });
+    expect(productsCreate).not.toHaveBeenCalled();
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        product: 'prod_standard',
+        lookup_key: 'announceit_standard_monthly',
+        unit_amount: 1000,
+        transfer_lookup_key: true,
+      }),
+      expect.anything(),
+    );
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        product: 'prod_premium',
+        lookup_key: 'announceit_premium_monthly',
+        unit_amount: 2000,
+        transfer_lookup_key: true,
+      }),
+      expect.anything(),
+    );
+    expect(mocks.update).toHaveBeenCalledWith(
+      'price_old_standard',
+      { active: false },
+      {
+        idempotencyKey:
+          'announceit-tier-price-archive:price_old_standard:replaced-by:price_new_announceit_standard_monthly',
+      },
+    );
+    expect(mocks.update).toHaveBeenCalledWith(
+      'price_old_premium',
+      { active: false },
+      {
+        idempotencyKey:
+          'announceit-tier-price-archive:price_old_premium:replaced-by:price_new_announceit_premium_monthly',
       },
     );
   });
@@ -221,10 +330,163 @@ describe('ensureTierPrices race tolerance', () => {
         create: vi.fn(async () => {
           throw new Error('stripe down');
         }),
+        update: vi.fn(),
       },
       products: { create: vi.fn(async () => ({ id: 'prod_1' })) },
     } as unknown as Stripe;
     await expect(ensureTierPrices(stripe)).rejects.toThrow('stripe down');
+  });
+
+  it('resolves active current prices for runtime without provisioning writes', async () => {
+    const list = vi.fn(async (params: { lookup_keys?: string[]; active?: boolean }) => ({
+      data: [
+        currentPrice(params.lookup_keys?.[0] ?? '', `price_current_${params.lookup_keys?.[0]}`),
+      ],
+    }));
+    const stripe = { prices: { list } } as unknown as Stripe;
+
+    await expect(resolveTierPrices(stripe)).resolves.toEqual({
+      standard: 'price_current_announceit_standard_monthly',
+      premium: 'price_current_announceit_premium_monthly',
+    });
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ lookup_keys: ['announceit_standard_monthly'], active: true }),
+    );
+  });
+
+  it('fails runtime resolution loudly when the active lookup price has stale terms', async () => {
+    const stripe = {
+      prices: {
+        list: vi.fn(async (params: { lookup_keys?: string[] }) => ({
+          data: [stalePrice(params.lookup_keys?.[0] ?? '')],
+        })),
+      },
+    } as unknown as Stripe;
+
+    await expect(resolveTierPrices(stripe)).rejects.toThrow(/does not match the expected/);
+  });
+
+  it('reactivates an inactive price whose immutable terms are current', async () => {
+    const inactiveStandard = { ...currentPrice('announceit_standard_monthly'), active: false };
+    const inactivePremium = { ...currentPrice('announceit_premium_monthly'), active: false };
+    const list = vi.fn(async (params: { lookup_keys?: string[] }) => ({
+      data: [params.lookup_keys?.[0]?.includes('standard') ? inactiveStandard : inactivePremium],
+    }));
+    const update = vi.fn(async (id: string, params: { active?: boolean }) => ({
+      id,
+      active: params.active,
+    }));
+    const create = vi.fn();
+    const stripe = {
+      prices: { list, update, create },
+      products: { create: vi.fn() },
+    } as unknown as Stripe;
+
+    await expect(ensureTierPrices(stripe)).resolves.toEqual({
+      standard: inactiveStandard.id,
+      premium: inactivePremium.id,
+    });
+    expect(update).toHaveBeenCalledWith(
+      inactiveStandard.id,
+      { active: true },
+      { idempotencyKey: `announceit-tier-price-reactivate:${inactiveStandard.id}` },
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('reuses the expanded product object when replacing a stale price', async () => {
+    const stale = {
+      ...stalePrice('announceit_standard_monthly'),
+      product: { id: 'prod_expanded' },
+    } as unknown as Stripe.Price;
+    const list = vi.fn(async () => ({ data: [stale] }));
+    const create = vi.fn(async () => ({ id: 'price_new' }));
+    const stripe = {
+      prices: { list, create, update: vi.fn() },
+      products: { create: vi.fn() },
+    } as unknown as Stripe;
+
+    await expect(ensureTierPrices(stripe)).resolves.toMatchObject({ standard: 'price_new' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ product: 'prod_expanded' }),
+      expect.anything(),
+    );
+  });
+});
+
+describe('small Stripe adapter branches', () => {
+  it('converts overage views to whole PAYG cents', () => {
+    expect(paygCentsForViews('standard', 30_000, { centsPerView: 0.05 })).toBe(250);
+    expect(paygCentsForViews('free', 1_000, { centsPerView: 0.05 })).toBe(0);
+  });
+
+  it('reuses an existing non-deleted customer', async () => {
+    const customer = { id: 'cus_existing', deleted: false } as unknown as Stripe.Customer;
+    const retrieve = vi.fn(async () => customer);
+    const create = vi.fn();
+    const stripe = { customers: { retrieve, create } } as unknown as Stripe;
+
+    await expect(ensureCustomer(stripe, { customerId: customer.id })).resolves.toBe(customer);
+    expect(retrieve).toHaveBeenCalledWith('cus_existing');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('creates a customer when none exists or the stored customer is deleted', async () => {
+    const created = { id: 'cus_created' } as unknown as Stripe.Customer;
+    const retrieve = vi.fn(async () => ({ id: 'cus_deleted', deleted: true }));
+    const create = vi.fn(async () => created);
+    const stripe = { customers: { retrieve, create } } as unknown as Stripe;
+
+    await expect(
+      ensureCustomer(stripe, { customerId: 'cus_deleted', email: 'owner@example.test' }),
+    ).resolves.toBe(created);
+    expect(create).toHaveBeenLastCalledWith({ email: 'owner@example.test' });
+
+    await expect(ensureCustomer(stripe, {})).resolves.toBe(created);
+    expect(create).toHaveBeenLastCalledWith({});
+  });
+
+  it('fails runtime price resolution loudly when an active lookup price is missing', async () => {
+    const stripe = {
+      prices: { list: vi.fn(async () => ({ data: [] })) },
+    } as unknown as Stripe;
+
+    await expect(resolveTierPrices(stripe)).rejects.toThrow(
+      'Missing active Stripe price for announceit_standard_monthly',
+    );
+  });
+
+  it('creates subscriptions in classic billing mode', async () => {
+    const create = vi.fn(async () => ({ id: 'sub_created' }));
+    const stripe = { subscriptions: { create } } as unknown as Stripe;
+
+    await expect(createSubscription(stripe, 'cus_1', 'price_1')).resolves.toEqual({
+      id: 'sub_created',
+    });
+    expect(create).toHaveBeenCalledWith({
+      customer: 'cus_1',
+      items: [{ price: 'price_1' }],
+      billing_mode: { type: 'classic' },
+    });
+  });
+
+  it('changes the first subscription item with prorations and rejects empty subscriptions', async () => {
+    const update = vi.fn(async () => ({ id: 'sub_updated' }));
+    const retrieve = vi.fn(async () => ({ items: { data: [{ id: 'si_1' }] } }));
+    const stripe = { subscriptions: { retrieve, update } } as unknown as Stripe;
+
+    await expect(changeSubscriptionTier(stripe, 'sub_1', 'price_new')).resolves.toEqual({
+      id: 'sub_updated',
+    });
+    expect(update).toHaveBeenCalledWith('sub_1', {
+      items: [{ id: 'si_1', price: 'price_new' }],
+      proration_behavior: 'create_prorations',
+    });
+
+    retrieve.mockResolvedValueOnce({ items: { data: [] } });
+    await expect(changeSubscriptionTier(stripe, 'sub_empty', 'price_new')).rejects.toThrow(
+      'Subscription has no items to update',
+    );
   });
 });
 

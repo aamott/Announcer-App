@@ -14,10 +14,10 @@ const base: BillingStatus = {
   paygEnabled: true,
   paygAvailable: true,
   spendingCapCents: 1200,
-  includedViews: 100_000,
-  viewsThisPeriod: 50_000,
-  baseCents: 900,
-  paygCents: 100,
+  includedViews: 25_000,
+  viewsThisPeriod: 12_000,
+  baseCents: 1000,
+  paygCents: 0,
   accruedCents: 1000,
   spending: {
     state: 'ok',
@@ -66,7 +66,7 @@ describe('billingBanner', () => {
   it('uses allowance-specific capped copy when the included views boundary blocks serving', () => {
     const banner = billingBanner({
       ...base,
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       servingRestriction: {
         allowanceExhausted: true,
         allowanceRestricted: true,
@@ -76,7 +76,7 @@ describe('billingBanner', () => {
     });
     expect(banner?.tone).toBe('danger');
     expect(banner?.title).toBe('Monthly view allowance reached');
-    expect(banner?.body).toContain('100,000 included monthly views');
+    expect(banner?.body).toContain('25,000 included monthly views');
     expect(banner?.body).toContain('Enforcement is best-effort');
     expect(banner?.body).not.toContain('spending cap reached');
     expect(banner?.action).toBe('none');
@@ -85,7 +85,7 @@ describe('billingBanner', () => {
   it('names both boundaries when allowance and money cap both block serving', () => {
     const banner = billingBanner({
       ...base,
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       spending: { ...base.spending, state: 'capped', capFraction: 1, billableUsageBlocked: true },
       servingRestriction: {
         allowanceExhausted: true,
@@ -126,7 +126,7 @@ describe('planChangeCopy', () => {
     const copy = planChangeCopy('standard', 'premium');
     expect(copy.title).toBe('Upgrade to Premium?');
     expect(copy.downgrade).toBe(false);
-    expect(copy.bullets.join(' ')).toContain('1,000,000 included monthly views');
+    expect(copy.bullets.join(' ')).toContain('100,000 included monthly views');
     expect(copy.stripeNote).toContain('Stripe calculates any proration');
   });
 
@@ -179,7 +179,7 @@ describe('planRows', () => {
     const rows = planRows();
     expect(rows.map((row) => row.tier)).toEqual(['free', 'standard', 'premium']);
     const standard = rows.find((row) => row.tier === 'standard');
-    expect(standard?.priceLabel).toBe('$9.00/mo');
-    expect(standard?.limitsLabel).toBe('100k views · 5 widgets · 5 collaborators');
+    expect(standard?.priceLabel).toBe('$10.00/mo');
+    expect(standard?.limitsLabel).toBe('25k views · 5 widgets · 5 collaborators');
   });
 });
