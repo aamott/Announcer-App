@@ -53,6 +53,8 @@ interface CapturedPatch {
   body: Record<string, unknown>;
 }
 
+type FetchInput = string | URL | Request;
+
 function stubSupabase(
   row: Record<string, unknown>,
   views = 0,
@@ -61,7 +63,7 @@ function stubSupabase(
   const usageQueries: Record<string, unknown>[] = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: string | URL | Request, init?: { method?: string; body?: string }) => {
+    vi.fn(async (input: FetchInput, init?: { method?: string; body?: string }) => {
       const url = String(input);
       if (init?.method === 'PATCH') {
         patches.push({ body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
@@ -283,7 +285,7 @@ describe('changeSubscription tier mirroring', () => {
       }
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (input: string | URL | Request, init?: { method?: string }) => {
+        vi.fn(async (input: FetchInput, init?: { method?: string }) => {
           const url = new URL(String(input));
           if (init?.method === 'PATCH') {
             if (!observedId) row = { ...row, stripe_subscription_id: 'sub_new' };
@@ -310,7 +312,7 @@ describe('changeSubscription tier mirroring', () => {
     });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: string | URL | Request, init?: { method?: string }) => {
+      vi.fn(async (input: FetchInput, init?: { method?: string }) => {
         if (init?.method === 'PATCH') return Response.json([]);
         if (String(input).includes('/rpc/')) return Response.json(0);
         return Response.json([row]);

@@ -196,7 +196,7 @@ export function DropdownMenu({
     if (items.length === 0) return;
 
     const currentIndex = items.indexOf(document.activeElement as MenuItemElement);
-    let nextIndex = 0;
+    let nextIndex: number;
     if (key === 'Home') {
       nextIndex = 0;
     } else if (key === 'End') {

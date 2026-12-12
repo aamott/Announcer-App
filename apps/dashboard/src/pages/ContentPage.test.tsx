@@ -188,7 +188,7 @@ describe('ContentPage (Content hub)', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'second body' } });
     // SearchInput debounces; wait for the filtered list to settle.
     await screen.findByText(/1 of 2 announcements shown/);
-    expect(screen.queryAllByText('First').length).toBe(0);
+    expect(screen.queryAllByText('First')).toHaveLength(0);
     expect(screen.getAllByText('Second').length).toBeGreaterThan(0);
   });
 

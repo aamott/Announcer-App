@@ -307,12 +307,15 @@ function decodeCssEscapes(css: string): string {
         j += 1;
       }
       const cp = Number.parseInt(hex, 16);
-      out +=
-        cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)
-          ? '�'
-          : cp === 0x5c
-            ? ''
-            : String.fromCodePoint(cp);
+      let decoded: string;
+      if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+        decoded = '�';
+      } else if (cp === 0x5c) {
+        decoded = '';
+      } else {
+        decoded = String.fromCodePoint(cp);
+      }
+      out += decoded;
       i = j;
       continue;
     }

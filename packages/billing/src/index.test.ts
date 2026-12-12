@@ -189,6 +189,7 @@ describe('spending cap evaluation', () => {
   });
 });
 
+/* eslint-disable sonarjs/no-floating-point-equality -- exact parser outputs are intentional */
 describe('parsePaygCentsPerView', () => {
   it('parses valid positive rates, including partial numeric prefixes', () => {
     expect(parsePaygCentsPerView('0.05')).toBe(0.05);
@@ -218,6 +219,8 @@ describe('parsePaygCentsPerView', () => {
     expect(parsePaygCentsPerView('   ')).toBe(0.05);
   });
 });
+
+/* eslint-enable sonarjs/no-floating-point-equality */
 
 const inputs = (overrides: Partial<ServingEvaluationInputs> = {}): ServingEvaluationInputs => ({
   tier: 'standard',

@@ -47,6 +47,7 @@ describe('corsHeaders origin matching', () => {
     expect(allowedOrigin(allowed, 'https://evilannounceit-dashboard.pages.dev')).toBe(
       'https://fallback.example.com',
     );
+    // eslint-disable-next-line sonarjs/no-clear-text-protocols -- intentional non-HTTPS negative-test input
     expect(allowedOrigin(allowed, 'http://develop.announceit-dashboard.pages.dev')).toBe(
       'https://fallback.example.com',
     );

@@ -117,7 +117,7 @@ describe('Table', () => {
     const cell = screen.getByText('No widgets match these filters.').closest('td');
     expect(cell?.getAttribute('colSpan')).toBe('2');
     // Headers stay visible in the empty state.
-    expect(container.querySelectorAll('th').length).toBe(2);
+    expect(container.querySelectorAll('th')).toHaveLength(2);
   });
 
   it('renders the loading composition slot instead of rows while loading', () => {

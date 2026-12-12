@@ -11,6 +11,7 @@
  * and the API worker enforce authorization server-side.
  */
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Widget, WidgetLifecycleAction, WidgetType } from '@announceit/types';
 import { TIER_LIMITS } from '@announceit/types';
 import { canCreateWidget } from '@announceit/permissions';
@@ -186,6 +187,62 @@ export function WidgetsPage() {
   const hasWidgets = widgets.length > 0;
   const showListChrome = !loading && !error && hasWidgets;
 
+  let widgetsBody: ReactNode;
+  if (loading) {
+    widgetsBody = (
+      <>
+        <WidgetsTableView
+          rows={[]}
+          sort={{ key: list.query.sort, dir: list.query.dir }}
+          onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
+          loading
+          loadingContent={loadingSkeletons}
+          {...rowViewProps}
+        />
+        {mobileLoadingSkeletons}
+      </>
+    );
+  } else if (error) {
+    widgetsBody = null;
+  } else if (!hasWidgets) {
+    // No widgets at all: the filter bar is intentionally absent — there is
+    // nothing to filter.
+    widgetsBody = (
+      <EmptyState
+        title="No widgets yet"
+        description="Create a widget, customize it, and copy the embed code to add it to your site — then update the content anytime from your phone."
+        action={
+          <Button disabled={atCap} onClick={() => setWizardOpen(true)}>
+            Create your first widget
+          </Button>
+        }
+      />
+    );
+  } else {
+    widgetsBody = (
+      <>
+        <WidgetsTableView
+          rows={list.pageSlice.rows}
+          sort={{ key: list.query.sort, dir: list.query.dir }}
+          onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
+          emptyContent={emptyResultsContent}
+          {...rowViewProps}
+        />
+        <WidgetCardsView
+          rows={list.pageSlice.rows}
+          emptyContent={emptyResultsContent}
+          {...rowViewProps}
+        />
+        <WidgetPagination
+          page={list.pageSlice.page}
+          pageCount={list.pageSlice.pageCount}
+          total={list.pageSlice.total}
+          onPageChange={(page) => list.updateQuery({ page })}
+        />
+      </>
+    );
+  }
+
   return (
     <Page
       title="Widgets"
@@ -223,52 +280,7 @@ export function WidgetsPage() {
         />
       ) : null}
 
-      {loading ? (
-        <>
-          <WidgetsTableView
-            rows={[]}
-            sort={{ key: list.query.sort, dir: list.query.dir }}
-            onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
-            loading
-            loadingContent={loadingSkeletons}
-            {...rowViewProps}
-          />
-          {mobileLoadingSkeletons}
-        </>
-      ) : error ? null : !hasWidgets ? (
-        // No widgets at all: the filter bar is intentionally absent — there is
-        // nothing to filter.
-        <EmptyState
-          title="No widgets yet"
-          description="Create a widget, customize it, and copy the embed code to add it to your site — then update the content anytime from your phone."
-          action={
-            <Button disabled={atCap} onClick={() => setWizardOpen(true)}>
-              Create your first widget
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <WidgetsTableView
-            rows={list.pageSlice.rows}
-            sort={{ key: list.query.sort, dir: list.query.dir }}
-            onSortChange={(sort, dir) => list.updateQuery({ sort, dir })}
-            emptyContent={emptyResultsContent}
-            {...rowViewProps}
-          />
-          <WidgetCardsView
-            rows={list.pageSlice.rows}
-            emptyContent={emptyResultsContent}
-            {...rowViewProps}
-          />
-          <WidgetPagination
-            page={list.pageSlice.page}
-            pageCount={list.pageSlice.pageCount}
-            total={list.pageSlice.total}
-            onPageChange={(page) => list.updateQuery({ page })}
-          />
-        </>
-      )}
+      {widgetsBody}
 
       <CreateWidgetWizard
         isOpen={wizardOpen}

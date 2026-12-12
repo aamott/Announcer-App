@@ -60,6 +60,13 @@ function messageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
+/** Plain-language outcome copy for a lifecycle change, per action. */
+function lifecycleNotice(action: WidgetLifecycleAction): string {
+  if (action === 'activate') return 'Widget is now active and rendering on embedded sites.';
+  if (action === 'draft') return 'Widget unpublished to draft. Embedded sites render nothing yet.';
+  return 'Widget archived. Embedded sites no longer render it.';
+}
+
 function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
   const navigate = useNavigate();
   const { widget, loading, error, reload, refresh, setWidget } = useWidget(widgetId);
@@ -147,12 +154,7 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
       refresh();
       setLifecycleFeedback({
         error: null,
-        notice:
-          action === 'activate'
-            ? 'Widget is now active and rendering on embedded sites.'
-            : action === 'draft'
-              ? 'Widget unpublished to draft. Embedded sites render nothing yet.'
-              : 'Widget archived. Embedded sites no longer render it.',
+        notice: lifecycleNotice(action),
       });
     } catch (e) {
       setLifecycleFeedback({

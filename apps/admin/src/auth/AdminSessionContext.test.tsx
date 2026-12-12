@@ -16,7 +16,8 @@ function clientWithSession(session: unknown): {
   client: { auth: MockAuth };
   authListener: (event: string, nextSession: unknown) => void;
 } {
-  let authListener: (event: string, nextSession: unknown) => void = () => undefined;
+  let authListener: (event: string, nextSession: unknown) => void = (_event, _nextSession) =>
+    undefined;
   const auth: MockAuth = {
     getSession: vi.fn().mockResolvedValue({ data: { session } }),
     onAuthStateChange: vi.fn((callback: (event: string, nextSession: unknown) => void) => {
@@ -25,7 +26,10 @@ function clientWithSession(session: unknown): {
     }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
   };
-  return { client: { auth }, authListener: (...args) => authListener(...args) };
+  return {
+    client: { auth },
+    authListener: (event, nextSession) => authListener(event, nextSession),
+  };
 }
 
 const session = {

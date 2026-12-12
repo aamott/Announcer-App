@@ -308,14 +308,14 @@ export function evaluateSpending(
   }
 
   const capFraction = usage.accruedCents / spendingCapCents;
-  const state: SpendingState =
-    capFraction >= SPENDING_WARNING_THRESHOLDS.cap
-      ? 'capped'
-      : capFraction >= SPENDING_WARNING_THRESHOLDS.warn90
-        ? 'warn_90'
-        : capFraction >= SPENDING_WARNING_THRESHOLDS.warn80
-          ? 'warn_80'
-          : 'ok';
+  let state: SpendingState = 'ok';
+  if (capFraction >= SPENDING_WARNING_THRESHOLDS.cap) {
+    state = 'capped';
+  } else if (capFraction >= SPENDING_WARNING_THRESHOLDS.warn90) {
+    state = 'warn_90';
+  } else if (capFraction >= SPENDING_WARNING_THRESHOLDS.warn80) {
+    state = 'warn_80';
+  }
 
   return {
     state,

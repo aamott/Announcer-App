@@ -39,19 +39,25 @@ export interface BuildContentRowsInput {
   readonly billableUsageBlocked: boolean;
 }
 
+/** Widget-health marker for a row: cap restriction outranks embed status. */
+function healthOf(
+  active: boolean,
+  billableUsageBlocked: boolean,
+  firstServedAt: Widget['firstServedAt'] | undefined,
+): WidgetHealth {
+  if (!active) return 'inactive';
+  if (billableUsageBlocked) return 'cap-restricted';
+  if (firstServedAt == null) return 'not-embedded';
+  return 'verified';
+}
+
 export function buildContentRows(input: BuildContentRowsInput): ContentRow[] {
   const widgetsById = new Map(input.widgets.map((widget) => [widget.id, widget]));
   return input.announcements.map((announcement) => {
     const widget = widgetsById.get(announcement.widgetId);
     const role = input.roles?.get(announcement.widgetId) ?? null;
     const active = widget?.status === 'active';
-    const health: WidgetHealth = !active
-      ? 'inactive'
-      : input.billableUsageBlocked
-        ? 'cap-restricted'
-        : widget?.firstServedAt == null
-          ? 'not-embedded'
-          : 'verified';
+    const health = healthOf(active, input.billableUsageBlocked, widget?.firstServedAt);
     return {
       announcement,
       widgetId: announcement.widgetId,

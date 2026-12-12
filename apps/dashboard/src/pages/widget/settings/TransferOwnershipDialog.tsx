@@ -12,7 +12,7 @@
  * role-dependent rendering. Server-side the API worker re-enforces ownership
  * and writes the immutable audit log.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { CollaboratorView } from '@announceit/types';
 import { ConfirmDialog, Select, Spinner, StatusMessage } from '@announceit/ui';
 import { fetchCollaborators, transferOwnership } from '../../../sharing/sharingApi.js';
@@ -76,6 +76,38 @@ export function TransferOwnershipDialog({
     }
   }
 
+  let membersArea: ReactNode;
+  if (members === null && !loadError) {
+    membersArea = <Spinner label="Loading members" />;
+  } else if (loadError) {
+    membersArea = <StatusMessage tone="error">{loadError}</StatusMessage>;
+  } else if (members !== null && members.length === 0) {
+    membersArea = (
+      <span className="block text-caption text-muted">
+        There is no active member to transfer to yet. Invite someone in Share first — once they
+        accept, they appear here.
+      </span>
+    );
+  } else {
+    membersArea = (
+      <label className="flex flex-col gap-1.5 text-caption font-semibold text-foreground">
+        New owner
+        <Select
+          value={selectedUserId}
+          disabled={transferring}
+          onChange={(e) => setSelectedUserId(e.target.value)}
+        >
+          <option value="">Choose a member…</option>
+          {(members ?? []).map((member) => (
+            <option key={member.userId} value={member.userId}>
+              {memberLabel(member)}
+            </option>
+          ))}
+        </Select>
+      </label>
+    );
+  }
+
   const description = (
     <span className="flex flex-col gap-3">
       <span className="block">
@@ -84,32 +116,7 @@ export function TransferOwnershipDialog({
         new owner&apos;s account, and their plan and spending controls apply immediately. This
         cannot be undone by you — only the new owner can transfer it back.
       </span>
-      {members === null && !loadError ? (
-        <Spinner label="Loading members" />
-      ) : loadError ? (
-        <StatusMessage tone="error">{loadError}</StatusMessage>
-      ) : members !== null && members.length === 0 ? (
-        <span className="block text-caption text-muted">
-          There is no active member to transfer to yet. Invite someone in Share first — once they
-          accept, they appear here.
-        </span>
-      ) : (
-        <label className="flex flex-col gap-1.5 text-caption font-semibold text-foreground">
-          New owner
-          <Select
-            value={selectedUserId}
-            disabled={transferring}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-          >
-            <option value="">Choose a member…</option>
-            {(members ?? []).map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {memberLabel(member)}
-              </option>
-            ))}
-          </Select>
-        </label>
-      )}
+      {membersArea}
       {transferError ? <StatusMessage tone="error">{transferError}</StatusMessage> : null}
     </span>
   );

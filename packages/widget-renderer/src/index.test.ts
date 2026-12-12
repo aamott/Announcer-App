@@ -79,7 +79,7 @@ describe('widget renderer', () => {
     // (no shadow DOM), so no rule may leak — in particular no bare universal
     // or element selectors. Custom CSS stays powerful by design, but the
     // renderer's own defaults must not.
-    const selectors = [...BASE_LAYOUT_CSS.matchAll(/(^|\})\s*([^{}]+)\{/g)].map((match) =>
+    const selectors = [...BASE_LAYOUT_CSS.matchAll(/(^|\})\s*([^{}\s][^{}]*)\{/g)].map((match) =>
       match[2]!.trim(),
     );
     expect(selectors.length).toBeGreaterThan(0);
@@ -88,7 +88,7 @@ describe('widget renderer', () => {
         expect(part.trim().startsWith('.announceit-widget')).toBe(true);
       }
     }
-    expect(BASE_LAYOUT_CSS).not.toMatch(/(^|\n)\s*\*/);
+    expect(BASE_LAYOUT_CSS).not.toMatch(/(^|\n)[^\S\n]*\*/);
   });
 
   it('scopes the generated custom-properties block to the widget root', () => {

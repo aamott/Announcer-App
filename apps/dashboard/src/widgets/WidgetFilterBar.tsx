@@ -58,6 +58,7 @@ export function WidgetFilterBar({
   // Count badge on the mobile Filters trigger: active filter facets only —
   // search has its own always-visible field and sort is ordering, not filtering.
   const activeFacetCount = (query.status !== 'all' ? 1 : 0) + (query.embed !== 'all' ? 1 : 0);
+  const activeFacetsSuffix = activeFacetCount > 0 ? `, ${activeFacetCount} active` : '';
 
   return (
     <>
@@ -75,7 +76,7 @@ export function WidgetFilterBar({
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            aria-label={`Filters${activeFacetCount > 0 ? `, ${activeFacetCount} active` : ''}`}
+            aria-label={`Filters${activeFacetsSuffix}`}
             className="
               relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-control border
               border-border bg-surface px-3.5 text-body font-semibold text-foreground

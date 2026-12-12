@@ -108,7 +108,7 @@ export function TabList({ className, onKeyDown, children, ...rest }: TabListProp
     }
 
     const currentIndex = enabledTabs.indexOf(document.activeElement as HTMLButtonElement);
-    let nextIndex = 0;
+    let nextIndex: number;
     if (key === 'Home') {
       nextIndex = 0;
     } else if (key === 'End') {
