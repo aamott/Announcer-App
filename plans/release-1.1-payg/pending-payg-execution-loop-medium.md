@@ -9,7 +9,7 @@
 Execute the already-built billing machinery in production:
 
 1. **Usage-reporting loop.** `packages/billing/src/stripe.ts` can report usage + threshold-invoice, but nothing invokes it. Add a Cloudflare cron trigger (or scheduled worker invocation) that runs reporting + threshold billing.
-2. **PAYG enablement.** Un-hide PAYG settings UI; cap configuration already exists.
+2. **PAYG enablement.** Before enabling `PAYG_ACTIVATED` in either worker, audit existing enabled mirrors and confirm that every eligible account has opted in under the release terms. Enable the switch in both workers only after reporting is operational, then expose the dashboard controls.
 3. **Cap notifications.** 80/90/100% email dispatch (templates exist in `packages/email`, nothing invokes them) + dashboard warnings.
 4. **Renewal-time remainder billing** for usage below the $5 threshold.
 
@@ -24,6 +24,7 @@ Execute the already-built billing machinery in production:
 ## Acceptance
 
 - Usage reporting executes on a production schedule; $5 threshold invoicing fires
+- Retries and overlapping runs submit one logical charge for the same events, including when Stripe succeeds before the local reporting marker commits.
 - 80/90/100% cap notifications dispatch by email + dashboard
 - PAYG enable UI live; user can enable → configure cap → confirm
 - `verify:payg` + `verify:billing-e2e` cover the scheduled path

@@ -17,9 +17,11 @@ import {
   entitledPaygEnabled,
   entitledTier,
   evaluateServing,
+  isPaygActivated,
   mapStripeStatus,
   resolveUsagePeriodStartIso,
 } from '@announceit/billing';
+import { sumOwnerWidgetViewsSince } from '@announceit/billing/usage';
 import {
   attachTestCard,
   changeSubscriptionTier,
@@ -32,9 +34,7 @@ import type { Env } from './env.js';
 import { paygCentsPerView } from './env.js';
 import {
   ensureSubscription,
-  getOwnedWidgetIds,
   getSubscription,
-  sumViewsSince,
   updateSubscription,
   type SubscriptionRow,
 } from './supabase.js';
@@ -52,10 +52,15 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     currentPeriodStart: sub?.current_period_start ?? null,
   });
 
-  const widgetIds = await getOwnedWidgetIds(env, userId);
-  const viewsThisPeriod = await sumViewsSince(env, widgetIds, periodStart);
+  const viewsThisPeriod = await sumOwnerWidgetViewsSince(
+    env.SUPABASE_URL,
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    userId,
+    periodStart,
+  );
 
-  const paygEnabled = sub?.payg_enabled ?? false;
+  const paygActivated = isPaygActivated(env.PAYG_ACTIVATED);
+  const paygEnabled = paygActivated && (sub?.payg_enabled ?? false);
   const spendingCapCents = sub?.spending_cap_cents ?? null;
   const { baseCents, paygCents, accruedCents, spending, restriction } = evaluateServing({
     tier: effectiveTier,
@@ -69,7 +74,7 @@ export async function buildStatus(env: Env, userId: string): Promise<BillingStat
     tier,
     status: sub?.status ?? 'active',
     paygEnabled,
-    paygAvailable: TIER_LIMITS[effectiveTier].paygAvailable,
+    paygAvailable: paygActivated && TIER_LIMITS[effectiveTier].paygAvailable,
     spendingCapCents,
     includedViews: TIER_LIMITS[effectiveTier].includedMonthlyViews,
     viewsThisPeriod,
@@ -99,6 +104,9 @@ export async function updatePayg(
 ): Promise<BillingStatus | HandlerError> {
   if (!body || typeof body.enabled !== 'boolean') {
     return badRequest('enabled must be a boolean.');
+  }
+  if (body.enabled && !isPaygActivated(env.PAYG_ACTIVATED)) {
+    return { status: 403, message: 'Pay as you go is not currently available.' };
   }
 
   const sub = await ensureSubscription(env, userId);

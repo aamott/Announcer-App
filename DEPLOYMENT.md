@@ -160,6 +160,19 @@ Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare en
 - `DEFAULT_CACHE_TTL_SECONDS`
 - `PAYG_CENTS_PER_VIEW`
 
+### Widget billing monitoring
+
+Both widget workers enable Workers Logs and retain application warnings. The runtime samples healthy operations at 1% and leaves invocation logs disabled. In the worker's Observability view, filter on `event = widget_billing` and chart p95 of `duration_ms` per `operation` for healthy outcomes. The operations are `billing_read`, `announcement_read`, and `usage_write`. To estimate either failure rate, divide its warning count by that count plus 100 times the matching operation's healthy sample count. Check sample volume before interpreting percentiles or rates.
+
+In [Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitors/), create two account-scoped threshold monitors on Workers Logs, if the dataset is available. Filter both to the target worker, warning severity, and `event = widget_billing`. Count matching records.
+
+| Monitor                   | Operation      | Outcome     | Starting threshold       |
+| ------------------------- | -------------- | ----------- | ------------------------ |
+| Widget billing fails open | `billing_read` | `fail_open` | At least 3 in 15 minutes |
+| Widget usage writes fail  | `usage_write`  | `failed`    | At least 3 in 15 minutes |
+
+Choose an available evaluation interval within the window and an approved notification destination. Verify query matches and delivery in a disposable dev worker using a fixture backend returning 503 for the relevant operation. A failed billing read must still leave the widget payload available. Investigate either production alert before enabling PAYG reporting. During a write incident, failed usage events may be absent from the database.
+
 ## GitHub Actions CI/CD
 
 This repository includes two workflows.
@@ -172,6 +185,8 @@ Runs on every pull request and every push to `main` and `develop`:
 - `npm run verify` — format, lint with zero warnings, contrast, typecheck, and tests. Warnings emitted by these checks fail verification. Tests use placeholder `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` values (no secrets needed — the dashboard routing test only requires the variables to be syntactically present)
 - `npm audit --omit=dev --audit-level=high` — fails the build on new high/critical vulnerabilities in production dependencies only. Dev-only vulnerabilities (e.g. the known vitest 2.x chain) are visible in `npm audit` output but do not gate merging, since they cannot reach production artifacts.
 - `wrangler deploy --dry-run` for both production and `dev` Worker environments — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials, including environment-specific `vars`.
+
+A separate `sonar` job runs on every pull request and push. It re-runs the unit tests with V8 coverage (`npm run test:coverage` → `coverage/lcov.info`) and then runs `SonarSource/sonarcloud-github-action`, configured by `sonar-project.properties` (project key `aamott_Announcer-App`, org `aamott`). This switched the project from SonarCloud **automatic analysis** to **CI-based analysis**, which is what enables coverage import, secrets detection, and CSS analysis. The project must keep its analysis method set to CI-based in SonarCloud or scanner analyses are rejected. The job needs the GitHub secret `SONAR_TOKEN` (SonarCloud → User → My Account → Security → Generate Token). On the free SonarCloud plan, branch results are viewable only for `main` and PR decoration only for PRs targeting `main`, but the `SonarCloud Code Analysis` check posts on every PR — including `develop` PRs, where it is a required branch-protection check.
 
 Action references are pinned to full commit SHAs (with the version tag in a trailing comment) per supply-chain hardening practice and SonarCloud rule githubactions:S7637.
 
@@ -254,6 +269,8 @@ Keep `db.seed.enabled` false and do not add `remotes` entries just to connect pr
 4. Require the existing CI checks. If preview branching is enabled later, also require its migration validation check. Watch Supabase deployment logs and subscribe to failure notifications; failed deployment is not a successful rollback of earlier migrations.
 5. Destructive or large migrations require a separate approved change window. Prefer expand/migrate/contract: additive schema, dependent code, then cleanup after old paths are retired.
 
+The daily widget usage migration backfills totals from `usage_events` under a write lock and installs the maintenance trigger in the same transaction. Test the backfill duration on representative data before promotion. Verify the service-role `sum_owner_widget_views_since` RPC is live before deploying its worker callers. Rolling back the workers restores the raw-event reader while the additive migration continues maintaining totals.
+
 ## Recommended first deploy
 
 Do one manual deploy first so you can verify Cloudflare resources and secrets before relying on automation.
@@ -290,6 +307,8 @@ Before public traffic reaches the apps, verify:
 - seeded or initial production data exists if needed
 
 ## Billing and email checklist
+
+Keep `PAYG_ACTIVATED = "false"` in the API and widget Wrangler configs for launch. Review stored PAYG opt-ins and verify the reporting loop before enabling it in both workers. Test-account opt-ins must remain limited to test environments.
 
 Before using production billing/email:
 

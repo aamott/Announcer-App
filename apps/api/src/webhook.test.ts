@@ -91,18 +91,26 @@ function eventPayload(type: string, object: unknown): string {
 
 interface CapturedPatch {
   body: Record<string, unknown>;
+  url: string;
 }
 
 /** Stubs Supabase REST: subscription lookups return `row`; PATCHes are captured. */
-function stubSupabase(row: Record<string, unknown> | null): { patches: CapturedPatch[] } {
+function stubSupabase(
+  row: Record<string, unknown> | null,
+  options: { conditionalUpdateMiss?: boolean } = {},
+): { patches: CapturedPatch[] } {
   const patches: CapturedPatch[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: { method?: string; body?: string }) => {
       const url = String(input);
       if (init?.method === 'PATCH') {
-        patches.push({ body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
-        return { ok: true, json: async () => [{ user_id: 'user-1' }] } as unknown as Response;
+        patches.push({ url, body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
+        const noMatch = options.conditionalUpdateMiss && url.includes('stripe_subscription_id=eq.');
+        return {
+          ok: true,
+          json: async () => (noMatch ? [] : [{ user_id: 'user-1' }]),
+        } as unknown as Response;
       }
       if (url.includes('subscriptions?')) {
         return { ok: true, json: async () => (row ? [row] : []) } as unknown as Response;
@@ -185,6 +193,7 @@ describe('handleStripeWebhook reconciliation', () => {
 
     expect(result.status).toBe(200);
     expect(patches).toHaveLength(1);
+    expect(patches[0]?.url).toContain('stripe_subscription_id=is.null');
     expect(patches[0]?.body.tier).toBe('premium');
     expect(patches[0]?.body.status).toBe('active');
     expect(patches[0]?.body.stripe_subscription_id).toBe('sub_123');
@@ -194,27 +203,17 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(patches[0]?.body.current_period_end).toBe(new Date(1_702_592_000 * 1000).toISOString());
   });
 
-  it('uses legacy root periods when refresh fails and the payload is pre-Basil', async () => {
-    const fixture = subscriptionFixture({
-      current_period_start: 1_600_000_000,
-      current_period_end: 1_602_592_000,
-      items: {
-        data: [{ price: { lookup_key: 'announceit_premium_monthly', metadata: {} } }],
-      },
-    });
+  it('retries a failed Stripe read without attaching an active event payload', async () => {
+    const fixture = subscriptionFixture();
     retrieveMock.mockRejectedValueOnce(new Error('stripe unavailable'));
     const { patches } = stubSupabase(mirrorRow);
 
     const payload = eventPayload('customer.subscription.updated', fixture);
     const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
 
-    expect(result.status).toBe(200);
+    expect(result.status).toBe(500);
     expect(retrieveMock).toHaveBeenCalledWith('sub_123');
-    expect(patches).toHaveLength(1);
-    expect(patches[0]?.body.current_period_start).toBe(
-      new Date(1_600_000_000 * 1000).toISOString(),
-    );
-    expect(patches[0]?.body.current_period_end).toBe(new Date(1_602_592_000 * 1000).toISOString());
+    expect(patches).toHaveLength(0);
   });
 
   it('does NOT mirror the paid tier for an incomplete (unpaid) subscription', async () => {
@@ -233,7 +232,11 @@ describe('handleStripeWebhook reconciliation', () => {
   it('mirrors cancellation down to free tier', async () => {
     const fixture = subscriptionFixture({ status: 'canceled' });
     retrieveMock.mockResolvedValue(fixture);
-    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+    const { patches } = stubSupabase({
+      ...mirrorRow,
+      tier: 'premium',
+      stripe_subscription_id: 'sub_123',
+    });
 
     const payload = eventPayload('customer.subscription.deleted', fixture);
     const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
@@ -244,10 +247,61 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(patches[0]?.body.stripe_subscription_id).toBeNull();
   });
 
+  it('does not let a delayed cancellation overwrite a replacement subscription', async () => {
+    const oldSubscription = subscriptionFixture({ status: 'canceled' });
+    retrieveMock.mockResolvedValue(oldSubscription);
+    const { patches } = stubSupabase({
+      ...mirrorRow,
+      tier: 'standard',
+      stripe_subscription_id: 'sub_replacement',
+      payg_enabled: true,
+    });
+
+    const payload = eventPayload('customer.subscription.deleted', oldSubscription);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(result.body.patched).toBe(false);
+    expect(retrieveMock).not.toHaveBeenCalled();
+    expect(patches).toHaveLength(0);
+  });
+
+  it('does not attach a canceled subscription to an empty mirror on replay', async () => {
+    const fixture = subscriptionFixture({ status: 'canceled' });
+    retrieveMock.mockResolvedValue(fixture);
+    const { patches } = stubSupabase(mirrorRow);
+    const payload = eventPayload('customer.subscription.deleted', fixture);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.body.patched).toBe(false);
+    expect(patches).toHaveLength(0);
+  });
+
+  it('conditions reconciliation on the subscription identity observed in the mirror', async () => {
+    const fixture = subscriptionFixture();
+    retrieveMock.mockResolvedValue(fixture);
+    const { patches } = stubSupabase(
+      { ...mirrorRow, stripe_subscription_id: 'sub_123' },
+      { conditionalUpdateMiss: true },
+    );
+
+    const payload = eventPayload('customer.subscription.updated', fixture);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(result.body.patched).toBe(false);
+    expect(patches).toHaveLength(1);
+    expect(patches[0]?.url).toContain('stripe_subscription_id=eq.sub_123');
+  });
+
   it('reconciles invoice.payment_failed via a fresh subscription retrieval', async () => {
     const fixture = subscriptionFixture({ status: 'past_due' });
     retrieveMock.mockResolvedValue(fixture);
-    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+    const { patches } = stubSupabase({
+      ...mirrorRow,
+      tier: 'premium',
+      stripe_subscription_id: 'sub_123',
+    });
 
     const payload = eventPayload('invoice.payment_failed', {
       id: 'in_1',
@@ -271,7 +325,11 @@ describe('handleStripeWebhook reconciliation', () => {
     { shape: 'an expanded object', subscription: { id: 'sub_123' } },
   ])('reconciles legacy invoice.subscription as $shape', async ({ subscription }) => {
     retrieveMock.mockResolvedValue(subscriptionFixture({ status: 'past_due' }));
-    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+    const { patches } = stubSupabase({
+      ...mirrorRow,
+      tier: 'premium',
+      stripe_subscription_id: 'sub_123',
+    });
 
     const payload = eventPayload('invoice.payment_failed', {
       id: 'in_1',
@@ -288,7 +346,7 @@ describe('handleStripeWebhook reconciliation', () => {
 
   it('handles an expanded subscription object in invoice parent details', async () => {
     retrieveMock.mockResolvedValue(subscriptionFixture());
-    const { patches } = stubSupabase({ ...mirrorRow, tier: 'premium' });
+    const { patches } = stubSupabase({ ...mirrorRow, stripe_subscription_id: 'sub_123' });
 
     const payload = eventPayload('invoice.paid', {
       id: 'in_1',
@@ -303,6 +361,16 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(result.status).toBe(200);
     expect(retrieveMock).toHaveBeenCalledWith('sub_123');
     expect(patches).toHaveLength(1);
+  });
+
+  it('retries a failed invoice reconciliation read', async () => {
+    retrieveMock.mockRejectedValueOnce(new Error('stripe unavailable'));
+    const { patches } = stubSupabase({ ...mirrorRow, stripe_subscription_id: 'sub_123' });
+    const payload = eventPayload('invoice.paid', { subscription: 'sub_123' });
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(500);
+    expect(patches).toHaveLength(0);
   });
 
   it('acknowledges invoices without a subscription parent without writing', async () => {
@@ -323,7 +391,7 @@ describe('handleStripeWebhook reconciliation', () => {
   it('is idempotent: replaying the same event produces the same write', async () => {
     const fixture = subscriptionFixture();
     retrieveMock.mockResolvedValue(fixture);
-    const { patches } = stubSupabase(mirrorRow);
+    const { patches } = stubSupabase({ ...mirrorRow, stripe_subscription_id: 'sub_123' });
 
     const payload = eventPayload('customer.subscription.updated', fixture);
     const signature = await signPayload(payload, WEBHOOK_SECRET);

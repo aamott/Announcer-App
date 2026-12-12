@@ -4,13 +4,15 @@
  * Uses `fetch` only (no SDK) so it runs unchanged in Cloudflare Workers. All
  * calls use the SERVICE ROLE key and therefore bypass RLS — this code is trusted
  * server-side only and must never run in the browser. Reads are scoped explicitly
- * by widget id; writes are limited to usage events and the idempotent
+ * by widget or owner id; writes are limited to usage events and the idempotent
  * first-served instrumentation update.
  */
 import {
   isWithinScheduleWindow,
   normalizeMaxItems,
   type PublicAnnouncement,
+  type SubscriptionStatus,
+  type Tier,
   type WidgetConfig,
   type WidgetStatus,
 } from '@announceit/types';
@@ -35,6 +37,31 @@ function headers(c: SupabaseCreds, extra: Record<string, string> = {}): Record<s
     'Content-Type': 'application/json',
     ...extra,
   };
+}
+
+interface OwnerSubscription {
+  readonly tier: Tier;
+  readonly status: SubscriptionStatus;
+  readonly payg_enabled: boolean;
+  readonly spending_cap_cents: number | null;
+  readonly current_period_start: string;
+}
+
+/** Reads the subscription details needed for the serving decision. */
+export async function fetchOwnerSubscription(
+  env: Env,
+  ownerId: string,
+): Promise<OwnerSubscription | null> {
+  const c = creds(env);
+  const response = await fetch(
+    `${c.url}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(ownerId)}` +
+      '&select=tier,status,payg_enabled,spending_cap_cents,current_period_start&limit=1',
+    { headers: headers(c) },
+  );
+  if (!response.ok) throw new Error(`Subscription lookup failed: ${response.status}`);
+  const rows = (await response.json()) as OwnerSubscription[];
+  if (!Array.isArray(rows)) throw new Error('Subscription lookup returned an invalid result');
+  return rows[0] ?? null;
 }
 
 export interface WidgetRow {

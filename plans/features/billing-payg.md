@@ -8,6 +8,8 @@ Principles and tiers: `features/billing.md`.
 
 **Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship as an independent cost-control boundary alongside the launch view-allowance cap. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
 
+The API and widget runtime both require `PAYG_ACTIVATED=true` before honoring account opt-ins. With the switch off, the API rejects new enablement and the widget applies the included allowance even if a stored mirror says PAYG is enabled. Spending cap changes and opt-outs remain available.
+
 When 1.1 ships: disabled by default. User must: enable PAYG → configure spending cap → confirm.
 
 ## Spending cap
@@ -30,7 +32,7 @@ Reduce unpaid balances. **Threshold: $5.00** — create, finalize, attempt payme
 
 Subscription created/changed, payment succeeded/failed, usage reported, invoice finalized.
 
-Webhook route: implemented (`apps/api/src/webhook.ts`) and **required** for production — without it, cancellations/payment failures never reconcile. Handlers use state reconciliation (re-retrieve object, write current state), so replays and out-of-order events are safe without a dedupe table.
+The production webhook (`apps/api/src/webhook.ts`) refreshes subscription state from Stripe and conditions the mirror write on the subscription ID it read. Events for a retired ID leave its replacement intact. Subscription events can attach a nonterminal subscription to an empty mirror using fresh Stripe state. Invoices reconcile subscriptions already tracked by the mirror. Failed reads return an error so Stripe retries the delivery.
 
 **Open gap (the 1.1 work):** nothing executes the usage-reporting/threshold-billing loop yet (no cron trigger). Tracked in `plan:payg-execution-loop`.
 

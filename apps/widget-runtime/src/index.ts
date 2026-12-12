@@ -26,6 +26,7 @@ import {
 import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
+import { logBillingOperation } from './billing-telemetry.js';
 
 // Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; serving-cap
 // enforcement remains the authoritative billing protection. See `fraud.ts`.
@@ -101,7 +102,11 @@ export default {
           // owner-set spending cap are independent billing protections. If either
           // boundary is reached, serve the restricted state and do NOT count a view.
           // Fails open (serves content) when billing data is unavailable.
+          const billingStartedAt = performance.now();
           const serving = await evaluateWidgetSpending(env, result.widget.owner_id);
+          let billingOutcome: 'allowed' | 'restricted' | 'fail_open' = 'fail_open';
+          if (serving) billingOutcome = serving.canServe ? 'allowed' : 'restricted';
+          logBillingOperation('billing_read', billingOutcome, billingStartedAt);
           // First-served instrumentation is shared by both active serve paths:
           // normal content and the restricted active payload. It is out-of-band,
           // idempotent, and requires the browser-embed origin signal; direct
@@ -133,10 +138,14 @@ export default {
           // every request that arrives and is served IS a billable candidate —
           // see `responses.ts` for why shared/edge caching must stay off.
           const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
+          const usageStartedAt = performance.now();
           ctx.waitUntil(
-            recordBillableView(env, route.widgetId, decision).catch((error) => {
-              console.warn('[AnnounceIt] billable view recording failed', error);
-            }),
+            recordBillableView(env, route.widgetId, decision).then(
+              (recorded) => {
+                if (recorded) logBillingOperation('usage_write', 'ok', usageStartedAt);
+              },
+              () => logBillingOperation('usage_write', 'failed', usageStartedAt),
+            ),
           );
           return jsonResponse(payload, payload.cacheTtlSeconds);
         }
