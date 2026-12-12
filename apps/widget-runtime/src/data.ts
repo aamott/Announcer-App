@@ -12,6 +12,7 @@ import {
   type WidgetRuntimePayload,
 } from '@announceit/types';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import { logBillingOperation } from './billing-telemetry.js';
 import type { Env } from './env.js';
 import {
   fetchPublishedAnnouncements,
@@ -61,7 +62,9 @@ export async function buildWidgetRuntimePayload(
   widget: WidgetRow,
   defaultTtl: number,
 ): Promise<WidgetRuntimePayload> {
+  const announcementStartedAt = performance.now();
   const announcements = await fetchPublishedAnnouncements(env, widget.id, widget.config.maxItems);
+  logBillingOperation('announcement_read', 'ok', announcementStartedAt);
   const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
   // The canonical renderer sanitizes collaborator CSS and escapes
   // announcement fields, so the embed loader receives one trusted rendering
@@ -164,12 +167,14 @@ export async function recordFirstServed(
  * @param widgetId - The widget that was served.
  * @param decision - Optional fraud decision; when `billable` is `false` the view
  *   is not recorded. Omitting it preserves the original always-record behaviour.
+ * @returns Whether a usage event was recorded.
  */
 export async function recordBillableView(
   env: Env,
   widgetId: string,
   decision?: { readonly billable: boolean },
-): Promise<void> {
-  if (decision && !decision.billable) return;
-  await insertUsageEvent(env, widgetId, 1);
+): Promise<boolean> {
+  if (decision?.billable === false) return false;
+  await insertUsageEvent(env, widgetId);
+  return true;
 }

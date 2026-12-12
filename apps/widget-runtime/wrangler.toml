@@ -5,6 +5,15 @@ compatibility_date = "2024-12-01"
 [dev]
 port = 8788
 
+[observability]
+enabled = true
+
+[observability.logs]
+# Application code samples healthy operations and retains billing warnings.
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+
 # widgets.announceit.com - serves widget config + announcements at the edge.
 # Secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) are set via `wrangler secret put`
 # and never committed. The service role key is used only here (trusted server),
@@ -24,6 +33,14 @@ PAYG_CENTS_PER_VIEW = "0.05"
 # Secrets are environment-specific and must be set with `wrangler secret put --env dev`.
 [env.dev]
 name = "announceit-widget-runtime-dev"
+
+[env.dev.observability]
+enabled = true
+
+[env.dev.observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
 
 [env.dev.vars]
 DEFAULT_CACHE_TTL_SECONDS = "30"

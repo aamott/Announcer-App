@@ -15,6 +15,7 @@ A local saturation test with 24 concurrent writers targeting one widget and one 
 ## Scope
 
 - Measure the current write path and define a realistic write-volume target.
+- Use the usage-write latency and failure counts from `plan:widget-billing-observability`. Include same-widget bursts in the load target.
 - Decide whether aggregation, batching, retention, or another approach meets that target.
 - Preserve per-widget/monthly usage accuracy and the billing source-of-truth boundary.
 - Implement the selected approach; do not assume raw per-view rows can be discarded until audit and fraud requirements are checked.

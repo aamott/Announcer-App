@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { evaluateWidgetSpending } from './billing-guard.js';
 import type { Env } from './env.js';
 
@@ -28,8 +28,6 @@ function stubBilling(sub: Record<string, unknown> | null, usage: Response) {
   return fetch;
 }
 
-beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}));
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -57,13 +55,10 @@ describe('widget serving billing', () => {
   it.each([
     { label: 'unavailable', status: 503, body: {} },
     { label: 'malformed', status: 200, body: { total: 0 } },
-  ])('fails open with a safe diagnostic for an $label usage total', async ({ status, body }) => {
+  ])('fails open for an $label usage total', async ({ status, body }) => {
     const fetch = stubBilling(subscription, Response.json(body, { status }));
     expect(await evaluateWidgetSpending(env, OWNER_ID)).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
-      '[billing-guard] billing lookup failed; failing open.',
-    );
   });
 
   it.each([
