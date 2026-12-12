@@ -339,10 +339,9 @@ run('API ownership transfer (live, atomic RPC)', () => {
   it("enforces the recipient's widget quota and rolls back all transfer state", async () => {
     const fixture = await createFixture();
     try {
-      // The target is free (2 live widgets max); filling both slots makes this
+      // The target is free (1 live widget max); filling that slot makes this
       // transfer one widget over the recipient's own plan entitlement.
       await fixture.createWidget(fixture.target.id, 'target-a');
-      await fixture.createWidget(fixture.target.id, 'target-b');
 
       const res = await transfer(fixture.widget.id, fixture.owner.id, fixture.target.id);
       expect(res.status).toBe(409);
@@ -365,11 +364,10 @@ run('API ownership transfer (live, atomic RPC)', () => {
     const fixture = await createFixture();
     try {
       // A canceled standard row must not retain its five-widget entitlement.
-      // The free cap still permits exactly two existing target widgets, so the
-      // transferred third widget is over quota only when status is honored.
+      // The free cap still permits exactly one existing target widget, so the
+      // transferred second widget is over quota only when status is honored.
       await setTier(fixture.target.id, 'standard', 'canceled');
       await fixture.createWidget(fixture.target.id, 'canceled-target-a');
-      await fixture.createWidget(fixture.target.id, 'canceled-target-b');
 
       const res = await transfer(fixture.widget.id, fixture.owner.id, fixture.target.id);
       expect(res.status).toBe(409);

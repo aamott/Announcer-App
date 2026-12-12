@@ -24,14 +24,14 @@ const snapshot = (accruedCents: number, viewsThisPeriod = 0): UsageSnapshot => (
 
 describe('usage calculations', () => {
   it('returns included views per tier', () => {
-    expect(includedViews('free')).toBe(10_000);
-    expect(includedViews('standard')).toBe(100_000);
-    expect(includedViews('premium')).toBe(1_000_000);
+    expect(includedViews('free')).toBe(1_000);
+    expect(includedViews('standard')).toBe(25_000);
+    expect(includedViews('premium')).toBe(100_000);
   });
 
   it('computes overage beyond included allowance', () => {
-    expect(overageViews('free', 9_000)).toBe(0);
-    expect(overageViews('free', 12_500)).toBe(2_500);
+    expect(overageViews('free', 999)).toBe(0);
+    expect(overageViews('free', 1_500)).toBe(500);
   });
 
   it('computes PAYG charge in whole cents', () => {
@@ -58,10 +58,10 @@ describe('usage calculations', () => {
 
 describe('included allowance serving restriction', () => {
   it('is exhausted exactly at the tier allowance, not before it', () => {
-    expect(includedAllowanceExhausted('free', 9_999)).toBe(false);
-    expect(includedAllowanceExhausted('free', 10_000)).toBe(true);
-    expect(includedAllowanceExhausted('standard', 99_999)).toBe(false);
-    expect(includedAllowanceExhausted('standard', 100_000)).toBe(true);
+    expect(includedAllowanceExhausted('free', 999)).toBe(false);
+    expect(includedAllowanceExhausted('free', 1_000)).toBe(true);
+    expect(includedAllowanceExhausted('standard', 24_999)).toBe(false);
+    expect(includedAllowanceExhausted('standard', 25_000)).toBe(true);
   });
 
   it('is never exhausted for malformed views', () => {
@@ -72,19 +72,19 @@ describe('included allowance serving restriction', () => {
   });
 
   it('restricts serving at exhaustion while PAYG is disabled for the account', () => {
-    expect(allowanceRestrictsServing('standard', 99_999, false)).toBe(false);
-    expect(allowanceRestrictsServing('standard', 100_000, false)).toBe(true);
-    expect(allowanceRestrictsServing('standard', 100_001, false)).toBe(true);
+    expect(allowanceRestrictsServing('standard', 24_999, false)).toBe(false);
+    expect(allowanceRestrictsServing('standard', 25_000, false)).toBe(true);
+    expect(allowanceRestrictsServing('standard', 25_001, false)).toBe(true);
   });
 
   it('keeps the PAYG seam small: enabled PAYG converts overage to billable usage', () => {
-    expect(allowanceRestrictsServing('standard', 100_000, true)).toBe(false);
-    expect(allowanceRestrictsServing('premium', 1_500_000, true)).toBe(false);
+    expect(allowanceRestrictsServing('standard', 25_000, true)).toBe(false);
+    expect(allowanceRestrictsServing('premium', 150_000, true)).toBe(false);
   });
 
   it('always restricts at exhaustion on Free because PAYG is unavailable', () => {
-    expect(allowanceRestrictsServing('free', 10_000, false)).toBe(true);
-    expect(allowanceRestrictsServing('free', 10_000, true)).toBe(true);
+    expect(allowanceRestrictsServing('free', 1_000, false)).toBe(true);
+    expect(allowanceRestrictsServing('free', 1_000, true)).toBe(true);
   });
 });
 
@@ -99,11 +99,11 @@ describe('serving restriction composition', () => {
     });
 
   it('does not restrict below either boundary', () => {
-    expect(restriction({ viewsThisPeriod: 99_999 }).billableUsageBlocked).toBe(false);
+    expect(restriction({ viewsThisPeriod: 24_999 }).billableUsageBlocked).toBe(false);
   });
 
   it('restricts at the allowance even when the money cap is not blocked', () => {
-    const result = restriction({ viewsThisPeriod: 100_000 });
+    const result = restriction({ viewsThisPeriod: 25_000 });
     expect(result.allowanceExhausted).toBe(true);
     expect(result.allowanceRestricted).toBe(true);
     expect(result.spendingCapBlocked).toBe(false);
@@ -119,7 +119,7 @@ describe('serving restriction composition', () => {
 
   it('composes both boundaries without letting PAYG hide a money-cap restriction', () => {
     const result = restriction({
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       paygEnabled: true,
       spendingCapBlocked: true,
     });
@@ -230,18 +230,18 @@ const inputs = (overrides: Partial<ServingEvaluationInputs> = {}): ServingEvalua
 
 describe('evaluateServing (pure cap enforcement)', () => {
   it('serves when usage is below the cap', () => {
-    // standard base = 900c; well under a 5000c cap.
+    // standard base = 1000c; well under a 5000c cap.
     const decision = evaluateServing(inputs({ viewsThisPeriod: 100_000 }));
     expect(decision.canServe).toBe(true);
     expect(decision.spending.billableUsageBlocked).toBe(false);
   });
 
   it('blocks billable serving once accrued spend reaches the cap', () => {
-    // standard: 100k included. overage views billed at 0.05c each.
-    // base 900c. To hit a 5000c cap we need 4100c of PAYG => 82,000 overage views.
+    // standard: 25k included. overage views billed at 0.05c each.
+    // base 1000c. To hit a 5000c cap we need 4000c of PAYG => 80,000 overage views.
     const decision = evaluateServing({
       tier: 'standard',
-      viewsThisPeriod: 100_000 + 82_000,
+      viewsThisPeriod: 25_000 + 80_000,
       paygEnabled: true,
       paygCentsPerView: 0.05,
       spendingCapCents: 5_000,
@@ -253,7 +253,7 @@ describe('evaluateServing (pure cap enforcement)', () => {
   it('restricts exactly at the included allowance when PAYG is disabled and no money cap exists', () => {
     const decision = evaluateServing({
       tier: 'standard',
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       paygEnabled: false,
       paygCentsPerView: 0.05,
       spendingCapCents: null,
@@ -266,7 +266,7 @@ describe('evaluateServing (pure cap enforcement)', () => {
   it('serves below the included allowance when PAYG is disabled and no money cap exists', () => {
     const decision = evaluateServing({
       tier: 'standard',
-      viewsThisPeriod: 99_999,
+      viewsThisPeriod: 24_999,
       paygEnabled: false,
       paygCentsPerView: 0.05,
       spendingCapCents: null,
@@ -277,7 +277,7 @@ describe('evaluateServing (pure cap enforcement)', () => {
   it('lets enabled PAYG serve beyond the allowance subject to the money cap', () => {
     const decision = evaluateServing({
       tier: 'standard',
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       paygEnabled: true,
       paygCentsPerView: 0.05,
       spendingCapCents: null,
@@ -312,7 +312,7 @@ describe('evaluateServing (pure cap enforcement)', () => {
   it('composes allowance and money caps as independent restrictions', () => {
     const allowanceOnly = evaluateServing({
       tier: 'standard',
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       paygEnabled: false,
       paygCentsPerView: 0.05,
       spendingCapCents: 5_000,

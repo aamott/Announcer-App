@@ -3,15 +3,15 @@
  * Widget tier-quota integration test (real Supabase, test project).
  *
  * Proves the database-level `enforce_widget_quota` trigger (migration
- * `enforce_tier_quotas`) enforces the free-tier cap of 2 widgets on the
+ * `enforce_tier_quotas`) enforces the free-tier cap of 1 widget on the
  * DELIBERATE direct browser/PostgREST widget-creation path — the write path
  * the API worker never sees (plans/features/database.md browser write surface
  * invariant), which is why enforcement lives in the database.
  *
  * Provisions a throwaway, email-confirmed user per run (matching the WP-06/07
  * pattern); fresh accounts are always free tier. Exercises:
- *   1. Boundary: exactly 2 widgets (the free cap) insert successfully.
- *   2. The 3rd insert is rejected with the stable `tier_limit_exceeded` marker.
+ *   1. Boundary: exactly 1 widget (the free cap) inserts successfully.
+ *   2. The 2nd insert is rejected with the stable `tier_limit_exceeded` marker.
  *   3. Race safety: parallel over-cap inserts cannot push the owner past the
  *      cap (the per-owner advisory lock serializes the count-then-insert).
  *
@@ -30,7 +30,7 @@ const hasEnv = Boolean(url && anonKey && serviceKey);
 const run = describe.skipIf(!hasEnv);
 
 /** Free-tier owned-widget cap (TIER_LIMITS.free.maxWidgets; spec: plans/features/billing.md). */
-const FREE_WIDGET_LIMIT = 2;
+const FREE_WIDGET_LIMIT = 1;
 
 run('Widget tier quota via direct PostgREST inserts (DB trigger-enforced)', () => {
   let admin: SupabaseClient;
@@ -90,7 +90,7 @@ run('Widget tier quota via direct PostgREST inserts (DB trigger-enforced)', () =
     if (userId) await admin.auth.admin.deleteUser(userId);
   });
 
-  it('allows inserts up to the free-tier boundary of exactly 2 widgets', async () => {
+  it('allows inserts up to the free-tier boundary of exactly 1 widget', async () => {
     for (let i = 1; i <= FREE_WIDGET_LIMIT; i += 1) {
       const { error } = await insertWidget(`Quota boundary widget ${i}`);
       expect(error).toBeNull();
@@ -138,7 +138,7 @@ run('Widget tier quota via direct PostgREST inserts (DB trigger-enforced)', () =
     expect(await countLiveWidgets()).toBe(FREE_WIDGET_LIMIT + 1);
 
     // Once canceled, the mirrored standard tier no longer grants capacity;
-    // the effective free entitlement is already full at two live widgets.
+    // the effective free entitlement is already over capacity at two live widgets.
     update = await admin.from('subscriptions').update({ status: 'canceled' }).eq('user_id', userId);
     expect(update.error).toBeNull();
     const canceledInsert = await insertWidget('Quota canceled over-cap widget');

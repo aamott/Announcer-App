@@ -35,14 +35,14 @@ const healthyStatus: BillingStatus = {
   paygEnabled: true,
   paygAvailable: true,
   spendingCapCents: 1200,
-  includedViews: 100_000,
-  viewsThisPeriod: 48_912,
-  baseCents: 900,
+  includedViews: 25_000,
+  viewsThisPeriod: 12_000,
+  baseCents: 1000,
   paygCents: 0,
-  accruedCents: 900,
+  accruedCents: 1000,
   spending: {
     state: 'ok',
-    capFraction: 0.75,
+    capFraction: 1000 / 1200,
     billableUsageBlocked: false,
     thresholdBillingDue: false,
   },
@@ -99,8 +99,8 @@ describe('BillingPage', () => {
     expect(screen.getByRole('heading', { name: 'Usage this period' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Plan', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Spending controls' })).toBeInTheDocument();
-    expect(screen.getByText('48,912')).toBeInTheDocument();
-    expect(screen.getAllByText('$9.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('12,000')).toBeInTheDocument();
+    expect(screen.getAllByText('$10.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Current plan')).toBeInTheDocument();
   });
 
@@ -115,7 +115,7 @@ describe('BillingPage', () => {
     mockFetchOnceWith({
       ...healthyStatus,
       accruedCents: 1020,
-      paygCents: 120,
+      paygCents: 20,
       spending: {
         state: 'warn_80',
         capFraction: 0.85,
@@ -136,7 +136,7 @@ describe('BillingPage', () => {
     mockFetchOnceWith({
       ...healthyStatus,
       accruedCents: 1200,
-      paygCents: 300,
+      paygCents: 200,
       spending: {
         state: 'capped',
         capFraction: 1,
@@ -161,7 +161,7 @@ describe('BillingPage', () => {
     mockFetchOnceWith({
       ...healthyStatus,
       paygEnabled: false,
-      viewsThisPeriod: 100_000,
+      viewsThisPeriod: 25_000,
       servingRestriction: {
         allowanceExhausted: true,
         allowanceRestricted: true,
@@ -171,7 +171,7 @@ describe('BillingPage', () => {
     });
     renderPage();
     expect(await screen.findByText('Monthly view allowance reached')).toBeInTheDocument();
-    expect(screen.getByText(/100,000 included monthly views/)).toBeInTheDocument();
+    expect(screen.getByText(/25,000 included monthly views/)).toBeInTheDocument();
     expect(
       screen.getByText(/Reaching the included allowance pauses additional billable serving/),
     ).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('BillingPage', () => {
       paygEnabled: false,
       paygAvailable: false,
       spendingCapCents: null,
-      includedViews: 10_000,
+      includedViews: 1_000,
       baseCents: 0,
       accruedCents: 0,
       spending: {

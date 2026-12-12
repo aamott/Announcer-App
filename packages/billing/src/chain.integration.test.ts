@@ -61,12 +61,12 @@ async function sumRecordedViews(): Promise<number> {
 
 run('full PAYG chain: usage_events -> billing -> Stripe', () => {
   it('bills the customer for exactly the DB-recorded overage', async () => {
-    // Append a high-count batch so the standard tier (100k included) is exceeded
+    // Append a high-count batch so the standard tier (25k included) is exceeded
     // enough to cross the $5.00 threshold regardless of prior rows.
     await insertUsageEvent(200_000);
 
     const totalViews = await sumRecordedViews();
-    expect(totalViews).toBeGreaterThan(110_000);
+    expect(totalViews).toBeGreaterThan(35_000);
 
     const accruedCents = paygCentsForViews('standard', totalViews, RATE);
     expect(accruedCents).toBeGreaterThanOrEqual(THRESHOLD_BILLING_CENTS);

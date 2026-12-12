@@ -63,8 +63,8 @@ describe('widget serving billing', () => {
 
   it.each([
     { views: 0, canServe: true },
-    { views: 99_999, canServe: true },
-    { views: 100_000, canServe: false },
+    { views: 24_999, canServe: true },
+    { views: 25_000, canServe: false },
     { views: 118_800, canServe: false },
   ])(
     'uses a single exact usage total for the included allowance at $views views',

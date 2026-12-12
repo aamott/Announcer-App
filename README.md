@@ -87,7 +87,8 @@ Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin 
 # One-time: authenticate wrangler
 npx wrangler login
 
-# Stripe products/prices (idempotent; writes STRIPE_PRICE_* into .env)
+# Stripe products/prices (idempotent; lookup-key based)
+# Use STRIPE_SETUP_SECRET_KEY with Products/Prices write; runtime keys stay read-only for prices.
 node --env-file=.env scripts/stripe-setup.mjs
 
 # Database: preview hosted migration state; remove --dry-run only after review

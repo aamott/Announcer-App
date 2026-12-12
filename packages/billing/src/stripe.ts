@@ -126,60 +126,144 @@ export interface TierPriceIds {
   readonly premium: string;
 }
 
+async function findTierPrice(
+  stripe: Stripe,
+  lookupKey: string,
+  active?: boolean,
+): Promise<Stripe.Price | null> {
+  const existing = await stripe.prices.list({
+    lookup_keys: [lookupKey],
+    ...(active === undefined ? {} : { active }),
+    limit: 1,
+  });
+  return existing.data[0] ?? null;
+}
+
+/**
+ * Resolves the active tier prices through their stable lookup keys without
+ * mutating Stripe. This is the runtime path: application keys only need price
+ * read permission, while price creation/migration stays in the separate setup
+ * path with a provisioning key.
+ *
+ * @param stripe - Stripe client.
+ * @returns The active Stripe price IDs for the standard and premium tiers.
+ */
+export async function resolveTierPrices(stripe: Stripe): Promise<TierPriceIds> {
+  async function resolveOne(tier: 'standard' | 'premium', lookupKey: string): Promise<string> {
+    const amountCents = DEFAULT_TIER_PRICE_CENTS[tier];
+    const price = await findTierPrice(stripe, lookupKey, true);
+    if (!price) {
+      throw new Error(
+        `Missing active Stripe price for ${lookupKey}; run scripts/stripe-setup.mjs first.`,
+      );
+    }
+    if (!tierPriceTermsMatch(price, amountCents)) {
+      throw new Error(
+        `Stripe price ${price.id} for ${lookupKey} does not match the expected $${amountCents / 100}/month terms; run scripts/stripe-setup.mjs.`,
+      );
+    }
+    return price.id;
+  }
+
+  const [standard, premium] = await Promise.all([
+    resolveOne('standard', TIER_PRICE_LOOKUP_KEYS.standard),
+    resolveOne('premium', TIER_PRICE_LOOKUP_KEYS.premium),
+  ]);
+  return { standard, premium };
+}
+
+/**
+ * Whether a Stripe price has the exact recurring terms for a tier amount.
+ * Amounts are immutable in Stripe, so a mismatch requires a replacement price.
+ */
+function tierPriceTermsMatch(price: Stripe.Price, amountCents: number): boolean {
+  return (
+    price.currency === 'usd' &&
+    price.unit_amount === amountCents &&
+    price.recurring?.interval === 'month' &&
+    price.recurring.interval_count === 1
+  );
+}
+
+function priceProductId(price: Stripe.Price): string {
+  return typeof price.product === 'string' ? price.product : price.product.id;
+}
+
 /**
  * Ensures recurring monthly prices exist for the paid tiers, reusing them by
- * lookup key. Idempotent: safe to run repeatedly and race-tolerant. Stable singleton
+ * lookup key. Idempotent: safe to run repeatedly and race-tolerant. Stable
  * idempotency keys make concurrent cold-start calls replay the same product
- * and price creation. If a lookup-key uniqueness conflict still surfaces (for
- * example outside Stripe's idempotency retention window), the loser re-lists
- * and adopts the winner's price instead of crashing.
+ * and price creation. Because Stripe price amounts are immutable, an outdated
+ * lookup-key holder is replaced by a new price and the lookup key transfers
+ * atomically; the superseded price is then archived so new subscriptions use
+ * only the current amount. Existing subscriptions are not rewritten.
  *
  * @param stripe - Stripe client.
  * @returns The Stripe price IDs for the standard and premium tiers.
  */
 export async function ensureTierPrices(stripe: Stripe): Promise<TierPriceIds> {
-  async function findByLookupKey(lookupKey: string): Promise<string | null> {
-    const existing = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-    return existing.data[0]?.id ?? null;
-  }
-
   async function ensureOne(
     tier: 'standard' | 'premium',
     lookupKey: string,
     amountCents: number,
   ): Promise<string> {
-    const found = await findByLookupKey(lookupKey);
-    if (found) return found;
+    const existing = await findTierPrice(stripe, lookupKey);
+    if (existing && tierPriceTermsMatch(existing, amountCents)) {
+      if (existing.active) return existing.id;
+      const reactivated = await stripe.prices.update(
+        existing.id,
+        { active: true },
+        { idempotencyKey: `announceit-tier-price-reactivate:${existing.id}` },
+      );
+      return reactivated.id;
+    }
 
-    const product = await stripe.products.create(
-      {
-        name: `AnnounceIt ${tier[0]?.toUpperCase()}${tier.slice(1)}`,
-        metadata: { announceit_tier: tier },
-      },
-      // Stable singleton idempotency keys: concurrent cold-start calls replay
-      // the same product/price creation rather than manufacturing duplicates.
-      // These keys are correct to reuse because the logical operation and all
-      // parameters are identical for a given lookup key.
-      { idempotencyKey: `announceit-tier-product:${lookupKey}` },
-    );
+    const productId = existing
+      ? priceProductId(existing)
+      : (
+          await stripe.products.create(
+            {
+              name: `AnnounceIt ${tier[0]?.toUpperCase()}${tier.slice(1)}`,
+              metadata: { announceit_tier: tier },
+            },
+            // Stable singleton idempotency keys: concurrent cold-start calls
+            // replay the same product creation rather than manufacturing duplicates.
+            { idempotencyKey: `announceit-tier-product:${lookupKey}` },
+          )
+        ).id;
+
     try {
       const price = await stripe.prices.create(
         {
-          product: product.id,
+          product: productId,
           currency: 'usd',
           unit_amount: amountCents,
           recurring: { interval: 'month' },
           lookup_key: lookupKey,
+          transfer_lookup_key: true,
           metadata: { announceit_tier: tier },
         },
-        { idempotencyKey: `announceit-tier-price:${lookupKey}` },
+        // Include the immutable terms: reusing an idempotency key with a
+        // different amount would replay the old price instead of provisioning
+        // the logically new launch price.
+        { idempotencyKey: `announceit-tier-price:${lookupKey}:usd:${amountCents}:month` },
       );
+      if (existing && existing.id !== price.id && existing.active) {
+        await stripe.prices.update(
+          existing.id,
+          { active: false },
+          {
+            idempotencyKey: `announceit-tier-price-archive:${existing.id}:replaced-by:${price.id}`,
+          },
+        );
+      }
       return price.id;
     } catch (err) {
       // Lookup-key collision recovery: a concurrent cold-start call won the
-      // race. Re-list and adopt the winner's price; rethrow anything else.
-      const winner = await findByLookupKey(lookupKey);
-      if (winner) return winner;
+      // race. Re-list and adopt the winner only when its immutable terms match;
+      // rethrow anything else rather than silently using the wrong amount.
+      const winner = await findTierPrice(stripe, lookupKey);
+      if (winner?.active && tierPriceTermsMatch(winner, amountCents)) return winner.id;
       throw err;
     }
   }

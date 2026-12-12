@@ -67,7 +67,8 @@ export function WidgetsPage() {
     [widgets, ownerId],
   );
   const atCap = !canCreateWidget(tier, ownedCount);
-  const capMessage = `You have reached the ${tier} plan limit of ${TIER_LIMITS[tier].maxWidgets} widgets. Delete a widget or upgrade your plan to add more.`;
+  const widgetLimit = TIER_LIMITS[tier].maxWidgets;
+  const capMessage = `You have reached the ${tier} plan limit of ${widgetLimit} ${widgetLimit === 1 ? 'widget' : 'widgets'}. Delete a widget or upgrade your plan to add more.`;
 
   /** Advisory per-widget role lookup — fails closed (null) until the account map resolves. */
   const roleFor = useMemo(
