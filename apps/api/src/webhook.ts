@@ -11,13 +11,9 @@
  * which is compatible with the Workers edge runtime. Events failing verification
  * are rejected with 400.
  *
- * Idempotency: handlers perform STATE RECONCILIATION, not event effects. Each event
- * triggers a fresh retrieval of the subscription from Stripe and the mirror is
- * overwritten with Stripe's current state. Replaying the same event (Stripe retries)
- * produces the same writes, so no processed-event-id table is required. Re-retrieving
- * fresh state also makes the handler resilient to out-of-order event delivery.
- * If the fresh retrieval fails, the event payload itself is used as a fallback
- * (still full-state reconciliation, never incremental mutation).
+ * Idempotency: handlers reconcile fresh Stripe state against the subscription
+ * identity observed in the mirror. Stripe can retry failed reads and replay
+ * deliveries without a processed-event-id table.
  */
 import Stripe from 'stripe';
 import type { Tier } from '@announceit/types';
@@ -27,7 +23,7 @@ import type { Env } from './env.js';
 import {
   getSubscriptionByStripeCustomer,
   getSubscriptionByStripeSubscription,
-  updateSubscription,
+  updateSubscriptionForStripeSubscription,
   type SubscriptionRow,
 } from './supabase.js';
 
@@ -65,34 +61,6 @@ function unixToIso(seconds: number | null | undefined): string | undefined {
   return new Date(seconds * 1000).toISOString();
 }
 
-interface LegacySubscriptionPeriods {
-  readonly currentPeriodStart?: number;
-  readonly currentPeriodEnd?: number;
-}
-
-/**
- * Reads pre-Basil subscription period fields when an old-version webhook payload
- * is being reconciled. Modern retrieved subscriptions omit these root fields.
- */
-function legacySubscriptionPeriods(sub: Stripe.Subscription): LegacySubscriptionPeriods {
-  const periods: { currentPeriodStart?: number; currentPeriodEnd?: number } = {};
-  if (
-    'current_period_start' in sub &&
-    typeof sub.current_period_start === 'number' &&
-    Number.isFinite(sub.current_period_start)
-  ) {
-    periods.currentPeriodStart = sub.current_period_start;
-  }
-  if (
-    'current_period_end' in sub &&
-    typeof sub.current_period_end === 'number' &&
-    Number.isFinite(sub.current_period_end)
-  ) {
-    periods.currentPeriodEnd = sub.current_period_end;
-  }
-  return periods;
-}
-
 /**
  * Mirrors the current Stripe subscription state into the local `subscriptions`
  * table. Naturally idempotent: the same input always produces the same write.
@@ -106,19 +74,13 @@ function legacySubscriptionPeriods(sub: Stripe.Subscription): LegacySubscription
  */
 async function reconcileSubscription(
   env: Env,
+  row: SubscriptionRow,
   sub: Stripe.Subscription,
-): Promise<{ userId: string; patched: boolean }> {
+): Promise<boolean> {
   const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-  let row = await getSubscriptionByStripeCustomer(env, customerId);
-  row ??= await getSubscriptionByStripeSubscription(env, sub.id);
-  if (!row) {
-    // No local user for this customer yet (e.g. subscription created out-of-band
-    // before the user ever touched billing). Nothing to mirror into; acknowledge
-    // so Stripe does not retry forever.
-    return { userId: '', patched: false };
-  }
-
   const status = mapStripeStatus(sub.status);
+  // A terminal subscription cannot attach to an empty mirror.
+  if (row.stripe_subscription_id === null && status === 'canceled') return false;
   const priceTier = tierFromSubscription(sub);
 
   const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
@@ -133,22 +95,20 @@ async function reconcileSubscription(
     patch.payg_enabled = false;
   }
 
-  // Stripe Basil moved billing-period timestamps from the subscription onto
-  // its items. Prefer those modern fields; root fields are accepted only as a
-  // pre-Basil webhook-payload fallback during endpoint migration.
+  // Stripe's current API puts the billing-period timestamps on the items.
   const subscriptionItem = sub.items.data[0];
-  const legacyPeriods = legacySubscriptionPeriods(sub);
-  const periodStart = unixToIso(
-    subscriptionItem?.current_period_start ?? legacyPeriods.currentPeriodStart,
-  );
-  const periodEnd = unixToIso(
-    subscriptionItem?.current_period_end ?? legacyPeriods.currentPeriodEnd,
-  );
+  const periodStart = unixToIso(subscriptionItem?.current_period_start);
+  const periodEnd = unixToIso(subscriptionItem?.current_period_end);
   if (periodStart) patch.current_period_start = periodStart;
   if (periodEnd) patch.current_period_end = periodEnd;
 
-  await updateSubscription(env, row.user_id, patch);
-  return { userId: row.user_id, patched: true };
+  const updated = await updateSubscriptionForStripeSubscription(
+    env,
+    row.user_id,
+    row.stripe_subscription_id,
+    patch,
+  );
+  return updated !== null;
 }
 
 /** Reads the id from a Stripe expandable reference represented as a string or object. */
@@ -204,40 +164,45 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
   }
 
   try {
+    let subscriptionId: string;
+    let row: SubscriptionRow | null;
     switch (event.type) {
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
-        const payloadSub = event.data.object as Stripe.Subscription;
-        // Re-retrieve fresh state so out-of-order events cannot regress the mirror.
-        let sub = payloadSub;
-        try {
-          sub = await stripe.subscriptions.retrieve(payloadSub.id);
-        } catch {
-          // Fallback to the event payload — still full-state reconciliation.
-        }
-        const result = await reconcileSubscription(env, sub);
-        return { status: 200, body: { received: true, ...result } };
+        const payloadSub = event.data.object;
+        subscriptionId = payloadSub.id;
+        const customerId = expandableObjectId(payloadSub.customer);
+        row =
+          (customerId && (await getSubscriptionByStripeCustomer(env, customerId))) ||
+          (await getSubscriptionByStripeSubscription(env, subscriptionId));
+        break;
       }
       case 'invoice.payment_failed':
       case 'invoice.paid': {
-        const invoice = event.data.object as Stripe.Invoice;
-        const subscriptionId = invoiceSubscriptionId(invoice);
-        if (!subscriptionId) return { status: 200, body: { received: true, patched: false } };
-        let sub: Stripe.Subscription;
-        try {
-          sub = await stripe.subscriptions.retrieve(subscriptionId);
-        } catch {
-          // Subscription gone (e.g. canceled after the fact) — nothing to do.
-          return { status: 200, body: { received: true, patched: false } };
-        }
-        const result = await reconcileSubscription(env, sub);
-        return { status: 200, body: { received: true, ...result } };
+        const id = invoiceSubscriptionId(event.data.object);
+        if (!id) return { status: 200, body: { received: true, patched: false } };
+        subscriptionId = id;
+        // Invoices can reconcile a tracked subscription. Subscription events
+        // and the checkout flow establish a new subscription identity.
+        row = await getSubscriptionByStripeSubscription(env, id);
+        break;
       }
       default:
         // Unhandled event types are acknowledged so Stripe stops retrying them.
         return { status: 200, body: { received: true, ignored: event.type } };
     }
+    // Read the mirror first so the conditional write can detect changes that
+    // happen during the Stripe request. A customer may have a replacement ID.
+    if (
+      !row ||
+      (row.stripe_subscription_id !== null && row.stripe_subscription_id !== subscriptionId)
+    ) {
+      return { status: 200, body: { received: true, patched: false } };
+    }
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    const patched = await reconcileSubscription(env, row, sub);
+    return { status: 200, body: { received: true, userId: row.user_id, patched } };
   } catch (err) {
     // Log internals only; never leak them to the caller.
     console.error('Stripe webhook processing failed', err);
