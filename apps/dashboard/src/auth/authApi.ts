@@ -92,9 +92,9 @@ async function fetchTier(client: SupabaseClient, userId: string): Promise<Tier> 
  * Self-healing profile provisioning.
  *
  * The `on_auth_user_created` DB trigger creates the profile + free subscription
- * for every new auth user. This client-side fallback re-creates a missing row
- * (e.g. for accounts that predate the trigger) without clobbering existing data
- * — it relies on `ON CONFLICT DO NOTHING` via `ignoreDuplicates`.
+ * for every new auth user. This client-side fallback re-creates a missing
+ * profile (e.g. for accounts that predate the trigger) without clobbering
+ * existing data — it relies on `ON CONFLICT DO NOTHING` via `ignoreDuplicates`.
  */
 async function ensureProfile(client: SupabaseClient, user: User): Promise<void> {
   await client.from('users').upsert(
@@ -106,12 +106,6 @@ async function ensureProfile(client: SupabaseClient, user: User): Promise<void> 
     },
     { onConflict: 'id', ignoreDuplicates: true },
   );
-  await client
-    .from('subscriptions')
-    .upsert(
-      { user_id: user.id, tier: 'free', status: 'active' },
-      { onConflict: 'user_id', ignoreDuplicates: true },
-    );
 }
 
 /** Builds the resolved session (user + tier) and self-heals the profile row. */
