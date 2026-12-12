@@ -20,8 +20,13 @@ vi.mock('./supabaseClient.js', () => ({
 }));
 
 // Imported after the mock so the module binds to the fake client.
-const { mapSupabaseUser, signUpWithPassword, signInWithPassword, requestPasswordReset } =
-  await import('./authApi.js');
+const {
+  mapSupabaseUser,
+  resolveSession,
+  signUpWithPassword,
+  signInWithPassword,
+  requestPasswordReset,
+} = await import('./authApi.js');
 
 afterEach(() => vi.clearAllMocks());
 
@@ -119,10 +124,14 @@ describe('mapSupabaseUser metadata narrowing', () => {
   });
 });
 
-describe('resolveSession tier validation', () => {
-  // Builds the minimal from/select/eq/maybeSingle chain the tier loader uses.
-  function clientWithTierRow(row: { tier: unknown } | null) {
-    const maybeSingle = vi.fn().mockResolvedValue({ data: row, error: null });
+describe('resolveSession', () => {
+  function clientWithProfile(
+    profile: { subscription: { tier: unknown } | null } | null,
+    error: Error | null = null,
+  ) {
+    const maybeSingle = vi.fn(() => ({
+      overrideTypes: () => Promise.resolve({ data: profile, error }),
+    }));
     const upsert = vi.fn().mockResolvedValue({ error: null });
     const chain = {
       select: vi.fn().mockReturnThis(),
@@ -135,7 +144,7 @@ describe('resolveSession tier validation', () => {
       auth,
       from,
     } as unknown as import('@supabase/supabase-js').SupabaseClient;
-    return { client, from, upsert };
+    return { client, from, maybeSingle, upsert };
   }
 
   const verifiedSession = {
@@ -148,29 +157,42 @@ describe('resolveSession tier validation', () => {
     },
   } as unknown as import('@supabase/supabase-js').Session;
 
-  it('returns a valid stored tier', async () => {
-    const { resolveSession } = await import('./authApi.js');
-    const { client } = clientWithTierRow({ tier: 'premium' });
+  it('resolves a provisioned account in one read', async () => {
+    const { client, from, maybeSingle, upsert } = clientWithProfile({
+      subscription: { tier: 'premium' },
+    });
     const resolved = await resolveSession(client, verifiedSession);
     expect(resolved.tier).toBe('premium');
+    expect(from.mock.calls).toEqual([['users']]);
+    expect(maybeSingle).toHaveBeenCalledOnce();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
-  it('falls back to free when the stored tier is malformed', async () => {
-    const { resolveSession } = await import('./authApi.js');
-    const { client } = clientWithTierRow({ tier: 'enterprise-deluxe' });
+  it.each([null, { tier: 'unknown-tier' }])(
+    'uses free for an existing profile with subscription %j',
+    async (subscription) => {
+      const { client, upsert } = clientWithProfile({ subscription });
+      const resolved = await resolveSession(client, verifiedSession);
+      expect(resolved.tier).toBe('free');
+      expect(upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses free and avoids profile writes if the read fails', async () => {
+    const { client, upsert } = clientWithProfile(null, new Error('Unavailable'));
     const resolved = await resolveSession(client, verifiedSession);
     expect(resolved.tier).toBe('free');
+    expect(upsert).not.toHaveBeenCalled();
   });
 
-  it('keeps profile fallback but does not attempt a browser subscription insert', async () => {
-    const { resolveSession } = await import('./authApi.js');
-    const { client, from, upsert } = clientWithTierRow(null);
+  it('repairs a missing profile with a conflict-safe insert', async () => {
+    const { client, from, upsert } = clientWithProfile(null);
 
     const resolved = await resolveSession(client, verifiedSession);
 
     expect(resolved.tier).toBe('free');
-    expect(from.mock.calls.map(([table]) => table)).toEqual(['users', 'subscriptions']);
-    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(from.mock.calls).toEqual([['users'], ['users']]);
+    expect(upsert).toHaveBeenCalledOnce();
     expect(upsert).toHaveBeenCalledWith(
       {
         id: 'u1',
@@ -180,5 +202,15 @@ describe('resolveSession tier validation', () => {
       },
       { onConflict: 'id', ignoreDuplicates: true },
     );
+  });
+
+  it('skips data requests for an unverified session', async () => {
+    const { client, from } = clientWithProfile(null);
+    const user = { ...verifiedSession.user };
+    delete user.email_confirmed_at;
+    const resolved = await resolveSession(client, { ...verifiedSession, user });
+    expect(resolved.emailVerified).toBe(false);
+    expect(resolved.tier).toBe('free');
+    expect(from).not.toHaveBeenCalled();
   });
 });

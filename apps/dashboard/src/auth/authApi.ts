@@ -72,58 +72,43 @@ export function mapSupabaseUser(u: SupabaseAuthUser): User {
   };
 }
 
-/** Reads the user's subscription tier, defaulting to `free` when unavailable. */
-async function fetchTier(client: SupabaseClient, userId: string): Promise<Tier> {
-  const { data, error } = await client
-    .from('subscriptions')
-    .select('tier')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error || !data) return 'free';
-  // Validate rather than cast: a malformed/legacy tier string in the row must
-  // not flow into client quota logic as a bogus `Tier`.
-  const raw: unknown = data.tier;
-  return typeof raw === 'string' && (TIERS as readonly string[]).includes(raw)
-    ? (raw as Tier)
-    : 'free';
-}
-
-/**
- * Self-healing profile provisioning.
- *
- * The `on_auth_user_created` DB trigger creates the profile + free subscription
- * for every new auth user. This client-side fallback re-creates a missing
- * profile (e.g. for accounts that predate the trigger) without clobbering
- * existing data — it relies on `ON CONFLICT DO NOTHING` via `ignoreDuplicates`.
- */
-async function ensureProfile(client: SupabaseClient, user: User): Promise<void> {
-  await client.from('users').upsert(
-    {
-      id: user.id,
-      email: user.email,
-      display_name: user.displayName,
-      email_verified: user.emailVerified,
-    },
-    { onConflict: 'id', ignoreDuplicates: true },
-  );
-}
-
-/** Builds the resolved session (user + tier) and self-heals the profile row. */
+/** Resolves the session and repairs a missing legacy profile when needed. */
 export async function resolveSession(
   client: SupabaseClient,
   session: Session,
 ): Promise<ResolvedSession> {
   const user = mapSupabaseUser(session.user);
-  // Only verified users reach the app shell; provision lazily on first load.
-  if (user.emailVerified) {
+  if (!user.emailVerified) return { user, tier: 'free', emailVerified: false };
+
+  const { data, error } = await client
+    .from('users')
+    .select('subscription:subscriptions!subscriptions_user_id_fkey(tier)')
+    .eq('id', user.id)
+    .maybeSingle()
+    .overrideTypes<{ subscription: { tier: unknown } | null }, { merge: false }>();
+  if (!error && !data) {
+    // The Auth trigger provisions new accounts. Repair legacy profiles with a
+    // conflict-safe insert so another tab can recover the same account safely.
     try {
-      await ensureProfile(client, user);
+      await client.from('users').upsert(
+        {
+          id: user.id,
+          email: user.email,
+          display_name: user.displayName,
+          email_verified: user.emailVerified,
+        },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
     } catch {
-      // Non-fatal: the trigger is the primary path; surface nothing to the user.
+      // Profile repair is best-effort and must never block the app shell.
     }
   }
-  const tier = user.emailVerified ? await fetchTier(client, user.id) : 'free';
-  return { user, tier, emailVerified: user.emailVerified };
+
+  // Validate the stored value before it flows into client quota logic.
+  const raw: unknown = error ? undefined : data?.subscription?.tier;
+  const tier =
+    typeof raw === 'string' && (TIERS as readonly string[]).includes(raw) ? (raw as Tier) : 'free';
+  return { user, tier, emailVerified: true };
 }
 
 /**
