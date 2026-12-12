@@ -83,7 +83,7 @@ describe('widget serving billing', () => {
     {
       label: 'active over allowance',
       status: 'active',
-      views: 101_000,
+      views: 30_000,
       state: 'ok',
       canServe: true,
     },
