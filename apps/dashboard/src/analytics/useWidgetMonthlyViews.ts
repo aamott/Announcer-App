@@ -45,7 +45,7 @@ export function useWidgetMonthlyViews(widgetId: string, enabled: boolean): Widge
     // Defer into the promise chain so a synchronous "not configured" throw from
     // the data layer becomes the degraded state instead of crashing the render.
     Promise.resolve()
-      .then(() => listUsage({ widgetId, since: startOfMonthUtc(new Date()) }))
+      .then(() => listUsage({ widgetId, sinceDay: startOfMonthUtc(new Date()).slice(0, 10) }))
       .then((events) => {
         if (cancelled) return;
         setState({

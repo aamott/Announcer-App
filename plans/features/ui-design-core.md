@@ -42,7 +42,7 @@ A cost-control console, not a checkout page: account-level alert (only when load
 
 ## Analytics page
 
-Honest fixed-range usage reporting: segmented ranges 7D / 30D / Month / All (default 30D, URL-synced as `?range=`), summary stat cards, a dependency-free CSS bar visualization binned into whole-day groups (exact totals, zero-view days included), an accessible `<details>` data-table equivalent, and a per-widget comparison (range views, share, all-time totals, links) as a desktop table and stacked rows on phones. Zero-view widgets render as accurate zero rows — never dropped, never interpolated. No chart library, no custom date picker, no invented precision (no fake peak days or fractional averages). The footnote states analytics is informational, may not reconcile exactly with Billing, and that Stripe is the billing source of truth.
+Honest fixed-range usage reporting: segmented ranges 7D / 30D / Month / All (default 30D, URL-synced as `?range=`), summary stat cards, a dependency-free CSS bar visualization binned into whole-day groups (exact totals, zero-view days included), an accessible `<details>` data-table equivalent, and a per-widget comparison (range views, share, all-time totals, links) as a desktop table and stacked rows on phones. The dashboard reads paged per-widget UTC day totals and reuses them when the range changes. Zero-view widgets render as accurate zero rows — never dropped, never interpolated. No chart library, no custom date picker, no invented precision (no fake peak days or fractional averages). The footnote states analytics is informational, may not reconcile exactly with Billing, and that Stripe is the billing source of truth.
 
 ## Account page
 

@@ -1,12 +1,8 @@
 /**
  * Account analytics data hook.
  *
- * Loads the widgets the signed-in user can access plus their raw `usage_events`
- * in one round-trip pair. Range aggregation is pure client-side work in
- * `metrics.ts` (`computeRangeReport`), so switching the fixed range never
- * refetches. Fetching all events is acceptable at MVP volume; when volume
- * demands server-side aggregation, this hook is the single swap point and the
- * range state model does not change.
+ * Loads visible widgets and their UTC daily usage totals in parallel.
+ * `computeRangeReport` reuses those totals when the selected range changes.
  *
  * The data is informational only and is never used for billing (Stripe is the
  * source of truth).
@@ -31,9 +27,9 @@ function messageOf(error: unknown, fallback: string): string {
 
 /**
  * Loads account-wide analytics inputs: every widget the user can see plus all
- * usage events visible to them (RLS-scoped upstream).
+ * daily usage totals visible to them.
  *
- * @returns Loading/error state plus raw events, widget refs, and a `reload`.
+ * @returns Loading/error state plus daily usage totals, widget refs, and a `reload`.
  */
 export function useAnalytics(): AnalyticsState {
   const [events, setEvents] = useState<readonly UsageView[]>([]);
