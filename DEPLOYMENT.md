@@ -186,6 +186,8 @@ Runs on every pull request and every push to `main` and `develop`:
 - `npm audit --omit=dev --audit-level=high` — fails the build on new high/critical vulnerabilities in production dependencies only. Dev-only vulnerabilities (e.g. the known vitest 2.x chain) are visible in `npm audit` output but do not gate merging, since they cannot reach production artifacts.
 - `wrangler deploy --dry-run` for both production and `dev` Worker environments — validates that each `wrangler.toml` builds and bundles without needing Cloudflare credentials, including environment-specific `vars`.
 
+A separate `sonar` job runs on every pull request and push. It re-runs the unit tests with V8 coverage (`npm run test:coverage` → `coverage/lcov.info`) and then runs `SonarSource/sonarcloud-github-action`, configured by `sonar-project.properties` (project key `aamott_Announcer-App`, org `aamott`). This switched the project from SonarCloud **automatic analysis** to **CI-based analysis**, which is what enables coverage import, secrets detection, and CSS analysis. The project must keep its analysis method set to CI-based in SonarCloud or scanner analyses are rejected. The job needs the GitHub secret `SONAR_TOKEN` (SonarCloud → User → My Account → Security → Generate Token). On the free SonarCloud plan, branch results are viewable only for `main` and PR decoration only for PRs targeting `main`, but the `SonarCloud Code Analysis` check posts on every PR — including `develop` PRs, where it is a required branch-protection check.
+
 Action references are pinned to full commit SHAs (with the version tag in a trailing comment) per supply-chain hardening practice and SonarCloud rule githubactions:S7637.
 
 ### CD — `.github/workflows/deploy-workers.yml`
