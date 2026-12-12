@@ -126,8 +126,8 @@ describe('collaborator + widget limits', () => {
   });
 
   it('enforces widget caps per tier', () => {
-    expect(canCreateWidget('free', 1)).toBe(true);
-    expect(canCreateWidget('free', 2)).toBe(false);
+    expect(canCreateWidget('free', 0)).toBe(true);
+    expect(canCreateWidget('free', 1)).toBe(false);
     expect(canCreateWidget('standard', 5)).toBe(false);
     expect(canCreateWidget('premium', 9)).toBe(true);
     expect(canCreateWidget('premium', 10)).toBe(false);

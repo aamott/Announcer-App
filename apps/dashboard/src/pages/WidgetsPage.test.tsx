@@ -486,9 +486,9 @@ describe('WidgetsPage creation and tier cap', () => {
   });
 
   it('blocks creation and explains when at the tier widget cap', () => {
-    setWidgets([makeWidget('w1', 'One'), makeWidget('w2', 'Two')]);
+    setWidgets([makeWidget('w1', 'One')]);
     renderPage({ tier: 'free' });
-    expect(screen.getByText(/reached the free plan limit of 2 widgets/)).toBeInTheDocument();
+    expect(screen.getByText(/reached the free plan limit of 1 widget/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New widget' })).toBeDisabled();
   });
 });

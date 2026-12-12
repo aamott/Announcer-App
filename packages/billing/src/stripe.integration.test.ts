@@ -53,8 +53,8 @@ run('PAYG threshold billing (Stripe test mode)', () => {
   });
 
   it('bills, finalizes, and pays when usage crosses the threshold', async () => {
-    // Standard tier includes 100k views; generate enough overage to exceed $5.
-    // 100k included + 200k overage * 0.05c = 10000c = $100 (well above threshold).
+    // Standard tier includes 25k views; generate enough overage to exceed $5.
+    // 25k included + 275k overage * 0.05c = 13750c = $137.50 (well above threshold).
     const events = generateUsageEvents({ widgetId: 'w-it', totalViews: 300_000, buckets: 30 });
     expect(totalViews(events)).toBe(300_000);
 

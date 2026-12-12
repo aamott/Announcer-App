@@ -61,7 +61,7 @@ describe('createPostgrestClient', () => {
   it('carries the response body on failures so callers can map typed DB errors', async () => {
     const body =
       '{"code":"P0001","details":null,"hint":null,' +
-      '"message":"tier_limit_exceeded: free plan allows at most 2 widgets"}';
+      '"message":"tier_limit_exceeded: free plan allows at most 1 widgets"}';
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {

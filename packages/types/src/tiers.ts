@@ -25,27 +25,28 @@ export interface TierLimits {
 
 /**
  * Phase 1 tier limit table. Keep in sync with `plans/features/billing.md`.
- * `includedMonthlyViews` values are placeholders ("View limits are configurable")
- * and should be sourced from billing config at runtime where available.
+ * Included paid allowances are priced as a volume discount against the
+ * $0.50/1k-view PAYG rate: Standard costs $0.40/1k included views and
+ * Premium costs $0.20/1k included views.
  */
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
   free: {
-    maxWidgets: 2,
+    maxWidgets: 1,
     maxCollaborators: 1,
     paygAvailable: false,
-    includedMonthlyViews: 10_000,
+    includedMonthlyViews: 1_000,
   },
   standard: {
     maxWidgets: 5,
     maxCollaborators: 5,
     paygAvailable: true,
-    includedMonthlyViews: 100_000,
+    includedMonthlyViews: 25_000,
   },
   premium: {
     maxWidgets: 10,
     maxCollaborators: null,
     paygAvailable: true,
-    includedMonthlyViews: 1_000_000,
+    includedMonthlyViews: 100_000,
   },
 };
 
@@ -53,10 +54,10 @@ export const TIER_LIMITS: Record<Tier, TierLimits> = {
 export const THRESHOLD_BILLING_CENTS = 500;
 
 /**
- * Default monthly subscription amounts in cents (placeholders; tune for launch).
- * Free is implicitly 0. Used for UI display and accrued-spend estimates.
+ * Default monthly subscription amounts in cents. Free is implicitly 0.
+ * Used for UI display, Stripe provisioning, and accrued-spend estimates.
  */
-export const DEFAULT_TIER_PRICE_CENTS = { standard: 900, premium: 2900 } as const;
+export const DEFAULT_TIER_PRICE_CENTS = { standard: 1000, premium: 2000 } as const;
 
 /** Spending-cap warning thresholds as fractions of the configured cap. */
 export const SPENDING_WARNING_THRESHOLDS = {

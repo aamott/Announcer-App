@@ -28,7 +28,7 @@ import {
   createStripe,
   createSubscription,
   ensureCustomer,
-  ensureTierPrices,
+  resolveTierPrices,
 } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
 import { paygCentsPerView } from './env.js';
@@ -167,7 +167,7 @@ export async function changeSubscription(
   // production this is replaced by a Stripe Checkout/Elements confirmation flow.
   if (isTestMode) await attachTestCard(stripe, customer.id);
 
-  const prices = await ensureTierPrices(stripe);
+  const prices = await resolveTierPrices(stripe);
   const priceId = body.tier === 'standard' ? prices.standard : prices.premium;
 
   // SECURITY: mirror the tier ONLY when Stripe confirms the subscription is

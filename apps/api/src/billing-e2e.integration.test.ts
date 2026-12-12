@@ -134,14 +134,14 @@ run('Critical Path 9 — Spending cap enforcement (harness-driven)', () => {
   });
 
   it('blocks content serving when spending cap is reached', () => {
-    // Simulate: standard tier, 110k views (10k overage), $0.05/view => $5 PAYG charge.
-    const overage = overageViews('standard', 110_000);
+    // Simulate: standard tier, 35k views (10k overage), $0.05/view => $5 PAYG charge.
+    const overage = overageViews('standard', 35_000);
     expect(overage).toBe(10_000);
     const charge = paygChargeCents(overage, 0.05);
     expect(charge).toBe(500);
 
     // With a $4 spending cap, $5 of accrued spend should cap the account.
-    const evaluation = evaluateSpending({ accruedCents: 500, viewsThisPeriod: 110_000 }, 400, 0);
+    const evaluation = evaluateSpending({ accruedCents: 500, viewsThisPeriod: 35_000 }, 400, 0);
     expect(evaluation.state).toBe('capped');
     expect(evaluation.billableUsageBlocked).toBe(true);
     expect(canServeBillableContent(evaluation)).toBe(false);
@@ -168,26 +168,26 @@ run('Critical Path 9 — Spending cap enforcement (harness-driven)', () => {
   });
 
   it('uses harness to generate usage events that drive spending evaluation', () => {
-    // Generate 10,000 views with the harness.
+    // Generate 1,000 views with the harness.
     const events = generateUsageEvents({
       widgetId: 'e2e-cap-test',
-      totalViews: 10_000,
+      totalViews: 1_000,
       buckets: 10,
     });
-    expect(totalViews(events)).toBe(10_000);
+    expect(totalViews(events)).toBe(1_000);
 
-    // For a free tier (10k included), 10k views = 0 overage.
+    // For a free tier (1k included), 1k views = 0 overage.
     const freeOverage = overageViews('free', totalViews(events));
     expect(freeOverage).toBe(0);
 
-    // For the same views on standard (100k included) — also 0 overage.
+    // For the same views on standard (25k included) — also 0 overage.
     const stdOverage = overageViews('standard', totalViews(events));
     expect(stdOverage).toBe(0);
 
-    // Now generate 20k views on a free tier — 10k overage.
+    // Now generate 11k views on a free tier — 10k overage.
     const moreEvents = generateUsageEvents({
       widgetId: 'e2e-cap-test',
-      totalViews: 20_000,
+      totalViews: 11_000,
       buckets: 5,
     });
     const freeOverage2 = overageViews('free', totalViews(moreEvents));
@@ -227,8 +227,8 @@ run('Critical Path 10 — Threshold billing (harness-driven)', () => {
   });
 
   it('harness generates enough usage to exceed threshold for a free-tier user', () => {
-    // 20k views on free tier = 10k overage * $0.05 = $5.00 exactly = threshold.
-    const events = generateUsageEvents({ widgetId: 'threshold-test', totalViews: 20_000 });
+    // 11k views on free tier = 10k overage * $0.05 = $5.00 exactly = threshold.
+    const events = generateUsageEvents({ widgetId: 'threshold-test', totalViews: 11_000 });
     const overage = overageViews('free', totalViews(events));
     const unbilled = paygChargeCents(overage, 0.05);
     expect(unbilled).toBe(500);

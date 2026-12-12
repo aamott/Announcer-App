@@ -87,7 +87,8 @@ Phase 1 deploys as four Cloudflare units (two Workers + the dashboard and admin 
 # One-time: authenticate wrangler
 npx wrangler login
 
-# Stripe products/prices (idempotent; writes STRIPE_PRICE_* into .env)
+# Stripe products/prices (idempotent; lookup-key based)
+# Use STRIPE_SETUP_SECRET_KEY with Products/Prices write; runtime keys stay read-only for prices.
 node --env-file=.env scripts/stripe-setup.mjs
 
 # Database: preview hosted migration state; remove --dry-run only after review
@@ -99,6 +100,7 @@ npx wrangler secret put SUPABASE_URL
 npx wrangler secret put SUPABASE_ANON_KEY
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put STRIPE_SECRET_KEY
+npx wrangler secret put STRIPE_WEBHOOK_SECRET
 # edit wrangler.toml [vars]: ALLOWED_ORIGINS=<dashboard origin>, ALLOW_DEV_AUTH="false"
 npx wrangler deploy
 
@@ -119,7 +121,7 @@ cd ../admin
 npm run build      # outputs dist/
 ```
 
-Do not configure a **Stripe webhook** yet unless a webhook route is added to the API worker. Webhook handling is a follow-up work package; threshold-billing logic is already verified.
+Stripe webhook handling is implemented at `POST /billing/webhook`. Configure an endpoint per environment and set `STRIPE_WEBHOOK_SECRET` as described in [DEPLOYMENT.md](DEPLOYMENT.md#api-worker-secrets) before relying on hosted billing reconciliation.
 
 ## Working as multiple agents
 

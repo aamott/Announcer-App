@@ -4,11 +4,13 @@ Stripe is billing source of truth. Supabase/usage_events data is informational.
 
 ## Subscription tiers
 
-| Tier     | Widgets | Collaborators | PAYG (1.1 — hidden at launch) |
-| -------- | ------- | ------------- | ----------------------------- |
-| Free     | 2       | 1             | No                            |
-| Standard | 5       | 5             | Yes                           |
-| Premium  | 10      | Unlimited     | Yes                           |
+| Tier | Monthly price | Included views/month | Widgets | Collaborators | PAYG (1.1 — hidden at launch) |
+| --- | --: | --: | --- | --- | --- |
+| Free | $0 | 1,000 | 1 | 1 | No — hard-capped |
+| Standard | $10 | 25,000 | 5 | 5 | Opt-in after included views |
+| Premium | $20 | 100,000 | 10 | Unlimited | Opt-in after included views |
+
+Pricing math uses the planned $0.50/1k-view PAYG rate as the retail anchor: Standard's included rate is $10/25k = $0.40/1k (20% off PAYG), and Premium's is $20/100k = $0.20/1k (60% off PAYG). This creates a volume ladder without letting PAYG begin before the included allowance. For the Free tier, use a conservative planning cost ceiling of $0.02/1k served views (far above the direct Workers request/CPU cost envelope, leaving room for database egress/storage amplification) and a conservative 3% free-to-paid conversion. Per 1,000 signups that is 30 paid accounts; an even Standard/Premium split yields $450 MRR, while 970 fully consumed free allowances cost at most $19.40/month in marginal serving cost under that ceiling. Re-check real cost and conversion before raising Free beyond 1,000 views.
 
 Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change. The cap is enforced authoritatively at the database layer because widget creation is a direct browser write — see `features/database.md`.
 
@@ -16,7 +18,7 @@ Paid-tier entitlements apply only while the mirrored subscription status is `act
 
 ## Included usage
 
-Each tier includes a monthly view allowance (configurable constants in `packages/types`). Entitled paid subscriptions measure usage from the mirrored Stripe period start. Free-effective accounts have no renewing Stripe period, so their usage month resets at the current UTC calendar-month boundary; never treat a missing period as all-time usage. At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), views beyond the allowance may serve as overage subject to the money cap.
+Each tier includes the monthly view allowance in the table above (constants in `packages/types`). Entitled paid subscriptions measure usage from the mirrored Stripe period start. Free-effective accounts have no renewing Stripe period, so their usage month resets at the current UTC calendar-month boundary; never treat a missing period as all-time usage. At launch, while PAYG is not active for the account, usage already at the allowance restricts the next billable serve. This allowance boundary is independent of the owner-set money spending cap; either boundary can restrict serving. When PAYG is active (release 1.1), paid-tier views beyond the allowance may serve as opt-in overage subject to the money cap; Free remains hard-capped.
 
 ## Billable view
 
