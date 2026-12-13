@@ -3,7 +3,7 @@
 - **Epic:** `plan:collaboration-lifecycle`
 - **Difficulty:** large
 - **Slice:** 2 of 5 decomposing `plan:collaboration-invitation-flow`
-- **Depends on:** `plan:invite-lifecycle-emails` (slice 1)
+- **Depends on:** `plan:invite-lifecycle-emails` (slice 1), `plan:collaboration-notification-durability`
 
 ## Goal
 
@@ -12,9 +12,11 @@ Additive, dormant invitation infrastructure: schema, typed contracts, owner life
 ## Architecture decisions (settled by design review — do not re-litigate)
 
 - **Logic lives in TypeScript** per repo conventions (`invitationRules.ts` pure state machine, `invitationsStore.ts` persistence, `invitationCommands.ts` owner handlers, `invitationRedemption.ts` public handlers). Keep them OUT of `collaborators.ts` — it is near the file-size threshold.
-- **Exactly one Postgres RPC**: `accept_widget_invitation(p_invitation_id uuid, p_user_id uuid)`. Lookup-by-token or by-verified-email happens in the handler's initial read; the RPC keys on the resolved invitation id and re-checks everything under lock. This one contract serves both the token flow and the legacy acceptance-by-email bridge (slice 4 resolves widget+email → invitation id) — no second acceptance path. It is a mechanical storage/serialization primitive (lock row → re-check state/expiry/recipient/tombstone → mark invitation accepted → insert membership → insert audit → return outcome enum), NOT a home for product logic. Justification: acceptance is the one security-critical multi-table transition; a pure-TS sequence is race-prone or needs a compensating saga. Quota trigger fires inside the same transaction; failure rolls everything back.
-- Revoke/decline/resend/re-role are single-row conditional PostgREST updates (`?id=eq...&status=eq.pending`, no-row-returned = lost race), not RPCs.
+- **Acceptance Postgres RPC**: `accept_widget_invitation(p_invitation_id uuid, p_user_id uuid)`. Lookup-by-token or by-verified-email happens in the handler's initial read; the RPC keys on the resolved invitation id and re-checks everything under lock. This one contract serves both the token flow and the legacy acceptance-by-email bridge (slice 4 resolves widget+email → invitation id) — no second acceptance path. It is a mechanical storage/serialization primitive (lock row → re-check state/expiry/recipient/tombstone → mark invitation accepted → insert membership → insert audit → return outcome enum), NOT a home for product logic. Justification: acceptance is the one security-critical multi-table transition; a pure-TS sequence is race-prone or needs a compensating saga. Quota trigger fires inside the same transaction; failure rolls everything back.
+- Revoke/decline/resend/re-role use single-row conditional updates (`id` matches and `status = pending`). An update that affects no rows loses the race; email-bearing updates must reserve the email in the same transaction.
 - **Token plaintext in the invitation row.** Honest rationale (corrected by security review): a token holder can view invitee/inviter PII on the review page and can decline — but both are inherent to link POSSESSION under any storage scheme. Hashing would only help against read-only DB disclosure (backups/logs/replicas) converting to live tokens; that protection is a poor trade against key-management complexity given tokens rotate on resend, expire in 30 days, and decline is reversible. The accurate residual risks to document in `security.md`: decline-DoS by forward recipients, review-page PII exposure to forward recipients, URL-in-logs exposure under any scheme. 32 random bytes via `crypto.getRandomValues`, base64url no padding. Never in list responses — only the owner-only link endpoint returns it.
+
+Invitation mutations that require email must reserve the existing `notifications` row in the same transaction as the transition and audit. Reuse the delivery reservation and retry contract in `plans/features/email.md`. Use conditional updates for no-email transitions and give email-bearing transitions a database transaction boundary.
 
 ## Schema
 

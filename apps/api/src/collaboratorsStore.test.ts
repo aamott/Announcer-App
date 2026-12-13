@@ -1,4 +1,4 @@
-/** PostgREST contract tests for collaboration widget reads. */
+/** PostgREST contract tests for collaboration reads and mutations. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
 import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
@@ -113,62 +113,109 @@ describe('createSupabaseCollaboratorStore.getOwnerTier', () => {
   });
 });
 
-describe('createSupabaseCollaboratorStore.transferWidgetOwnership', () => {
-  const input = {
+describe('createSupabaseCollaboratorStore.mutate', () => {
+  const base = {
     widgetId: '10000000-0000-4000-8000-000000000001',
     actorUserId: '00000000-0000-4000-8000-000000000001',
-    newOwnerUserId: '00000000-0000-4000-8000-000000000002',
-    confirmed: true as const,
+    ownerId: '00000000-0000-4000-8000-000000000001',
+    userId: '00000000-0000-4000-8000-000000000002',
   };
+  const transfer = { ...base, action: 'transfer', confirmed: true } as const;
+  const previous = { id: 'c1', role: 'viewer', accepted: true } as const;
 
   const rpcRow = {
-    widget_id: input.widgetId,
-    previous_owner_id: input.actorUserId,
-    new_owner_id: input.newOwnerUserId,
-    previous_owner_new_role: 'editor',
-    collaborator_count: 2,
+    id: 'n1',
+    user_id: base.userId,
+    recipient_email: 'next@example.com',
+    kind: 'collaboration.ownership_transferred',
+    channel: 'email',
+    payload: {
+      email: { to: 'next@example.com', subject: 'Ownership transferred', html: '', text: '' },
+    },
+    status: 'pending',
+    created_at: '2026-12-12T21:00:00.000Z',
+    sent_at: null,
+    delivery_attempts: 1,
+    next_attempt_at: '2026-12-12T21:20:00.000Z',
   };
 
-  it('calls the atomic RPC with the exact service-role PostgREST payload and maps its row', async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => [rpcRow],
-    })) as unknown as typeof fetch;
+  it('passes the prepared emails to the atomic transfer and maps its claimed deliveries', async () => {
+    const second = {
+      ...rpcRow,
+      id: 'n2',
+      user_id: base.ownerId,
+      recipient_email: 'previous@example.com',
+      payload: { email: { ...rpcRow.payload.email, to: 'previous@example.com' } },
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json([rpcRow, second]));
     vi.stubGlobal('fetch', fetchMock);
 
     const store = createSupabaseCollaboratorStore(env);
-    await expect(store.transferWidgetOwnership(input)).resolves.toEqual({
-      widgetId: input.widgetId,
-      previousOwnerId: input.actorUserId,
-      newOwnerId: input.newOwnerUserId,
-      previousOwnerNewRole: 'editor',
-      collaboratorCount: 2,
-    });
-
-    const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://supabase.test/rest/v1/rpc/transfer_widget_ownership');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({
-      apikey: 'service-key',
-      Authorization: 'Bearer service-key',
-    });
-    expect(JSON.parse(String(init.body))).toEqual({
-      p_widget_id: input.widgetId,
-      p_actor_user_id: input.actorUserId,
-      p_new_owner_user_id: input.newOwnerUserId,
-      p_confirmed: true,
-    });
-  });
-
-  it('fails loudly when the RPC contract does not return exactly one valid row', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }) as Response),
+    const emails = [rpcRow, second].map((row) => ({
+      userId: row.user_id,
+      recipientEmail: row.recipient_email,
+      kind: row.kind,
+      channel: 'email' as const,
+      payload: row.payload,
+    }));
+    await expect(store.mutate(transfer, emails)).resolves.toEqual(
+      emails.map((email, index) => ({
+        ...email,
+        id: index === 0 ? 'n1' : 'n2',
+        status: 'pending',
+        createdAt: rpcRow.created_at,
+        sentAt: null,
+        deliveryAttempts: 1,
+        nextAttemptAt: rpcRow.next_attempt_at,
+      })),
     );
-    const store = createSupabaseCollaboratorStore(env);
-    await expect(store.transferWidgetOwnership(input)).rejects.toThrow(/expected exactly one/);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('https://supabase.test/rest/v1/rpc/mutate_widget_collaboration');
+    expect(init).toMatchObject({
+      method: 'POST',
+      headers: { apikey: 'service-key', Authorization: 'Bearer service-key' },
+    });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      p_widget_id: base.widgetId,
+      p_actor_user_id: base.actorUserId,
+      p_owner_id: base.ownerId,
+      p_user_id: base.userId,
+      p_action: 'transfer',
+      p_role: null,
+      p_previous: null,
+      p_confirmed: true,
+      p_emails: emails,
+    });
   });
+
+  it.each([
+    ['invite', { ...base, action: 'invite', role: 'editor' }, 'editor', null],
+    ['role', { ...base, action: 'role', role: 'editor', previous }, 'editor', previous],
+    ['accept', { ...base, actorUserId: base.userId, action: 'accept', previous }, null, previous],
+    ['remove', { ...base, action: 'remove', previous }, null, previous],
+  ] as const)(
+    'passes role and membership preconditions for %s',
+    async (_, command, role, snapshot) => {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json([]));
+      vi.stubGlobal('fetch', fetchMock);
+      const store = createSupabaseCollaboratorStore(env);
+      await expect(store.mutate(command, [])).resolves.toEqual([]);
+      const [, init] = fetchMock.mock.calls[0] ?? [];
+      expect(JSON.parse(String(init?.body))).toEqual({
+        p_widget_id: command.widgetId,
+        p_actor_user_id: command.actorUserId,
+        p_owner_id: command.ownerId,
+        p_user_id: command.userId,
+        p_action: command.action,
+        p_role: role,
+        p_previous: snapshot,
+        p_confirmed: false,
+        p_emails: [],
+      });
+    },
+  );
 
   it('preserves the PostgREST error body for typed ownership-transfer mapping', async () => {
     const body = JSON.stringify({
@@ -177,10 +224,13 @@ describe('createSupabaseCollaboratorStore.transferWidgetOwnership', () => {
     });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 400, text: async () => body }) as Response),
+      vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 400 })),
     );
     const store = createSupabaseCollaboratorStore(env);
-    const failure = await store.transferWidgetOwnership(input).catch((err: unknown) => err);
-    expect(failure).toMatchObject({ name: 'PostgrestError', status: 400, body });
+    await expect(store.mutate(transfer, [])).rejects.toMatchObject({
+      name: 'PostgrestError',
+      status: 400,
+      body,
+    });
   });
 });

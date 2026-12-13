@@ -3,9 +3,8 @@
  * enforcement, ownership transfer, and immutable audit-log writes.
  *
  * These are pure of the Workers runtime: they depend only on an injected
- * {@link CollaboratorStore}, an `@announceit/email` {@link EmailService}, and a
- * clock, so they are unit-testable with in-memory fakes (see
- * `collaborators.test.ts`). The shared permission engine (`@announceit/permissions`)
+ * {@link CollaboratorStore} and an email delivery function, so they are
+ * unit-testable with in-memory fakes. The shared permission engine (`@announceit/permissions`)
  * is the single source for the collaborator-limit and ownership-transfer rules —
  * they are NOT re-derived here.
  *
@@ -27,17 +26,21 @@ import type {
 } from '@announceit/types';
 import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
 import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
-import type { EmailService } from '@announceit/email';
-import type { CollaboratorStore, WidgetRecord } from './collaboratorsStore.js';
+import type { CreateNotificationInput, NotificationRecord } from '@announceit/email';
+import type {
+  CollaborationMutation,
+  CollaboratorStore,
+  WidgetRecord,
+} from './collaboratorsStore.js';
 import { PostgrestError } from './postgrest.js';
 import { buildCollaboratorsResponse } from './collaboratorViews.js';
 import { ownershipTransferErrorShape } from './ownershipTransferErrors.js';
 import {
-  notifyCollaboratorRemoved,
-  notifyInviteAccepted,
-  notifyInviteSent,
-  notifyOwnershipTransferred,
-  notifyRoleChanged,
+  prepareCollaboratorRemoved,
+  prepareInviteAccepted,
+  prepareInviteSent,
+  prepareOwnershipTransferred,
+  prepareRoleChanged,
 } from './collaboratorNotifications.js';
 import { assertNotTombstoned } from './tombstone.js';
 
@@ -57,16 +60,40 @@ export class CollaborationError extends Error {
 /** Injected dependencies for the collaboration handlers. */
 export interface CollaborationDeps {
   readonly store: CollaboratorStore;
-  readonly email: EmailService;
+  readonly deliverEmail: (notification: NotificationRecord) => Promise<unknown>;
   /** Dashboard base URL used to build the invite accept link. */
   readonly dashboardUrl: string;
-  /** Clock injection for deterministic timestamps (tests). */
-  readonly now?: () => Date;
 }
 
-/** Returns the current time as an ISO string, honouring an injected clock. */
-function nowIso(deps: CollaborationDeps): string {
-  return (deps.now ?? (() => new Date()))().toISOString();
+/** Delivers only reservations returned by the committed mutation. */
+async function mutateCollaboration(
+  deps: CollaborationDeps,
+  command: CollaborationMutation,
+  emails: readonly CreateNotificationInput[],
+): Promise<void> {
+  let reserved: NotificationRecord[];
+  try {
+    reserved = await deps.store.mutate(command, emails);
+  } catch (error) {
+    if (
+      error instanceof PostgrestError &&
+      error.status === 409 &&
+      error.body.includes('collaboration_state_changed')
+    ) {
+      throw new CollaborationError('Sharing changed. Reload and try again.', 409);
+    }
+    throw error;
+  }
+
+  await Promise.all(
+    reserved.map(async (row) => {
+      try {
+        await deps.deliverEmail(row);
+      } catch (error) {
+        console.error('collaboration.email.delivery_failed', { notificationId: row.id, error });
+      }
+    }),
+  );
 }
 
 /**
@@ -240,14 +267,21 @@ export async function inviteCollaborator(
     throw new CollaborationError(collaboratorLimitMessage(tier), 409);
   }
 
+  const inviter = await deps.store.getUserById(actorId);
+  const notice = prepareInviteSent(inviter, invitee, widget, body.role, deps.dashboardUrl);
   try {
-    await deps.store.insertCollaborator({
-      widgetId,
-      userId: invitee.id,
-      role: body.role,
-      accepted: false,
-      acceptedAt: null,
-    });
+    await mutateCollaboration(
+      deps,
+      {
+        action: 'invite',
+        widgetId,
+        actorUserId: actorId,
+        ownerId: widget.ownerId,
+        userId: invitee.id,
+        role: body.role,
+      },
+      [notice],
+    );
   } catch (err) {
     // The enforce_collaborator_quota trigger rejects raced inserts that passed
     // the check above. Translate its stable marker into the same typed 409 —
@@ -266,17 +300,6 @@ export async function inviteCollaborator(
     }
     throw err;
   }
-
-  // Audit: a widget was shared via an invitation (immutable insert).
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'widget.shared',
-    metadata: { invitedUserId: invitee.id, email, role: body.role, accepted: false },
-  });
-
-  // Notify the invitee (WP-14). No-ops when email is not configured.
-  await notifyInviteSent(deps, { actorId, widget, invitee, role: body.role });
 
   return buildCollaboratorsResponse(deps.store, widget);
 }
@@ -307,26 +330,22 @@ export async function changeCollaboratorRole(
   if (!membership) throw new CollaborationError('Collaborator not found.', 404);
   if (membership.role === role) return buildCollaboratorsResponse(deps.store, widget);
 
-  await deps.store.updateCollaboratorRole(membership.id, role);
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'role.changed',
-    metadata: { targetUserId, from: membership.role, to: role },
-  });
-
-  // Notify the affected member (WP-14) — active memberships only. The role
-  // change has already committed, so a notification-pipeline failure must not
-  // surface as a mutation failure.
-  if (membership.accepted) {
-    await notifyRoleChanged(deps, {
-      actorId,
-      widget,
-      targetUserId,
-      oldRole: membership.role,
-      newRole: role,
-    });
-  }
+  const emails = membership.accepted
+    ? [await prepareRoleChanged(deps.store, widget, targetUserId, membership.role, role)]
+    : [];
+  await mutateCollaboration(
+    deps,
+    {
+      action: 'role',
+      widgetId,
+      actorUserId: actorId,
+      ownerId: widget.ownerId,
+      userId: targetUserId,
+      role,
+      previous: membership,
+    },
+    emails,
+  );
 
   return buildCollaboratorsResponse(deps.store, widget);
 }
@@ -351,23 +370,21 @@ export async function removeCollaborator(
   const membership = await deps.store.getCollaborator(widgetId, targetUserId);
   if (!membership) throw new CollaborationError('Collaborator not found.', 404);
 
-  await deps.store.deleteCollaborator(membership.id);
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'collaborator.removed',
-    metadata: { targetUserId, role: membership.role },
-  });
-
-  // Notify the removed member (WP-14) — active memberships only.
-  if (membership.accepted) {
-    await notifyCollaboratorRemoved(deps, {
-      actorId,
-      widget,
-      targetUserId,
-      role: membership.role,
-    });
-  }
+  const emails = membership.accepted
+    ? [await prepareCollaboratorRemoved(deps.store, widget, targetUserId, membership.role)]
+    : [];
+  await mutateCollaboration(
+    deps,
+    {
+      action: 'remove',
+      widgetId,
+      actorUserId: actorId,
+      ownerId: widget.ownerId,
+      userId: targetUserId,
+      previous: membership,
+    },
+    emails,
+  );
 
   return buildCollaboratorsResponse(deps.store, widget);
 }
@@ -386,16 +403,19 @@ export async function acceptInvite(
   if (!membership) throw new CollaborationError('No invitation found for your account.', 404);
   if (membership.accepted) return { accepted: true };
 
-  await deps.store.acceptCollaborator(membership.id, nowIso(deps));
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'collaborator.added',
-    metadata: { role: membership.role },
-  });
-
-  // Notify the owner that the invite was accepted (WP-14).
-  await notifyInviteAccepted(deps, { actorId, widget, role: membership.role });
+  const notice = await prepareInviteAccepted(deps.store, widget, actorId, membership.role);
+  await mutateCollaboration(
+    deps,
+    {
+      action: 'accept',
+      widgetId,
+      actorUserId: actorId,
+      ownerId: widget.ownerId,
+      userId: actorId,
+      previous: membership,
+    },
+    [notice],
+  );
 
   return { accepted: true };
 }
@@ -438,29 +458,32 @@ export async function transferOwnership(
     throw new CollaborationError(decision.reason ?? 'Ownership transfer not allowed.', 400);
   }
 
-  const newOwner = await deps.store.getUserById(newOwnerUserId);
+  const users = await deps.store.getUsersByIds([actorId, newOwnerUserId]);
+  const newOwner = users.find((user) => user.id === newOwnerUserId);
   if (!newOwner) throw new CollaborationError('The new owner account was not found.', 404);
+  const priorOwner = users.find((user) => user.id === actorId);
+  if (!priorOwner) throw new Error('Current owner account not found');
 
-  // Ownership, collaborator reconciliation, recipient quota enforcement, and
-  // the immutable audit entry commit through one database transaction. The
-  // permission engine remains the application-level rule check above; the RPC
-  // re-validates those rules under row/advisory locks so stale reads and races
-  // cannot produce partial or over-quota state.
+  // The database revalidates permissions and quotas under lock before applying
+  // the transfer and reserving both emails.
   try {
-    await deps.store.transferWidgetOwnership({
-      widgetId,
-      actorUserId: actorId,
-      newOwnerUserId,
-      confirmed: true,
-    });
+    await mutateCollaboration(
+      deps,
+      {
+        action: 'transfer',
+        widgetId,
+        actorUserId: actorId,
+        ownerId: widget.ownerId,
+        userId: newOwnerUserId,
+        confirmed: true,
+      },
+      prepareOwnershipTransferred(widget, priorOwner, newOwner),
+    );
   } catch (err) {
     const shape = ownershipTransferErrorShape(err);
     if (shape) throw new CollaborationError(shape.message, shape.status, shape.code);
     throw err;
   }
-
-  // Notify both parties (WP-14), framed for each recipient.
-  await notifyOwnershipTransferred(deps, { actorId, widget, newOwner });
 
   // The widget's owner changed; reload via the updated record for the response.
   const updated = await requireWidget(deps, widgetId);

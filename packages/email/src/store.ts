@@ -78,7 +78,7 @@ export interface NotificationStore {
 }
 
 /** Shape of the `notifications` table row as returned by PostgREST. */
-interface NotificationRow {
+export interface NotificationRow {
   id: string;
   user_id: string | null;
   recipient_email: string | null;
@@ -93,7 +93,7 @@ interface NotificationRow {
 }
 
 /** Maps a raw DB row to the camelCase {@link NotificationRecord}. */
-function mapRow(row: NotificationRow): NotificationRecord {
+export function mapNotificationRow(row: NotificationRow): NotificationRecord {
   return {
     id: row.id,
     userId: row.user_id,
@@ -162,14 +162,14 @@ export class SupabaseNotificationStore implements NotificationStore {
         p_payload: input.payload,
       },
     );
-    return { record: mapRow(result.record), created: result.created };
+    return { record: mapNotificationRow(result.record), created: result.created };
   }
 
   async claimRetries(notificationId?: string): Promise<NotificationRecord[]> {
     const rows = await this.rpc<NotificationRow[]>('claim_email_retries', {
       p_notification_id: notificationId ?? null,
     });
-    return rows.map(mapRow);
+    return rows.map(mapNotificationRow);
   }
 
   private async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -220,7 +220,7 @@ export class SupabaseNotificationStore implements NotificationStore {
     if (!res.ok) throw new Error(`notifications.patch failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
     const row = rows[0];
-    return row ? mapRow(row) : null;
+    return row ? mapNotificationRow(row) : null;
   }
 
   async findById(id: string): Promise<NotificationRecord | null> {
@@ -229,7 +229,7 @@ export class SupabaseNotificationStore implements NotificationStore {
     if (!res.ok) throw new Error(`notifications.findById failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
     const row = rows[0];
-    return row ? mapRow(row) : null;
+    return row ? mapNotificationRow(row) : null;
   }
 }
 

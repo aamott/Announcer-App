@@ -9,8 +9,14 @@
  */
 import type { Role, SubscriptionStatus, Tier } from '@announceit/types';
 import { entitledTier } from '@announceit/billing';
+import {
+  mapNotificationRow,
+  type CreateNotificationInput,
+  type NotificationRecord,
+  type NotificationRow,
+} from '@announceit/email';
 import type { Env } from './env.js';
-import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
+import { createPostgrestClient } from './postgrest.js';
 
 /** Minimal widget shape needed for collaboration decisions. */
 export interface WidgetRecord {
@@ -39,32 +45,19 @@ interface CollaboratorRecord {
   readonly acceptedAt: string | null;
 }
 
-/** Fields required to insert a collaborator (invite = `accepted: false`). */
-interface InsertCollaboratorInput {
-  readonly widgetId: string;
-  readonly userId: string;
-  readonly role: Role;
-  readonly accepted: boolean;
-  /** Set when inserting an already-active membership (e.g. demoted prior owner). */
-  readonly acceptedAt: string | null;
-}
+type MembershipSnapshot = Pick<CollaboratorRecord, 'id' | 'role' | 'accepted'>;
 
-/** Input for the atomic database-owned ownership-transfer transaction. */
-export interface TransferWidgetOwnershipInput {
+export type CollaborationMutation = {
   readonly widgetId: string;
   readonly actorUserId: string;
-  readonly newOwnerUserId: string;
-  readonly confirmed: true;
-}
-
-/** Typed result returned by the ownership-transfer RPC. */
-export interface TransferWidgetOwnershipResult {
-  readonly widgetId: string;
-  readonly previousOwnerId: string;
-  readonly newOwnerId: string;
-  readonly previousOwnerNewRole: Role;
-  readonly collaboratorCount: number;
-}
+  readonly ownerId: string;
+  readonly userId: string;
+} & (
+  | { readonly action: 'invite'; readonly role: Role }
+  | { readonly action: 'role'; readonly role: Role; readonly previous: MembershipSnapshot }
+  | { readonly action: 'accept' | 'remove'; readonly previous: MembershipSnapshot }
+  | { readonly action: 'transfer'; readonly confirmed: true }
+);
 
 /**
  * Persistence boundary for collaboration. Implemented by
@@ -81,20 +74,11 @@ export interface CollaboratorStore {
   getOwnerTier(ownerId: string): Promise<Tier>;
   listCollaborators(widgetId: string): Promise<CollaboratorRecord[]>;
   getCollaborator(widgetId: string, userId: string): Promise<CollaboratorRecord | null>;
-  insertCollaborator(input: InsertCollaboratorInput): Promise<CollaboratorRecord>;
-  updateCollaboratorRole(id: string, role: Role): Promise<CollaboratorRecord>;
-  acceptCollaborator(id: string, acceptedAt: string): Promise<CollaboratorRecord>;
-  deleteCollaborator(id: string): Promise<void>;
-  /**
-   * Atomically transfers ownership, reconciles collaborator rows, enforces the
-   * recipient's quotas, and writes the transfer audit row in one database
-   * transaction. There is intentionally no separate setWidgetOwner primitive:
-   * ownership must never change without the rest of this invariant.
-   */
-  transferWidgetOwnership(
-    input: TransferWidgetOwnershipInput,
-  ): Promise<TransferWidgetOwnershipResult>;
-  insertAuditLog(input: InsertAuditLogInput): Promise<void>;
+  /** Commits the change, audit and email reservations as one transaction. */
+  mutate(
+    command: CollaborationMutation,
+    emails: readonly CreateNotificationInput[],
+  ): Promise<NotificationRecord[]>;
 }
 
 /** Shapes of the raw PostgREST rows. */
@@ -119,14 +103,6 @@ interface CollaboratorRow {
   accepted_at: string | null;
 }
 
-interface TransferOwnershipRpcRow {
-  widget_id: string;
-  previous_owner_id: string;
-  new_owner_id: string;
-  previous_owner_new_role: Role;
-  collaborator_count: number;
-}
-
 function mapCollaborator(row: CollaboratorRow): CollaboratorRecord {
   return {
     id: row.id,
@@ -141,17 +117,6 @@ function mapCollaborator(row: CollaboratorRow): CollaboratorRecord {
 
 function mapUser(row: UserRow): UserRecord {
   return { id: row.id, email: row.email, displayName: row.display_name };
-}
-
-/** Parses the single representation row returned by a collaborator mutation. */
-async function collaboratorRepresentation(
-  res: Response,
-  action: string,
-): Promise<CollaboratorRecord> {
-  const rows = (await res.json()) as CollaboratorRow[];
-  const row = rows[0];
-  if (!row) throw new Error(`${action} returned no row`);
-  return mapCollaborator(row);
 }
 
 /**
@@ -235,99 +200,29 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
       return row ? mapCollaborator(row) : null;
     },
 
-    async insertCollaborator(input) {
+    async mutate(command, emails) {
+      const previous = 'previous' in command ? command.previous : null;
       const res = await postgrest.request(
-        'widget_collaborators',
-        'insertCollaborator',
+        'rpc/mutate_widget_collaboration',
+        'mutateCollaboration',
         {
           method: 'POST',
           body: JSON.stringify({
-            widget_id: input.widgetId,
-            user_id: input.userId,
-            role: input.role,
-            accepted: input.accepted,
-            accepted_at: input.acceptedAt,
-          }),
-        },
-        { Prefer: 'return=representation' },
-      );
-      return collaboratorRepresentation(res, 'insertCollaborator');
-    },
-
-    async updateCollaboratorRole(id, role) {
-      const res = await postgrest.request(
-        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
-        'updateCollaboratorRole',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ role }),
-        },
-        { Prefer: 'return=representation' },
-      );
-      return collaboratorRepresentation(res, 'updateCollaboratorRole');
-    },
-
-    async acceptCollaborator(id, acceptedAt) {
-      const res = await postgrest.request(
-        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
-        'acceptCollaborator',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ accepted: true, accepted_at: acceptedAt }),
-        },
-        { Prefer: 'return=representation' },
-      );
-      return collaboratorRepresentation(res, 'acceptCollaborator');
-    },
-
-    async deleteCollaborator(id) {
-      await postgrest.request(
-        `widget_collaborators?id=eq.${encodeURIComponent(id)}`,
-        'deleteCollaborator',
-        { method: 'DELETE' },
-      );
-    },
-
-    async transferWidgetOwnership(input) {
-      const res = await postgrest.request(
-        'rpc/transfer_widget_ownership',
-        'transferWidgetOwnership',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            p_widget_id: input.widgetId,
-            p_actor_user_id: input.actorUserId,
-            p_new_owner_user_id: input.newOwnerUserId,
-            p_confirmed: input.confirmed,
+            p_widget_id: command.widgetId,
+            p_actor_user_id: command.actorUserId,
+            p_owner_id: command.ownerId,
+            p_user_id: command.userId,
+            p_action: command.action,
+            p_role: 'role' in command ? command.role : null,
+            p_previous: previous
+              ? { id: previous.id, role: previous.role, accepted: previous.accepted }
+              : null,
+            p_confirmed: command.action === 'transfer' && command.confirmed,
+            p_emails: emails,
           }),
         },
       );
-      const rows = (await res.json()) as TransferOwnershipRpcRow[];
-      if (rows.length !== 1) {
-        throw new Error(
-          `transferWidgetOwnership returned ${rows.length} rows; expected exactly one`,
-        );
-      }
-      const row = rows[0] as TransferOwnershipRpcRow;
-      if (
-        row.widget_id !== input.widgetId ||
-        row.previous_owner_id !== input.actorUserId ||
-        row.new_owner_id !== input.newOwnerUserId ||
-        row.previous_owner_new_role !== 'editor' ||
-        !Number.isInteger(row.collaborator_count) ||
-        row.collaborator_count < 0
-      ) {
-        throw new Error('transferWidgetOwnership returned an invalid result row');
-      }
-      return {
-        widgetId: row.widget_id,
-        previousOwnerId: row.previous_owner_id,
-        newOwnerId: row.new_owner_id,
-        previousOwnerNewRole: row.previous_owner_new_role,
-        collaboratorCount: row.collaborator_count,
-      };
+      return ((await res.json()) as NotificationRow[]).map(mapNotificationRow);
     },
-
-    insertAuditLog: (input) => postgrest.insertAuditLog(input),
   };
 }
