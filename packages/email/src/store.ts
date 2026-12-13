@@ -38,6 +38,8 @@ export interface NotificationRecord {
   readonly payload: Record<string, unknown>;
   readonly createdAt: string;
   readonly sentAt: string | null;
+  readonly deliveryAttempts: number;
+  readonly nextAttemptAt: string | null;
 }
 
 /** Fields required to insert a new pending notification. */
@@ -46,7 +48,7 @@ export interface CreateNotificationInput {
   readonly userId: string | null;
   /** Delivery address — always persisted so accountless sends are auditable. */
   readonly recipientEmail: string;
-  readonly channel: NotificationChannel;
+  readonly channel: 'email';
   readonly kind: string;
   readonly payload: Record<string, unknown>;
 }
@@ -57,17 +59,20 @@ export interface CreateNotificationInput {
  * tests (see `./testing.ts`).
  */
 export interface NotificationStore {
-  /** Inserts a new notification with status `pending` and returns it. */
-  create(input: CreateNotificationInput): Promise<NotificationRecord>;
+  /** Atomically reserves a new notification or returns the existing one. */
+  create(input: CreateNotificationInput): Promise<{
+    record: NotificationRecord;
+    created: boolean;
+  }>;
   /** Marks a notification `sent`, recording `sentAt` and the provider message id. */
   markSent(
     record: NotificationRecord,
     providerMessageId: string | null,
   ): Promise<NotificationRecord>;
   /** Marks a notification `failed`, recording the error for later retry. */
-  markFailed(record: NotificationRecord, error: string): Promise<NotificationRecord>;
-  /** Finds an existing notification by its idempotency key, or `null`. */
-  findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null>;
+  markFailed(record: NotificationRecord, error: string, retryable?: boolean): Promise<void>;
+  /** Claims due retries, or one explicitly requested notification. */
+  claimRetries(notificationId?: string): Promise<NotificationRecord[]>;
   /** Loads a notification by id, or `null` when it does not exist. */
   findById(id: string): Promise<NotificationRecord | null>;
 }
@@ -83,6 +88,8 @@ interface NotificationRow {
   payload: Record<string, unknown> | null;
   created_at: string;
   sent_at: string | null;
+  delivery_attempts: number;
+  next_attempt_at: string | null;
 }
 
 /** Maps a raw DB row to the camelCase {@link NotificationRecord}. */
@@ -97,6 +104,8 @@ function mapRow(row: NotificationRow): NotificationRecord {
     payload: row.payload ?? {},
     createdAt: row.created_at,
     sentAt: row.sent_at,
+    deliveryAttempts: row.delivery_attempts,
+    nextAttemptAt: row.next_attempt_at,
   };
 }
 
@@ -118,8 +127,7 @@ const IDEMPOTENCY_PAYLOAD_KEY = 'idempotencyKey';
 /**
  * Supabase REST-backed notification store using the service-role key.
  *
- * All reads/writes go through PostgREST (`/rest/v1/notifications`). This bypasses
- * RLS by design — it runs only in trusted server contexts.
+ * Reads and writes use PostgREST with the service role and run server-side.
  */
 export class SupabaseNotificationStore implements NotificationStore {
   private readonly baseUrl: string;
@@ -144,48 +152,65 @@ export class SupabaseNotificationStore implements NotificationStore {
     };
   }
 
-  async create(input: CreateNotificationInput): Promise<NotificationRecord> {
-    const res = await this.fetchImpl(`${this.baseUrl}/rest/v1/notifications`, {
-      method: 'POST',
-      headers: this.headers({ Prefer: 'return=representation' }),
-      body: JSON.stringify({
-        user_id: input.userId,
-        recipient_email: input.recipientEmail,
-        channel: input.channel,
-        kind: input.kind,
-        status: 'pending',
-        payload: input.payload,
-      }),
+  async create(input: CreateNotificationInput) {
+    const result = await this.rpc<{ record: NotificationRow; created: boolean }>(
+      'create_email_notification',
+      {
+        p_user_id: input.userId,
+        p_recipient_email: input.recipientEmail,
+        p_kind: input.kind,
+        p_payload: input.payload,
+      },
+    );
+    return { record: mapRow(result.record), created: result.created };
+  }
+
+  async claimRetries(notificationId?: string): Promise<NotificationRecord[]> {
+    const rows = await this.rpc<NotificationRow[]>('claim_email_retries', {
+      p_notification_id: notificationId ?? null,
     });
-    if (!res.ok) throw new Error(`notifications.create failed: ${res.status}`);
-    const rows = (await res.json()) as NotificationRow[];
-    const row = rows[0];
-    if (!row) throw new Error('notifications.create returned no row');
-    return mapRow(row);
+    return rows.map(mapRow);
+  }
+
+  private async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    const res = await this.fetchImpl(`${this.baseUrl}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`${name} failed: ${res.status}`);
+    return (await res.json()) as T;
   }
 
   async markSent(
     record: NotificationRecord,
     providerMessageId: string | null,
   ): Promise<NotificationRecord> {
-    return this.patch(record.id, {
+    const sent = await this.patch(record, {
       status: 'sent',
       sent_at: this.now().toISOString(),
+      next_attempt_at: null,
       payload: { ...record.payload, providerMessageId, lastError: null },
     });
+    if (!sent) throw new Error('Unable to record accepted email for this delivery attempt');
+    return sent;
   }
 
-  async markFailed(record: NotificationRecord, error: string): Promise<NotificationRecord> {
-    const attempts = typeof record.payload.attempts === 'number' ? record.payload.attempts : 0;
-    return this.patch(record.id, {
+  async markFailed(record: NotificationRecord, error: string, retryable = true): Promise<void> {
+    await this.patch(record, {
       status: 'failed',
-      payload: { ...record.payload, lastError: error, attempts: attempts + 1 },
+      ...(retryable ? {} : { next_attempt_at: null }),
+      payload: { ...record.payload, lastError: error, attempts: record.deliveryAttempts },
     });
   }
 
-  private async patch(id: string, patch: Record<string, unknown>): Promise<NotificationRecord> {
+  private async patch(
+    record: NotificationRecord,
+    patch: Record<string, unknown>,
+  ): Promise<NotificationRecord | null> {
     const res = await this.fetchImpl(
-      `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}`,
+      `${this.baseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(record.id)}` +
+        `&delivery_attempts=eq.${record.deliveryAttempts}&status=neq.sent`,
       {
         method: 'PATCH',
         headers: this.headers({ Prefer: 'return=representation' }),
@@ -193,20 +218,6 @@ export class SupabaseNotificationStore implements NotificationStore {
       },
     );
     if (!res.ok) throw new Error(`notifications.patch failed: ${res.status}`);
-    const rows = (await res.json()) as NotificationRow[];
-    const row = rows[0];
-    if (!row) throw new Error('notifications.patch returned no row');
-    return mapRow(row);
-  }
-
-  async findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null> {
-    const filter = `payload->>${IDEMPOTENCY_PAYLOAD_KEY}=eq.${encodeURIComponent(idempotencyKey)}`;
-    const cutoff = encodeURIComponent(
-      new Date(this.now().getTime() - IDEMPOTENCY_WINDOW_MS).toISOString(),
-    );
-    const url = `${this.baseUrl}/rest/v1/notifications?${filter}&created_at=gte.${cutoff}&order=created_at.desc&limit=1`;
-    const res = await this.fetchImpl(url, { method: 'GET', headers: this.headers() });
-    if (!res.ok) throw new Error(`notifications.findByIdempotencyKey failed: ${res.status}`);
     const rows = (await res.json()) as NotificationRow[];
     const row = rows[0];
     return row ? mapRow(row) : null;

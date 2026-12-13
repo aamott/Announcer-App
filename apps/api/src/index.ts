@@ -36,7 +36,7 @@ import {
 import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
 import { LifecycleError, transitionWidgetLifecycle } from './lifecycle.js';
 import { createSupabaseLifecycleStore } from './lifecycleStore.js';
-import { createApiEmailService } from './email.js';
+import { createApiEmailService, retryApiEmails } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
 import { TombstoneConflictError } from './tombstone.js';
 
@@ -77,6 +77,10 @@ function collabDeps(env: Env): CollaborationDeps {
 }
 
 export default {
+  scheduled(_controller, env) {
+    return retryApiEmails(env);
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');

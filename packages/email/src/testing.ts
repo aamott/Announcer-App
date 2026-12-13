@@ -11,10 +11,9 @@ import type { EmailTransport } from './transport.js';
 import { EmailSendError } from './types.js';
 import type { EmailDeliveryResult, OutboundEmail } from './types.js';
 
-/** In-memory {@link NotificationStore} for tests. Deterministic ids + clock. */
+/** In-memory {@link NotificationStore} for tests with an injectable clock. */
 export class InMemoryNotificationStore implements NotificationStore {
   private readonly rows = new Map<string, NotificationRecord>();
-  private seq = 0;
   private readonly now: () => Date;
 
   constructor(options: { now?: () => Date } = {}) {
@@ -26,10 +25,21 @@ export class InMemoryNotificationStore implements NotificationStore {
     return [...this.rows.values()];
   }
 
-  async create(input: CreateNotificationInput): Promise<NotificationRecord> {
-    this.seq += 1;
+  async create(input: CreateNotificationInput) {
+    const key = input.payload[IDEMPOTENCY_PAYLOAD_KEY];
+    const now = this.now().getTime();
+    if (typeof key === 'string') {
+      const existing = [...this.rows.values()]
+        .reverse()
+        .find(
+          (record) =>
+            record.payload[IDEMPOTENCY_PAYLOAD_KEY] === key &&
+            Date.parse(record.createdAt) >= now - IDEMPOTENCY_WINDOW_MS,
+        );
+      if (existing) return { record: existing, created: false };
+    }
     const record: NotificationRecord = {
-      id: `ntf_${this.seq}`,
+      id: crypto.randomUUID(),
       userId: input.userId,
       recipientEmail: input.recipientEmail,
       channel: input.channel,
@@ -38,9 +48,11 @@ export class InMemoryNotificationStore implements NotificationStore {
       payload: { ...input.payload },
       createdAt: this.now().toISOString(),
       sentAt: null,
+      deliveryAttempts: 1,
+      nextAttemptAt: new Date(now + 20 * 60_000).toISOString(),
     };
     this.rows.set(record.id, record);
-    return record;
+    return { record, created: true };
   }
 
   async markSent(
@@ -51,30 +63,46 @@ export class InMemoryNotificationStore implements NotificationStore {
       ...record,
       status: 'sent',
       sentAt: this.now().toISOString(),
+      nextAttemptAt: null,
       payload: { ...record.payload, providerMessageId, lastError: null },
     };
     this.rows.set(record.id, updated);
     return updated;
   }
 
-  async markFailed(record: NotificationRecord, error: string): Promise<NotificationRecord> {
-    const attempts = typeof record.payload.attempts === 'number' ? record.payload.attempts : 0;
+  async markFailed(record: NotificationRecord, error: string, retryable = true): Promise<void> {
     const updated: NotificationRecord = {
       ...record,
       status: 'failed',
-      payload: { ...record.payload, lastError: error, attempts: attempts + 1 },
+      nextAttemptAt: retryable ? record.nextAttemptAt : null,
+      payload: { ...record.payload, lastError: error, attempts: record.deliveryAttempts },
     };
     this.rows.set(record.id, updated);
-    return updated;
   }
 
-  async findByIdempotencyKey(idempotencyKey: string): Promise<NotificationRecord | null> {
-    const cutoff = this.now().getTime() - IDEMPOTENCY_WINDOW_MS;
-    for (const record of this.rows.values()) {
-      const fresh = Date.parse(record.createdAt) >= cutoff;
-      if (fresh && record.payload[IDEMPOTENCY_PAYLOAD_KEY] === idempotencyKey) return record;
-    }
-    return null;
+  async claimRetries(notificationId?: string): Promise<NotificationRecord[]> {
+    const now = this.now().getTime();
+    return this.all()
+      .filter((record) => {
+        const due = record.nextAttemptAt !== null && Date.parse(record.nextAttemptAt) <= now;
+        const eligible = notificationId
+          ? record.id === notificationId && (due || record.status === 'failed')
+          : due;
+        return record.status !== 'sent' && record.deliveryAttempts < 4 && eligible;
+      })
+      .sort((a, b) => String(a.nextAttemptAt).localeCompare(String(b.nextAttemptAt)))
+      .slice(0, 2)
+      .map((record) => {
+        const delay = [20, 240, 1_440][record.deliveryAttempts];
+        const next: NotificationRecord = {
+          ...record,
+          status: 'pending',
+          deliveryAttempts: record.deliveryAttempts + 1,
+          nextAttemptAt: delay === undefined ? null : new Date(now + delay * 60_000).toISOString(),
+        };
+        this.rows.set(record.id, next);
+        return next;
+      });
   }
 
   async findById(id: string): Promise<NotificationRecord | null> {
