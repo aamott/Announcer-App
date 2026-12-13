@@ -222,7 +222,8 @@ export function createSupabaseCollaboratorStore(env: Env): CollaboratorStore {
           }),
         },
       );
-      return ((await res.json()) as NotificationRow[]).map(mapNotificationRow);
+      const rows = (await res.json()) as NotificationRow[];
+      return rows.map((row) => mapNotificationRow(row));
     },
   };
 }
