@@ -42,7 +42,14 @@ import {
 
 /** Builds the billing status for a user from the subscription mirror + usage. */
 export async function buildStatus(env: Env, userId: string): Promise<BillingStatus> {
-  const sub = await getSubscription(env, userId);
+  return buildStatusForSubscription(env, userId, await getSubscription(env, userId));
+}
+
+async function buildStatusForSubscription(
+  env: Env,
+  userId: string,
+  sub: SubscriptionRow | null,
+): Promise<BillingStatus> {
   const tier: Tier = sub?.tier ?? 'free';
   // The mirrored tier says which price Stripe last confirmed, but entitlement
   // depends on subscription status. Every allowance, PAYG, and accrued-cost
@@ -125,11 +132,11 @@ export async function updatePayg(
     return badRequest('A spending cap is required to enable PAYG.');
   }
 
-  await updateSubscription(env, userId, {
+  const updated = await updateSubscription(env, userId, {
     payg_enabled: body.enabled,
     spending_cap_cents: body.spendingCapCents,
   });
-  return buildStatus(env, userId);
+  return buildStatusForSubscription(env, userId, updated);
 }
 
 /** Creates or changes the Stripe subscription for a tier and mirrors it. */
@@ -157,20 +164,20 @@ export async function changeSubscription(
       sub.stripe_subscription_id,
       { tier: 'free', status: 'active', stripe_subscription_id: null, payg_enabled: false },
     );
-    if (!updated) {
-      // A cancellation webhook may have already applied the same downgrade.
-      // Never overwrite a replacement subscription created in the meantime.
-      const current = await getSubscription(env, userId);
-      if (
-        !current ||
-        current.stripe_subscription_id !== null ||
-        current.tier !== 'free' ||
-        current.payg_enabled
-      ) {
-        return { status: 409, message: 'Subscription changed. Refresh and try again.' };
-      }
+    if (updated) return buildStatusForSubscription(env, userId, updated);
+
+    // A cancellation webhook may have already applied the same downgrade.
+    // Never overwrite a replacement subscription created in the meantime.
+    const current = await getSubscription(env, userId);
+    if (
+      !current ||
+      current.stripe_subscription_id !== null ||
+      current.tier !== 'free' ||
+      current.payg_enabled
+    ) {
+      return { status: 409, message: 'Subscription changed. Refresh and try again.' };
     }
-    return buildStatus(env, userId);
+    return buildStatusForSubscription(env, userId, current);
   }
 
   const customer = await ensureCustomer(stripe, {
@@ -203,6 +210,6 @@ export async function changeSubscription(
     ...(active ? { tier: body.tier } : {}),
   };
 
-  await updateSubscription(env, userId, patch);
-  return buildStatus(env, userId);
+  const updated = await updateSubscription(env, userId, patch);
+  return buildStatusForSubscription(env, userId, updated);
 }
