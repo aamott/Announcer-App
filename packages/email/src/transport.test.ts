@@ -42,13 +42,14 @@ describe('ResendTransport', () => {
       fetchImpl,
     });
 
-    const result = await transport.send(message);
+    const result = await transport.send({ ...message, idempotencyKey: 'notification/test-row' });
 
     expect(result).toEqual({ id: 'resend_123', provider: 'resend' });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://api.resend.com/emails');
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer key_test');
+    expect(headers['Idempotency-Key']).toBe('notification/test-row');
     const sentBody = JSON.parse(calls[0]?.init.body as string);
     expect(sentBody.from).toBe('noreply@announceit.com');
     expect(sentBody.to).toBe('a@example.com');

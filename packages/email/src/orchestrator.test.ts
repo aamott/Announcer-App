@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { retryNotification, sendNotification, type NotificationDeps } from './orchestrator.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  retryDueNotifications,
+  retryNotification,
+  sendNotification,
+  type NotificationDeps,
+} from './orchestrator.js';
 import { InMemoryNotificationStore, RecordingTransport } from './testing.js';
 import { buildVerificationEmail } from './templates/index.js';
 
@@ -194,6 +199,54 @@ describe('sendNotification', () => {
     expect(second.notificationId).toBe(first.notificationId);
     expect(d.store.all()).toHaveLength(1);
   });
+
+  it('claims one row and sends once for concurrent copies of a transition', async () => {
+    const transport = new RecordingTransport();
+    const d = deps(transport);
+    const params = {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification' as const,
+      content,
+      idempotencyKey: 'concurrent-key',
+    };
+    const results = await Promise.all([sendNotification(d, params), sendNotification(d, params)]);
+    expect(new Set(results.map((result) => result.notificationId)).size).toBe(1);
+    expect(results[1]).toMatchObject({ deduplicated: true, status: 'pending' });
+    expect(transport.sent).toHaveLength(1);
+  });
+
+  it('replays the provider key when an accepted send could not be recorded', async () => {
+    let now = new Date('2026-01-01T00:00:00Z');
+    const store = new InMemoryNotificationStore({ now: () => now });
+    const transport = new RecordingTransport();
+    vi.spyOn(store, 'markSent').mockRejectedValueOnce(new Error('database unavailable'));
+    const failed = vi.spyOn(store, 'markFailed');
+    const d = { store, transport };
+    const params = {
+      userId: 'user_1',
+      to: 'a@example.com',
+      kind: 'account.verification' as const,
+      content,
+      idempotencyKey: 'accepted-unrecorded',
+    };
+
+    const first = await sendNotification(d, params);
+    expect(first.status).toBe('sent');
+    expect(store.all()[0]?.status).toBe('pending');
+    expect(failed).not.toHaveBeenCalled();
+    await sendNotification(d, params);
+    expect(transport.sent).toHaveLength(1);
+
+    now = new Date('2026-01-02T03:00:00Z');
+    await retryDueNotifications(d);
+    expect(transport.sent).toHaveLength(2);
+    expect(transport.sent[1]?.idempotencyKey).toBe(`notification/${first.notificationId}`);
+    expect(transport.sent[1]).toEqual(transport.sent[0]);
+    expect(store.all()[0]?.status).toBe('sent');
+    await retryDueNotifications(d);
+    expect(transport.sent).toHaveLength(2);
+  });
 });
 
 describe('retryNotification', () => {
@@ -237,7 +290,7 @@ describe('retryNotification', () => {
 
     // Simulate a row persisted before subject normalization existed: the stored
     // payload still carries raw CR/LF/control characters.
-    const legacy = await d.store.create({
+    const { record: legacy } = await d.store.create({
       userId: 'user_1',
       recipientEmail: 'a@example.com',
       channel: 'email',
@@ -252,6 +305,7 @@ describe('retryNotification', () => {
       },
     });
 
+    await d.store.markFailed(legacy, 'previous delivery failed');
     const retried = await retryNotification(d, legacy.id);
     expect(retried.status).toBe('sent');
     expect(transport.sent[0]?.subject).toBe('Reset Bcc: evil@example.com');

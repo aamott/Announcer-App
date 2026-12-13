@@ -72,7 +72,7 @@ export type {
   SendNotificationParams,
   SendNotificationResult,
 } from './orchestrator.js';
-export { sendNotification, retryNotification } from './orchestrator.js';
+export { sendNotification, retryDueNotifications, retryNotification } from './orchestrator.js';
 
 // High-level service (recommended consumer surface).
 export type { EmailService, DeliveryEnvelope, Request } from './service.js';

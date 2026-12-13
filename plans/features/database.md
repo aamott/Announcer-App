@@ -12,6 +12,8 @@ The GitHub integration maps `develop` to a separate dev project and `main` to pr
 
 users, widgets, widget_collaborators, announcements, subscriptions, usage_events, audit_logs, notifications
 
+The service-role email RPC reserves one notification per transition key within a rolling hour. A second RPC claims due rows and advances their retry schedule before the worker contacts Resend. Existing notification rows have no automatic retry schedule.
+
 ## Widgets
 
 Each widget: one Owner, many collaborators, many announcements.

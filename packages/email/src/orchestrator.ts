@@ -12,7 +12,7 @@
  * Both the {@link NotificationStore} and {@link EmailTransport} are injected, so
  * the orchestration is fully testable without a database or live provider.
  */
-import type { EmailContent, EmailKind } from './types.js';
+import type { EmailContent, EmailDeliveryResult, EmailKind } from './types.js';
 import type { NotificationRecord, NotificationStore } from './store.js';
 import { IDEMPOTENCY_PAYLOAD_KEY } from './store.js';
 import type { EmailTransport } from './transport.js';
@@ -51,8 +51,7 @@ export interface SendNotificationParams {
   /** Rendered email content (built by a template). */
   readonly content: EmailContent;
   /**
-   * Optional idempotency key. When provided, a prior notification with the same
-   * key that already reached `sent` short-circuits the send (deduplicated).
+   * Optional transition key. A recent notification with the same key is reused.
    */
   readonly idempotencyKey?: string;
   /** Extra audit metadata persisted into `notifications.payload`. */
@@ -62,9 +61,9 @@ export interface SendNotificationParams {
 /** Result of a send (or deduplicated/failed attempt). */
 export interface SendNotificationResult {
   readonly notificationId: string;
-  /** Final persisted status. */
-  readonly status: 'sent' | 'failed';
-  /** True when an existing `sent` notification short-circuited this send. */
+  /** Delivery outcome. Pending means another attempt has claimed the row. */
+  readonly status: NotificationRecord['status'];
+  /** True when an existing notification short-circuited this send. */
   readonly deduplicated: boolean;
   /** Provider message id when sent, else `null`. */
   readonly providerMessageId: string | null;
@@ -107,6 +106,7 @@ export function normalizeSubject(subject: string): string {
 /** Builds the persisted payload for a notification. */
 function buildPayload(params: SendNotificationParams): Record<string, unknown> {
   const payload: Record<string, unknown> = {
+    ...params.metadata,
     // Persist the rendered email so a retry can resend without re-templating.
     email: {
       to: params.to,
@@ -114,12 +114,22 @@ function buildPayload(params: SendNotificationParams): Record<string, unknown> {
       html: params.content.html,
       text: params.content.text,
     },
-    ...params.metadata,
   };
   if (params.idempotencyKey !== undefined) {
     payload[IDEMPOTENCY_PAYLOAD_KEY] = params.idempotencyKey;
   }
   return payload;
+}
+
+function outcome(record: NotificationRecord, deduplicated: boolean): SendNotificationResult {
+  const { providerMessageId, lastError } = record.payload;
+  return {
+    notificationId: record.id,
+    status: record.status,
+    deduplicated,
+    providerMessageId: typeof providerMessageId === 'string' ? providerMessageId : null,
+    ...(record.status === 'failed' && typeof lastError === 'string' ? { error: lastError } : {}),
+  };
 }
 
 /** Extracts the persisted outbound email from a notification record. */
@@ -160,7 +170,7 @@ async function attemptDelivery(
   const email = emailFromRecord(record);
   if (!email) {
     const error = 'notification payload is missing a valid email body';
-    await deps.store.markFailed(record, error);
+    await deps.store.markFailed(record, error, false);
     logger.error('email.send.invalid_payload', { notificationId: record.id });
     return {
       notificationId: record.id,
@@ -171,38 +181,50 @@ async function attemptDelivery(
     };
   }
 
+  let result: EmailDeliveryResult;
   try {
     // Normalize at the transport boundary too: rows persisted before subject
     // normalization existed may still hold raw CR/LF/control characters.
-    const result = await deps.transport.send({
+    result = await deps.transport.send({
       ...email,
       subject: normalizeSubject(email.subject),
+      idempotencyKey: `notification/${record.id}`,
     });
-    const sent = await deps.store.markSent(record, result.id);
-    logger.info('email.send.ok', {
-      notificationId: sent.id,
-      kind: sent.kind,
-      provider: result.provider,
-    });
-    return {
-      notificationId: sent.id,
-      status: 'sent',
-      deduplicated: false,
-      providerMessageId: result.id,
-    };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    const failed = await deps.store.markFailed(record, error);
-    logger.error('email.send.failed', { notificationId: failed.id, kind: failed.kind, error });
+    await deps.store.markFailed(record, error);
+    logger.error('email.send.failed', { notificationId: record.id, kind: record.kind, error });
     // Do not rethrow: the failed row persists so the send is retryable.
     return {
-      notificationId: failed.id,
+      notificationId: record.id,
       status: 'failed',
       deduplicated: false,
       providerMessageId: null,
       error,
     };
   }
+
+  try {
+    await deps.store.markSent(record, result.id);
+    logger.info('email.send.ok', {
+      notificationId: record.id,
+      kind: record.kind,
+      provider: result.provider,
+    });
+  } catch (error) {
+    // Retain the reservation so the retry uses the same provider key.
+    logger.error('email.send.accepted_unrecorded', {
+      notificationId: record.id,
+      providerMessageId: result.id,
+      error: String(error),
+    });
+  }
+  return {
+    notificationId: record.id,
+    status: 'sent',
+    deduplicated: false,
+    providerMessageId: result.id,
+  };
 }
 
 /**
@@ -216,35 +238,16 @@ export async function sendNotification(
   deps: NotificationDeps,
   params: SendNotificationParams,
 ): Promise<SendNotificationResult> {
-  // Idempotency: if a prior notification with this key already sent, do nothing.
-  if (params.idempotencyKey !== undefined) {
-    const existing = await deps.store.findByIdempotencyKey(params.idempotencyKey);
-    if (existing) {
-      if (existing.status === 'sent') {
-        const providerMessageId =
-          typeof existing.payload.providerMessageId === 'string'
-            ? existing.payload.providerMessageId
-            : null;
-        return {
-          notificationId: existing.id,
-          status: 'sent',
-          deduplicated: true,
-          providerMessageId,
-        };
-      }
-      // A pending/failed row exists for this key: retry it rather than duplicate.
-      return attemptDelivery(deps, existing);
-    }
-  }
-
-  const record = await deps.store.create({
+  const { record, created } = await deps.store.create({
     userId: params.userId,
     recipientEmail: params.to,
     channel: 'email',
     kind: params.kind,
     payload: buildPayload(params),
   });
-  return attemptDelivery(deps, record);
+  if (created) return attemptDelivery(deps, record);
+  if (record.status === 'failed') return retryNotification(deps, record.id);
+  return outcome(record, true);
 }
 
 /**
@@ -260,14 +263,24 @@ export async function retryNotification(
   deps: NotificationDeps,
   notificationId: string,
 ): Promise<SendNotificationResult> {
+  const [claimed] = await deps.store.claimRetries(notificationId);
+  if (claimed) return attemptDelivery(deps, claimed);
   const record = await deps.store.findById(notificationId);
   if (!record) throw new Error(`notification ${notificationId} not found`);
-  if (record.status === 'sent') {
-    const providerMessageId =
-      typeof record.payload.providerMessageId === 'string'
-        ? record.payload.providerMessageId
-        : null;
-    return { notificationId: record.id, status: 'sent', deduplicated: true, providerMessageId };
+  return outcome(record, true);
+}
+
+/** Delivers one bounded batch without letting one broken row stop the rest. */
+export async function retryDueNotifications(deps: NotificationDeps): Promise<void> {
+  const records = await deps.store.claimRetries();
+  for (const record of records) {
+    try {
+      await attemptDelivery(deps, record);
+    } catch (error) {
+      (deps.logger ?? NOOP_LOGGER).error('email.retry.failed', {
+        notificationId: record.id,
+        error: String(error),
+      });
+    }
   }
-  return attemptDelivery(deps, record);
 }
