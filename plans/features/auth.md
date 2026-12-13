@@ -42,7 +42,7 @@ Exactly one Owner per widget. Transfer requires explicit confirmation and an alr
 | Standard | 5                              |
 | Premium  | Unlimited                      |
 
-Pending invitations consume seats: every collaborator row counts regardless of acceptance. The caps are enforced authoritatively at the database layer (`features/database.md`); the API worker's application-level invite check is a friendly pre-check, and its seat limit always comes from the widget owner's tier, never the invitee's.
+Pending invitations consume seats: every collaborator row counts regardless of acceptance. The database enforces the seat limit from the widget owner's tier and returns that tier on a quota conflict (`features/database.md`). The API maps that result to the sharing limit message.
 
 ## Sharing
 

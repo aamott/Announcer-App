@@ -6,6 +6,7 @@
  * an `incomplete` subscription (no payment collected) must not grant the tier.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import Stripe from 'stripe';
 import { buildStatus, changeSubscription, updatePayg } from './billing.js';
 import type { Env } from './env.js';
 
@@ -350,6 +351,25 @@ describe('changeSubscription tier mirroring', () => {
       changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' }),
     ).rejects.toThrow('Stripe unavailable');
     expect(patches).toHaveLength(0);
+  });
+
+  it('clears the observed mirror when Stripe confirms the subscription is gone', async () => {
+    cancelMock.mockRejectedValue(
+      new Stripe.errors.StripeInvalidRequestError({
+        code: 'resource_missing',
+        statusCode: 404,
+      }),
+    );
+    const { patches } = stubSupabase({
+      ...freeRow,
+      tier: 'premium',
+      stripe_subscription_id: 'sub_old',
+    });
+
+    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+
+    expect(result).toMatchObject({ tier: 'free' });
+    expect(patches[0]?.body).toMatchObject({ stripe_subscription_id: null });
   });
 
   it('downgrade to free mirrors free tier immediately (no payment involved)', async () => {

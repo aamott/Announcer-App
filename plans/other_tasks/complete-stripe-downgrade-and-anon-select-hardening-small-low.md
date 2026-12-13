@@ -21,3 +21,8 @@ The announcement column-narrowing half of the original finding is already fixed 
 - A user can return to Free when the mirrored Stripe subscription is already gone, while network/permission/Stripe errors still fail loudly.
 - Anonymous clients hold no table-level read privilege on the listed private tables.
 - `npm run verify` and relevant billing/database checks pass.
+
+## Implementation
+
+- Stripe test mode confirmed that repeating cancellation returns `StripeInvalidRequestError` with status 404 and code `resource_missing`. Only this result lets the worker continue to the existing conditional mirror update.
+- The grants migration removes anonymous SELECT on private application tables, and `npm run db:verify` checks effective privileges.
