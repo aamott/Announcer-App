@@ -13,7 +13,7 @@
  * the orchestration is fully testable without a database or live provider.
  */
 import type { EmailContent, EmailDeliveryResult, EmailKind } from './types.js';
-import type { NotificationRecord, NotificationStore } from './store.js';
+import type { CreateNotificationInput, NotificationRecord, NotificationStore } from './store.js';
 import { IDEMPOTENCY_PAYLOAD_KEY } from './store.js';
 import type { EmailTransport } from './transport.js';
 
@@ -121,6 +121,17 @@ function buildPayload(params: SendNotificationParams): Record<string, unknown> {
   return payload;
 }
 
+/** Prepares an email for reservation inside the transaction that requires it. */
+export function prepareEmailNotification(params: SendNotificationParams): CreateNotificationInput {
+  return {
+    userId: params.userId,
+    recipientEmail: params.to,
+    channel: 'email',
+    kind: params.kind,
+    payload: buildPayload(params),
+  };
+}
+
 function outcome(record: NotificationRecord, deduplicated: boolean): SendNotificationResult {
   const { providerMessageId, lastError } = record.payload;
   return {
@@ -162,7 +173,7 @@ function emailFromRecord(
  * Attempts delivery for an already-persisted (pending/failed) notification record
  * and updates its status accordingly.
  */
-async function attemptDelivery(
+export async function deliverReservedNotification(
   deps: NotificationDeps,
   record: NotificationRecord,
 ): Promise<SendNotificationResult> {
@@ -238,14 +249,8 @@ export async function sendNotification(
   deps: NotificationDeps,
   params: SendNotificationParams,
 ): Promise<SendNotificationResult> {
-  const { record, created } = await deps.store.create({
-    userId: params.userId,
-    recipientEmail: params.to,
-    channel: 'email',
-    kind: params.kind,
-    payload: buildPayload(params),
-  });
-  if (created) return attemptDelivery(deps, record);
+  const { record, created } = await deps.store.create(prepareEmailNotification(params));
+  if (created) return deliverReservedNotification(deps, record);
   if (record.status === 'failed') return retryNotification(deps, record.id);
   return outcome(record, true);
 }
@@ -264,7 +269,7 @@ export async function retryNotification(
   notificationId: string,
 ): Promise<SendNotificationResult> {
   const [claimed] = await deps.store.claimRetries(notificationId);
-  if (claimed) return attemptDelivery(deps, claimed);
+  if (claimed) return deliverReservedNotification(deps, claimed);
   const record = await deps.store.findById(notificationId);
   if (!record) throw new Error(`notification ${notificationId} not found`);
   return outcome(record, true);
@@ -275,7 +280,7 @@ export async function retryDueNotifications(deps: NotificationDeps): Promise<voi
   const records = await deps.store.claimRetries();
   for (const record of records) {
     try {
-      await attemptDelivery(deps, record);
+      await deliverReservedNotification(deps, record);
     } catch (error) {
       (deps.logger ?? NOOP_LOGGER).error('email.retry.failed', {
         notificationId: record.id,

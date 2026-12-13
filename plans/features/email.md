@@ -10,7 +10,7 @@ Supabase Auth sends signup verification and password-reset email directly throug
 
 **Billing:** 80% budget warning, 90% budget warning, payment failure
 
-**Collaboration** (kind → recipient): invitation sent → invitee; invitation accepted → owner; invitation declined → current owner (never blindly the original inviter); invitation revoked → invitee (may have no account); collaborator removed → the removed member; role changed → the affected member; ownership transferred → both parties. Removal/role-change emails fire only for active (`accepted`) memberships — never for pending invite rows, whose lifecycle is the invitation flow's. Callers pass stable per-transition idempotency keys (e.g. `collaborator-removed:<widgetId>:<userId>`); keys dedupe notification creation only within a 1-hour window, so concurrent duplicate invocations collapse but genuine repeat transitions (re-role, removal after re-invite) still notify.
+**Collaboration** (kind → recipient): invitation sent → invitee; invitation accepted → owner; invitation declined → current owner (never blindly the original inviter); invitation revoked → invitee (may have no account); collaborator removed → the removed member; role changed → the affected member; ownership transferred → both parties. Removal/role-change emails fire only for active (`accepted`) memberships — never for pending invite rows, whose lifecycle is the invitation flow's.
 
 Envelope: `notifications.user_id` is the recipient account when known, null for accountless recipients; the delivery address is always persisted to `notifications.recipient_email`. Role copy (capability/exclusion sentences, editor custom-CSS warning) comes from `@announceit/permissions` role presentation — shared with the dashboard, never forked.
 
@@ -26,9 +26,11 @@ Weekly reports, monthly summaries, analytics digests
 
 All emails: retryable, logged, auditable via `notifications` table.
 
-The worker reserves each transition in the database before sending. Calls sharing a key inside the rolling one-hour window reuse the reservation. Each row supplies its own Resend idempotency key, so retries within Resend's 24-hour window can recover the provider ID after an interrupted send or lost status update.
+The worker reserves an email in the database before sending. Legacy collaboration commands reserve their emails in the same transaction as the membership or ownership change and audit entry. The database serializes those commands against the widget and rejects stale membership changes. Replayed accepts and unchanged roles create no second reservation. Other email callers may share an idempotency key to reuse a reservation within a rolling hour. Each row supplies its own Resend idempotency key, so retries within Resend's 24-hour window can recover the provider ID after an interrupted send or lost status update.
 
 The API worker checks for due email retries hourly and claims at most two per run. A notification gets at most four delivery attempts, including one retry scheduled beyond the provider window if earlier attempts remain unresolved. After the window, a retry may deliver a second email. Rows already marked sent and legacy rows without a retry schedule are excluded from the automatic job.
+
+A delivery or response failure after a collaboration commit leaves the reservation available to the hourly job. Errors carry the notification ID in Worker logs. Operators can inspect exhausted reservations in `notifications` by filtering for `status <> 'sent' and delivery_attempts = 4`.
 
 ## Verification
 
