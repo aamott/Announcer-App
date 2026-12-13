@@ -279,6 +279,8 @@ The daily widget usage migration backfills totals from `usage_events` under a wr
 
 Deploy the `dashboard_daily_usage` migration before the dashboard that calls `list_widget_usage_days`. In hosted dev, verify the RPC as a signed-in widget member before releasing the dashboard. The migration reuses existing daily totals and needs no backfill.
 
+Deploy `notification_delivery_retries` before the API worker that calls `create_email_notification` and `claim_email_retries`. The worker processes two due email retries per hourly run when Resend is configured, at minute 17 in production and minute 47 in hosted dev. Use `email.send.failed`, `email.send.accepted_unrecorded`, and `email.retry.failed` to investigate failures. Row attempts and the next retry time are recorded in `notifications`.
+
 ## Recommended first deploy
 
 Do one manual deploy first so you can verify Cloudflare resources and secrets before relying on automation.
