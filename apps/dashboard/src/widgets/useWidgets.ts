@@ -90,7 +90,9 @@ export function useWidget(widgetId: string): WidgetState {
     [widgetId],
   );
 
-  const reload = useCallback(() => load(false), [load]);
+  const reload = useCallback(() => {
+    void load(false);
+  }, [load]);
   const refresh = useCallback(() => load(true), [load]);
 
   useEffect(() => {
