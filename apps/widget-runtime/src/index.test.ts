@@ -44,8 +44,16 @@ function ctx() {
   } as unknown as ExecutionContext & { pending: Promise<unknown>[] };
 }
 
+let testClient = 0;
+
 function request(widgetId: string, headers: Record<string, string> = {}): Request {
-  return new Request(`https://widgets.test/widget/${widgetId}`, { headers });
+  return new Request(`https://widgets.test/widget/${widgetId}`, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0',
+      'CF-Connecting-IP': `192.0.2.${testClient}`,
+      ...headers,
+    },
+  });
 }
 
 function embedRequest(widgetId: string): Request {
@@ -87,6 +95,7 @@ function readyPayload() {
 }
 
 beforeEach(() => {
+  testClient += 1;
   vi.clearAllMocks();
   evaluateWidgetSpendingMock.mockResolvedValue(null);
   buildWidgetRuntimePayloadMock.mockResolvedValue(readyPayload());
@@ -149,7 +158,7 @@ describe('widget route lifecycle orchestration', () => {
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
   });
 
-  it('does not count direct curl/no-Origin payload hits as first-served evidence', async () => {
+  it('does not count payload hits without an Origin or Referer as first-served evidence', async () => {
     loadWidgetServingStateMock.mockResolvedValueOnce(activeState(null));
     const res = await worker.fetch(request('w1'), env, ctx());
     expect(res.status).toBe(200);
@@ -157,6 +166,31 @@ describe('widget route lifecycle orchestration', () => {
     // onboarding evidence write is suppressed.
     expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
     expect(recordFirstServedMock).not.toHaveBeenCalled();
+  });
+
+  it('schedules only the usage write for an already verified browser embed', async () => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState('2026-02-01T00:00:00Z'));
+    const context = ctx();
+    const res = await worker.fetch(embedRequest('w1'), env, context);
+
+    expect(res.status).toBe(200);
+    expect(context.pending).toHaveLength(1);
+    expect(recordBillableViewMock).toHaveBeenCalledOnce();
+    expect(recordFirstServedMock).not.toHaveBeenCalled();
+  });
+
+  it('serves a fraud-filtered request without scheduling a usage write', async () => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState('2026-02-01T00:00:00Z'));
+    const context = ctx();
+    const res = await worker.fetch(
+      request('w1', { 'User-Agent': 'Example crawler' }),
+      env,
+      context,
+    );
+
+    expect(res.status).toBe(200);
+    expect(context.pending).toHaveLength(0);
+    expect(recordBillableViewMock).not.toHaveBeenCalled();
   });
 
   it('does not count runtime-host Origins as cross-site embed evidence', async () => {

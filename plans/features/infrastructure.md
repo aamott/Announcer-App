@@ -19,6 +19,8 @@ Normal active/restricted payload responses: `Cache-Control: private, max-age=30`
 
 LocalStorage (default 30s) provides instant first paint only for normal content payloads; lifecycle-unavailable responses are never written there. Correctness + billing dedup come from the browser HTTP cache. Premium may customize TTL later.
 
+The runtime schedules first-serve evidence only for widgets without a recorded timestamp and schedules usage writes only for eligible views. Both writes run after the response path has loaded the data it needs.
+
 ## Monitoring
 
 Sentry: dashboard errors, widget runtime errors, API failures.

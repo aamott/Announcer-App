@@ -126,14 +126,9 @@ export interface TierPriceIds {
   readonly premium: string;
 }
 
-async function findTierPrice(
-  stripe: Stripe,
-  lookupKey: string,
-  active?: boolean,
-): Promise<Stripe.Price | null> {
+async function findTierPrice(stripe: Stripe, lookupKey: string): Promise<Stripe.Price | null> {
   const existing = await stripe.prices.list({
     lookup_keys: [lookupKey],
-    ...(active === undefined ? {} : { active }),
     limit: 1,
   });
   return existing.data[0] ?? null;
@@ -149,9 +144,17 @@ async function findTierPrice(
  * @returns The active Stripe price IDs for the standard and premium tiers.
  */
 export async function resolveTierPrices(stripe: Stripe): Promise<TierPriceIds> {
-  async function resolveOne(tier: 'standard' | 'premium', lookupKey: string): Promise<string> {
+  const lookupKeys = Object.values(TIER_PRICE_LOOKUP_KEYS);
+  const { data } = await stripe.prices.list({
+    lookup_keys: lookupKeys,
+    active: true,
+    limit: lookupKeys.length,
+  });
+
+  function resolveOne(tier: keyof TierPriceIds): string {
+    const lookupKey = TIER_PRICE_LOOKUP_KEYS[tier];
     const amountCents = DEFAULT_TIER_PRICE_CENTS[tier];
-    const price = await findTierPrice(stripe, lookupKey, true);
+    const price = data.find((candidate) => candidate.lookup_key === lookupKey);
     if (!price) {
       throw new Error(
         `Missing active Stripe price for ${lookupKey}; run scripts/stripe-setup.mjs first.`,
@@ -165,11 +168,7 @@ export async function resolveTierPrices(stripe: Stripe): Promise<TierPriceIds> {
     return price.id;
   }
 
-  const [standard, premium] = await Promise.all([
-    resolveOne('standard', TIER_PRICE_LOOKUP_KEYS.standard),
-    resolveOne('premium', TIER_PRICE_LOOKUP_KEYS.premium),
-  ]);
-  return { standard, premium };
+  return { standard: resolveOne('standard'), premium: resolveOne('premium') };
 }
 
 /**

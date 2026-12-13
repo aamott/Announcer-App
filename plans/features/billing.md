@@ -38,6 +38,8 @@ At either serving boundary (included-view allowance while PAYG is inactive, or t
 
 Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/src/stripe.ts` (used by `apps/api`, incl. the webhook route). Dashboard analytics must not drive billing. Subscriptions are explicitly created in classic billing mode to preserve existing proration/invoice behavior; flexible mode is out of scope pending a separately validated migration.
 
+Paid tier changes resolve both active Stripe lookup keys in one request and validate each price's terms. Billing mutations use the committed subscription row returned by the write to build the response, then query period usage once. A concurrent downgrade reconciled by a webhook uses the row read to verify that cancellation.
+
 The runtime and Billing status read the same committed usage total, through one service-role RPC across currently owned widgets. The query uses UTC daily totals plus raw events for a partial opening day when needed. Events are recorded asynchronously, so concurrent serves can still pass a cap check before their views commit.
 
 ## Launch billing UI

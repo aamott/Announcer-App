@@ -105,7 +105,8 @@ describe('changeSubscription tier mirroring', () => {
     expect(patches).toHaveLength(1);
     expect(patches[0]?.body.tier).toBe('premium');
     expect(patches[0]?.body.status).toBe('active');
-    expect(result).not.toHaveProperty('message');
+    expect(result).toMatchObject({ tier: 'premium', status: 'active' });
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('does NOT mirror the tier when the subscription is incomplete (unpaid)', async () => {
@@ -262,12 +263,14 @@ describe('changeSubscription tier mirroring', () => {
   it('continues to allow spending cap changes while PAYG is dormant', async () => {
     const { patches } = stubSupabase({ ...freeRow, tier: 'standard' });
 
-    await updatePayg(baseEnv, 'user-1', {
+    const result = await updatePayg(baseEnv, 'user-1', {
       enabled: false,
       spendingCapCents: 5_000,
     });
 
     expect(patches).toEqual([{ body: { payg_enabled: false, spending_cap_cents: 5_000 } }]);
+    expect(result).toMatchObject({ spendingCapCents: 5_000 });
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it.each([null, 'sub_old'])(
@@ -321,6 +324,7 @@ describe('changeSubscription tier mirroring', () => {
 
     const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
     expect(result).toMatchObject({ tier: 'free', status: 'canceled' });
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it('cancels and conditionally clears the observed subscription', async () => {

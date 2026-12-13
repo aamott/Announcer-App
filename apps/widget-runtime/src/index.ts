@@ -96,8 +96,6 @@ export default {
             );
           }
 
-          const firstServedEvidence = appearsEmbedBrowserOriginated(request);
-
           // WP-15: the included-view allowance (while PAYG is inactive) and the
           // owner-set spending cap are independent billing protections. If either
           // boundary is reached, serve the restricted state and do NOT count a view.
@@ -118,8 +116,8 @@ export default {
           // after the payload builds successfully — a failed content load is not
           // evidence of a working installation.
           const scheduleFirstServed = () => {
-            if (firstServedEvidence) {
-              ctx.waitUntil(recordFirstServed(env, route.widgetId, result.firstServedAt));
+            if (result.firstServedAt === null && appearsEmbedBrowserOriginated(request)) {
+              ctx.waitUntil(recordFirstServed(env, route.widgetId, null));
             }
           };
           if (serving && !serving.canServe) {
@@ -142,15 +140,15 @@ export default {
           // every request that arrives and is served IS a billable candidate —
           // see `responses.ts` for why shared/edge caching must stay off.
           const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
-          const usageStartedAt = performance.now();
-          ctx.waitUntil(
-            recordBillableView(env, route.widgetId, decision).then(
-              (recorded) => {
-                if (recorded) logBillingOperation('usage_write', 'ok', usageStartedAt);
-              },
-              () => logBillingOperation('usage_write', 'failed', usageStartedAt),
-            ),
-          );
+          if (decision.billable) {
+            const usageStartedAt = performance.now();
+            ctx.waitUntil(
+              recordBillableView(env, route.widgetId, decision).then(
+                () => logBillingOperation('usage_write', 'ok', usageStartedAt),
+                () => logBillingOperation('usage_write', 'failed', usageStartedAt),
+              ),
+            );
+          }
           return jsonResponse(payload, payload.cacheTtlSeconds);
         }
 
