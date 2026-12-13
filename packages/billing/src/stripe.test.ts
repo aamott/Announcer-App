@@ -162,6 +162,7 @@ describe('ensureTierPrices race tolerance', () => {
     return {
       id,
       active: true,
+      lookup_key: lookupKey,
       currency: 'usd',
       unit_amount: DEFAULT_TIER_PRICE_CENTS[tier],
       recurring: { interval: 'month', interval_count: 1 },
@@ -339,9 +340,9 @@ describe('ensureTierPrices race tolerance', () => {
 
   it('resolves active current prices for runtime without provisioning writes', async () => {
     const list = vi.fn(async (params: { lookup_keys?: string[]; active?: boolean }) => ({
-      data: [
-        currentPrice(params.lookup_keys?.[0] ?? '', `price_current_${params.lookup_keys?.[0]}`),
-      ],
+      data: (params.lookup_keys ?? [])
+        .map((lookupKey) => currentPrice(lookupKey, `price_current_${lookupKey}`))
+        .reverse(),
     }));
     const stripe = { prices: { list } } as unknown as Stripe;
 
@@ -349,9 +350,11 @@ describe('ensureTierPrices race tolerance', () => {
       standard: 'price_current_announceit_standard_monthly',
       premium: 'price_current_announceit_premium_monthly',
     });
-    expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ lookup_keys: ['announceit_standard_monthly'], active: true }),
-    );
+    expect(list).toHaveBeenCalledExactlyOnceWith({
+      lookup_keys: ['announceit_standard_monthly', 'announceit_premium_monthly'],
+      active: true,
+      limit: 2,
+    });
   });
 
   it('fails runtime resolution loudly when the active lookup price has stale terms', async () => {
@@ -364,6 +367,18 @@ describe('ensureTierPrices race tolerance', () => {
     } as unknown as Stripe;
 
     await expect(resolveTierPrices(stripe)).rejects.toThrow(/does not match the expected/);
+  });
+
+  it('fails runtime price resolution loudly when an active lookup price is missing', async () => {
+    const stripe = {
+      prices: {
+        list: vi.fn(async () => ({ data: [currentPrice('announceit_standard_monthly')] })),
+      },
+    } as unknown as Stripe;
+
+    await expect(resolveTierPrices(stripe)).rejects.toThrow(
+      'Missing active Stripe price for announceit_premium_monthly',
+    );
   });
 
   it('reactivates an inactive price whose immutable terms are current', async () => {
@@ -444,16 +459,6 @@ describe('small Stripe adapter branches', () => {
 
     await expect(ensureCustomer(stripe, {})).resolves.toBe(created);
     expect(create).toHaveBeenLastCalledWith({});
-  });
-
-  it('fails runtime price resolution loudly when an active lookup price is missing', async () => {
-    const stripe = {
-      prices: { list: vi.fn(async () => ({ data: [] })) },
-    } as unknown as Stripe;
-
-    await expect(resolveTierPrices(stripe)).rejects.toThrow(
-      'Missing active Stripe price for announceit_standard_monthly',
-    );
   });
 
   it('creates subscriptions in classic billing mode', async () => {
