@@ -6,7 +6,7 @@
  * Once `active` flips false (verification or leaving setup), every listener's
  * check becomes a no-op and the interval is permanently cleared.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const EMBED_VERIFICATION_POLL_INTERVAL_MS = 15_000;
 
@@ -14,7 +14,7 @@ export interface UsePassiveEmbedVerificationOptions {
   /** True only while the visible setup flow is waiting for `firstServedAt`. */
   readonly active: boolean;
   /** Starts a silent data refresh. Completion is represented by `firstServedAt` changing upstream. */
-  readonly onCheck: () => void;
+  readonly onCheck: () => Promise<void> | void;
   readonly pollIntervalMs?: number;
 }
 
@@ -35,11 +35,19 @@ export function usePassiveEmbedVerification({
 }: UsePassiveEmbedVerificationOptions): PassiveEmbedVerification {
   const [isVisible, setIsVisible] = useState(documentIsVisible);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const checking = useRef(false);
 
   const checkNow = useCallback(() => {
-    if (!active) return;
+    if (!active || checking.current) return;
     setLastCheckedAt(Date.now());
-    onCheck();
+    const pending = onCheck();
+    if (pending) {
+      checking.current = true;
+      const finish = () => {
+        checking.current = false;
+      };
+      void pending.then(finish, finish);
+    }
   }, [active, onCheck]);
 
   useEffect(() => {

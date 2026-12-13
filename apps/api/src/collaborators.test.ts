@@ -209,6 +209,8 @@ function collab(userId: string, role: Role, accepted: boolean): MutableCollab {
 describe('inviteCollaborator', () => {
   it('creates a pending invite, writes an audit log, and emails the invitee', async () => {
     const ctx = setup();
+    const readTier = vi.spyOn(ctx.deps.store, 'getOwnerTier');
+    const listSeats = vi.spyOn(ctx.deps.store, 'listCollaborators');
     const res = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
       email: 'invitee@example.com',
       role: 'editor',
@@ -222,6 +224,8 @@ describe('inviteCollaborator', () => {
     // Response surfaces the owner row + the pending collaborator.
     expect(res.collaborators[0]?.isOwner).toBe(true);
     expect(res.collaboratorCount).toBe(1);
+    expect(readTier).toHaveBeenCalledOnce();
+    expect(listSeats).toHaveBeenCalledOnce();
 
     // Immutable audit entry for the share.
     expect(ctx.audits).toContainEqual(
@@ -242,14 +246,6 @@ describe('inviteCollaborator', () => {
     expect(ctx.transport.sent).toHaveLength(0);
   });
 
-  it('blocks at the tier collaborator limit (owner excluded)', async () => {
-    // Free tier allows exactly 1 collaborator; seed one so the next is blocked.
-    const ctx = setup({ tier: 'free', collaborators: [collab('u-existing', 'viewer', true)] });
-    await expect(
-      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
-    ).rejects.toMatchObject({ status: 409 });
-  });
-
   it('allows up to the limit and reports canInvite=false once full', async () => {
     const ctx = setup({ tier: 'free' });
     const res = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
@@ -261,34 +257,44 @@ describe('inviteCollaborator', () => {
     expect(res.canInvite).toBe(false);
   });
 
-  it('maps a database tier_limit_exceeded insert rejection to the typed 409', async () => {
-    // Simulates the enforce_collaborator_quota trigger backstop: the application
-    // check passes (count below limit), but a concurrent invite won the race and
-    // the database rejects the insert with the stable machine-matchable marker.
-    const ctx = setup({ tier: 'standard' });
-    ctx.deps.store.mutate = async () => {
-      throw new PostgrestError(
-        'mutate',
-        400,
-        '{"code":"P0001","details":null,"hint":null,' +
-          '"message":"tier_limit_exceeded: standard plan allows at most 5 collaborators per widget"}',
-      );
-    };
+  it.each([
+    ['free', 1, 'collaborator'],
+    ['standard', 5, 'collaborators'],
+  ])(
+    'reports the database-enforced %s quota without a second tier lookup',
+    async (tier, limit, seat) => {
+      const ctx = setup({ tier: 'premium' });
+      const readTier = vi.spyOn(ctx.deps.store, 'getOwnerTier');
+      ctx.deps.store.mutate = async () => {
+        throw new PostgrestError(
+          'mutate',
+          400,
+          JSON.stringify({
+            code: 'P0001',
+            message: `tier_limit_exceeded: ${tier} plan allows at most ${limit} collaborators per widget`,
+          }),
+        );
+      };
 
-    await expect(
-      inviteCollaborator(ctx.deps, OWNER, WIDGET, { email: 'invitee@example.com', role: 'viewer' }),
-    ).rejects.toMatchObject({
-      status: 409,
-      message:
-        'You have reached the standard plan limit of 5 collaborators. ' +
-        'Upgrade your plan to invite more.',
-    });
+      await expect(
+        inviteCollaborator(ctx.deps, OWNER, WIDGET, {
+          email: 'invitee@example.com',
+          role: 'viewer',
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        message:
+          `You have reached the ${tier} plan limit of ${limit} ${seat}. ` +
+          'Upgrade your plan to invite more.',
+      });
 
-    // A rejected insert must not audit a share or email the invitee.
-    expect(ctx.collaborators).toHaveLength(0);
-    expect(ctx.audits).toHaveLength(0);
-    expect(ctx.transport.sent).toHaveLength(0);
-  });
+      // A rejected insert must not audit a share or email the invitee.
+      expect(ctx.collaborators).toHaveLength(0);
+      expect(ctx.audits).toHaveLength(0);
+      expect(ctx.transport.sent).toHaveLength(0);
+      expect(readTier).not.toHaveBeenCalled();
+    },
+  );
 
   it('maps a raced unique-constraint insert rejection to the duplicate-collaborator 409', async () => {
     // Simulates a concurrent invite winning the read-then-write race: the

@@ -100,6 +100,30 @@ describe('usePassiveEmbedVerification', () => {
     expect(onCheck).toHaveBeenCalledTimes(1);
   });
 
+  it('shares an in-flight check across visibility, focus, polling, and manual checks', async () => {
+    let finish: (() => void) | undefined;
+    const onCheck = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { result } = renderHook(() => usePassiveEmbedVerification({ active: true, onCheck }));
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      vi.advanceTimersByTime(EMBED_VERIFICATION_POLL_INTERVAL_MS);
+      result.current.checkNow();
+    });
+    expect(onCheck).toHaveBeenCalledOnce();
+
+    await act(async () => finish?.());
+    act(() => result.current.checkNow());
+    expect(onCheck).toHaveBeenCalledTimes(2);
+    await act(async () => finish?.());
+  });
+
   it('manual check is exposed but becomes a no-op after verification', () => {
     const onCheck = vi.fn();
     const { result, rerender } = renderHook(
