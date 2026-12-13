@@ -60,10 +60,11 @@ export {
 export type {
   NotificationStore,
   NotificationRecord,
+  NotificationRow,
   CreateNotificationInput,
   SupabaseStoreConfig,
 } from './store.js';
-export { SupabaseNotificationStore } from './store.js';
+export { SupabaseNotificationStore, mapNotificationRow } from './store.js';
 
 // Orchestration.
 export type {
@@ -72,7 +73,13 @@ export type {
   SendNotificationParams,
   SendNotificationResult,
 } from './orchestrator.js';
-export { sendNotification, retryDueNotifications, retryNotification } from './orchestrator.js';
+export {
+  deliverReservedNotification,
+  prepareEmailNotification,
+  sendNotification,
+  retryDueNotifications,
+  retryNotification,
+} from './orchestrator.js';
 
 // High-level service (recommended consumer surface).
 export type { EmailService, DeliveryEnvelope, Request } from './service.js';

@@ -1,14 +1,14 @@
 /**
  * Unit tests for the WP-09 collaboration handlers.
  *
- * The {@link CollaboratorStore} is an in-memory fake and the email service is the
- * real `@announceit/email` facade wired to the package's test helpers
+ * The {@link CollaboratorStore} is an in-memory fake and email delivery uses
+ * the real `@announceit/email` orchestrator wired to the package's test helpers
  * (`InMemoryNotificationStore` + `RecordingTransport`), so we assert both the
  * audit-log writes and the email triggers without a DB or network.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { Role, Tier } from '@announceit/types';
-import { createEmailService, type EmailService } from '@announceit/email';
+import { deliverReservedNotification } from '@announceit/email';
 import { InMemoryNotificationStore, RecordingTransport } from '@announceit/email/testing';
 import {
   CollaborationError,
@@ -41,7 +41,12 @@ interface MutableCollab {
 
 /** Builds an in-memory store + handler deps with recording email transport. */
 function setup(
-  options: { tier?: Tier; collaborators?: MutableCollab[]; deletedAt?: string | null } = {},
+  options: {
+    tier?: Tier;
+    collaborators?: MutableCollab[];
+    deletedAt?: string | null;
+    failFirst?: number;
+  } = {},
 ) {
   const widget = {
     id: WIDGET,
@@ -56,7 +61,23 @@ function setup(
   const usersByEmail = new Map<string, UserRecord>([...users.values()].map((u) => [u.email, u]));
   const collaborators: MutableCollab[] = [...(options.collaborators ?? [])];
   const audits: InsertAuditLogInput[] = [];
+  const notifications = new InMemoryNotificationStore();
+  const transport = new RecordingTransport({ failFirst: options.failFirst ?? 0 });
+  const now = '2026-02-01T00:00:00.000Z';
   let seq = 0;
+
+  function newMembership(userId: string, role: Role, accepted: boolean): MutableCollab {
+    seq += 1;
+    return {
+      id: `c-${seq}`,
+      widgetId: widget.id,
+      userId,
+      role,
+      accepted,
+      invitedAt: now,
+      acceptedAt: accepted ? now : null,
+    };
+  }
 
   const store: CollaboratorStore = {
     async getWidget(id) {
@@ -84,109 +105,89 @@ function setup(
       const row = collaborators.find((c) => c.widgetId === widgetId && c.userId === userId);
       return row ? { ...row } : null;
     },
-    async insertCollaborator(input) {
-      seq += 1;
-      const record: MutableCollab = {
-        id: `c-${seq}`,
-        widgetId: input.widgetId,
-        userId: input.userId,
-        role: input.role,
-        accepted: input.accepted,
-        invitedAt: '2026-02-01T00:00:00.000Z',
-        acceptedAt: input.acceptedAt,
-      };
-      collaborators.push(record);
-      return { ...record };
-    },
-    async updateCollaboratorRole(id, role) {
-      const row = collaborators.find((c) => c.id === id);
-      if (!row) throw new Error('not found');
-      row.role = role;
-      return { ...row };
-    },
-    async acceptCollaborator(id, acceptedAt) {
-      const row = collaborators.find((c) => c.id === id);
-      if (!row) throw new Error('not found');
-      row.accepted = true;
-      row.acceptedAt = acceptedAt;
-      return { ...row };
-    },
-    async deleteCollaborator(id) {
-      const idx = collaborators.findIndex((c) => c.id === id);
-      if (idx >= 0) collaborators.splice(idx, 1);
-    },
-    async transferWidgetOwnership(input) {
-      const target = collaborators.find(
-        (c) => c.widgetId === input.widgetId && c.userId === input.newOwnerUserId,
-      );
-      if (!target?.accepted) {
-        throw new PostgrestError(
-          'transferWidgetOwnership',
-          400,
-          JSON.stringify({
-            code: 'P0001',
-            message: 'ownership_transfer_target_not_accepted_collaborator',
-          }),
-        );
+    async mutate(input, emails) {
+      const { widgetId, actorUserId, userId } = input;
+      const row = collaborators.find((c) => c.widgetId === widgetId && c.userId === userId);
+      let audit: Pick<InsertAuditLogInput, 'action' | 'metadata'>;
+      switch (input.action) {
+        case 'invite':
+          collaborators.push(newMembership(userId, input.role, false));
+          audit = {
+            action: 'widget.shared',
+            metadata: {
+              invitedUserId: userId,
+              email: users.get(userId)?.email,
+              role: input.role,
+              accepted: false,
+            },
+          };
+          break;
+        case 'role':
+          if (!row) throw new Error('not found');
+          audit = {
+            action: 'role.changed',
+            metadata: { targetUserId: userId, from: row.role, to: input.role },
+          };
+          row.role = input.role;
+          break;
+        case 'remove':
+          if (!row) throw new Error('not found');
+          audit = {
+            action: 'collaborator.removed',
+            metadata: { targetUserId: userId, role: row.role },
+          };
+          collaborators.splice(collaborators.indexOf(row), 1);
+          break;
+        case 'accept':
+          if (!row) throw new Error('not found');
+          row.accepted = true;
+          row.acceptedAt = now;
+          audit = { action: 'collaborator.added', metadata: { role: row.role } };
+          break;
+        case 'transfer': {
+          if (!row?.accepted) {
+            throw new PostgrestError(
+              'mutateCollaboration',
+              400,
+              JSON.stringify({
+                code: 'P0001',
+                message: 'ownership_transfer_target_not_accepted_collaborator',
+              }),
+            );
+          }
+          widget.ownerId = userId;
+          collaborators.splice(collaborators.indexOf(row), 1);
+          const prior = collaborators.find(
+            (c) => c.widgetId === widgetId && c.userId === actorUserId,
+          );
+          if (prior) {
+            prior.role = 'editor';
+            prior.accepted = true;
+            prior.acceptedAt ??= now;
+          } else {
+            collaborators.push(newMembership(actorUserId, 'editor', true));
+          }
+          audit = {
+            action: 'ownership.transferred',
+            metadata: {
+              previousOwnerId: actorUserId,
+              newOwnerId: userId,
+              previousOwnerNewRole: 'editor',
+            },
+          };
+          break;
+        }
       }
-
-      // The fake mirrors the production RPC's atomic contract closely enough
-      // for handler tests: ownership, membership reconciliation, and audit all
-      // change as one store-level operation rather than through handler steps.
-      widget.ownerId = input.newOwnerUserId;
-      collaborators.splice(collaborators.indexOf(target), 1);
-      const prior = collaborators.find(
-        (c) => c.widgetId === input.widgetId && c.userId === input.actorUserId,
-      );
-      if (prior) {
-        prior.role = 'editor';
-        prior.accepted = true;
-        prior.acceptedAt ??= '2026-02-01T00:00:00.000Z';
-      } else {
-        seq += 1;
-        collaborators.push({
-          id: `c-${seq}`,
-          widgetId: input.widgetId,
-          userId: input.actorUserId,
-          role: 'editor',
-          accepted: true,
-          invitedAt: '2026-02-01T00:00:00.000Z',
-          acceptedAt: '2026-02-01T00:00:00.000Z',
-        });
-      }
-      const audit = {
-        widgetId: input.widgetId,
-        actorUserId: input.actorUserId,
-        action: 'ownership.transferred' as const,
-        metadata: {
-          previousOwnerId: input.actorUserId,
-          newOwnerId: input.newOwnerUserId,
-          previousOwnerNewRole: 'editor',
-        },
-      };
-      audits.push(audit);
-      return {
-        widgetId: input.widgetId,
-        previousOwnerId: input.actorUserId,
-        newOwnerId: input.newOwnerUserId,
-        previousOwnerNewRole: 'editor',
-        collaboratorCount: collaborators.filter((c) => c.widgetId === input.widgetId).length,
-      };
-    },
-    async insertAuditLog(input) {
-      audits.push(input);
+      audits.push({ widgetId, actorUserId, ...audit });
+      return Promise.all(emails.map(async (notice) => (await notifications.create(notice)).record));
     },
   };
 
-  const notifications = new InMemoryNotificationStore();
-  const transport = new RecordingTransport();
-  const email: EmailService = createEmailService({ store: notifications, transport });
-
   const deps: CollaborationDeps = {
     store,
-    email,
+    deliverEmail: (record) =>
+      deliverReservedNotification({ store: notifications, transport }, record),
     dashboardUrl: 'http://localhost:5173',
-    now: () => new Date('2026-02-01T00:00:00.000Z'),
   };
 
   return { deps, widget, collaborators, audits, transport, notifications };
@@ -265,9 +266,9 @@ describe('inviteCollaborator', () => {
     // check passes (count below limit), but a concurrent invite won the race and
     // the database rejects the insert with the stable machine-matchable marker.
     const ctx = setup({ tier: 'standard' });
-    ctx.deps.store.insertCollaborator = async () => {
+    ctx.deps.store.mutate = async () => {
       throw new PostgrestError(
-        'insertCollaborator',
+        'mutate',
         400,
         '{"code":"P0001","details":null,"hint":null,' +
           '"message":"tier_limit_exceeded: standard plan allows at most 5 collaborators per widget"}',
@@ -294,9 +295,9 @@ describe('inviteCollaborator', () => {
     // application-level duplicate check passes, but the widget_collaborators
     // unique constraint rejects the insert (PostgREST HTTP 409, SQLSTATE 23505).
     const ctx = setup({ tier: 'standard' });
-    ctx.deps.store.insertCollaborator = async () => {
+    ctx.deps.store.mutate = async () => {
       throw new PostgrestError(
-        'insertCollaborator',
+        'mutate',
         409,
         '{"code":"23505","details":null,"hint":null,' +
           '"message":"duplicate key value violates unique constraint \\"widget_collaborators_widget_id_user_id_key\\""}',
@@ -321,9 +322,9 @@ describe('inviteCollaborator', () => {
     // foreign-key violation after a concurrent delete). Only SQLSTATE 23505 is
     // the duplicate-collaborator conflict; anything else must rethrow.
     const ctx = setup({ tier: 'standard' });
-    ctx.deps.store.insertCollaborator = async () => {
+    ctx.deps.store.mutate = async () => {
       throw new PostgrestError(
-        'insertCollaborator',
+        'mutate',
         409,
         '{"code":"23503","message":"insert or update on table violates foreign key constraint",' +
           '"details":"conflicting input mentioned 23505"}',
@@ -341,8 +342,8 @@ describe('inviteCollaborator', () => {
 
   it('rethrows non-quota insert failures without mapping them to 409', async () => {
     const ctx = setup({ tier: 'standard' });
-    ctx.deps.store.insertCollaborator = async () => {
-      throw new PostgrestError('insertCollaborator', 503, 'upstream unavailable');
+    ctx.deps.store.mutate = async () => {
+      throw new PostgrestError('mutate', 503, 'upstream unavailable');
     };
 
     const failure = await inviteCollaborator(ctx.deps, OWNER, WIDGET, {
@@ -370,6 +371,17 @@ describe('inviteCollaborator', () => {
 });
 
 describe('changeCollaboratorRole', () => {
+  it('returns a conflict when the membership changes before the transaction', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
+    vi.spyOn(ctx.deps.store, 'mutate').mockRejectedValueOnce(
+      new PostgrestError('mutateCollaboration', 409, '{"message":"collaboration_state_changed"}'),
+    );
+    await expect(
+      changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor'),
+    ).rejects.toMatchObject({ status: 409, message: 'Sharing changed. Reload and try again.' });
+    expect(ctx.transport.sent).toHaveLength(0);
+  });
+
   it('updates the role and writes a role.changed audit log (owner only)', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
     await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
@@ -396,12 +408,11 @@ describe('changeCollaboratorRole', () => {
     // The editor custom-CSS power-path warning is included for editor roles.
     expect(message?.text).toMatch(/custom CSS/i);
 
-    // The notification row carries the stable per-transition idempotency key.
+    // The transport and any retry share the committed notification's key.
     const row = ctx.notifications.all()[0];
     expect(row?.kind).toBe('collaboration.role_changed');
     expect(row?.userId).toBe(INVITEE);
-    expect(row?.recipientEmail).toBe('invitee@example.com');
-    expect(row?.payload.idempotencyKey).toBe(`role-changed:${WIDGET}:${INVITEE}:viewer:editor`);
+    expect(message?.idempotencyKey).toBe(`notification/${row?.id}`);
   });
 
   it('does not email when re-roling a pending (not yet accepted) invite', async () => {
@@ -415,23 +426,15 @@ describe('changeCollaboratorRole', () => {
   });
 
   it('succeeds even when the email transport fails', async () => {
-    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
-    // Rewire the email service to a transport that always throws: the
-    // orchestration records the failure instead of failing the mutation.
-    const failingTransport = new RecordingTransport({ failFirst: 10 });
-    const notifications = new InMemoryNotificationStore();
-    const deps: CollaborationDeps = {
-      ...ctx.deps,
-      email: createEmailService({ store: notifications, transport: failingTransport }),
-    };
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)], failFirst: 1 });
 
-    const res = await changeCollaboratorRole(deps, OWNER, WIDGET, INVITEE, 'editor');
+    const res = await changeCollaboratorRole(ctx.deps, OWNER, WIDGET, INVITEE, 'editor');
 
     expect(res.collaborators.length).toBeGreaterThan(0);
     expect(ctx.collaborators.find((c) => c.userId === INVITEE)?.role).toBe('editor');
     expect(ctx.audits).toContainEqual(expect.objectContaining({ action: 'role.changed' }));
     // The failure is persisted for retry, not thrown.
-    expect(notifications.all()[0]?.status).toBe('failed');
+    expect(ctx.notifications.all()[0]?.status).toBe('failed');
   });
 
   it('rejects non-owners', async () => {
@@ -467,7 +470,7 @@ describe('removeCollaborator', () => {
     expect(row?.kind).toBe('collaboration.collaborator_removed');
     expect(row?.userId).toBe(INVITEE);
     expect(row?.recipientEmail).toBe('invitee@example.com');
-    expect(row?.payload.idempotencyKey).toBe(`collaborator-removed:${WIDGET}:${INVITEE}`);
+    expect(message?.idempotencyKey).toBe(`notification/${row?.id}`);
   });
 
   it('does not email when deleting a pending row (de-facto revoke)', async () => {
@@ -482,18 +485,12 @@ describe('removeCollaborator', () => {
   });
 
   it('succeeds even when the email transport fails', async () => {
-    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)] });
-    const failingTransport = new RecordingTransport({ failFirst: 10 });
-    const notifications = new InMemoryNotificationStore();
-    const deps: CollaborationDeps = {
-      ...ctx.deps,
-      email: createEmailService({ store: notifications, transport: failingTransport }),
-    };
+    const ctx = setup({ collaborators: [collab(INVITEE, 'viewer', true)], failFirst: 1 });
 
-    await removeCollaborator(deps, OWNER, WIDGET, INVITEE);
+    await removeCollaborator(ctx.deps, OWNER, WIDGET, INVITEE);
 
     expect(ctx.collaborators.find((c) => c.userId === INVITEE)).toBeUndefined();
-    expect(notifications.all()[0]?.status).toBe('failed');
+    expect(ctx.notifications.all()[0]?.status).toBe('failed');
   });
 });
 
@@ -518,6 +515,25 @@ describe('acceptInvite', () => {
 });
 
 describe('transferOwnership', () => {
+  it('delivers to the other recipient when recording one delivery failure also fails', async () => {
+    const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)], failFirst: 1 });
+    vi.spyOn(ctx.notifications, 'markFailed').mockRejectedValueOnce(new Error('database offline'));
+    const logger = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await transferOwnership(ctx.deps, OWNER, WIDGET, {
+        newOwnerUserId: INVITEE,
+        confirmed: true,
+      });
+      expect(ctx.notifications.all().map(({ status }) => status)).toEqual(['pending', 'sent']);
+      expect(logger).toHaveBeenCalledWith(
+        'collaboration.email.delivery_failed',
+        expect.objectContaining({ notificationId: ctx.notifications.all()[0]?.id }),
+      );
+    } finally {
+      logger.mockRestore();
+    }
+  });
+
   it('requires confirmation', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
     await expect(
@@ -562,7 +578,7 @@ describe('transferOwnership', () => {
 
   it('transfers ownership, demotes the prior owner to editor, and emails both parties', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
-    const transferSpy = vi.spyOn(ctx.deps.store, 'transferWidgetOwnership');
+    const transferSpy = vi.spyOn(ctx.deps.store, 'mutate');
     const res = await transferOwnership(ctx.deps, OWNER, WIDGET, {
       newOwnerUserId: INVITEE,
       confirmed: true,
@@ -570,12 +586,20 @@ describe('transferOwnership', () => {
 
     // The handler delegates the mutation invariant as one database-owned call;
     // it must not reintroduce separate owner/member/audit write steps.
-    expect(transferSpy).toHaveBeenCalledWith({
-      widgetId: WIDGET,
-      actorUserId: OWNER,
-      newOwnerUserId: INVITEE,
-      confirmed: true,
-    });
+    expect(transferSpy).toHaveBeenCalledExactlyOnceWith(
+      {
+        action: 'transfer',
+        widgetId: WIDGET,
+        actorUserId: OWNER,
+        ownerId: OWNER,
+        userId: INVITEE,
+        confirmed: true,
+      },
+      [
+        expect.objectContaining({ userId: INVITEE, kind: 'collaboration.ownership_transferred' }),
+        expect.objectContaining({ userId: OWNER, kind: 'collaboration.ownership_transferred' }),
+      ],
+    );
 
     // Single owner: the invitee now owns the widget.
     expect(ctx.widget.ownerId).toBe(INVITEE);
@@ -606,9 +630,9 @@ describe('transferOwnership', () => {
 
   it('maps the database recipient widget-quota rejection to a typed conflict without side effects', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
-    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(
+    vi.spyOn(ctx.deps.store, 'mutate').mockRejectedValueOnce(
       new PostgrestError(
-        'transferWidgetOwnership',
+        'mutate',
         400,
         JSON.stringify({ code: 'P0001', message: 'ownership_transfer_widget_quota_exceeded' }),
       ),
@@ -630,9 +654,9 @@ describe('transferOwnership', () => {
 
   it('maps the database collaborator-quota rejection without implying seats were removed', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
-    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(
+    vi.spyOn(ctx.deps.store, 'mutate').mockRejectedValueOnce(
       new PostgrestError(
-        'transferWidgetOwnership',
+        'mutate',
         400,
         JSON.stringify({
           code: 'P0001',
@@ -668,11 +692,11 @@ describe('transferOwnership', () => {
   it('rethrows unknown store failures so the worker boundary sanitizes them as 500s', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
     const unknown = new PostgrestError(
-      'transferWidgetOwnership',
+      'mutate',
       500,
       JSON.stringify({ code: 'XX000', message: 'database exploded with sensitive detail' }),
     );
-    vi.spyOn(ctx.deps.store, 'transferWidgetOwnership').mockRejectedValueOnce(unknown);
+    vi.spyOn(ctx.deps.store, 'mutate').mockRejectedValueOnce(unknown);
 
     const failure = await transferOwnership(ctx.deps, OWNER, WIDGET, {
       newOwnerUserId: INVITEE,
@@ -684,7 +708,7 @@ describe('transferOwnership', () => {
 
   it('rejects malformed UUID inputs before invoking the atomic RPC', async () => {
     const ctx = setup({ collaborators: [collab(INVITEE, 'editor', true)] });
-    const transferSpy = vi.spyOn(ctx.deps.store, 'transferWidgetOwnership');
+    const transferSpy = vi.spyOn(ctx.deps.store, 'mutate');
 
     await expect(
       transferOwnership(ctx.deps, OWNER, 'not-a-widget', {
