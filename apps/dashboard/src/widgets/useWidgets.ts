@@ -46,7 +46,7 @@ export interface WidgetState {
   /** User-visible reload: shows the loading state and is used for explicit retries. */
   readonly reload: () => void;
   /** Silent background refresh that preserves the currently rendered widget chrome. */
-  readonly refresh: () => void;
+  readonly refresh: () => Promise<void>;
   /** Replaces the loaded widget after a successful mutation (e.g. rename). */
   readonly setWidget: (widget: Widget) => void;
 }
@@ -69,7 +69,7 @@ export function useWidget(widgetId: string): WidgetState {
       setError(null);
       // Defer into the promise chain so a synchronous "not configured" throw from
       // the data layer becomes an error state instead of crashing the render.
-      Promise.resolve()
+      return Promise.resolve()
         .then(() => getWidget(widgetId))
         .then(setWidget)
         .catch((e: unknown) => {

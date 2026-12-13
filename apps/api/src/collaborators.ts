@@ -24,8 +24,8 @@ import type {
   Tier,
   TransferOwnershipRequest,
 } from '@announceit/types';
-import { TIER_LIMITS, isAssignableCollaboratorRole } from '@announceit/types';
-import { canAddCollaborator, evaluateOwnershipTransfer } from '@announceit/permissions';
+import { TIER_LIMITS, TIERS, isAssignableCollaboratorRole } from '@announceit/types';
+import { evaluateOwnershipTransfer } from '@announceit/permissions';
 import type { CreateNotificationInput, NotificationRecord } from '@announceit/email';
 import type {
   CollaborationMutation,
@@ -122,51 +122,38 @@ async function requireOwnerWidget(
   return widget;
 }
 
-/**
- * The typed collaborator-limit message. Shared by the application-level check
- * and the database-trigger mapping below so both enforcement layers return the
- * exact same client-visible 409 shape.
- */
-function collaboratorLimitMessage(tier: Tier): string {
-  const limit = TIER_LIMITS[tier].maxCollaborators;
-  return (
-    `You have reached the ${tier} plan limit of ${limit} collaborator${limit === 1 ? '' : 's'}. ` +
-    'Upgrade your plan to invite more.'
+function duplicateInvite(): CollaborationError {
+  return new CollaborationError(
+    'That user is already a collaborator or has a pending invite.',
+    409,
   );
 }
 
-/**
- * Whether a store failure is the database tier-quota trigger rejecting the
- * insert. The trigger (migration `enforce_tier_quotas`) raises with the stable
- * machine-matchable `tier_limit_exceeded` prefix, which PostgREST returns in
- * the error response body.
- */
-function isTierLimitExceededError(err: unknown): boolean {
-  if (err instanceof PostgrestError) return err.body.includes('tier_limit_exceeded');
-  return err instanceof Error && err.message.includes('tier_limit_exceeded');
-}
-
-/**
- * Whether a store failure is the `widget_collaborators` unique constraint
- * rejecting a concurrent invite that raced past the application-level
- * duplicate check above. Match SQLSTATE `23505` rather than HTTP 409 alone:
- * PostgREST can also use 409 for other integrity violations (for example a
- * foreign-key failure caused by a concurrent delete), which must not be
- * misreported as a duplicate membership.
- */
-function isUniqueViolationError(err: unknown): boolean {
-  if (!(err instanceof PostgrestError)) return false;
+/** The insert trigger reports the tier it checked under lock. */
+function inviteConflict(error: unknown): CollaborationError | null {
+  if (!(error instanceof PostgrestError)) return null;
+  let body: unknown;
   try {
-    const body: unknown = JSON.parse(err.body);
-    return (
-      typeof body === 'object' &&
-      body !== null &&
-      'code' in body &&
-      (body as { code?: unknown }).code === '23505'
-    );
+    body = JSON.parse(error.body);
   } catch {
-    return false;
+    return null;
   }
+  if (typeof body !== 'object' || body === null || !('code' in body)) return null;
+  if (body.code === '23505') return duplicateInvite();
+
+  const message = 'message' in body ? body.message : null;
+  if (body.code !== 'P0001' || typeof message !== 'string') return null;
+  const tier: Tier | undefined = TIERS.find((candidate) =>
+    message.startsWith(`tier_limit_exceeded: ${candidate} plan `),
+  );
+  if (!tier) return null;
+  const limit = TIER_LIMITS[tier].maxCollaborators;
+  if (limit === null) return null;
+  return new CollaborationError(
+    `You have reached the ${tier} plan limit of ${limit} collaborator${limit === 1 ? '' : 's'}. ` +
+      'Upgrade your plan to invite more.',
+    409,
+  );
 }
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -250,22 +237,7 @@ export async function inviteCollaborator(
     throw new CollaborationError('That user already owns this widget.', 409);
   }
   const existing = await deps.store.getCollaborator(widgetId, invitee.id);
-  if (existing) {
-    throw new CollaborationError(
-      'That user is already a collaborator or has a pending invite.',
-      409,
-    );
-  }
-
-  // Collaborator-limit enforcement by tier (owner excluded) — via permissions.
-  // This application-level check stays in place for the friendly early rejection,
-  // but it is a read-then-write sequence that concurrent invites can race; the
-  // database trigger is the authoritative backstop (see below).
-  const tier = await deps.store.getOwnerTier(widget.ownerId);
-  const currentCount = (await deps.store.listCollaborators(widgetId)).length;
-  if (!canAddCollaborator(tier, currentCount)) {
-    throw new CollaborationError(collaboratorLimitMessage(tier), 409);
-  }
+  if (existing) throw duplicateInvite();
 
   const inviter = await deps.store.getUserById(actorId);
   const notice = prepareInviteSent(inviter, invitee, widget, body.role, deps.dashboardUrl);
@@ -282,23 +254,8 @@ export async function inviteCollaborator(
       },
       [notice],
     );
-  } catch (err) {
-    // The enforce_collaborator_quota trigger rejects raced inserts that passed
-    // the check above. Translate its stable marker into the same typed 409 —
-    // a quota rejection is a client-visible conflict, never a 500.
-    if (isTierLimitExceededError(err)) {
-      throw new CollaborationError(collaboratorLimitMessage(tier), 409);
-    }
-    // A concurrent invite can win the read-then-write race above; the unique
-    // constraint rejection is the same client-visible duplicate conflict as an
-    // existing membership, never a 500.
-    if (isUniqueViolationError(err)) {
-      throw new CollaborationError(
-        'That user is already a collaborator or has a pending invite.',
-        409,
-      );
-    }
-    throw err;
+  } catch (error) {
+    throw inviteConflict(error) ?? error;
   }
 
   return buildCollaboratorsResponse(deps.store, widget);

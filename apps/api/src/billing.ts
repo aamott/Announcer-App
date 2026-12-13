@@ -6,6 +6,7 @@
  * use the pure logic in `@announceit/billing`. Stripe remains the source of
  * truth (plans/features/billing.md); the dashboard never computes billable usage.
  */
+import Stripe from 'stripe';
 import type {
   BillingStatus,
   ChangeSubscriptionRequest,
@@ -156,7 +157,18 @@ export async function changeSubscription(
   // Downgrade to free: cancel any active Stripe subscription, keep the customer.
   if (body.tier === 'free') {
     if (sub.stripe_subscription_id) {
-      await stripe.subscriptions.cancel(sub.stripe_subscription_id);
+      try {
+        await stripe.subscriptions.cancel(sub.stripe_subscription_id);
+      } catch (error) {
+        // Stripe returns this exact error when cancellation already happened.
+        if (
+          !(error instanceof Stripe.errors.StripeInvalidRequestError) ||
+          error.statusCode !== 404 ||
+          error.code !== 'resource_missing'
+        ) {
+          throw error;
+        }
+      }
     }
     const updated = await updateSubscriptionForStripeSubscription(
       env,

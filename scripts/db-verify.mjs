@@ -105,6 +105,21 @@ console.log(
     : 'privilege matrix matches browser write surface invariant',
 );
 
+const anonReads = (
+  await client.query(
+    `select tablename from pg_tables
+     where schemaname = 'public' and tablename = any($1)
+       and has_any_column_privilege('anon', format('%I.%I', schemaname, tablename), 'SELECT')`,
+    [expected.filter((table) => table !== 'announcements' && table !== 'widgets')],
+  )
+).rows;
+for (const { tablename } of anonReads) violations.push(`unexpected anon.${tablename}.SELECT`);
+console.log(
+  anonReads.length
+    ? `UNEXPECTED ANONYMOUS READ GRANTS: ${anonReads.map(({ tablename }) => tablename).join(', ')}`
+    : 'anonymous sessions cannot read private application tables',
+);
+
 // Authenticated announcement UPDATE is column-scoped. Identity, ownership,
 // and creation metadata must not be writable through the browser Data API.
 const announcementColumnPrivileges = (
