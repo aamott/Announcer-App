@@ -45,6 +45,7 @@ export interface OutboundEmail {
   readonly subject: string;
   readonly html: string;
   readonly text: string;
+  readonly idempotencyKey?: string;
   /**
    * Sender address. Optional: when omitted the transport supplies its configured
    * default (`EMAIL_FROM`).

@@ -8,6 +8,8 @@
  */
 import {
   createEmailService,
+  isEmailConfigured,
+  retryDueNotifications,
   SupabaseNotificationStore,
   transportFromEnv,
   type EmailService,
@@ -20,7 +22,7 @@ import type { Env } from './env.js';
  * @param env - Worker env (Supabase service role + optional Resend creds).
  * @returns A typed email service; sends are no-ops until Resend is configured.
  */
-export function createApiEmailService(env: Env): EmailService {
+function notificationDeps(env: Env) {
   const store = new SupabaseNotificationStore({
     supabaseUrl: env.SUPABASE_URL,
     serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -29,5 +31,13 @@ export function createApiEmailService(env: Env): EmailService {
     RESEND_API_KEY: env.RESEND_API_KEY,
     EMAIL_FROM: env.EMAIL_FROM,
   });
-  return createEmailService({ store, transport });
+  return { store, transport, logger: { info: () => undefined, error: console.error } };
+}
+
+export function createApiEmailService(env: Env): EmailService {
+  return createEmailService(notificationDeps(env));
+}
+
+export async function retryApiEmails(env: Env): Promise<void> {
+  if (isEmailConfigured(env)) await retryDueNotifications(notificationDeps(env));
 }

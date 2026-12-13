@@ -26,6 +26,10 @@ Weekly reports, monthly summaries, analytics digests
 
 All emails: retryable, logged, auditable via `notifications` table.
 
+The worker reserves each transition in the database before sending. Calls sharing a key inside the rolling one-hour window reuse the reservation. Each row supplies its own Resend idempotency key, so retries within Resend's 24-hour window can recover the provider ID after an interrupted send or lost status update.
+
+The API worker checks for due email retries hourly and claims at most two per run. A notification gets at most four delivery attempts, including one retry scheduled beyond the provider window if earlier attempts remain unresolved. After the window, a retry may deliver a second email. Rows already marked sent and legacy rows without a retry schedule are excluded from the automatic job.
+
 ## Verification
 
 `npm run verify:email`

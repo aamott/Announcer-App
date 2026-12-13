@@ -45,8 +45,10 @@ describe('ResetPasswordRequestPage', () => {
 
     await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledTimes(1));
     expect(requestPasswordReset).toHaveBeenCalledWith('owner@example.com', TURNSTILE_BYPASS_TOKEN);
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'If an account exists for owner@example.com, a password reset link is on its way.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'If an account exists for owner@example.com, a password reset link is on its way.',
+      ),
     );
   });
 

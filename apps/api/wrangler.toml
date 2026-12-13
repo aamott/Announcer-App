@@ -6,6 +6,9 @@ compatibility_flags = ["nodejs_compat"]
 [dev]
 port = 8787
 
+[triggers]
+crons = ["17 * * * *"]
+
 # api.announceit.com - authenticated dashboard API (billing, collaboration, etc.).
 # Secrets set via `wrangler secret put`: SUPABASE_URL, SUPABASE_ANON_KEY,
 # SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (Stripe
@@ -31,6 +34,9 @@ DASHBOARD_URL = "https://announceit-dashboard.pages.dev"
 # Secrets are environment-specific and must be set with `wrangler secret put --env dev`.
 [env.dev]
 name = "announceit-api-dev"
+
+[env.dev.triggers]
+crons = ["47 * * * *"]
 
 [env.dev.vars]
 ALLOWED_ORIGINS = "https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev,https://*.announceit-dashboard.pages.dev,https://*.announceit-admin.pages.dev"
