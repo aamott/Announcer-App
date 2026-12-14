@@ -35,6 +35,12 @@ const EMBED_OPTIONS = [
   { value: 'unverified', label: 'Not serving' },
 ] as const;
 
+const OWNERSHIP_OPTIONS = [
+  { value: 'all', label: 'All widgets' },
+  { value: 'owned', label: 'Owned' },
+  { value: 'shared', label: 'Shared' },
+] as const;
+
 const STATUS_PILL_LABEL: Record<string, string> = {
   active: 'Live',
   draft: 'Draft',
@@ -44,6 +50,11 @@ const STATUS_PILL_LABEL: Record<string, string> = {
 const EMBED_PILL_LABEL: Record<string, string> = {
   verified: 'Verified',
   unverified: 'Not serving',
+};
+
+const OWNERSHIP_PILL_LABEL: Record<string, string> = {
+  owned: 'Owned',
+  shared: 'Shared',
 };
 
 export function WidgetFilterBar({
@@ -57,7 +68,10 @@ export function WidgetFilterBar({
   const [sheetOpen, setSheetOpen] = useState(false);
   // Count badge on the mobile Filters trigger: active filter facets only —
   // search has its own always-visible field and sort is ordering, not filtering.
-  const activeFacetCount = (query.status !== 'all' ? 1 : 0) + (query.embed !== 'all' ? 1 : 0);
+  const activeFacetCount =
+    (query.status !== 'all' ? 1 : 0) +
+    (query.embed !== 'all' ? 1 : 0) +
+    (query.ownership !== 'all' ? 1 : 0);
   const activeFacetsSuffix = activeFacetCount > 0 ? `, ${activeFacetCount} active` : '';
 
   return (
@@ -134,6 +148,14 @@ export function WidgetFilterBar({
           onValueChange={(embed) => onQueryChange({ embed: embed as WidgetListQuery['embed'] })}
           options={[...EMBED_OPTIONS]}
         />
+        <FilterChips
+          label="Filter by ownership"
+          value={query.ownership}
+          onValueChange={(ownership) =>
+            onQueryChange({ ownership: ownership as WidgetListQuery['ownership'] })
+          }
+          options={[...OWNERSHIP_OPTIONS]}
+        />
       </div>
 
       {/* Active pills: scrollable strip on phone, wrapping row on tablet+.
@@ -162,6 +184,13 @@ export function WidgetFilterBar({
               label={`Embed: ${EMBED_PILL_LABEL[query.embed] ?? query.embed}`}
               removeLabel="Remove embed filter"
               onRemove={() => onQueryChange({ embed: 'all' })}
+            />
+          ) : null}
+          {query.ownership !== 'all' ? (
+            <FilterPill
+              label={`Ownership: ${OWNERSHIP_PILL_LABEL[query.ownership] ?? query.ownership}`}
+              removeLabel="Remove ownership filter"
+              onRemove={() => onQueryChange({ ownership: 'all' })}
             />
           ) : null}
           <button
@@ -199,6 +228,15 @@ export function WidgetFilterBar({
           options={[...EMBED_OPTIONS]}
           value={query.embed}
           onChange={(embed) => onQueryChange({ embed: embed as WidgetListQuery['embed'] })}
+        />
+        <FilterRadioGroup
+          legend="Ownership"
+          name="ownership"
+          options={[...OWNERSHIP_OPTIONS]}
+          value={query.ownership}
+          onChange={(ownership) =>
+            onQueryChange({ ownership: ownership as WidgetListQuery['ownership'] })
+          }
         />
         <FilterRadioGroup
           legend="Sort by"

@@ -149,6 +149,24 @@ describe('ShareSheet owner surface', () => {
     expect(await screen.findByText('Invitation created for new@example.com.')).toBeInTheDocument();
   });
 
+  it('wires the selected collaborator role into the owner invitation action', async () => {
+    renderSheet();
+
+    fireEvent.change(await screen.findByLabelText('Email address'), {
+      target: { value: 'editor@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'editor' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+
+    await waitFor(() =>
+      expect(sharingMocks.inviteCollaborator).toHaveBeenCalledWith(
+        'w1',
+        'editor@example.com',
+        'editor',
+      ),
+    );
+  });
+
   it('keeps the server existing-account failure visible and preserves the email', async () => {
     sharingMocks.inviteCollaborator.mockRejectedValueOnce(
       new Error('No AnnounceIt account was found for that email. Ask them to sign up first.'),

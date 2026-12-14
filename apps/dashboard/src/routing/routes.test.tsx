@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import { StaticSessionProvider } from '../auth/SessionContext.js';
 import { makeSession } from '../test/session.js';
@@ -29,6 +29,11 @@ function renderAt(path: string, sessionOverrides = {}) {
     </StaticSessionProvider>,
   );
 }
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('dashboard routing', () => {
   it('renders the Overview page and primary navigation', () => {
@@ -97,6 +102,18 @@ describe('dashboard routing', () => {
     expect(lastLocation).toBe('/widgets/demo/setup');
     expect(screen.getByRole('status', { name: 'Loading widget setup' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /exit setup/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Mobile primary' })).not.toBeInTheDocument();
+  });
+
+  it('serves invitation review outside the app shell', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderAt('/invite/invitation-token');
+
+    expect(screen.getByRole('status', { name: 'Loading invitation' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Mobile primary' })).not.toBeInTheDocument();
   });

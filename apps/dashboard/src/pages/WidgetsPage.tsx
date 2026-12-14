@@ -40,7 +40,7 @@ export function WidgetsPage() {
   // Second-pass rollup: only worth the round-trip when there are rows to fill.
   const { viewsByWidgetId } = useWidgetViews(!loading && widgets.length > 0);
   const accountRoles = useAccountWidgetRoles();
-  const list = useWidgetListState(widgets, viewsByWidgetId);
+  const list = useWidgetListState(widgets, viewsByWidgetId, user?.id ?? '');
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set<string>());

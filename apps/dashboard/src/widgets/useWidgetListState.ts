@@ -1,7 +1,7 @@
 /**
  * URL-synced list state for the widgets page (`plan:widgets-table`).
  *
- * The query (`q`, `status`, `embed`, `sort`, `dir`, `page`) lives in the URL
+ * The query (`q`, `status`, `embed`, `ownership`, `sort`, `dir`, `page`) lives in the URL
  * so views are shareable and browser back/forward reconstructs them; defaults
  * are omitted to keep links clean. This hook owns the whole pipeline —
  * row model → filter → sort (with setup-incomplete pinning) → paginate — so
@@ -38,13 +38,14 @@ export interface WidgetListState {
   readonly filteredRows: readonly WidgetRow[];
   /** The current page slice plus pagination metadata. */
   readonly pageSlice: WidgetPage;
-  /** True when any of search/status/embed is narrowing the base list. */
+  /** True when search or any filter is narrowing the base list. */
   readonly hasActiveFilters: boolean;
 }
 
 export function useWidgetListState(
   widgets: readonly Widget[],
   viewsByWidgetId: ReadonlyMap<string, number> | null,
+  currentUserId: string,
 ): WidgetListState {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = useMemo(() => parseWidgetListQuery(searchParams), [searchParams]);
@@ -70,16 +71,20 @@ export function useWidgetListState(
 
   const filteredRows = useMemo(() => {
     const rows = buildWidgetRows(widgets, viewsByWidgetId);
-    const filtered = filterWidgetRows(rows, query);
+    const filtered = filterWidgetRows(rows, query, currentUserId);
     return sortWidgetRows(filtered, query.sort, query.dir);
-  }, [widgets, viewsByWidgetId, query]);
+  }, [widgets, viewsByWidgetId, query, currentUserId]);
 
   const pageSlice = useMemo(
     () => paginateWidgetRows(filteredRows, query.page),
     [filteredRows, query.page],
   );
 
-  const hasActiveFilters = query.q.trim() !== '' || query.status !== 'all' || query.embed !== 'all';
+  const hasActiveFilters =
+    query.q.trim() !== '' ||
+    query.status !== 'all' ||
+    query.embed !== 'all' ||
+    query.ownership !== 'all';
 
   return { query, updateQuery, clearAll, filteredRows, pageSlice, hasActiveFilters };
 }

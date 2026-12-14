@@ -26,13 +26,17 @@ describe('authenticate bearer token verification', () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ id: 'user-1', email: 'user@example.com' }),
+      json: async () => ({
+        id: 'user-1',
+        email: 'user@example.com',
+        email_confirmed_at: '2026-12-13T00:00:00Z',
+      }),
     })) as unknown as typeof fetch;
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
       authenticate(request({ Authorization: 'Bearer access-token' }), env),
-    ).resolves.toEqual({ id: 'user-1', email: 'user@example.com' });
+    ).resolves.toEqual({ id: 'user-1', email: 'user@example.com', emailConfirmed: true });
 
     const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://supabase.test/auth/v1/user');
@@ -89,7 +93,7 @@ describe('authenticate bearer token verification', () => {
 
     await expect(
       authenticate(request({ Authorization: 'Bearer access-token' }), env),
-    ).resolves.toEqual({ id: 'user-1', email: null });
+    ).resolves.toEqual({ id: 'user-1', email: null, emailConfirmed: false });
   });
 });
 

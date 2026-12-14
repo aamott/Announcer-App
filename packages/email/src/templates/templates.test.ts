@@ -147,6 +147,26 @@ describe('collaboration templates', () => {
     expect(email.text).toContain('https://app.example.com/invite/xyz');
   });
 
+  it('builds a token invitation email with review details and safe-ignore guidance', () => {
+    const email = buildInviteSentEmail({
+      inviterName: 'Ada',
+      inviterEmail: 'ada@example.com',
+      widgetName: 'Launch Notes',
+      role: 'editor',
+      reviewUrl: 'https://app.example.com/widgets/invitations',
+      expiresAt: '2030-01-05T00:00:00.000Z',
+    });
+
+    expect(email.html).toContain('Review invitation');
+    expect(email.html).toContain('ada@example.com');
+    expect(email.html).toContain('Can edit announcements, design, and widget settings.');
+    expect(email.html).toContain('Cannot manage people or transfer ownership.');
+    expect(email.html).toContain('custom CSS');
+    expect(email.text).toContain('January 5, 2030');
+    expect(email.text).toContain('safely ignore this email');
+    expect(email.text).toContain('https://app.example.com/widgets/invitations');
+  });
+
   it('escapes untrusted widget names in the HTML body', () => {
     const email = buildInviteSentEmail({
       inviterName: 'Ada',

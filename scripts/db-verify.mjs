@@ -31,6 +31,8 @@ const expected = [
   'usage_events',
   'users',
   'widget_collaborators',
+  'widget_invitations',
+  'widget_ownership_transfers',
   'widgets',
 ];
 
