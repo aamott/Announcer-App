@@ -11,11 +11,7 @@ import {
   type PublicAnnouncement,
   type WidgetRuntimePayload,
 } from '@announceit/types';
-import {
-  buildAnnouncementFeedMarkup,
-  buildCalloutMarkup,
-  buildEffectiveCss,
-} from '@announceit/widget-renderer';
+import { buildEffectiveCss, buildWidgetMarkup } from '@announceit/widget-renderer';
 import { logBillingOperation } from './billing-telemetry.js';
 import type { Env } from './env.js';
 import {
@@ -73,7 +69,8 @@ export async function buildWidgetRuntimePayload(
   // not trusted rendering input.
   const config = { ...widget.config };
   delete config.allowedDomains;
-  const isCallout = widget.type === 'callout';
+  const type = widget.type ?? 'announcement';
+  const isCallout = type === 'callout';
   let announcements: PublicAnnouncement[] = [];
   if (!isCallout) {
     const started = performance.now();
@@ -81,16 +78,14 @@ export async function buildWidgetRuntimePayload(
     logBillingOperation('announcement_read', 'ok', started);
     announcements = capAnnouncements(published, config.maxItems);
   }
-  const markup = isCallout
-    ? buildCalloutMarkup(config)
-    : buildAnnouncementFeedMarkup(config, announcements);
+  const markup = buildWidgetMarkup(type, config, announcements);
   const hasContent = isCallout ? markup.length > 0 : announcements.length > 0;
   return {
     widgetId: widget.id,
     config,
     announcements,
     rendered: {
-      css: buildEffectiveCss(config),
+      css: buildEffectiveCss(config, type),
       markup,
       state: hasContent ? 'content' : 'empty',
     },

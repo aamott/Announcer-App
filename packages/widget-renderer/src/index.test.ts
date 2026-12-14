@@ -5,6 +5,7 @@ import {
   buildAnnouncementFeedMarkup,
   buildCalloutMarkup,
   buildEffectiveCss,
+  buildWidgetMarkup,
   CSS_VAR_BY_TOKEN,
   isSafeTokenValue,
   resolveTokens,
@@ -95,6 +96,26 @@ describe('widget renderer', () => {
     expect(markup).toContain('role="status"');
     expect(markup).toContain('No announcements yet.');
   });
+
+  it.each(['blog', 'faq'] as const)(
+    'renders full escaped %s entries in native disclosures',
+    (type) => {
+      const entries = [
+        { title: 'Why <em>this?</em>', content: 'Paragraph one.\n\nParagraph & two.' },
+      ];
+      const markup = buildWidgetMarkup(type, config, entries);
+      expect(markup).toContain(
+        '<details class="announceit-entry"><summary>Why &lt;em&gt;this?&lt;/em&gt;</summary>',
+      );
+      expect(markup).toContain('<p>Paragraph one.\n\nParagraph &amp; two.</p>');
+      expect(buildWidgetMarkup(type, config, entries, { openEntries: true })).toContain(
+        '<details class="announceit-entry" open>',
+      );
+      expect(buildWidgetMarkup(type, config, [])).toContain('role="status"');
+      expect(buildEffectiveCss(config, type)).toContain('.announceit-entry');
+      expect(buildEffectiveCss(config)).not.toContain('.announceit-entry');
+    },
+  );
 
   it('annotates feed articles with their position for assistive technology', () => {
     const markup = buildAnnouncementFeedMarkup(config, [

@@ -5,7 +5,13 @@
  * decides how to insert the trusted server-rendered output, while the dashboard
  * can put the same output into a sandboxed iframe.
  */
-import { safeCalloutUrl, type PublicAnnouncement, type WidgetConfig } from '@announceit/types';
+import {
+  FEED_CONTENT,
+  safeCalloutUrl,
+  type PublicAnnouncement,
+  type WidgetConfig,
+  type WidgetType,
+} from '@announceit/types';
 import { sanitizeCustomCss } from './sanitize-css.js';
 
 export { CUSTOM_CSS_MAX_LENGTH, sanitizeCustomCss } from './sanitize-css.js';
@@ -258,17 +264,47 @@ export const BASE_LAYOUT_CSS = `
   margin: 0;
   line-height: 1.5;
 }
+`.trim();
+
+const CALLOUT_LAYOUT_CSS = `
 .announceit-widget .announceit-callout { overflow-wrap: anywhere; }
 .announceit-widget .announceit-callout p { white-space: pre-wrap; }
 .announceit-widget .announceit-callout a { display: inline-block; margin-top: 6px; color: var(--aw-accent); text-decoration: underline; }
 `.trim();
+
+const DISCLOSURE_LAYOUT_CSS = `
+.announceit-widget .announceit-entry {
+  border: 1px solid var(--aw-border);
+  border-radius: var(--aw-radius);
+  overflow-wrap: anywhere;
+}
+.announceit-widget .announceit-entry summary {
+  cursor: pointer;
+  padding: var(--aw-padding);
+  font-size: var(--aw-title-size);
+  color: var(--aw-accent);
+}
+.announceit-widget .announceit-entry p {
+  margin: 0;
+  padding: 0 var(--aw-padding) var(--aw-padding);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+`.trim();
+
+const TYPE_LAYOUT_CSS: Record<WidgetType, string> = {
+  announcement: '',
+  callout: CALLOUT_LAYOUT_CSS,
+  blog: DISCLOSURE_LAYOUT_CSS,
+  faq: DISCLOSURE_LAYOUT_CSS,
+};
 
 /**
  * Builds the effective CSS: resolved tokens, base layout, then sanitized custom
  * CSS. Sanitizing at this canonical boundary keeps runtime and dashboard
  * previews on the same fail-closed rendering contract.
  */
-export function buildEffectiveCss(config: WidgetConfig): string {
+export function buildEffectiveCss(config: WidgetConfig, type: WidgetType = 'announcement'): string {
   const tokens = resolveTokens(config);
   // flatMap narrows each token value to a string exactly once; missing or
   // non-string values simply contribute no declaration. TOKEN_DEFS order is
@@ -278,7 +314,12 @@ export function buildEffectiveCss(config: WidgetConfig): string {
     return typeof value === 'string' ? [`  ${def.cssVar}: ${value};`] : [];
   }).join('\n');
   const customCss = sanitizeCustomCss(config.customCss) ?? '';
-  return [`.announceit-widget {\n${variables}\n}`, BASE_LAYOUT_CSS, customCss]
+  return [
+    `.announceit-widget {\n${variables}\n}`,
+    BASE_LAYOUT_CSS,
+    TYPE_LAYOUT_CSS[type],
+    customCss,
+  ]
     .filter((part) => part.length > 0)
     .join('\n\n');
 }
@@ -332,4 +373,27 @@ export function buildCalloutMarkup(config: WidgetConfig): string {
       : '';
   if (!heading && !body && !link) return '';
   return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" aria-label="Callout"><article class="announceit-callout">${heading}${body}${link}</article></section>`;
+}
+
+/** Shared by public embeds, designer previews, and the unsaved content preview. */
+export function buildWidgetMarkup(
+  type: WidgetType,
+  config: WidgetConfig,
+  entries: readonly Pick<PublicAnnouncement, 'title' | 'content'>[],
+  options: FeedMarkupOptions & { readonly openEntries?: boolean } = {},
+): string {
+  if (type === 'callout') return buildCalloutMarkup(config);
+  if (type === 'announcement') return buildAnnouncementFeedMarkup(config, entries, options);
+
+  const { list, item } = FEED_CONTENT[type];
+  const contents =
+    entries.length === 0
+      ? `<p class="announceit-message" role="status">No ${item}s published yet.</p>`
+      : `<div class="announceit-feed">${entries
+          .map(
+            ({ title, content }) =>
+              `<details class="announceit-entry"${options.openEntries ? ' open' : ''}><summary>${escapeHtml(title)}</summary><p>${escapeHtml(content)}</p></details>`,
+          )
+          .join('')}</div>`;
+  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" aria-label="${list}">${contents}</section>`;
 }

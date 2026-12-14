@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
 import { CalloutSection } from './CalloutSection.js';
 
@@ -20,17 +19,14 @@ const widget: Widget = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
-function show(options: { widget?: Widget; canEdit?: boolean; showSetup?: boolean } = {}) {
+function show(options: { widget?: Widget; canEdit?: boolean } = {}) {
   const onSave = vi.fn();
   render(
-    <MemoryRouter>
-      <CalloutSection
-        widget={options.widget ?? widget}
-        canEdit={options.canEdit ?? true}
-        showSetup={options.showSetup ?? false}
-        onSave={onSave}
-      />
-    </MemoryRouter>,
+    <CalloutSection
+      widget={options.widget ?? widget}
+      canEdit={options.canEdit ?? true}
+      onSave={onSave}
+    />,
   );
   return onSave;
 }
@@ -49,7 +45,7 @@ describe('CalloutSection', () => {
     };
     const update = { config: { ...widget.config, callout: content }, updatedAt: '2026-02-01' };
     patch.mockResolvedValue(update);
-    const onSave = show({ showSetup: true });
+    const onSave = show();
     expect(screen.getByRole('button', { name: 'Publish changes' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Heading'), { target: { value: content.heading } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: content.body } });
@@ -62,10 +58,6 @@ describe('CalloutSection', () => {
     expect(screen.getByTitle('Callout preview')).toHaveAttribute(
       'srcdoc',
       expect.stringContaining('Visit us soon'),
-    );
-    expect(screen.getByRole('link', { name: 'Set up your embed' })).toHaveAttribute(
-      'href',
-      '/widgets/w1/setup',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Publish changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...widget, ...update }));
@@ -102,11 +94,7 @@ describe('CalloutSection', () => {
 
   it('uses a save label for draft widgets and shows saved content read-only to viewers', () => {
     const draft = { ...widget, status: 'draft' as const };
-    const { unmount } = render(
-      <MemoryRouter>
-        <CalloutSection widget={draft} canEdit showSetup={false} onSave={vi.fn()} />
-      </MemoryRouter>,
-    );
+    const { unmount } = render(<CalloutSection widget={draft} canEdit onSave={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     unmount();
     show({

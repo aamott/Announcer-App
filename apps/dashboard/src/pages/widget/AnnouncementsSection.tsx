@@ -12,7 +12,7 @@
  * by the page; role gating arrives as plain booleans (hide-never-disable).
  */
 import { useState, type ReactNode } from 'react';
-import type { Announcement } from '@announceit/types';
+import { FEED_CONTENT, type Announcement, type FeedWidgetType } from '@announceit/types';
 import {
   Button,
   DropdownMenu,
@@ -39,6 +39,7 @@ const GROUP_TONE_CLASSES: Record<AnnouncementGroup, string> = {
 };
 
 export interface AnnouncementsSectionProps {
+  readonly feedType?: FeedWidgetType;
   readonly announcements: readonly Announcement[];
   readonly canCreate: boolean;
   readonly canEdit: boolean;
@@ -54,26 +55,29 @@ export interface AnnouncementsSectionProps {
 function NewAnnouncementButton({
   onCreate,
   busy,
+  item,
 }: {
   readonly onCreate: () => void;
   readonly busy: boolean;
+  readonly item: string;
 }) {
   return (
     <Button
       onClick={onCreate}
       disabled={busy}
       className="whitespace-nowrap"
-      aria-label="New announcement"
+      aria-label={`New ${item}`}
     >
       <PlusIcon className="size-4" />
       <span>
-        New<span className="max-sm:hidden">&nbsp;announcement</span>
+        New<span className="max-sm:hidden">&nbsp;{item}</span>
       </span>
     </Button>
   );
 }
 
 export function AnnouncementsSection({
+  feedType = 'announcement',
   announcements,
   canCreate,
   canEdit,
@@ -83,6 +87,7 @@ export function AnnouncementsSection({
   onVerb,
   onDelete,
 }: AnnouncementsSectionProps) {
+  const copy = FEED_CONTENT[feedType];
   // Grouping recomputes at render time; the reference instant is captured once
   // per render so a straddling boundary instant never splits one render's rows.
   const now = Date.now();
@@ -90,12 +95,14 @@ export function AnnouncementsSection({
   const isEmpty = announcements.length === 0;
 
   return (
-    <section className="min-w-0" aria-label="Announcements">
+    <section className="min-w-0" aria-label={copy.list}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="m-0 text-title font-semibold text-foreground">Announcements</h2>
+        <h2 className="m-0 text-title font-semibold text-foreground">{copy.list}</h2>
         {/* Per the empty-state mockup: when the list is empty the single New
             action lives in the empty body rather than duplicating it here. */}
-        {!isEmpty && canCreate ? <NewAnnouncementButton onCreate={onCreate} busy={busy} /> : null}
+        {!isEmpty && canCreate ? (
+          <NewAnnouncementButton onCreate={onCreate} busy={busy} item={copy.item} />
+        ) : null}
       </div>
 
       {isEmpty ? (
@@ -103,12 +110,12 @@ export function AnnouncementsSection({
           <h3 className="m-0 text-title font-semibold text-foreground">Nothing showing yet</h3>
           <p className="m-0 mx-auto mt-1 max-w-copy text-caption text-muted">
             {canCreate
-              ? 'Publish your first announcement and it will appear on your site right away.'
+              ? `Publish your first ${copy.item} and it will appear on your site right away.`
               : 'Nothing has been published to this widget yet.'}
           </p>
           {canCreate ? (
             <div className="mt-5">
-              <NewAnnouncementButton onCreate={onCreate} busy={busy} />
+              <NewAnnouncementButton onCreate={onCreate} busy={busy} item={copy.item} />
             </div>
           ) : null}
         </div>

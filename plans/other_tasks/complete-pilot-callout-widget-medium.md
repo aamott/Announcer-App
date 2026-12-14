@@ -18,3 +18,7 @@ Exercise the full second-widget path with a configurable callout. A heading, pla
 - In hosted development, create, preview, publish, and embed both types under the same owner. Confirm dashboard lists, Owned and Shared filters, and accepted invitations show the correct type and role.
 - Confirm permitted edits refresh the public payload, view-only users cannot edit, and an embed on an unapproved domain shows the warning without recording a billable view.
 - Confirm both types use the same account quota and cache behavior. A Callout view makes no extra database or provider requests compared with an announcement view. Run existing announcement regression checks and `npm run verify`.
+
+## Verification
+
+Callout shipped to hosted development in PR #108. Local Chromium verified creation, unsaved preview, saved content after reload, and the real embed alongside Announcement creation. A signed hosted dev test exercised mixed widget quotas, editor and viewer access, domain denial, and the updated payload after a second publish. Offline runtime tests verified that Callouts skip announcement and schedule reads.

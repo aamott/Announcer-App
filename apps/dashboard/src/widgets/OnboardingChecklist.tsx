@@ -16,7 +16,14 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { Announcement, Widget } from '@announceit/types';
+import {
+  FEED_CONTENT,
+  isFeedWidgetType,
+  WIDGET_TYPES,
+  type Announcement,
+  type Widget,
+  type WidgetType,
+} from '@announceit/types';
 import {
   AlertBanner,
   Badge,
@@ -50,6 +57,14 @@ const STEP_TITLES: Record<OnboardingStepId, string> = {
   'install-embed': 'Put it on your website',
   'verify-embed': 'Confirm it’s live',
 };
+
+function publishStepTitle(type: WidgetType | undefined): string {
+  if (type === 'callout') return `Add your first ${WIDGET_TYPES[type].label}`;
+  if (type && type !== 'announcement') {
+    return `Publish your first ${FEED_CONTENT[type].item}`;
+  }
+  return STEP_TITLES['publish-announcement'];
+}
 
 /** Collapsed-preview captions for steps the user cannot act on yet. */
 const STEP_PREVIEW_CAPTIONS: Record<OnboardingStepId, string> = {
@@ -95,6 +110,10 @@ export function OnboardingChecklist({
   const firstPublished = announcements.find(
     (announcement) => announcement.published && widgetIds.has(announcement.widgetId),
   );
+  const savedCalloutHeading = widgets
+    .find((widget) => widget.type === 'callout' && widget.config.callout?.heading.trim())
+    ?.config.callout?.heading.trim();
+  const publishDetail = firstPublished?.title ?? savedCalloutHeading ?? null;
   const completedCount = progress.steps.filter((step) => step.status === 'complete').length;
   const totalSteps = progress.steps.length;
   const percent = Math.round((completedCount / totalSteps) * 100);
@@ -148,7 +167,12 @@ export function OnboardingChecklist({
                 <CompletedStepBody
                   stepId={step.id}
                   widgets={widgets}
-                  firstPublishedTitle={firstPublished?.title ?? null}
+                  firstPublishedTitle={publishDetail}
+                  title={
+                    step.id === 'publish-announcement'
+                      ? publishStepTitle(targetWidget?.type)
+                      : STEP_TITLES[step.id]
+                  }
                 />
               );
             } else if (step.status === 'incomplete') {
@@ -156,7 +180,9 @@ export function OnboardingChecklist({
                 <div className="flex min-h-8 items-center">
                   <div className="min-w-0">
                     <h3 className="text-body font-semibold text-foreground">
-                      {STEP_TITLES[step.id]}
+                      {step.id === 'publish-announcement'
+                        ? publishStepTitle(targetWidget?.type)
+                        : STEP_TITLES[step.id]}
                     </h3>
                     <p className="mt-0.5 text-caption text-muted">
                       {step.id === 'verify-embed'
@@ -242,10 +268,12 @@ function CompletedStepBody({
   stepId,
   widgets,
   firstPublishedTitle,
+  title,
 }: {
   readonly stepId: OnboardingStepId;
   readonly widgets: readonly Widget[];
   readonly firstPublishedTitle: string | null;
+  readonly title: string;
 }) {
   let detail: string | null = null;
   if (stepId === 'create-widget') {
@@ -256,7 +284,7 @@ function CompletedStepBody({
   return (
     <div className="flex min-h-8 items-center">
       <div className="min-w-0">
-        <h3 className="text-body font-semibold text-foreground">{STEP_TITLES[stepId]}</h3>
+        <h3 className="text-body font-semibold text-foreground">{title}</h3>
         {detail ? <p className="mt-0.5 truncate text-caption text-muted">{detail}</p> : null}
       </div>
     </div>
@@ -279,6 +307,24 @@ function CurrentStepBody({
   onCreateWidget,
   parallel,
 }: CurrentStepBodyProps) {
+  const feedContent =
+    targetWidget && isFeedWidgetType(targetWidget.type) ? FEED_CONTENT[targetWidget.type] : null;
+  const calloutTarget = targetWidget?.type === 'callout';
+  let publishLink = '/content?create=1';
+  let publishAction = 'Write announcement';
+  let publishDescription =
+    'Write the message visitors should see first. You can do this before or after installing the embed.';
+  if (calloutTarget && targetWidget) {
+    publishLink = `/widgets/${targetWidget.id}`;
+    publishAction = `Edit ${WIDGET_TYPES.callout.label} content`;
+    publishDescription = `Add the message visitors should see. The embed will show your saved ${WIDGET_TYPES.callout.label} content.`;
+  } else if (feedContent && targetWidget?.type !== 'announcement') {
+    publishLink = `/content?create=1&widget=${targetWidget?.id}`;
+    publishAction = `Write ${feedContent.item}`;
+    publishDescription = `Add the first ${feedContent.item} visitors should see. You can do this before or after installing the embed.`;
+  }
+  const showPublishLink = calloutTarget || canPublishAnywhere;
+
   switch (stepId) {
     case 'create-widget':
       return <InlineCreateForm onCreateWidget={onCreateWidget} />;
@@ -289,25 +335,22 @@ function CurrentStepBody({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-body font-semibold text-foreground">
-                  {STEP_TITLES['publish-announcement']}
+                  {publishStepTitle(targetWidget?.type)}
                 </h3>
                 <Badge tone="info">Current</Badge>
               </div>
-              <p className="mt-0.5 text-caption text-muted">
-                Write the message visitors should see first. You can do this before or after
-                installing the embed.
-              </p>
+              <p className="mt-0.5 text-caption text-muted">{publishDescription}</p>
             </div>
-            {canPublishAnywhere ? (
+            {showPublishLink ? (
               <Link
-                to="/content?create=1"
+                to={publishLink}
                 className={cn(actionLinkClasses, 'border border-border bg-canvas text-foreground')}
               >
-                Write announcement
+                {publishAction}
               </Link>
             ) : null}
           </div>
-          {!canPublishAnywhere ? (
+          {!showPublishLink ? (
             <p className="mt-2 text-caption text-muted">
               You need a widget you can publish to before creating content.
             </p>

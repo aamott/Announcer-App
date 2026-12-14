@@ -14,7 +14,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { WidgetConfig, WidgetType } from '@announceit/types';
+import { FEED_CONTENT, type WidgetConfig, type WidgetType } from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
 import {
   buildPreviewDocument,
@@ -280,7 +280,8 @@ export function WidgetPreview({
   if (widgetType === 'callout') {
     announcementSummary = 'Callout';
   } else if (content.status === 'ready') {
-    announcementSummary = `${announcementCount} ${announcementCount === 1 ? 'announcement' : 'announcements'}`;
+    const item = FEED_CONTENT[widgetType].item;
+    announcementSummary = `${announcementCount} ${item}${announcementCount === 1 ? '' : 's'}`;
   } else if (content.status === 'loading') {
     announcementSummary = 'loading announcements';
   } else {

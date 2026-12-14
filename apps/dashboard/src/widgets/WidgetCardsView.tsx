@@ -14,7 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Widget, WidgetLifecycleAction } from '@announceit/types';
+import { WIDGET_TYPES, type Widget, type WidgetLifecycleAction } from '@announceit/types';
 import type { Role } from '@announceit/types';
 import { cn, RelativeTime } from '@announceit/ui';
 import { accessSubline, type WidgetRow } from './widgetListModel.js';
@@ -68,7 +68,7 @@ export function WidgetCardsView({
                   {row.widget.name}
                 </span>
                 <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-micro text-muted">
-                  {row.widget.type === 'callout' ? 'Callout' : 'Announcement'}
+                  {WIDGET_TYPES[row.widget.type].label}
                 </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

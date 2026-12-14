@@ -307,4 +307,50 @@ describe('ContentPage (Content hub)', () => {
       .map((o) => o.textContent);
     expect(optionLabels).toEqual(['Product updates']);
   });
+
+  it('offers feed destinations and submits the selected FAQ through the shared editor', async () => {
+    widgetsState = {
+      ...widgetsState,
+      widgets: [
+        widget('w1', 'Announcements'),
+        { ...widget('w2', 'Blog'), type: 'blog' },
+        { ...widget('w3', 'FAQ'), type: 'faq' },
+        { ...widget('w4', 'Callout'), type: 'callout' },
+      ],
+    };
+    renderPage('owner', { w1: 'owner', w2: 'owner', w3: 'owner', w4: 'owner' });
+    fireEvent.click(screen.getByRole('button', { name: /\+ New/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    const picker = dialog.getByLabelText('Widget');
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Announcements', 'Blog', 'FAQ']);
+
+    fireEvent.change(picker, { target: { value: 'w2' } });
+    expect(dialog.getByLabelText('Post')).toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: 'w3' } });
+    fireEvent.change(dialog.getByLabelText('Question'), { target: { value: 'How?' } });
+    fireEvent.change(dialog.getByLabelText('Answer'), { target: { value: 'Like this.' } });
+    fireEvent.click(dialog.getByRole('radio', { name: 'Draft' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Preview question' }));
+    expect(dialog.getByTitle('Preview question')).toHaveAttribute(
+      'srcdoc',
+      expect.stringContaining('Like this.'),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Save question' }));
+    await waitFor(() =>
+      expect(actions.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          widgetId: 'w3',
+          title: 'How?',
+          content: 'Like this.',
+          published: false,
+        }),
+        'faq',
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

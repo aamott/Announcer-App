@@ -78,7 +78,7 @@ React + TypeScript + Vite on Cloudflare Pages. Styling uses controlled Tailwind 
 | --- | --- | --- |
 | Phase 1 | MVP — architecture validation | Complete |
 | 1.1 | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned |
-| Phase 2 | Blog widget | Not started (gated by hardening epic) |
+| Phase 2 | Blog and FAQ widgets | Hosted development pilot |
 | Phase 3 | Advanced widgets | Not started |
 
 Each phase extends the same UI shell, API patterns, and data model.

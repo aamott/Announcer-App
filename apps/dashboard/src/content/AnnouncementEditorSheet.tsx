@@ -12,6 +12,7 @@ import {
   type AnnouncementFormValues,
 } from './AnnouncementEditor.js';
 import { Sheet } from '@announceit/ui';
+import { FEED_CONTENT } from '@announceit/types';
 
 export interface AnnouncementEditorSheetProps extends Omit<AnnouncementEditorProps, 'onCancel'> {
   readonly isOpen: boolean;
@@ -32,7 +33,8 @@ export function AnnouncementEditorSheet({
   // starts a fresh editor mount (which is what re-keys the draft baseline).
   if (!isOpen) return null;
 
-  const heading = title ?? (initial ? 'Edit announcement' : 'New announcement');
+  const item = FEED_CONTENT[editorProps.feedType ?? 'announcement'].item;
+  const heading = title ?? `${initial ? 'Edit' : 'New'} ${item}`;
 
   return (
     <Sheet open={isOpen} onClose={onClose} title={heading} closeLabel="Close editor">

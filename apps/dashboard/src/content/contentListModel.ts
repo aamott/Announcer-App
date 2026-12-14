@@ -99,17 +99,7 @@ export function filterContentRows(
 }
 
 /** Human-facing singular noun for the empty-results copy, per status filter. */
-export function statusFilterNoun(status: ContentStatusFilter): string {
-  switch (status) {
-    case 'live':
-      return 'live announcements';
-    case 'scheduled':
-      return 'scheduled announcements';
-    case 'draft':
-      return 'drafts';
-    case 'ended':
-      return 'ended announcements';
-    default:
-      return 'announcements';
-  }
+export function statusFilterNoun(status: ContentStatusFilter, noun = 'announcements'): string {
+  if (status === 'draft') return 'drafts';
+  return status === 'all' ? noun : `${status} ${noun}`;
 }

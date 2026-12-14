@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Widget, WidgetLifecycleAction } from '@announceit/types';
+import { WIDGET_TYPES, type Widget, type WidgetLifecycleAction } from '@announceit/types';
 import type { Role } from '@announceit/types';
 import { RelativeTime, Table } from '@announceit/ui';
 import type { TableColumn, TableSortState } from '@announceit/ui';
@@ -80,7 +80,7 @@ export function WidgetsTableView({
               {row.widget.name}
             </Link>
             <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-micro text-muted">
-              {row.widget.type === 'callout' ? 'Callout' : 'Announcement'}
+              {WIDGET_TYPES[row.widget.type].label}
             </span>
           </div>
           {row.setupIncomplete ? <SetupIncompleteCue /> : null}

@@ -11,7 +11,7 @@ import type { Tier } from './tiers.js';
 /** ISO-8601 timestamp string (UTC). */
 export type IsoTimestamp = string;
 
-export type WidgetType = 'announcement' | 'callout';
+export type WidgetType = 'announcement' | 'callout' | 'blog' | 'faq';
 
 /**
  * Customer-facing lifecycle state of a widget.

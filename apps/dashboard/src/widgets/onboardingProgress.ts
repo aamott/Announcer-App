@@ -2,7 +2,7 @@
  * Pure derivation for the first-run onboarding checklist.
  *
  * Four steps in display order: create widget → publish → install → verify.
- * Server-backed facts (widgets, published announcements, browser-embed serve
+ * Server-backed facts (widgets, published announcements, saved Callout copy, browser-embed serve
  * verification) always win over browser-local progress. Copy clicks are honest
  * local progress only: they advance the install step so the checklist reflects
  * movement, but they are never treated as evidence of a working embed — only
@@ -13,7 +13,7 @@
  * installing the embed are independent, so both can be current in parallel
  * once a widget exists. Only widget creation is a hard serial gate.
  */
-import type { Announcement, Widget } from '@announceit/types';
+import { safeCalloutUrl, type Announcement, type Widget } from '@announceit/types';
 import type { ChecklistItemStatus } from '@announceit/ui';
 
 export type OnboardingStepId =
@@ -25,7 +25,8 @@ interface OnboardingStepState {
 }
 
 export interface OnboardingProgressInput {
-  readonly widgets: readonly Pick<Widget, 'id' | 'firstServedAt'>[];
+  readonly widgets: readonly (Pick<Widget, 'id' | 'firstServedAt'> &
+    Partial<Pick<Widget, 'type' | 'config'>>)[];
   readonly announcements: readonly Pick<Announcement, 'widgetId' | 'published'>[];
   /**
    * Browser-local copy signals (see `useEmbedProgress`). Copying inside guided
@@ -77,12 +78,24 @@ export function deriveOnboardingProgress(input: OnboardingProgressInput): Onboar
   const hasPublishedAnnouncement = input.announcements.some(
     (announcement) => announcement.published && widgetIds.has(announcement.widgetId),
   );
+  const hasSavedCalloutCopy = input.widgets.some(({ type, config }) => {
+    const callout = config?.callout;
+    return (
+      type === 'callout' &&
+      callout &&
+      Boolean(
+        callout.heading.trim() ||
+        callout.body.trim() ||
+        (callout.linkLabel.trim() && safeCalloutUrl(callout.linkUrl)),
+      )
+    );
+  });
   const isVerified = verified !== null;
   const copied = target ? input.copiedWidgetIds.includes(target.id) : false;
 
   const completion: Record<OnboardingStepId, boolean> = {
     'create-widget': hasWidget,
-    'publish-announcement': hasPublishedAnnouncement,
+    'publish-announcement': hasPublishedAnnouncement || hasSavedCalloutCopy,
     // Verification is stronger checklist evidence than local copy state. It
     // means the runtime served an active payload to a browser-originated embed
     // request, not that a particular desired page is certainly installed.
