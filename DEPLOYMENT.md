@@ -128,17 +128,17 @@ Set these secrets in Cloudflare for the API Worker. Use production values withou
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate endpoint per environment with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. The handler rejects requests without a valid signature and accepts both pre-Basil and Basil+ invoice payloads. Use API version `2026-11-18.endive` and revalidate before advancing it.
+- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate endpoint per environment with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. Add `invoice.created` when PAYG is enabled so the invoice-item flow is observable. The handler rejects requests without a valid signature and accepts both pre-Basil and Basil+ invoice payloads. Use API version `2026-11-18.endive` and revalidate before advancing it.
 
 Stripe hosted development and production-test must use separate sandbox accounts, separate restricted runtime keys, and separate webhook endpoints. Use the `aamott` test sandbox only for production-test and the separate `aamott sandbox` sandbox only for hosted/local development; never point one sandbox's keys or webhooks at the other environment's Worker.
 
-Create restricted runtime keys in the correct Stripe environment with Customers write, Checkout Sessions write, Customer Portal Sessions write, Prices read, and Subscriptions write. Keep Invoices write only on installations that execute PAYG billing. The runtime no longer attaches payment methods directly. Test fixtures that provision cards and invoices need a separate test-only credential after runtime key permissions are tightened. Provisioning keys own Products and Prices write.
+Create restricted runtime keys in the correct Stripe environment with Customers write, Checkout Sessions write, Customer Portal Sessions write, Prices read, and Subscriptions write. Add Invoices write only where PAYG executes. The runtime no longer attaches payment methods directly. Test fixtures that provision cards and invoices need a separate credential with Payment Methods write, Invoices write, and Test Clocks write; use it only with the hosted development sandbox, never as a Worker secret. Provisioning keys own Products and Prices write. See Stripe's [restricted key permission reference](https://docs.stripe.com/stripe-apps/reference/permissions).
 
 Before setting `HOSTED_BILLING_ENABLED=true`, apply the Checkout migration, configure the webhook, and enable invoice history and payment-method updates in the default Stripe Customer Portal. Keep portal plan switching disabled so paid-tier changes follow the dashboard's proration flow. Configure Stripe's renewal retries to end in a canceled or unpaid subscription and confirm failed-payment delivery. Review Stripe tax registrations, enabled payment methods, refund and dispute alerts in Workbench before processing live payments.
 
 `VERIFY_HOSTED_CHECKOUT=deployed npm run verify:billing-api -- checkout.integration` submits a test card through Stripe and waits for the development Worker to reconcile the real webhook. Install the Playwright Chromium browser first. `VERIFY_HOSTED_CHECKOUT=local` runs the same purchase against hosted dev Supabase and sends a test-signed copy of the Checkout event to the local handler. Both modes require the dev Stripe sandbox and use disposable accounts.
 
-`VERIFY_PAYMENT_RECOVERY=true npm run verify:billing-api -- payment-recovery.integration` advances a disposable dev subscription through renewal failure and recovery. Use a test fixture key with Test Clocks, Payment Methods, and Invoices write access for this run. These allowances are separate from the production runtime key.
+`VERIFY_PAYMENT_RECOVERY=true npm run verify:billing-api -- payment-recovery.integration` advances a disposable dev subscription through renewal failure and recovery using a [Stripe Test Clock](https://docs.stripe.com/billing/testing/test-clocks). Its fixture key allowances are separate from the production runtime key.
 
 Price provisioning is a separate setup operation: run `node --env-file=.env scripts/stripe-setup.mjs` with `STRIPE_SETUP_SECRET_KEY` (a test-mode restricted key with only Products/Prices write) before deploying code that expects new or changed tier prices. Keep setup keys out of Cloudflare Workers and remove them after provisioning. The API resolves active prices by lookup key and fails loudly if provisioning has not run.
 
@@ -333,6 +333,28 @@ Before using production billing/email:
 - configure a Stripe webhook endpoint (`https://<api-host>/billing/webhook`) for the subscription/invoice events listed above and set `STRIPE_WEBHOOK_SECRET` on the API Worker — without it, payment completions, failures, and cancellations never reach the subscriptions mirror
 - configure Resend if you want real collaboration emails by setting `RESEND_API_KEY` and `EMAIL_FROM` on the API Worker
 - configure Turnstile in Supabase Auth captcha settings if you want production auth bot protection (signup/login go through Supabase Auth, not the API Worker)
+
+### Production Stripe activation gates
+
+Keep production `HOSTED_BILLING_ENABLED=false` until every Checkout gate passes. Hosted development may use the Stripe sandbox and disposable accounts; never use production customers for validation.
+
+**Hosted billing / Checkout gate**
+
+- [ ] Confirm production has its own Stripe account, restricted runtime key, webhook endpoint/signing secret, active tier prices, and applied Checkout migration. Follow [API worker secrets](#api-worker-secrets) and [API worker variables](#api-worker-variables).
+- [ ] Confirm the production runtime key has only the listed runtime permissions: Customers write, Checkout Sessions write, Customer Portal Sessions write, Prices read, Subscriptions write. Add Invoices write only when enabling PAYG.
+- [ ] Confirm each environment's endpoint subscribes to the required base events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. Add `invoice.created` to the hosted-dev endpoint before PAYG validation, and to production before PAYG activation.
+- [ ] In hosted development, run `VERIFY_HOSTED_CHECKOUT=deployed npm run verify:billing-api -- checkout.integration` and confirm the Stripe delivery log and development API show successful signed webhook reconciliation.
+- [ ] In hosted development, use a disposable paid test subscription to create a Customer Portal session. Confirm invoice history and payment-method updates work, and plan switching is unavailable. The default portal configuration guidance is in [API worker secrets](#api-worker-secrets).
+- [ ] Run `VERIFY_PAYMENT_RECOVERY=true npm run verify:billing-api -- payment-recovery.integration` with the separate dev-only fixture key. Confirm renewal failure, recovery, and webhook deduplication complete successfully.
+- [ ] Review tax registrations, payment methods, renewal retry outcomes, refund/dispute alerts, and secret/environment separation before changing production `HOSTED_BILLING_ENABLED` to `true`.
+
+**PAYG gate**
+
+- [ ] Keep `PAYG_ACTIVATED="false"` in both production Worker configs while validating. Enable it in hosted development only for the live test run; leave it off in production.
+- [ ] Verify the PAYG webhook subscription includes `invoice.created`, and the runtime key used for the test has Invoices write. Do not grant Test Clocks or Payment Methods write to a Worker runtime key.
+- [ ] With disposable hosted-dev users and Stripe test subscriptions, test allowance exhaustion by tier, overage creation/collection, duplicate and delayed webhook delivery, required spending-cap enforcement, and concurrent requests at the tier limit. Use the separate Test Clocks fixture key only for development recovery tests.
+- [ ] Record measured serving and Stripe costs and verify each tier's PAYG rate remains above marginal cost at the tested maximum load. Confirm usage reporting and billing reconciliation agree.
+- [ ] Keep PAYG disabled until every test, margin review, and usage reconciliation passes. After validation, enable `PAYG_ACTIVATED="true"` independently in both production Workers; this is a separate release gate from enabling Checkout with `HOSTED_BILLING_ENABLED`.
 
 ## Release checklist
 
