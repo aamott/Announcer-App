@@ -10,17 +10,18 @@ export interface BillingFixture {
   readonly userId: string;
 }
 
-const integrationReady = Boolean(
-  process.env.SUPABASE_URL &&
-  process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  process.env.STRIPE_SECRET_KEY?.includes('test'),
-);
-
 export async function withBillingFixture<T>(
   env: Env,
   test: (fixture: BillingFixture) => Promise<T>,
 ): Promise<T> {
-  if (!integrationReady) throw new Error('Billing integration fixture is not configured');
+  const host = new URL(env.SUPABASE_URL).hostname;
+  if (
+    !['localhost', '127.0.0.1', 'shxvcdyxphabegmtlsuh.supabase.co'].includes(host) ||
+    !env.SUPABASE_SERVICE_ROLE_KEY ||
+    !/^[sr]k_test_/.test(env.STRIPE_SECRET_KEY)
+  ) {
+    throw new Error('Billing fixtures require local or hosted dev Supabase and a Stripe test key.');
+  }
 
   const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
   const headers = {

@@ -8,7 +8,7 @@ import { withBillingFixture } from './test/billingFixture.js';
 const ready = Boolean(
   process.env.SUPABASE_URL &&
   process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  process.env.STRIPE_SECRET_KEY?.includes('test'),
+  /^[sr]k_test_/.test(process.env.STRIPE_SECRET_KEY ?? ''),
 );
 const run = describe.skipIf(!ready);
 

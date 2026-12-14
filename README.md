@@ -56,14 +56,15 @@ To deliver verification emails from hosted development, verify a sending domain 
 
 ### Verifying billing (live, test mode)
 
-The billing pipeline is provable end-to-end against Stripe **test mode** + your dedicated dev Supabase. Requires a dev `.env` (Supabase URL + service role key, `STRIPE_SECRET_KEY` test key, and a seeded `TEST_USER_ID`). Authenticate with `npx supabase login` before running migrations. See [Database migrations](DEPLOYMENT.md#database-migrations) before adopting CLI history on an existing database.
+Run billing verification against Stripe **test mode** and the dedicated dev Supabase project. The invoice adapter tests use a Stripe sandbox key and provisioned tier prices. The hosted PAYG test creates disposable users and subscriptions, then exercises the deployed Workers and renewal webhook. See the [Stripe setup](DEPLOYMENT.md#api-worker-secrets) and [database migration workflow](DEPLOYMENT.md#database-migrations) for prerequisites.
 
 ```bash
 npm run db:migrate          # apply pending CLI-tracked migrations to dev
-node --env-file=.env scripts/seed-test-data.mjs   # seed a real user + subscription + widget (prints TEST_USER_ID)
+node --env-file=.env scripts/seed-test-data.mjs   # seed fixtures for suites that use TEST_USER_ID or TEST_WIDGET_ID
 
 npm run verify:billing-api  # API endpoints: status / PAYG+cap / tier change (real Stripe sub)
-npm run verify:payg         # full chain: usage_events -> billing core -> Stripe charge
+npm run verify:payg         # disposable Stripe sandbox invoice and subscription checks
+VERIFY_PAYG_LIVE=deployed npm run verify:billing-api -- payg-live.integration  # hosted usage, caps, and renewal invoices
 npm run verify:worker       # widget runtime records billable views in the DB
 ```
 
