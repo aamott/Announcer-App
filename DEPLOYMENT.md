@@ -138,6 +138,8 @@ Before setting `HOSTED_BILLING_ENABLED=true`, apply the Checkout migration, conf
 
 `VERIFY_HOSTED_CHECKOUT=deployed npm run verify:billing-api -- checkout.integration` submits a test card through Stripe and waits for the development Worker to reconcile the real webhook. Install the Playwright Chromium browser first. `VERIFY_HOSTED_CHECKOUT=local` runs the same purchase against hosted dev Supabase and sends a test-signed copy of the Checkout event to the local handler. Both modes require the dev Stripe sandbox and use disposable accounts.
 
+`VERIFY_PAYMENT_RECOVERY=true npm run verify:billing-api -- payment-recovery.integration` advances a disposable dev subscription through renewal failure and recovery. Use a test fixture key with Test Clocks, Payment Methods, and Invoices write access for this run. These allowances are separate from the production runtime key.
+
 Price provisioning is a separate setup operation: run `node --env-file=.env scripts/stripe-setup.mjs` with `STRIPE_SETUP_SECRET_KEY` (a test-mode restricted key with only Products/Prices write) before deploying code that expects new or changed tier prices. Keep setup keys out of Cloudflare Workers and remove them after provisioning. The API resolves active prices by lookup key and fails loudly if provisioning has not run.
 
 Optional but recommended:
