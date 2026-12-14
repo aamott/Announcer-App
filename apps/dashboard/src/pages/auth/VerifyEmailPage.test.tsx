@@ -47,6 +47,14 @@ function unverifiedSession(refresh: SessionContextValue['refresh']) {
 afterEach(() => vi.clearAllMocks());
 
 describe('VerifyEmailPage', () => {
+  it('keeps verification usable when signing out to start over fails', async () => {
+    const signOut = vi.fn().mockRejectedValueOnce(new Error('Request failed'));
+    renderVerify({ ...unverifiedSession(vi.fn().mockResolvedValue('unverified')), signOut });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and start over' }));
+    expect(await screen.findByText(/could not restart signup/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out and start over' })).toBeEnabled();
+  });
+
   it('re-checks automatically when the window regains focus', async () => {
     const refresh = vi.fn().mockResolvedValue('unverified');
     renderVerify(unverifiedSession(refresh));

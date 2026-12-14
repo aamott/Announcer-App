@@ -136,7 +136,7 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
     setLifecycleFeedback(CLEAR_FEEDBACK);
     try {
       await deleteWidget(widgetId);
-      navigate('/widgets');
+      await navigate('/widgets');
     } catch (e) {
       setLifecycleFeedback({ error: messageOf(e, 'Failed to delete widget.'), notice: null });
       setLifecycleBusy(false);
@@ -150,7 +150,7 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
       await changeWidgetLifecycle(widgetId, action);
       // Silent refresh: the page chrome (and the section feedback below) stays
       // mounted instead of flashing back to a full-page spinner.
-      refresh();
+      await refresh();
       setLifecycleFeedback({
         error: null,
         notice: lifecycleNotice(action),

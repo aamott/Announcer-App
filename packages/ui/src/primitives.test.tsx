@@ -56,6 +56,19 @@ describe('AlertBanner', () => {
 });
 
 describe('CopyButton', () => {
+  it('announces a failed copy and lets the visitor retry successfully', async () => {
+    const copyAction = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Clipboard denied'))
+      .mockResolvedValueOnce(undefined);
+    render(<CopyButton text="https://example.com/embed.js" copyAction={copyAction} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    const failed = await screen.findByRole('button', { name: 'Copy failed' });
+    fireEvent.click(failed);
+    await screen.findByRole('button', { name: 'Copied' });
+    expect(copyAction).toHaveBeenCalledTimes(2);
+  });
+
   it('copies text and exposes copied feedback in a live region', async () => {
     const copyAction = vi.fn((_: string) => Promise.resolve());
     render(

@@ -89,9 +89,9 @@ export function SignUpPage() {
         ...(captchaToken ? { captchaToken } : {}),
       });
       if (needsVerification) {
-        navigate('/verify-email', { replace: true, state: { email: email.trim() } });
+        await navigate('/verify-email', { replace: true, state: { email: email.trim() } });
       } else {
-        navigate('/overview', { replace: true });
+        await navigate('/overview', { replace: true });
       }
     } catch (error) {
       setServerError(
