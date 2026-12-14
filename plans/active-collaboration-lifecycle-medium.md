@@ -16,6 +16,10 @@ Complete the two-sided sharing lifecycle: owners invite specific people to help 
 
 The invitation story depends on `plan:email-enumeration` and `plan:tier-quota-enforcement`; the inbox does not implement ownership transfer. Ownership transfer remains in Settings → Lifecycle & danger, not in sharing UI.
 
+## 1.1 shipping batch
+
+The sharing PR joins the role-aware recipient review, email invitation creation and recovery, the legacy link bridge, recipient-confirmed ownership, and the account's Owned/Shared filter. Use the existing seat lock and notification transaction for both invitation transitions and receipt. Keep the account-wide inbox and additional member directory details in their own stories.
+
 ## Stories
 
 See `plans/collaboration-lifecycle/` — status is visible in filenames.

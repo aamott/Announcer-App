@@ -20,5 +20,6 @@ export {
   buildCollaboratorRemovedEmail,
   buildRoleChangedEmail,
   buildOwnershipTransferredEmail,
+  buildOwnershipTransferRequestedEmail,
 } from './collaboration.js';
 export { escapeHtml, formatCents } from './shared.js';

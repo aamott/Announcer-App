@@ -14,6 +14,7 @@
  * lifecycle and delete mutations flow through page-level callbacks.
  */
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { Widget, WidgetLifecycleAction } from '@announceit/types';
 import { Button, ConfirmDialog, StatusMessage, cn, cardVariants } from '@announceit/ui';
 import { deleteWidgetQuestion } from '../../../widgets/lifecycleCopy.js';
@@ -169,6 +170,12 @@ export function LifecycleSection({
           >
             Transfer ownership…
           </Button>
+          <Link
+            to={`/widgets/${widget.id}/ownership`}
+            className="text-caption font-semibold text-primary"
+          >
+            Review requests
+          </Link>
         </Row>
 
         <Row

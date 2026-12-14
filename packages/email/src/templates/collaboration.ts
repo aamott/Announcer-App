@@ -52,6 +52,46 @@ function buildCollaborationEmail(
 export function buildInviteSentEmail(input: InviteSentEmailInput): EmailContent {
   const greetingLine = 'Hi there,';
   const subject = `${input.inviterName} invited you to collaborate on AnnounceIt`;
+  const presentation = ROLE_PRESENTATION[input.role];
+
+  if (input.reviewUrl !== undefined) {
+    const expiresAt = new Date(input.expiresAt);
+    if (Number.isNaN(expiresAt.getTime())) {
+      throw new Error('Invitation expiry must be a valid ISO timestamp.');
+    }
+    const expiry = new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'long',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(expiresAt);
+    const lead =
+      `${input.inviterName} (${input.inviterEmail}) invited you to collaborate on the ` +
+      `"${input.widgetName}" widget as a ${presentation.name}.`;
+    const roleDetails = `${presentation.name}: ${presentation.description}`;
+    const paragraphs = [
+      lead,
+      roleDetails,
+      ...(presentation.warning ? [presentation.warning] : []),
+      `This invitation expires ${expiry} UTC.`,
+      'If you were not expecting this invitation, you can safely ignore this email.',
+    ];
+    const html = renderHtmlLayout({
+      heading: 'You have a collaboration invite',
+      greetingLine,
+      bodyHtml: paragraphs.map(paragraph).join(''),
+      cta: { label: 'Review invitation', url: input.reviewUrl },
+    });
+    const text = [
+      greetingLine,
+      '',
+      ...paragraphs.flatMap((line) => ['', line]),
+      '',
+      'Review invitation:',
+      input.reviewUrl,
+    ].join('\n');
+    return { subject, html, text };
+  }
+
   const lead =
     `${input.inviterName} has invited you to collaborate on the "${input.widgetName}" widget ` +
     `as a ${roleLabel(input.role)}.`;
@@ -201,4 +241,25 @@ export function buildInviteRevokedEmail(input: InviteRevokedEmailInput): EmailCo
     greeting(input.recipientName),
     [lead, note],
   );
+}
+
+export function buildOwnershipTransferRequestedEmail(
+  widgetName: string,
+  ownerName: string,
+  reviewUrl: string,
+): EmailContent {
+  const subject = `Review the ownership transfer for ${widgetName}`;
+  const body = `${ownerName} asked you to take ownership of "${widgetName}". Accepting gives you full control and moves future usage billing to your account.`;
+  return {
+    subject,
+    html: renderHtmlLayout({
+      heading: 'Review ownership transfer',
+      greetingLine: 'Hi there,',
+      bodyHtml: paragraph(body),
+      cta: { label: 'Review ownership transfer', url: reviewUrl },
+    }),
+    text: `${body}
+
+Review the request: ${reviewUrl}`,
+  };
 }

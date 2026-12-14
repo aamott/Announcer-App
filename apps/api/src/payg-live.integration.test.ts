@@ -173,7 +173,7 @@ run('PAYG caps, threshold charging, and subscription renewal', () => {
             headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' },
           });
         if (mode === 'deployed') {
-          expect(await json(await view())).toMatchObject({ rendered: { state: 'restricted' } });
+          expect(await json(await view())).toMatchObject({ restricted: true });
         }
         expect(
           (await call('payg', { enabled: true, spendingCapCents: null, acceptTerms: true })).status,
@@ -221,7 +221,7 @@ run('PAYG caps, threshold charging, and subscription renewal', () => {
           servingRestriction: { allowanceExhausted: true, spendingCapBlocked: true },
         });
         if (mode === 'deployed') {
-          expect(await json(await view())).toMatchObject({ rendered: { state: 'restricted' } });
+          expect(await json(await view())).toMatchObject({ restricted: true });
         }
         expect((await call('payg', { enabled: true, spendingCapCents: cap - 1 })).status).toBe(400);
 

@@ -43,3 +43,7 @@ Advanced fraud scoring, geographic anomaly detection, automated abuse response.
 ## Required tests
 
 Turnstile integration tests; fraud guard unit tests; restricted state at cap.
+
+## Invitation links
+
+Invitation tokens contain 256 random bits and are stored in a service-only table so authorized owners can copy active links. Token possession reveals the limited review details and allows a separately confirmed decline. A forwarded link cannot grant access to a different account. Acceptance rechecks the verified Auth email and pending email-change state transactionally. The review endpoint is side-effect-free and sends `Cache-Control: no-store`. An expired resend rotates the token.

@@ -263,6 +263,24 @@ describe('WidgetsPage URL-synced search and filters', () => {
     expect(screen.getAllByText('1 of 2 widgets').length).toBeGreaterThan(0);
   });
 
+  it('filters owned and shared widgets by the signed-in account and syncs the URL', async () => {
+    setWidgets([
+      makeWidget('owned', 'My widget'),
+      makeWidget('shared', 'Shared widget', { ownerId: 'another-user' }),
+    ]);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Shared' }));
+    await waitFor(() => expect(latestSearch).toContain('ownership=shared'));
+    expect(screen.queryByRole('link', { name: 'My widget' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Shared widget' })).not.toHaveLength(0);
+    expect(screen.getByText('Ownership: Shared')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove ownership filter' }));
+    await waitFor(() => expect(latestSearch).not.toContain('ownership=shared'));
+    expect(screen.getAllByRole('link', { name: 'My widget' })).not.toHaveLength(0);
+  });
+
   it('clear-all resets search and filters together', async () => {
     setWidgets([makeWidget('w1', 'Spring Sale')]);
     renderPage({ initialEntry: '/widgets?q=spring&status=active' });

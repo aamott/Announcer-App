@@ -64,10 +64,25 @@ async function authHeaders(): Promise<Record<string, string>> {
   );
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Uses a token when available for public invitation review and decline. */
+async function optionalAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    return await authHeaders();
+  } catch {
+    return {};
+  }
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  optionalAuth = false,
+): Promise<T> {
+  const authorization = optionalAuth ? await optionalAuthHeaders() : await authHeaders();
   const res = await fetch(`${apiBaseUrl()}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    headers: { 'Content-Type': 'application/json', ...authorization },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   if (!res.ok) {
@@ -85,7 +100,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
+  getOptionalAuth: <T>(path: string) => request<T>('GET', path, undefined, true),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  postOptionalAuth: <T>(path: string, body?: unknown) => request<T>('POST', path, body, true),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
 };

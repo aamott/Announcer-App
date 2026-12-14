@@ -1,6 +1,6 @@
 # Billing — PAYG, Caps & Thresholds
 
-See [billing tiers and cost assumptions](billing.md) and [production activation gates](../../DEPLOYMENT.md#stripe-production-activation-gates).
+See [billing tiers and cost assumptions](billing.md) and [production activation gates](../../DEPLOYMENT.md#production-stripe-activation-gates).
 
 ## Opt-in and accrual
 

@@ -62,9 +62,25 @@ describe('api router', () => {
     });
   });
 
+  it('routes invitation review, response and owner link requests', () => {
+    expect(resolveRoute('GET', '/invites/token')).toEqual({
+      kind: 'invitation_review',
+      token: 'token',
+    });
+    expect(resolveRoute('POST', '/invites/token/accept').kind).toBe('invitation_accept');
+    expect(resolveRoute('POST', '/invites/token/decline').kind).toBe('invitation_decline');
+    expect(resolveRoute('GET', '/widgets/w1/invitations/i1/link')).toEqual({
+      kind: 'invitation_manage',
+      widgetId: 'w1',
+      invitationId: 'i1',
+      action: 'link',
+    });
+  });
+
   it('rejects unknown widget sub-paths and wrong methods', () => {
     expect(resolveRoute('GET', '/widgets').kind).toBe('not_found');
-    expect(resolveRoute('GET', '/widgets/w1/ownership').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/widgets/w1/ownership').kind).toBe('ownership_review');
+    expect(resolveRoute('POST', '/widgets/w1/ownership/respond').kind).toBe('ownership_respond');
     expect(resolveRoute('GET', '/widgets/w1/collaborators/accept').kind).toBe('not_found');
   });
 

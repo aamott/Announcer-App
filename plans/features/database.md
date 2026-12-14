@@ -77,3 +77,7 @@ Domain types in `packages/types` must match schema. See migrations as source of 
 ## Required tests
 
 RLS allow/deny per role (integration).
+
+## Sharing and ownership requests
+
+`widget_invitations` holds email-keyed role grants awaiting consent. `widget_ownership_transfers` holds one request per widget and identifies the specific accepted membership. Both tables use RLS with service-role-only access. Invite expiry is derived from the stored deadline, so no cleanup process is needed for releasing seats. The shared widget seat check includes the collaborator table and unexpired invitations. Acceptance converts the reserved seat, commits the audit and delivery reservation, and verifies the recipient in Supabase Auth. Ownership confirmation calls the existing atomic quota-aware transfer after validating the request and the recipient's consent.

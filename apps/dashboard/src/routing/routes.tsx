@@ -31,6 +31,14 @@ import { WidgetPage } from '../pages/widget/WidgetPage.js';
 import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
 import { EmbedTestPage } from '../pages/widget/EmbedTestPage.js';
 
+const InviteReviewPage = lazy(() =>
+  import('../pages/InviteReviewPage.js').then((module) => ({ default: module.InviteReviewPage })),
+);
+const OwnershipReviewPage = lazy(() =>
+  import('../pages/OwnershipReviewPage.js').then((module) => ({
+    default: module.OwnershipReviewPage,
+  })),
+);
 const ContentPage = lazy(() =>
   import('../pages/ContentPage.js').then((module) => ({ default: module.ContentPage })),
 );
@@ -105,6 +113,14 @@ export const routes: RouteObject[] = [
   },
   { path: '/update-password', element: <UpdatePasswordPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
+  {
+    path: '/invite/:token',
+    element: (
+      <Suspense fallback={<Spinner label="Loading invitation" />}>
+        <InviteReviewPage />
+      </Suspense>
+    ),
+  },
   // Guided setup is a focus mode outside the normal shell: no sidebar, mobile
   // bottom nav, or utility wayfinding bar — just the setup top bar.
   {
@@ -144,6 +160,7 @@ export const routes: RouteObject[] = [
       // from the retired tab URLs (kept forever — old links live in emails).
       { path: 'widgets/:widgetId', element: <WidgetPage /> },
       { path: 'widgets/:widgetId/settings', element: <WidgetSettingsPage /> },
+      { path: 'widgets/:widgetId/ownership', element: <OwnershipReviewPage /> },
       {
         path: 'widgets/:widgetId/overview',
         element: <NavigateToWidgetBase segment="overview" />,

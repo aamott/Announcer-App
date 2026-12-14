@@ -14,13 +14,26 @@ export type ApiRoute =
   | { readonly kind: 'collaborator_accept'; readonly widgetId: string }
   | { readonly kind: 'collaborator_role'; readonly widgetId: string; readonly userId: string }
   | { readonly kind: 'collaborator_remove'; readonly widgetId: string; readonly userId: string }
-  | { readonly kind: 'ownership_transfer'; readonly widgetId: string }
+  | {
+      readonly kind: 'ownership_transfer' | 'ownership_review' | 'ownership_respond';
+      readonly widgetId: string;
+    }
   | { readonly kind: 'widget_membership'; readonly widgetId: string }
   // Widget lifecycle (owner-only): activate/draft/archive/delete transitions.
   | { readonly kind: 'widget_lifecycle'; readonly widgetId: string }
   // Admin lookup (WP-13). Query is passed via `?q=`.
   | { readonly kind: 'admin_lookup' }
   | { readonly kind: 'health' }
+  | {
+      readonly kind: 'invitation_review' | 'invitation_accept' | 'invitation_decline';
+      readonly token: string;
+    }
+  | {
+      readonly kind: 'invitation_manage';
+      readonly widgetId: string;
+      readonly invitationId: string;
+      readonly action: 'link' | 'resend' | 'role' | 'revoke';
+    }
   | { readonly kind: 'not_found' };
 
 /** Splits a pathname into non-empty, URL-decoded segments, or `null` on malformed encoding. */
@@ -48,13 +61,35 @@ function resolveWidgetRoute(method: string, parts: string[]): ApiRoute {
   if (!widgetId) return { kind: 'not_found' };
   const rest = parts.slice(2);
 
+  if (rest[0] === 'invitations' && rest[1]) {
+    const invitationId = rest[1];
+    const action = rest[2];
+    if (rest.length === 3 && action === 'link' && method === 'GET') {
+      return { kind: 'invitation_manage', widgetId, invitationId, action };
+    }
+    if (rest.length === 3 && action === 'resend' && method === 'POST') {
+      return { kind: 'invitation_manage', widgetId, invitationId, action };
+    }
+    if (rest.length === 2 && (method === 'PATCH' || method === 'DELETE')) {
+      return {
+        kind: 'invitation_manage',
+        widgetId,
+        invitationId,
+        action: method === 'PATCH' ? 'role' : 'revoke',
+      };
+    }
+  }
+
   // /widgets/:id/membership
   if (rest.length === 1 && rest[0] === 'membership' && method === 'GET') {
     return { kind: 'widget_membership', widgetId };
   }
   // /widgets/:id/ownership
-  if (rest.length === 1 && rest[0] === 'ownership' && method === 'POST') {
-    return { kind: 'ownership_transfer', widgetId };
+  if (rest[0] === 'ownership') {
+    if (rest.length === 1 && method === 'POST') return { kind: 'ownership_transfer', widgetId };
+    if (rest.length === 1 && method === 'GET') return { kind: 'ownership_review', widgetId };
+    if (rest.length === 2 && rest[1] === 'respond' && method === 'POST')
+      return { kind: 'ownership_respond', widgetId };
   }
   // /widgets/:id/lifecycle
   if (rest.length === 1 && rest[0] === 'lifecycle' && method === 'POST') {
@@ -105,6 +140,14 @@ export function resolveRoute(method: string, pathname: string): ApiRoute {
 
   const parts = segments(pathname);
   if (parts?.[0] === 'widgets') return resolveWidgetRoute(method, parts);
+  if (parts?.[0] === 'invites' && parts[1]) {
+    const token = parts[1];
+    if (parts.length === 2 && method === 'GET') return { kind: 'invitation_review', token };
+    if (parts.length === 3 && method === 'POST') {
+      if (parts[2] === 'accept') return { kind: 'invitation_accept', token };
+      if (parts[2] === 'decline') return { kind: 'invitation_decline', token };
+    }
+  }
 
   return { kind: 'not_found' };
 }

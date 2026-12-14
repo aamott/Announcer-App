@@ -27,6 +27,7 @@ export type EmailKind =
   | 'collaboration.invite_revoked'
   | 'collaboration.collaborator_removed'
   | 'collaboration.role_changed'
+  | 'collaboration.ownership_transfer_requested'
   | 'collaboration.ownership_transferred';
 
 /** The rendered output of a template builder: a complete, sendable email body. */
@@ -131,17 +132,36 @@ export interface PaymentFailureEmailInput {
   readonly reason?: string;
 }
 
-/** Input for the "you've been invited to collaborate" template. */
-export interface InviteSentEmailInput {
+/** Shared details for the "you've been invited to collaborate" template. */
+interface InviteSentEmailBase {
   /** Name of the person who sent the invite. */
   readonly inviterName: string;
   /** Name of the widget the invitee is being added to. */
   readonly widgetName: string;
   /** Role the invitee is being granted. */
   readonly role: Role;
-  /** Absolute URL to accept the invitation. */
-  readonly acceptUrl: string;
 }
+
+/** Legacy direct-accept email input, retained for existing callers. */
+export type InviteSentEmailInput = InviteSentEmailBase &
+  (
+    | {
+        /** Absolute URL to accept the invitation directly. */
+        readonly acceptUrl: string;
+        readonly reviewUrl?: never;
+        readonly expiresAt?: never;
+        readonly inviterEmail?: never;
+      }
+    | {
+        /** Absolute URL to the signed-in invitation review page. */
+        readonly reviewUrl: string;
+        /** ISO timestamp when this invitation expires. */
+        readonly expiresAt: string;
+        /** Email address of the person who sent the invitation. */
+        readonly inviterEmail: string;
+        readonly acceptUrl?: never;
+      }
+  );
 
 /** Input for the "your invite was accepted" template (sent to the inviter/owner). */
 export interface InviteAcceptedEmailInput {

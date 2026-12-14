@@ -26,6 +26,7 @@ PAYG_ACTIVATED = "false"
 HOSTED_BILLING_ENABLED = "false"
 # Dev-only auth bypass. MUST be "false" in production.
 ALLOW_DEV_AUTH = "false"
+WIDGET_INVITATIONS_ENABLED = "true"
 # Public dashboard base URL for collaboration links (invite accept URL).
 # Falls back to the first ALLOWED_ORIGINS entry when unset.
 DASHBOARD_URL = "https://announceit-dashboard.pages.dev"
@@ -43,4 +44,5 @@ ALLOWED_ORIGINS = "https://develop.announceit-dashboard.pages.dev,https://develo
 PAYG_ACTIVATED = "true"
 HOSTED_BILLING_ENABLED = "true"
 ALLOW_DEV_AUTH = "false"
+WIDGET_INVITATIONS_ENABLED = "true"
 DASHBOARD_URL = "https://develop.announceit-dashboard.pages.dev"

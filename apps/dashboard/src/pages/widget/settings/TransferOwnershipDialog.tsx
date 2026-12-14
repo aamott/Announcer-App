@@ -37,6 +37,8 @@ export function TransferOwnershipDialog({
   onTransferred,
 }: TransferOwnershipDialogProps) {
   const [members, setMembers] = useState<readonly CollaboratorView[] | null>(null);
+  const [usesRequests, setUsesRequests] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [transferring, setTransferring] = useState(false);
@@ -48,10 +50,12 @@ export function TransferOwnershipDialog({
     setLoadError(null);
     setTransferError(null);
     setSelectedUserId('');
+    setRequested(false);
     fetchCollaborators(widgetId)
       .then((data) => {
         // Only ACTIVE members are eligible targets — a pending invitation
         // cannot receive ownership because the invitee has no access yet.
+        setUsesRequests(data.invitations !== undefined);
         setMembers(data.collaborators.filter((c) => !c.isOwner && c.accepted));
       })
       .catch((e: unknown) =>
@@ -68,8 +72,13 @@ export function TransferOwnershipDialog({
     setTransferring(true);
     setTransferError(null);
     try {
-      await transferOwnership(widgetId, selectedUserId);
-      onTransferred();
+      const result = await transferOwnership(widgetId, selectedUserId);
+      if ('state' in result) {
+        setRequested(true);
+        setTransferring(false);
+      } else {
+        onTransferred();
+      }
     } catch (e) {
       setTransferError(e instanceof Error ? e.message : 'Failed to transfer ownership.');
       setTransferring(false);
@@ -116,7 +125,13 @@ export function TransferOwnershipDialog({
         new owner&apos;s account, and their plan and spending controls apply immediately. This
         cannot be undone by you — only the new owner can transfer it back.
       </span>
-      {membersArea}
+      {requested ? (
+        <span className="block text-caption text-muted">
+          Request sent. The recipient must accept before ownership changes.
+        </span>
+      ) : (
+        membersArea
+      )}
       {transferError ? <StatusMessage tone="error">{transferError}</StatusMessage> : null}
     </span>
   );
@@ -126,9 +141,9 @@ export function TransferOwnershipDialog({
       open={open}
       title="Transfer ownership"
       description={description}
-      confirmLabel="Transfer ownership"
+      confirmLabel={usesRequests ? 'Request ownership transfer' : 'Transfer ownership'}
       loading={transferring}
-      disabled={selectedUserId.length === 0}
+      disabled={selectedUserId.length === 0 || requested}
       onConfirm={() => void confirmTransfer()}
       onCancel={onClose}
     />

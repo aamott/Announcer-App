@@ -32,7 +32,7 @@ Busy submissions disable their fieldset, expose `aria-busy`, preserve input valu
 
 ## Ownership rules
 
-Exactly one Owner per widget. Transfer requires explicit confirmation and an already-accepted collaborator recipient; the prior Owner becomes an active Editor. The service-role-only database transfer transaction validates the live widget, current owner, recipient, and recipient's own widget/collaborator quotas before mutation, reconciles membership and audit state atomically, and never drops collaborators to make an over-cap transfer fit. Future usage billing and serving-limit responsibility move to the new owner when the transfer commits.
+Exactly one Owner per widget. An owner can request transfer to an active collaborator. That recipient must accept and explicitly consent to taking on future usage billing. They can decline, and the owner can cancel. When the transfer commits, the prior owner becomes an active Editor. The service-role-only database transfer transaction validates the live widget, current owner, recipient, and recipient's own widget/collaborator quotas before mutation, reconciles membership and audit state atomically, and never drops collaborators to make an over-cap transfer fit. Future usage billing and serving-limit responsibility move to the new owner when the transfer commits.
 
 ## Collaboration limits
 
@@ -42,13 +42,13 @@ Exactly one Owner per widget. Transfer requires explicit confirmation and an alr
 | Standard | 5                              |
 | Premium  | Unlimited                      |
 
-Pending invitations consume seats: every collaborator row counts regardless of acceptance. The database enforces the seat limit from the widget owner's tier and returns that tier on a quota conflict (`features/database.md`). The API maps that result to the sharing limit message.
+Accepted members and unexpired pending invitations consume seats. Declining, revoking, or letting a pending invitation expire releases its seat. The database locks the widget quota across both tables and treats acceptance as a seat conversion. See `features/database.md`.
 
 ## Sharing
 
-Permissions via invitation; accepted before active. Owner-facing people management lives in the widget Share dialog (toolbar or `/widgets/:id?share=1`) and uses only the API-worker operations: list collaborators, invite, change role, and remove. Non-owners never see those management controls; a valid sharing deep link instead shows their read-only access state or pending-invitation acceptance path.
+The Share dialog lets owners invite by email, choose a role, change a pending role, resend, copy an active link, or revoke an invitation. Owners can send the same invitation to existing or future accounts. Invite emails link to review, where accepting requires a confirmed matching account with no email change pending. The review is safe to open without responding. Declining via the link requires a separate confirmation. Invitations expire after 30 days. The legacy widget sharing link still accepts invites for the signed-in verified recipient.
 
-Current invitation limitation: invitations are keyed to an existing `users` row, so the invite endpoint returns 404 for an email with no AnnounceIt account ("Ask them to sign up first"). The dashboard must surface that result rather than pretending token invitations exist. Resend, cancel/revoke, copy-link, expiry, and no-account email/token invitations are not available until `plan:collaboration-invitation-flow`. Pending rows can be re-roled or deleted through the existing collaborator endpoints, but the UI does not relabel deletion as a distinct cancel/revoke capability.
+Tokens and pending-invitation addresses are available only to the owner and through the recipient review link. The Widgets page Owned and Shared filters use current account ownership without additional fetches.
 
 Soft-deleted widget tombstones are immutable to customer sharing/ownership operations: collaborator listing, invites, role changes, removals, invite acceptance, and ownership transfer all fail with 409 before mutation or notification. Dashboard role discovery suppresses stale collaborator roles for tombstoned widgets using the same bounded account-level collaborator query (no per-widget fanout) and continues to fail closed on errors.
 

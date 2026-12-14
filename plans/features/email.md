@@ -41,3 +41,5 @@ A delivery or response failure after a collaboration commit leaves the reservati
 ## Required tests
 
 Template/unit tests per notification type; integration with notification store.
+
+An invite email is sent to the specified address whether or not it belongs to an account. Its review link explains the role, expiry, and how to ignore an unexpected invite. An ownership request sends its recipient a link to review the widget and acknowledge future billing responsibility. Completion still sends both ownership notices from the same transaction as the transfer.
