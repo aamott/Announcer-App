@@ -30,7 +30,7 @@ export function usePublishableWidgets(widgets: readonly Widget[]): PublishableWi
     if (!roles) return [];
     return widgets.filter((w) => {
       const role = roles.get(w.id);
-      return role ? can(role, 'announcement.create') : false;
+      return w.type === 'announcement' && role !== undefined && can(role, 'announcement.create');
     });
   }, [widgets, roles]);
 

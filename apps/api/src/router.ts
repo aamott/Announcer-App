@@ -19,6 +19,7 @@ export type ApiRoute =
       readonly widgetId: string;
     }
   | { readonly kind: 'widget_membership'; readonly widgetId: string }
+  | { readonly kind: 'widget_callout'; readonly widgetId: string }
   // Widget lifecycle (owner-only): activate/draft/archive/delete transitions.
   | { readonly kind: 'widget_lifecycle'; readonly widgetId: string }
   // Admin lookup (WP-13). Query is passed via `?q=`.
@@ -60,6 +61,10 @@ function resolveWidgetRoute(method: string, parts: string[]): ApiRoute {
   const widgetId = parts[1];
   if (!widgetId) return { kind: 'not_found' };
   const rest = parts.slice(2);
+
+  if (rest.length === 1 && rest[0] === 'callout' && method === 'PATCH') {
+    return { kind: 'widget_callout', widgetId };
+  }
 
   if (rest[0] === 'invitations' && rest[1]) {
     const invitationId = rest[1];

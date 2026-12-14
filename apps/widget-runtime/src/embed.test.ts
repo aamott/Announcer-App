@@ -92,7 +92,7 @@ describe('embed loader execution', () => {
     expect(mount.getAttribute('data-announceit-state')).toBe('loading');
     expect(mount.getAttribute('aria-busy')).toBe('true');
     expect(mount.style.minHeight).toBe('3rem');
-    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Loading announcements');
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Loading widget');
 
     resolveFetch({ ok: true, json: async () => contentPayload() });
     await flush();
@@ -138,9 +138,7 @@ describe('embed loader execution', () => {
 
     expect(mount.getAttribute('data-announceit-state')).toBe('error');
     expect(mount.getAttribute('aria-busy')).toBe('false');
-    expect(mount.querySelector('[role="alert"]')?.textContent).toBe(
-      'Unable to load announcements.',
-    );
+    expect(mount.querySelector('[role="alert"]')?.textContent).toBe('Unable to load widget.');
   });
 
   it('keeps cached content visible when a later fetch fails', async () => {

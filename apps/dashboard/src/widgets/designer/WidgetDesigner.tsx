@@ -12,7 +12,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import type { WidgetConfig } from '@announceit/types';
+import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
 import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { useSession } from '../../auth/SessionContext.js';
@@ -29,6 +29,7 @@ export interface WidgetDesignerProps {
   readonly widgetId: string;
   readonly widgetName: string;
   readonly config: WidgetConfig;
+  readonly widgetType?: WidgetType;
   /** Editors/owners receive edit controls; other deep-linked roles get read-only. */
   readonly canEdit: boolean;
   /** Persists the config and returns the authoritative saved document; rejects to surface an error. */
@@ -76,6 +77,7 @@ export function WidgetDesigner({
   widgetId,
   widgetName,
   config,
+  widgetType = 'announcement',
   canEdit,
   onSave,
 }: WidgetDesignerProps) {
@@ -86,7 +88,7 @@ export function WidgetDesigner({
     loading: announcementsLoading,
     error: announcementsError,
     reload: reloadAnnouncements,
-  } = useAnnouncements(widgetId);
+  } = useAnnouncements(widgetId, widgetType === 'announcement');
 
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
   const [mode, setMode] = useState<EditorMode>('design');
@@ -102,6 +104,7 @@ export function WidgetDesigner({
   const blocker = useBlocker(canEdit && dirty);
 
   const previewContent = useMemo<PreviewContent>(() => {
+    if (widgetType === 'callout') return { status: 'ready', announcements: [] };
     if (announcementsLoading) return { status: 'loading' };
     if (announcementsError) {
       return {
@@ -122,6 +125,7 @@ export function WidgetDesigner({
     announcementsLoading,
     config.maxItems,
     reloadAnnouncements,
+    widgetType,
   ]);
 
   const previewConfig = useMemo<WidgetConfig>(
@@ -347,6 +351,7 @@ export function WidgetDesigner({
         >
           <WidgetPreview
             config={previewConfig}
+            widgetType={widgetType}
             content={previewContent}
             viewport={viewport}
             onViewportChange={setViewport}
@@ -354,7 +359,7 @@ export function WidgetDesigner({
             onPageContextChange={preferences.setContext}
             customColor={preferences.customColor}
             onCustomColorChange={preferences.setCustomColor}
-            onReloadContent={reloadAnnouncements}
+            {...(widgetType === 'announcement' && { onReloadContent: reloadAnnouncements })}
           />
         </main>
       </div>

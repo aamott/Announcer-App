@@ -36,6 +36,7 @@ import { AnnouncementEditorSheet } from '../../content/AnnouncementEditorSheet.j
 import type { AnnouncementFormValues } from '../../content/AnnouncementEditor.js';
 import { WidgetPageHeader } from './WidgetPageHeader.js';
 import { AnnouncementsSection } from './AnnouncementsSection.js';
+import { CalloutSection } from './CalloutSection.js';
 import { SitePreviewCard } from './SitePreviewCard.js';
 import { ShareSheet } from './ShareSheet.js';
 import { rowVerbPatch, type RowVerb } from './widgetPageCopy.js';
@@ -118,7 +119,7 @@ function WidgetPageInner({
   readonly widgetState: WidgetState;
   readonly onShareOpen: () => void;
 }) {
-  const { widget, loading, error, reload } = widgetState;
+  const { widget, loading, error, reload, setWidget } = widgetState;
   const roleState = useWidgetRole();
   const role = roleState?.status === 'ready' ? roleState.role : null;
 
@@ -127,7 +128,7 @@ function WidgetPageInner({
     loading: announcementsLoading,
     error: announcementsError,
     reload: reloadAnnouncements,
-  } = useAnnouncements(widgetId);
+  } = useAnnouncements(widgetId, widget?.type === 'announcement');
   const actions = useAnnouncementActions(reloadAnnouncements);
 
   // Monthly views are best-effort: they fill in when the rollup lands and the
@@ -201,7 +202,7 @@ function WidgetPageInner({
   // the shared widget after accepting rather than being routed into owner
   // onboarding. While role resolution is still in flight, keep the loading
   // skeleton so an owner does not flash the wrong surface.
-  if (widget.firstServedAt === null) {
+  if (widget.type === 'announcement' && widget.firstServedAt === null) {
     if (roleState?.status === 'loading') return <WidgetPageSkeleton />;
     if (role === 'owner') return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
@@ -263,45 +264,57 @@ function WidgetPageInner({
         onShareOpen={onShareOpen}
       />
 
-      {actions.notice ? (
-        <div className="mt-4">
-          <StatusMessage tone="success">{actions.notice}</StatusMessage>
-        </div>
-      ) : null}
-      {!editor && actions.error ? (
-        <div className="mt-4">
-          <StatusMessage tone="error">{actions.error}</StatusMessage>
-        </div>
-      ) : null}
+      {widget.type === 'callout' ? (
+        <CalloutSection
+          key={widget.id}
+          widget={widget}
+          canEdit={role !== null && can(role, 'widget.content.edit')}
+          showSetup={role === 'owner' && widget.firstServedAt === null}
+          onSave={setWidget}
+        />
+      ) : (
+        <>
+          {actions.notice ? (
+            <div className="mt-4">
+              <StatusMessage tone="success">{actions.notice}</StatusMessage>
+            </div>
+          ) : null}
+          {!editor && actions.error ? (
+            <div className="mt-4">
+              <StatusMessage tone="error">{actions.error}</StatusMessage>
+            </div>
+          ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-widget-body">
-        {announcementsNode}
+          <div className="mt-6 grid gap-6 lg:grid-cols-widget-body">
+            {announcementsNode}
 
-        {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
-        <div className="hidden lg:mt-21 lg:block">
-          <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
-            <SitePreviewCard
-              widget={widget}
-              announcements={announcements}
-              canDesign={canDesign}
-              restricted={restricted}
-            />
+            {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
+            <div className="hidden lg:mt-21 lg:block">
+              <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
+                <SitePreviewCard
+                  widget={widget}
+                  announcements={announcements}
+                  canDesign={canDesign}
+                  restricted={restricted}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <AnnouncementEditorSheet
-        isOpen={editor !== null}
-        onClose={() => setEditor(null)}
-        onSubmit={handleSubmit}
-        busy={actions.busy}
-        error={actions.error}
-        submitLabel={editing ? 'Save changes' : 'Publish announcement'}
-        widgetLabel={widget.name}
-        announcementId={editing?.id}
-        initial={editing}
-        onDelete={editing ? () => handleDelete(editing) : undefined}
-      />
+          <AnnouncementEditorSheet
+            isOpen={editor !== null}
+            onClose={() => setEditor(null)}
+            onSubmit={handleSubmit}
+            busy={actions.busy}
+            error={actions.error}
+            submitLabel={editing ? 'Save changes' : 'Publish announcement'}
+            widgetLabel={widget.name}
+            announcementId={editing?.id}
+            initial={editing}
+            onDelete={editing ? () => handleDelete(editing) : undefined}
+          />
+        </>
+      )}
     </section>
   );
 }

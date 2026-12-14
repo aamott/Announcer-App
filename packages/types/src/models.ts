@@ -11,8 +11,7 @@ import type { Tier } from './tiers.js';
 /** ISO-8601 timestamp string (UTC). */
 export type IsoTimestamp = string;
 
-export type WidgetType = 'announcement';
-// Future: 'blog' | 'changelog' | 'status' | 'newsletter' (Phase 2+).
+export type WidgetType = 'announcement' | 'callout';
 
 /**
  * Customer-facing lifecycle state of a widget.
@@ -63,12 +62,21 @@ export interface WidgetConfig {
   readonly restrictedMessage?: string | null;
   /** Exact embedding domains controlled by the owner. An empty list leaves included views open. */
   readonly allowedDomains?: readonly string[];
+  /** Inline content for a Callout, saved separately from appearance settings. */
+  readonly callout?: CalloutContent;
   /**
    * Maximum number of announcements rendered in the feed.
    * Missing, `null`, and invalid legacy values use the default feed size.
    * Runtime caps the effective value at 25 and floors fractional values.
    */
   readonly maxItems: number | null;
+}
+
+export interface CalloutContent {
+  readonly heading: string;
+  readonly body: string;
+  readonly linkLabel: string;
+  readonly linkUrl: string;
 }
 
 export interface Widget {

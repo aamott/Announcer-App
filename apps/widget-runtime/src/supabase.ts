@@ -16,6 +16,7 @@ import {
   type Tier,
   type WidgetConfig,
   type WidgetStatus,
+  type WidgetType,
 } from '@announceit/types';
 import type { Env } from './env.js';
 
@@ -81,6 +82,7 @@ export interface WidgetRow {
   readonly owner_id: string;
   readonly owner?: { readonly subscription: OwnerSubscription | null } | null;
   readonly config: WidgetConfig;
+  readonly type?: WidgetType;
   /** Lifecycle columns. Optional so pre-lifecycle rows/fixtures remain valid. */
   readonly status?: WidgetStatus;
   readonly deleted_at?: string | null;
@@ -134,7 +136,7 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
   if (!/^[a-f0-9]{4}(?:-?[a-f0-9]{4}){7}$/i.test(widgetId)) return null;
   const c = creds(env);
   const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
-  const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at`;
+  const lifecycleUrl = `${baseQuery}&select=id,owner_id,type,config,status,deleted_at,first_served_at`;
   const subscription = `owner:users!widgets_owner_id_fkey(subscription:subscriptions!subscriptions_user_id_fkey(${ownerSubscriptionColumns(env)}))`;
   const options = { headers: headers(c) };
   const withRevision = env.CF_VERSION_METADATA?.id ? ',content_revision' : '';
@@ -150,7 +152,7 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
     if (!(await isUnknownColumnError(res, /status|deleted_at|first_served_at/))) {
       throw new Error(`fetchWidget failed: ${res.status}`);
     }
-    const legacyUrl = `${baseQuery}&select=id,owner_id,config&limit=1`;
+    const legacyUrl = `${baseQuery}&select=id,owner_id,type,config&limit=1`;
     const legacyRes = await fetch(legacyUrl, options);
     if (!legacyRes.ok) throw new Error(`fetchWidget legacy fallback failed: ${legacyRes.status}`);
     const rows = (await legacyRes.json()) as WidgetRow[];

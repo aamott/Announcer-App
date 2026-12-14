@@ -47,9 +47,11 @@ export async function loadCachedWidgetContent(
   const started = Date.now();
   const [payload, next] = await Promise.all([
     load(),
-    nextWidgetContentTransition(env, widget.id, new Date(started).toISOString()).catch(
-      () => undefined,
-    ),
+    widget.type === 'callout'
+      ? null
+      : nextWidgetContentTransition(env, widget.id, new Date(started).toISOString()).catch(
+          () => undefined,
+        ),
   ]);
   if (next === undefined) return payload;
   const ceiling = started + MAX_SNAPSHOT_SECONDS * 1_000;

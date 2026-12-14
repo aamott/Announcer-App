@@ -98,7 +98,7 @@ export function WidgetPageHeader({
               <span className={cn('font-semibold', HEADLINE_TONES[headline.tone])}>
                 ● {headline.text}
               </span>
-              {active ? (
+              {active && widget.type === 'announcement' ? (
                 <>
                   {' · '}
                   {countsSummary(liveCount, scheduledCount)}
@@ -124,7 +124,7 @@ export function WidgetPageHeader({
                 text-micro font-semibold text-info
               "
             >
-              {sharedAccessLine(role)}
+              {sharedAccessLine(role, widget.type === 'callout')}
             </p>
           ) : null}
         </div>
