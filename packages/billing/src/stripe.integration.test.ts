@@ -1,13 +1,12 @@
 /** Stripe adapter and usage-harness checks with disposable sandbox customers. */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { evaluateSpending } from './index.js';
+import { evaluateSpending, overageViews, paygChargeCents } from './index.js';
 import { generateUsageEvents, totalViews } from './harness.js';
 import {
   changeSubscriptionTier,
   createStripe,
   createSubscription,
   createTestCustomerWithCard,
-  paygCentsForViews,
   resolveTierPrices,
   runThresholdBilling,
 } from './stripe.js';
@@ -15,8 +14,6 @@ import { paygCentsPerView, THRESHOLD_BILLING_CENTS } from '@announceit/types';
 
 const secretKey = process.env.STRIPE_SECRET_KEY;
 const run = describe.skipIf(!/^[sr]k_test_/.test(secretKey ?? ''));
-
-const RATE = { centsPerView: paygCentsPerView('standard') };
 
 run('PAYG threshold billing (Stripe test mode)', () => {
   let stripe: ReturnType<typeof createStripe>;
@@ -57,7 +54,10 @@ run('PAYG threshold billing (Stripe test mode)', () => {
     const events = generateUsageEvents({ widgetId: 'w-it', totalViews: 300_000, buckets: 30 });
     expect(totalViews(events)).toBe(300_000);
 
-    const accruedCents = paygCentsForViews('standard', totalViews(events), RATE);
+    const accruedCents = paygChargeCents(
+      overageViews('standard', totalViews(events)),
+      paygCentsPerView('standard'),
+    );
     expect(accruedCents).toBeGreaterThanOrEqual(THRESHOLD_BILLING_CENTS);
 
     const customer = await createFixtureCustomer('payg-cross');

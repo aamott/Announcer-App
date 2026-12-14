@@ -12,15 +12,7 @@
  * attempt payment. Below threshold, usage is billed normally at cycle renewal.
  */
 import Stripe from 'stripe';
-import type { Tier } from '@announceit/types';
 import { DEFAULT_TIER_PRICE_CENTS, THRESHOLD_BILLING_CENTS } from '@announceit/types';
-import { overageViews, paygChargeCents } from './index.js';
-
-/** Pay-as-you-go pricing for overage views. */
-export interface PaygRate {
-  /** Charge per overage view, in (fractional) cents. */
-  readonly centsPerView: number;
-}
 
 /**
  * Clients proven to be test-mode. Only clients created by `createStripe` from
@@ -51,35 +43,6 @@ function assertTestModeClient(stripe: Stripe, helper: string): void {
       `${helper} is TEST MODE ONLY: pass a client created by createStripe() with an sk_test_/rk_test_ key.`,
     );
   }
-}
-
-/**
- * Converts a period's total views into PAYG charge in whole cents for a tier.
- *
- * @param tier - Subscription tier (determines included allowance).
- * @param views - Total views recorded in the period.
- * @param rate - PAYG rate.
- * @returns Whole-cent charge for overage beyond the included allowance.
- */
-export function paygCentsForViews(tier: Tier, views: number, rate: PaygRate): number {
-  return paygChargeCents(overageViews(tier, views), rate.centsPerView);
-}
-
-/**
- * Returns an existing customer by id, or creates a new one.
- *
- * @param stripe - Stripe client.
- * @param params - Existing customer id (reused if present) and/or an email.
- */
-export async function ensureCustomer(
-  stripe: Stripe,
-  params: { customerId?: string | null; email?: string | null },
-): Promise<Stripe.Customer> {
-  if (params.customerId) {
-    const existing = await stripe.customers.retrieve(params.customerId);
-    if (!existing.deleted) return existing;
-  }
-  return stripe.customers.create(params.email ? { email: params.email } : {});
 }
 
 /**
@@ -124,14 +87,6 @@ export const TIER_PRICE_LOOKUP_KEYS = {
 export interface TierPriceIds {
   readonly standard: string;
   readonly premium: string;
-}
-
-async function findTierPrice(stripe: Stripe, lookupKey: string): Promise<Stripe.Price | null> {
-  const existing = await stripe.prices.list({
-    lookup_keys: [lookupKey],
-    limit: 1,
-  });
-  return existing.data[0] ?? null;
 }
 
 /**
@@ -182,96 +137,6 @@ function tierPriceTermsMatch(price: Stripe.Price, amountCents: number): boolean 
     price.recurring?.interval === 'month' &&
     price.recurring.interval_count === 1
   );
-}
-
-function priceProductId(price: Stripe.Price): string {
-  return typeof price.product === 'string' ? price.product : price.product.id;
-}
-
-/**
- * Ensures recurring monthly prices exist for the paid tiers, reusing them by
- * lookup key. Idempotent: safe to run repeatedly and race-tolerant. Stable
- * idempotency keys make concurrent cold-start calls replay the same product
- * and price creation. Because Stripe price amounts are immutable, an outdated
- * lookup-key holder is replaced by a new price and the lookup key transfers
- * atomically; the superseded price is then archived so new subscriptions use
- * only the current amount. Existing subscriptions are not rewritten.
- *
- * @param stripe - Stripe client.
- * @returns The Stripe price IDs for the standard and premium tiers.
- */
-export async function ensureTierPrices(stripe: Stripe): Promise<TierPriceIds> {
-  async function ensureOne(
-    tier: 'standard' | 'premium',
-    lookupKey: string,
-    amountCents: number,
-  ): Promise<string> {
-    const existing = await findTierPrice(stripe, lookupKey);
-    if (existing && tierPriceTermsMatch(existing, amountCents)) {
-      if (existing.active) return existing.id;
-      const reactivated = await stripe.prices.update(
-        existing.id,
-        { active: true },
-        { idempotencyKey: `announceit-tier-price-reactivate:${existing.id}` },
-      );
-      return reactivated.id;
-    }
-
-    const productId = existing
-      ? priceProductId(existing)
-      : (
-          await stripe.products.create(
-            {
-              name: `AnnounceIt ${tier[0]?.toUpperCase()}${tier.slice(1)}`,
-              metadata: { announceit_tier: tier },
-            },
-            // Stable singleton idempotency keys: concurrent cold-start calls
-            // replay the same product creation rather than manufacturing duplicates.
-            { idempotencyKey: `announceit-tier-product:${lookupKey}` },
-          )
-        ).id;
-
-    try {
-      const price = await stripe.prices.create(
-        {
-          product: productId,
-          currency: 'usd',
-          unit_amount: amountCents,
-          recurring: { interval: 'month' },
-          lookup_key: lookupKey,
-          transfer_lookup_key: true,
-          metadata: { announceit_tier: tier },
-        },
-        // Include the immutable terms: reusing an idempotency key with a
-        // different amount would replay the old price instead of provisioning
-        // the logically new launch price.
-        { idempotencyKey: `announceit-tier-price:${lookupKey}:usd:${amountCents}:month` },
-      );
-      if (existing && existing.id !== price.id && existing.active) {
-        await stripe.prices.update(
-          existing.id,
-          { active: false },
-          {
-            idempotencyKey: `announceit-tier-price-archive:${existing.id}:replaced-by:${price.id}`,
-          },
-        );
-      }
-      return price.id;
-    } catch (err) {
-      // Lookup-key collision recovery: a concurrent cold-start call won the
-      // race. Re-list and adopt the winner only when its immutable terms match;
-      // rethrow anything else rather than silently using the wrong amount.
-      const winner = await findTierPrice(stripe, lookupKey);
-      if (winner?.active && tierPriceTermsMatch(winner, amountCents)) return winner.id;
-      throw err;
-    }
-  }
-
-  const [standard, premium] = await Promise.all([
-    ensureOne('standard', TIER_PRICE_LOOKUP_KEYS.standard, DEFAULT_TIER_PRICE_CENTS.standard),
-    ensureOne('premium', TIER_PRICE_LOOKUP_KEYS.premium, DEFAULT_TIER_PRICE_CENTS.premium),
-  ]);
-  return { standard, premium };
 }
 
 /**

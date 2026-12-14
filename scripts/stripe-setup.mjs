@@ -146,7 +146,7 @@ export async function main(env = process.env, deps = {}) {
     error('STRIPE_SETUP_SECRET_KEY (or STRIPE_SECRET_KEY fallback) is required.');
     return 1;
   }
-  if (!secretKey.includes('test')) {
+  if (!/^[sr]k_test_/.test(secretKey)) {
     error('Refusing to run: STRIPE_SECRET_KEY does not look like a test-mode key.');
     return 1;
   }
