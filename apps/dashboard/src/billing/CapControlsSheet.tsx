@@ -37,8 +37,10 @@ function parseCapInput(raw: string): { capCents: number | null; valid: boolean }
   const trimmed = raw.trim();
   if (trimmed === '') return { capCents: null, valid: true };
   const dollars = Number(trimmed);
-  if (!Number.isFinite(dollars) || dollars <= 0) return { capCents: null, valid: false };
-  return { capCents: Math.round(dollars * 100), valid: true };
+  const capCents = Math.round(dollars * 100);
+  if (!Number.isInteger(capCents) || capCents <= 0 || capCents > 2_147_483_647)
+    return { capCents: null, valid: false };
+  return { capCents, valid: true };
 }
 
 export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapControlsSheetProps) {
@@ -60,7 +62,7 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
   }, [open, status.paygEnabled, status.spendingCapCents]);
 
   const { capCents, valid } = parseCapInput(capDollars);
-  const capInvalid = enabled && (!valid || capCents === null);
+  const capInvalid = !valid || (enabled && capCents === null);
   // Blocking warning state (spec §3.3): a cap below current accrued spend may
   // restrict widgets immediately, so the confirm becomes an explicit choice.
   const alreadyExceeded = capCents !== null && capCents <= status.accruedCents;
@@ -103,7 +105,7 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
       <FormField
         label={COPY.dialogCapInputLabel}
         help={COPY.dialogCapInputHelp}
-        error={capInvalid && enabled ? COPY.dialogCapInvalid : undefined}
+        error={capInvalid ? COPY.dialogCapInvalid : undefined}
       >
         {(controlProps) => (
           <Input
@@ -145,7 +147,7 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
         </Button>
         <Button
           variant={alreadyExceeded ? 'danger' : 'primary'}
-          disabled={busy || capInvalid || !valid}
+          disabled={busy || capInvalid}
           onClick={() => void handleSave()}
         >
           {alreadyExceeded ? COPY.saveAnyway : COPY.saveCap}

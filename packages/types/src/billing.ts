@@ -49,6 +49,9 @@ export interface ServingRestrictionStatus {
 export interface BillingStatus {
   readonly tier: Tier;
   readonly status: SubscriptionStatus;
+  readonly checkoutAvailable?: boolean;
+  readonly hasBillingAccount?: boolean;
+  readonly checkoutPendingTier?: PaidTier | null;
   readonly paygEnabled: boolean;
   /** Whether the current tier permits PAYG at all. */
   readonly paygAvailable: boolean;
@@ -76,4 +79,10 @@ export interface UpdatePaygRequest {
 /** Request body for changing the subscription tier. */
 export interface ChangeSubscriptionRequest {
   readonly tier: Tier;
+}
+
+export type PaidTier = Exclude<Tier, 'free'>;
+
+export interface BillingRedirect {
+  readonly url: string;
 }

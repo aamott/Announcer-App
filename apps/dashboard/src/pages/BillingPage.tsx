@@ -13,9 +13,8 @@
  * - A billing fetch failure NEVER renders a restricted/cap warning — the
  *   architecture fails open and so does this page.
  * - No fake card details, invoice rows, projected costs, or restricted-state
- *   data the API does not provide. Payment-method and invoice sections are
- *   reserved integration points that render nothing until real endpoints
- *   exist (see the null-rendering slots at the bottom of this file).
+ *   data the API does not provide. Payment-method changes and invoices live
+ *   in Stripe's hosted billing portal.
  * - Cap enforcement is best-effort and fails open; copy never calls it a
  *   guarantee.
  *
@@ -27,7 +26,7 @@
  * Reactivation: `plan:release-1.1-payg` / `plan:payg-execution-loop`.
  */
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { BillingStatus, Tier } from '@announceit/types';
 import {
   AlertBanner,
@@ -41,23 +40,30 @@ import {
 } from '@announceit/ui';
 import { PermissionGate } from '../auth/PermissionGate.js';
 import { Page } from '../components/Page.js';
-import { changeSubscription, updatePayg, useBillingStatus } from '../api/billing.js';
+import {
+  changeSubscription,
+  createBillingPortalSession,
+  createCheckoutSession,
+  updatePayg,
+  useBillingStatus,
+} from '../api/billing.js';
 import { formatShortDateUtc, formatUsdCents } from '../format.js';
 import { formatViews } from '../analytics/metrics.js';
 import {
   billingBanner,
   PAYG_CONTROLS_VISIBLE,
-  SPENDING_CONTROLS_COPY,
   TIER_DISPLAY_NAMES,
 } from '../billing/billingCopy.js';
 import { CapControlsSheet } from '../billing/CapControlsSheet.js';
 import { PlanSection } from '../billing/PlanSection.js';
+import { BillingManagementSection } from '../billing/BillingManagementSection.js';
+import { SpendingControlsSection } from '../billing/SpendingControlsSection.js';
 
 /** Subscription status badge tone mapping (canonical state table §2.2). */
 const STATUS_BADGE: Record<BillingStatus['status'], { tone: BadgeTone; label: string }> = {
   active: { tone: 'success', label: 'Active' },
   past_due: { tone: 'danger', label: 'Payment failed' },
-  incomplete: { tone: 'warning', label: 'Setup incomplete' },
+  incomplete: { tone: 'neutral', label: 'Payment needed' },
   canceled: { tone: 'neutral', label: 'Canceled' },
 };
 
@@ -76,6 +82,8 @@ function meterState(status: BillingStatus): UsageMeterState {
 
 function BillingPanel() {
   const { status, loading, error, apply, reload } = useBillingStatus();
+  const [searchParams] = useSearchParams();
+  const checkoutReturn = searchParams.get('checkout');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -127,7 +135,28 @@ function BillingPanel() {
     }
   }
 
+  async function openStripeUrl(work: () => Promise<{ url: string }>): Promise<boolean> {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const { url } = await work();
+      window.location.assign(url);
+      return true;
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Unable to open Stripe');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openBillingManagement() {
+    return openStripeUrl(createBillingPortalSession);
+  }
+
   const banner = billingBanner(status);
+  const checkoutAvailable = status.checkoutAvailable !== false;
+  const canEditCap = status.baseCents > 0 || status.spendingCapCents !== null;
   const servingRestricted = status.servingRestriction.billableUsageBlocked;
   const allowanceRestricted = status.servingRestriction.allowanceRestricted;
   const moneyCapRestricted = status.servingRestriction.spendingCapBlocked;
@@ -141,7 +170,12 @@ function BillingPanel() {
       {banner ? (
         <AlertBanner tone={banner.tone} title={banner.title}>
           <p className="m-0 text-muted">{banner.body}</p>
-          {banner.action === 'cap' ? (
+          {banner.action === 'portal' && !checkoutAvailable ? (
+            <p className="m-0 mt-2 text-micro text-muted">
+              Online billing management is temporarily unavailable. Try again later.
+            </p>
+          ) : null}
+          {banner.action === 'cap' && canEditCap ? (
             <div className="mt-2.5 flex flex-wrap gap-2">
               <Button className="px-3 py-1.5 text-caption" onClick={() => setCapSheetOpen(true)}>
                 {banner.actionLabel}
@@ -158,7 +192,30 @@ function BillingPanel() {
               </Link>
             </div>
           ) : null}
+          {banner.action === 'portal' && checkoutAvailable && status.hasBillingAccount ? (
+            <div className="mt-2.5">
+              <Button
+                className="px-3 py-1.5 text-caption"
+                disabled={busy}
+                onClick={() => void openBillingManagement()}
+              >
+                {banner.actionLabel}
+              </Button>
+            </div>
+          ) : null}
         </AlertBanner>
+      ) : null}
+      {checkoutReturn === 'success' && status.tier === 'free' ? (
+        <AlertBanner tone="info" title="Waiting for Stripe to confirm your payment">
+          <Button variant="secondary" className="mt-2.5 px-3 py-1.5 text-caption" onClick={reload}>
+            Refresh billing status
+          </Button>
+        </AlertBanner>
+      ) : null}
+      {checkoutReturn === 'cancel' ? (
+        <StatusMessage tone="info">
+          You left Checkout. You can resume it from your plan options.
+        </StatusMessage>
       ) : null}
       {notice ? <StatusMessage tone="success">{notice}</StatusMessage> : null}
       {actionError ? <StatusMessage tone="error">{actionError}</StatusMessage> : null}
@@ -247,7 +304,7 @@ function BillingPanel() {
               {status.baseCents > 0 ? `${formatUsdCents(status.baseCents)}/mo` : 'Free'} · resets{' '}
               {resetDate}
             </p>
-            {status.paygAvailable ? (
+            {canEditCap ? (
               <Button
                 className="mt-1 px-3 py-1.5 text-caption"
                 onClick={() => setCapSheetOpen(true)}
@@ -327,12 +384,13 @@ function BillingPanel() {
             </ul>
           </section>
 
-          {/* Reserved invoice slot — renders nothing until a real endpoint exists. */}
-          <InvoicesSection />
-
           {/* Spending controls — cap stays at launch; PAYG rows are hidden
               behind the decision-4 seam inside the section. */}
-          <SpendingControlsSection status={status} onEdit={() => setCapSheetOpen(true)} />
+          <SpendingControlsSection
+            status={status}
+            canEdit={canEditCap}
+            onEdit={() => setCapSheetOpen(true)}
+          />
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
@@ -340,12 +398,15 @@ function BillingPanel() {
             status={status}
             busy={busy}
             onChangeTier={(tier: Tier) =>
-              run(() => changeSubscription(tier), `Switched to ${TIER_DISPLAY_NAMES[tier]}.`)
+              status.tier === 'free' && tier !== 'free'
+                ? openStripeUrl(() => createCheckoutSession(tier))
+                : run(() => changeSubscription(tier), `Switched to ${TIER_DISPLAY_NAMES[tier]}.`)
             }
           />
 
-          {/* Reserved payment-method slot — renders nothing until Stripe support exists. */}
-          <PaymentMethodSection />
+          {status.hasBillingAccount && checkoutAvailable ? (
+            <BillingManagementSection busy={busy} onOpen={() => void openBillingManagement()} />
+          ) : null}
 
           {/* Launch-final copy (decision 4). 1.1 reactivation: restore the
               pay-as-you-go mention alongside the estimate rows. */}
@@ -357,7 +418,7 @@ function BillingPanel() {
         </div>
       </div>
 
-      {status.paygAvailable ? (
+      {canEditCap ? (
         <CapControlsSheet
           open={capSheetOpen}
           status={status}
@@ -370,96 +431,6 @@ function BillingPanel() {
       ) : null}
     </div>
   );
-}
-
-/**
- * Spending-controls readout. The cap row and edit action always render for
- * tiers with possible monthly charges as an independent money-cap boundary.
- * The PAYG row is hidden (not disabled) behind the decision-4 seam
- * (`PAYG_CONTROLS_VISIBLE`) until the 1.1 execution loop exists; every string
- * flows from `SPENDING_CONTROLS_COPY`, so reactivation touches no structure.
- */
-function SpendingControlsSection({
-  status,
-  onEdit,
-}: {
-  readonly status: BillingStatus;
-  readonly onEdit: () => void;
-}) {
-  if (!status.paygAvailable) {
-    return (
-      <section
-        className="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
-        aria-label={SPENDING_CONTROLS_COPY.sectionTitle}
-      >
-        <h2 className="m-0 text-title font-semibold text-foreground">
-          {SPENDING_CONTROLS_COPY.sectionTitle}
-        </h2>
-        <p className="m-0 mt-3 text-caption text-muted">
-          {PAYG_CONTROLS_VISIBLE
-            ? SPENDING_CONTROLS_COPY.paygUnavailable(status.tier)
-            : SPENDING_CONTROLS_COPY.capUnavailable(status.tier)}
-        </p>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      className="rounded-card border border-border bg-surface p-4 shadow-card md:p-5"
-      aria-label={SPENDING_CONTROLS_COPY.sectionTitle}
-    >
-      <h2 className="m-0 text-title font-semibold text-foreground">
-        {SPENDING_CONTROLS_COPY.sectionTitle}
-      </h2>
-      <dl className="m-0 mt-3 flex flex-col gap-2.5 text-caption">
-        {PAYG_CONTROLS_VISIBLE ? (
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted">{SPENDING_CONTROLS_COPY.paygRowLabel}</dt>
-            <dd className="m-0 font-semibold text-foreground">
-              {status.paygEnabled ? SPENDING_CONTROLS_COPY.paygOn : SPENDING_CONTROLS_COPY.paygOff}
-            </dd>
-          </div>
-        ) : null}
-        <div className="flex items-center justify-between gap-4">
-          <dt className="text-muted">{SPENDING_CONTROLS_COPY.capRowLabel}</dt>
-          <dd className="m-0 font-semibold text-foreground tabular-nums">
-            {status.spendingCapCents !== null
-              ? formatUsdCents(status.spendingCapCents)
-              : SPENDING_CONTROLS_COPY.capUnset}
-          </dd>
-        </div>
-      </dl>
-      <div className="mt-4">
-        <Button variant="secondary" className="px-3 py-1.5 text-caption" onClick={onEdit}>
-          {SPENDING_CONTROLS_COPY.editControls}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/**
- * RESERVED INTEGRATION POINT — invoices.
- *
- * No invoice or receipt endpoint exists today, so this renders nothing: no
- * sample rows, no dead "Receipt" buttons. When the Stripe Billing Portal or an
- * invoice-summary API lands, mount the compact table (Date / Description /
- * Amount / Status / Receipt) here inside the left column.
- */
-function InvoicesSection() {
-  return null;
-}
-
-/**
- * RESERVED INTEGRATION POINT — payment method.
- *
- * No endpoint exposes card brand/last4 today, so this renders nothing — no
- * fake "Visa •••• 4242". Target slot: card summary + manage via the Stripe
- * Billing Portal, in the right rail under Plan.
- */
-function PaymentMethodSection() {
-  return null;
 }
 
 export function BillingPage() {
