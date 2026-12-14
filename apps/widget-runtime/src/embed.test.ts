@@ -192,6 +192,19 @@ describe('embed loader execution', () => {
     expect(mount.innerHTML).not.toMatch(/archived|deleted|draft|billing/i);
   });
 
+  it('shows the approval warning without widget content on copied embeds', async () => {
+    stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'unapproved-site' });
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.getAttribute('data-announceit-state')).toBe('unavailable');
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain(
+      'Ask the widget owner to approve this website or remove the embed code',
+    );
+    expect(mount.querySelector('[role="feed"]')).toBeNull();
+  });
+
   it('renders nothing yet for draft widgets (typed empty, not an error)', async () => {
     stubFetchOnce({ widgetId: 'widget-1', unavailable: true, state: 'empty' });
     const mount = mountEl();

@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BillingStatus } from '@announceit/types';
-import {
-  billingBanner,
-  PAYG_CONTROLS_VISIBLE,
-  planChangeCopy,
-  planRows,
-  SPENDING_CONTROLS_COPY,
-} from './billingCopy.js';
+import { billingBanner, planChangeCopy, planRows, SPENDING_CONTROLS_COPY } from './billingCopy.js';
 
 const base: BillingStatus = {
   tier: 'standard',
@@ -141,39 +135,28 @@ describe('planChangeCopy', () => {
     expect(copy.bullets.join(' ')).not.toContain('archived');
   });
 
-  it('never mentions pay as you go in launch copy (decision 4: PAYG hidden until 1.1)', () => {
-    // While PAYG_CONTROLS_VISIBLE is false the downgrade bullet must not
-    // reference a concept the user cannot see anywhere in the product.
-    for (const [current, target] of [
-      ['standard', 'free'],
-      ['premium', 'free'],
-      ['premium', 'standard'],
-      ['free', 'premium'],
-    ] as const) {
-      const copy = planChangeCopy(current, target);
-      expect(copy.bullets.join(' ')).not.toMatch(/pay as you go/i);
-      expect(copy.stripeNote).not.toMatch(/pay as you go/i);
-    }
+  it('notes that downgrading a paid PAYG tier turns PAYG off', () => {
+    expect(planChangeCopy('standard', 'free').bullets.join(' ')).toContain(
+      'Pay as you go turns off.',
+    );
+    expect(planChangeCopy('free', 'premium').bullets.join(' ')).not.toContain(
+      'Pay as you go turns off.',
+    );
   });
 });
 
-describe('launch copy surface (decision 4)', () => {
-  it('hides every PAYG string while the launch flag is off', () => {
-    expect(PAYG_CONTROLS_VISIBLE).toBe(false);
-    const launchVisibleCopy = [
-      SPENDING_CONTROLS_COPY.sectionTitle,
-      SPENDING_CONTROLS_COPY.capRowLabel,
-      SPENDING_CONTROLS_COPY.capUnavailable('free'),
-      SPENDING_CONTROLS_COPY.dialogExplainer,
-      SPENDING_CONTROLS_COPY.dialogCapInputHelp,
-      SPENDING_CONTROLS_COPY.dialogExceededWarning,
-    ].join(' ');
-    expect(launchVisibleCopy).not.toMatch(/pay as you go|payg/i);
+describe('spending controls copy', () => {
+  it('explains that the cap includes the plan fee and is required for PAYG', () => {
+    expect(SPENDING_CONTROLS_COPY.dialogExplainer(true)).toMatch(/plan fee and overage charges/i);
+    expect(SPENDING_CONTROLS_COPY.dialogPaygCapHelp).toMatch(/required to enable pay as you go/i);
+    expect(SPENDING_CONTROLS_COPY.dialogPaygHelp(25_000, '$0.75')).toMatch(
+      /earlier when it reaches \$5/i,
+    );
   });
 
   it('keeps cap copy honest: best-effort, never a guarantee', () => {
-    expect(SPENDING_CONTROLS_COPY.dialogExplainer).toContain('best-effort');
-    expect(SPENDING_CONTROLS_COPY.dialogExplainer).toContain('not a guarantee');
+    expect(SPENDING_CONTROLS_COPY.dialogExplainer(true)).toContain('best-effort');
+    expect(SPENDING_CONTROLS_COPY.dialogExplainer(true)).toContain('not a guarantee');
   });
 });
 

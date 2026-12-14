@@ -24,7 +24,9 @@ function buildBudgetWarning(input: BudgetWarningEmailInput): EmailContent {
     `Your AnnounceIt usage has reached ${input.usedPercent}% of your ${cap} monthly spending cap ` +
     `(${accrued} accrued so far this period).`;
   const guidance =
-    'When you reach 100% of your cap, billable widget views are paused until the next period or until you raise the cap.';
+    input.usedPercent === 100
+      ? 'Billable widget views are paused until the next billing period or until you raise the cap.'
+      : 'When you reach 100% of your cap, billable widget views are paused until the next period or until you raise the cap.';
   const action = 'Review your usage and spending cap on the Billing page.';
 
   const html = renderHtmlLayout({
@@ -61,6 +63,12 @@ export function buildBudgetWarning90Email(
   input: Omit<BudgetWarningEmailInput, 'usedPercent'>,
 ): EmailContent {
   return buildBudgetWarning({ ...input, usedPercent: 90 });
+}
+
+export function buildBudgetCappedEmail(
+  input: Omit<BudgetWarningEmailInput, 'usedPercent'>,
+): EmailContent {
+  return buildBudgetWarning({ ...input, usedPercent: 100 });
 }
 
 /**

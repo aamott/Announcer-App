@@ -1,49 +1,27 @@
 # Billing — PAYG, Caps & Thresholds
 
-Principles and tiers: `features/billing.md`.
+See [billing tiers and cost assumptions](billing.md) and [production activation gates](../../DEPLOYMENT.md#production-stripe-activation-gates).
 
-## PAYG — POSTPONED to release 1.1
+## Opt-in and accrual
 
-**Launch model: flat tiers + monthly view-allowance serving caps** (restricted state at the allowance while PAYG is inactive). PAYG is the first post-launch release — see `plan:release-1.1-payg`. While PAYG is not enabled for an account, allowance exhaustion restricts serving; once PAYG is validly enabled, overage views may serve and accrue subject to the money spending cap. Enforcement remains best-effort and fails open when billing data cannot load. Design below is the target 1.1 spec; metering (`usage_events`) already records from day one so 1.1 is a small delta.
+PAYG is off by default. An owner with an active Standard or Premium subscription can confirm the tier's published overage rate and a before-tax spending cap greater than the plan price. The signed-in dashboard displays the rate from the API. The API and widget runtime both require `PAYG_ACTIVATED=true`. Existing sandbox opt-ins from before these terms are reset by the migration.
 
-**Launch UI (decision 4, ruled):** PAYG is simply not visible — no controls, no estimate rows, no copy, no upsell. The dashboard hides every PAYG element behind the single `PAYG_CONTROLS_VISIBLE` seam in `apps/dashboard/src/billing/billingCopy.ts`; the spending-cap controls (cap row, adjust sheet) ship as an independent cost-control boundary alongside the launch view-allowance cap. Reactivation (`plan:payg-execution-loop`) flips the flag and restores the PAYG mentions marked in that file.
+After the account exhausts its included allowance, the runtime marks each fraud-screened view on an approved embed website with the active cycle ID. A widget without approved websites stops at the included allowance for its owner. The database attributes the view to the widget owner at serve time and only increments that owner's consenting cycle. This keeps earlier views, past owners' views, and best-effort outage responses out of the charge. A cap applies to the plan price plus recorded overage, rounded to whole cents. Parallel requests may serve before their usage commits. The ledger bounds the amount charged even when serving briefly exceeds the cap.
 
-The API and widget runtime both require `PAYG_ACTIVATED=true` before honoring account opt-ins. With the switch off, the API rejects new enablement and the widget applies the included allowance even if a stored mirror says PAYG is enabled. Spending cap changes and opt-outs remain available.
-
-When 1.1 ships: disabled by default. User must: enable PAYG → configure spending cap → confirm.
-
-## Spending cap
-
-User-defined max monthly spend. Includes subscription fees + PAYG charges. This money cap is independent of the included-view allowance boundary; either cap can restrict serving first.
+An owner can raise the cap or lower it to no less than current accrued spend. Opting out stops new overage while preserving any amount already accrued. Paid-tier changes require turning PAYG off first. When the plan changes within a period that already had PAYG, the new plan can opt back in after renewal. A failed renewal retains the paid tier's included allowance during Stripe's dunning window and pauses new PAYG accrual.
 
 ## Notifications
 
-| Threshold | Action                            |
-| --------- | --------------------------------- |
-| 80%       | Email + dashboard warning         |
-| 90%       | Email + dashboard warning         |
-| 100%      | Disable additional billable usage |
+The Billing page shows 80%, 90%, and 100% cap states. The scheduled worker sends the highest newly reached threshold per cycle through the durable notification pipeline. It skips lower thresholds crossed between runs. At 100%, the runtime restricts serving until the next billing period or a cap increase. An account without PAYG can also set an independent cap for flat-plan serving.
 
-## Threshold billing
+## Invoices
 
-Reduce unpaid balances. **Threshold: $5.00** — create, finalize, attempt payment. Remaining usage below threshold bills at subscription renewal.
+The scheduled API worker claims accrued unbilled overage once it reaches $5. It creates a standalone Stripe draft, attaches exactly one PAYG line, finalizes it, and attempts the payment. When Stripe creates the draft renewal invoice, the signed `invoice.created` webhook claims the closing cycle and adds its outstanding line before Stripe finalizes it. Ending a subscription without renewal waives any remaining overage below $5.
 
-## Stripe events to track
+A cycle reservation stores the operation key and amount before the first Stripe call. Threshold and renewal operations share it and cannot both claim the same spend. Successful writes advance the local billed amount. A lost response retries the same amount and Stripe keys for up to 20 hours. Older unresolved operations require operator reconciliation against Stripe before further billing for that cycle. Stripe invoices and payment state remain authoritative.
 
-Subscription created/changed, payment succeeded/failed, usage reported, invoice finalized.
+## Verification
 
-The production webhook (`apps/api/src/webhook.ts`) refreshes subscription state from Stripe and conditions the mirror write on the subscription ID it read. Events for a retired ID leave its replacement intact. A new checkout-created subscription must match the current reservation and a confirmed Stripe payment. Invoices reconcile subscriptions already tracked by the mirror. Failed reads return an error so Stripe retries the delivery.
-
-**Open gap (the 1.1 work):** nothing executes the usage-reporting/threshold-billing loop yet (no cron trigger). Tracked in `plan:payg-execution-loop`.
-
-## Billing test harness
-
-Required. Simulate 10, 100, 1000, 10000 views without real traffic. Scripts: `npm run verify:payg`, `npm run verify:billing-api`, `npm run verify:billing-e2e`.
-
-## E2E critical paths
-
-Signup, subscription, usage generation, threshold invoice, spending cap enforcement.
-
-## Required tests
-
-Unit: usage calc, caps, threshold transitions, restricted state. Integration: Stripe reporting + threshold billing.
+- `npm run verify:payg` checks the Stripe invoice adapter and usage harness.
+- `npm run verify:billing-api` checks billing endpoints and subscription controls.
+- `VERIFY_PAYG_LIVE=deployed npm run verify:billing-api -- payg-live.integration` exercises both paid tiers with disposable hosted dev users, Stripe Test Clocks, real draft renewal webhooks, concurrent usage writes and cap enforcement on the deployed widget runtime. `local` uses local Supabase and signed copies of the Stripe test renewal events.

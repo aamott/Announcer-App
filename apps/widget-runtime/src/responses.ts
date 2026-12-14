@@ -41,6 +41,7 @@ export function jsonResponse(
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': cacheControl ?? `private, max-age=${browserTtlSeconds}`,
+      Vary: 'Origin, Referer',
       ...CORS_HEADERS,
     },
   });
@@ -71,7 +72,7 @@ export function restrictedPayload(
  */
 export function unavailablePayload(
   widgetId: string,
-  state: 'empty' | 'unavailable',
+  state: WidgetUnavailablePayload['state'],
 ): WidgetUnavailablePayload {
   return { widgetId, unavailable: true, state };
 }

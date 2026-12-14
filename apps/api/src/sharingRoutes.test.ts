@@ -47,7 +47,6 @@ const env: Env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service',
   STRIPE_SECRET_KEY: 'test',
   ALLOWED_ORIGINS: 'https://dashboard.test',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'true',
   WIDGET_INVITATIONS_ENABLED: 'true',
 };

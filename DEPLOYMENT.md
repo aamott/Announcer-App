@@ -128,7 +128,7 @@ Set these secrets in Cloudflare for the API Worker. Use production values withou
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate endpoint per environment with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. Add `invoice.created` when PAYG is enabled so the invoice-item flow is observable. The handler rejects requests without a valid signature and accepts both pre-Basil and Basil+ invoice payloads. Use API version `2026-11-18.endive` and revalidate before advancing it.
+- `STRIPE_WEBHOOK_SECRET` — signing secret (`whsec_...`) for `POST /billing/webhook`. Create a separate endpoint per environment with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. Add `invoice.created` before enabling PAYG so the Worker can attach the closing balance to the draft renewal invoice. The handler rejects requests without a valid signature and accepts both pre-Basil and Basil+ invoice payloads. Use API version `2026-11-18.endive` and revalidate before advancing it.
 
 Stripe hosted development and production-test must use separate sandbox accounts, separate restricted runtime keys, and separate webhook endpoints. Use the `aamott` test sandbox only for production-test and the separate `aamott sandbox` sandbox only for hosted/local development; never point one sandbox's keys or webhooks at the other environment's Worker.
 
@@ -153,7 +153,6 @@ Configure values in `apps/api/wrangler.toml` or through Cloudflare environments:
 
 - Production `ALLOWED_ORIGINS=https://announceit-dashboard.pages.dev,https://announceit-admin.pages.dev`
 - Dev `ALLOWED_ORIGINS=https://develop.announceit-dashboard.pages.dev,https://develop.announceit-admin.pages.dev,https://*.announceit-dashboard.pages.dev,https://*.announceit-admin.pages.dev` so stable branch aliases and immutable/hash Pages previews can use the dev API. The leading-subdomain wildcard does not match the bare production Pages hostnames.
-- `PAYG_CENTS_PER_VIEW`
 - `HOSTED_BILLING_ENABLED` enables initial purchases and Portal sessions after payment setup. Hosted development uses the Stripe sandbox. Production starts with this switch off.
 - `ALLOW_DEV_AUTH` must remain `"false"` in both hosted environments
 - Production `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
@@ -171,7 +170,6 @@ Set these secrets in Cloudflare for the widget runtime Worker. Use production va
 Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare environments. They must be duplicated explicitly under `[env.dev.vars]` because Wrangler does not inherit them:
 
 - `DEFAULT_CACHE_TTL_SECONDS`
-- `PAYG_CENTS_PER_VIEW`
 
 ### Widget billing monitoring
 
@@ -350,11 +348,13 @@ Keep production `HOSTED_BILLING_ENABLED=false` until every Checkout gate passes.
 
 **PAYG gate**
 
-- [ ] Keep `PAYG_ACTIVATED="false"` in both production Worker configs while validating. Enable it in hosted development only for the live test run; leave it off in production.
+- [ ] Keep `PAYG_ACTIVATED="false"` in both production Worker configs while validating. Use the hosted dev sandbox to test the enabled state before production activation.
 - [ ] Verify the PAYG webhook subscription includes `invoice.created`, and the runtime key used for the test has Invoices write. Do not grant Test Clocks or Payment Methods write to a Worker runtime key.
-- [ ] With disposable hosted-dev users and Stripe test subscriptions, test allowance exhaustion by tier, overage creation/collection, duplicate and delayed webhook delivery, required spending-cap enforcement, and concurrent requests at the tier limit. Use the separate Test Clocks fixture key only for development recovery tests.
+- [ ] Run `VERIFY_PAYG_LIVE=deployed npm run verify:billing-api -- payg-live.integration` to verify both tier rates, excess views at the spending cap, early collection, and actual draft renewal webhooks. Use the separate Test Clocks fixture key only for development recovery tests.
 - [ ] Record measured serving and Stripe costs and verify each tier's PAYG rate remains above marginal cost at the tested maximum load. Confirm usage reporting and billing reconciliation agree.
 - [ ] Keep PAYG disabled until every test, margin review, and usage reconciliation passes. After validation, enable `PAYG_ACTIVATED="true"` independently in both production Workers; this is a separate release gate from enabling Checkout with `HOSTED_BILLING_ENABLED`.
+
+For an unresolved PAYG operation, query `private.payg_cycles` for a non-null `operation_id` and `operation_at` older than 20 hours. Reconcile using the Stripe threshold invoice's `announceit_payg_operation` metadata or the renewal invoice ID in `operation_invoice_id`. Record settlement with `finish_payg_invoice` only after checking that the expected amount is on the correct invoice. Stripe's idempotency retention is finite, so expired claims require this review before any subsequent billing attempt.
 
 ## Release checklist
 

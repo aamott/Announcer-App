@@ -9,10 +9,27 @@ The runtime loads the subscription with widget metadata, then checks the owner�
 | Tier | Monthly price | Included views/month | Widgets | Collaborators | PAYG (1.1 — hidden at launch) |
 | --- | --: | --: | --- | --- | --- |
 | Free | $0 | 1,000 | 1 | 1 | No — hard-capped |
-| Standard | $10 | 25,000 | 5 | 5 | Opt-in after included views |
-| Premium | $20 | 100,000 | 10 | Unlimited | Opt-in after included views |
+| Standard | $10 | 25,000 | 5 | 5 | $0.75/1k views, opt-in after included views |
+| Premium | $20 | 100,000 | 10 | Unlimited | $0.50/1k views, opt-in after included views |
 
-Pricing math uses the planned $0.50/1k-view PAYG rate as the retail anchor: Standard's included rate is $10/25k = $0.40/1k (20% off PAYG), and Premium's is $20/100k = $0.20/1k (60% off PAYG). This creates a volume ladder without letting PAYG begin before the included allowance. For the Free tier, use a conservative planning cost ceiling of $0.02/1k served views (far above the direct Workers request/CPU cost envelope, leaving room for database egress/storage amplification) and a conservative 3% free-to-paid conversion. Per 1,000 signups that is 30 paid accounts; an even Standard/Premium split yields $450 MRR, while 970 fully consumed free allowances cost at most $19.40/month in marginal serving cost under that ceiling. Re-check real cost and conversion before raising Free beyond 1,000 views.
+### PAYG margin model (modeled; not activation approval)
+
+Included-view prices are Standard $10/25k = $0.40/1k and Premium $20/100k = $0.20/1k. PAYG rates of $0.75 and $0.50 per 1k respectively remain above each tier's included rate. Rates and provider prices below are USD; official prices checked 2026-12-13.
+
+| Cost input | Conservative model per 1,000 billable views | Basis |
+| --- | --: | --- |
+| Supabase uncached egress | $0.02359 | Assume a **256 KiB full cold response envelope per view**, including widget/config plus up to 25 announcement rows and JSON metadata: 1,000 × 262,144 bytes × $0.09/GB. Pro includes 250 GB egress before overage; this model charges every byte at overage price to avoid relying on unused quota. [Supabase pricing](https://supabase.com/pricing), [egress rates](https://supabase.com/docs/guides/platform/manage-your-usage/egress) |
+| Cloudflare Workers | $0.00100 | Assume 2 billable Worker requests per view at 10 ms CPU each, charged at $0.30/million requests and $0.02/million CPU-ms, with all usage priced as overage. Paid includes 10 million requests and 30 million CPU-ms; fixed plan is $5/month. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
+| Raw usage-event storage | $0.000094/month | Assume 500 bytes per indexed event and 45-day retention: 1,500 retained rows per 1,000 monthly views × 500 bytes × $0.125/GB-month. Pro includes 8 GB database disk; Free includes 500 MB. Additional disk is $0.125/GB-month. [Supabase pricing](https://supabase.com/pricing) |
+| **Modeled marginal serving + storage** | **$0.02469** | Adds the rows above. This assumes every view is a cold read, no provider quota remains, and bounded retention is active. |
+
+The local maximum-size fixture serialized a 205,948-byte feed and 41,184 bytes of widget metadata. It returned 25 items, each within the 8,064-byte encoded text budget. Subscription and usage fields fit in the remaining headroom. A local sample of 10,000 raw events with production-shaped indexes allocated 261 bytes per event, including indexes. The cost model retains 500 bytes per event for bloat and index headroom. The batched retention job starts pruning after 45 days; sustained volume above its production throughput of 120,000 events/day requires a larger cleanup batch or cadence. Supabase Pro is $25/month for the first project and Cloudflare Workers Paid is $5/month. [Supabase plans](https://supabase.com/pricing), [Cloudflare Workers plans](https://developers.cloudflare.com/workers/platform/pricing/).
+
+For an absolute check, one million PAYG views produce $750 on Standard or $500 on Premium. Allow 4.0% variable fees (2.9% domestic card processing, 0.7% Billing and 0.4% paid invoicing) plus as much as 6% fixed card fees ($0.30 for each $5 threshold collection). At $24.69 in serving and storage, contribution is at least $650.31 on Standard or $425.31 on Premium under these assumptions. Renewal remainders share the subscription payment. These figures exclude shared fixed costs, taxes, refunds, disputes, failed-payment losses and abuse. Confirm the live account's fee schedule before activation. [Stripe US pricing](https://stripe.com/pricing?locale=en-US), [Stripe Billing pricing](https://stripe.com/billing/pricing).
+
+Conditional free-conversion case: if 1,000 accounts remain active for a month, 3% convert evenly to 15 Standard and 15 Premium, and everyone consumes their full allowance, subscriptions yield $450 MRR. The 970 Free accounts consume 970k views; paid allowances add 1.875m, for 2.845m total. At the modeled worst-case unit costs, serving/storage is about $70.23; domestic-card, Billing, and paid-invoice fees on the 30 subscriptions are about $27; $25 Supabase Pro + $5 Workers Paid fixed plans bring modeled monthly costs to about $127, leaving about $323 before the exclusions above. The assumed 45-day raw-event footprint is about 2.13 GB at 500 bytes/event: within Pro's 8 GB disk allowance but above Free's 500 MB. Under the same assumptions, break-even conversion is about 0.44% for 1,000 active accounts; this is conditional math, not an observed conversion rate. [Stripe card pricing](https://stripe.com/pricing?locale=en-US).
+
+The margin remains positive at unlimited billed views only under these bounded per-view assumptions. Unpaid traffic, abuse, failed-open billing checks, larger responses, or unbounded storage can still create losses. Keep `PAYG_ACTIVATED` off until response-size and storage measurements, pricing validation, and live hosted-dev tests pass; never describe the spending cap as a hard guarantee.
 
 Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change. The cap is enforced authoritatively at the database layer because widget creation is a direct browser write — see `features/database.md`.
 
@@ -42,7 +59,7 @@ Paid tier changes resolve both active Stripe lookup keys in one request and vali
 
 First purchases use hosted Checkout. The subscription row holds one 45-minute reservation with a fixed tier, price, and expiry. The first concurrent request wins, and retries for that tier resume its session with the same Stripe key. Expired attempts reconcile Stripe's session and any remaining subscription before another checkout can open. A paid Checkout event attaches a new subscription only when the customer and reservation still match. If Stripe shows an unexpected live subscription, checkout stops and logs IDs for operator reconciliation.
 
-The runtime and Billing status read the same committed usage total, through one service-role RPC across currently owned widgets. The query uses UTC daily totals plus raw events for a partial opening day when needed. Events are recorded asynchronously, so concurrent serves can still pass a cap check before their views commit.
+The runtime and Billing status read committed usage through the same owner-attributed, service-role RPC. The query uses UTC daily totals plus raw events for a partial opening day when needed. Events are recorded asynchronously, so concurrent serves can still pass a cap check before their views commit.
 
 ## Launch billing UI
 

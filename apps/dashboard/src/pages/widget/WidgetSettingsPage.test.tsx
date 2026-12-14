@@ -174,6 +174,8 @@ describe('WidgetSettingsPage — section rendering by role', () => {
     expect(screen.queryByRole('button', { name: 'Transfer ownership…' })).not.toBeInTheDocument();
     // The editor still gets working edit controls.
     expect(screen.getByLabelText('Widget name')).toBeEnabled();
+    expect(screen.getByLabelText('Approved websites')).toBeDisabled();
+    expect(screen.getByText(/Only the widget owner can edit this list/)).toBeInTheDocument();
   });
 
   it('degrades to read-only explanations for a viewer', () => {
@@ -247,25 +249,79 @@ describe('WidgetSettingsPage — General mutations', () => {
     );
   });
 
-  it('keeps a non-standard persisted maxItems as a selectable option', () => {
-    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 7 } }));
+  it('normalizes and saves approved website hosts through the merged config path', async () => {
+    const config = { ...makeWidget().config, allowedDomains: ['old.example.com'] };
+    widgetState = stateFor(makeWidget({ config }));
     renderPage('owner');
-    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
-    expect(select.value).toBe('7');
-    // No config save affordance while nothing is dirty.
-    expect(screen.queryByRole('button', { name: 'Save configuration' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Approved websites'), {
+      target: {
+        value: 'https://Example.com/shop\nwww.example.com, https://sub.example.com/path',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+
+    await waitFor(() =>
+      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
+        'w1',
+        { allowedDomains: ['example.com', 'www.example.com', 'sub.example.com'] },
+        config,
+      ),
+    );
   });
 
-  it('treats a legacy config with maxItems absent as unlimited', () => {
+  it('rejects invalid and over-limit approved website lists without saving', () => {
+    renderPage('owner');
+    const websites = screen.getByLabelText('Approved websites');
+    fireEvent.change(websites, { target: { value: 'good.example.com, bad domain' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid website entries (bad domain).');
+    expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+
+    fireEvent.change(websites, {
+      target: {
+        value: Array.from({ length: 21 }, (_, index) => `site${index}.example.com`).join('\n'),
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/no more than 20 websites/i);
+    expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+  });
+
+  it('keeps editor configuration saves available without allowing domain changes', async () => {
+    renderPage('editor');
+    fireEvent.change(screen.getByLabelText('Items shown at once'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() =>
+      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
+        'w1',
+        { maxItems: 5 },
+        makeWidget().config,
+      ),
+    );
+  });
+
+  it('floors fractional persisted maxItems without rewriting it', () => {
+    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 7.8 } }));
+    renderPage('owner');
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('7');
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+  });
+
+  it('clamps oversized persisted maxItems without rewriting it', () => {
+    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 100 } }));
+    renderPage('owner');
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('25');
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+  });
+
+  it('defaults legacy and invalid maxItems without rewriting them', () => {
     const legacyConfig: Partial<Widget['config']> = { ...makeWidget().config };
     Reflect.deleteProperty(legacyConfig, 'maxItems');
     widgetState = stateFor(makeWidget({ config: legacyConfig as Widget['config'] }));
-
     renderPage('owner');
-
-    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
-    expect(select.value).toBe('');
-    expect(screen.queryByRole('option', { name: 'undefined' })).not.toBeInTheDocument();
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('15');
+    expect(screen.queryByRole('option', { name: 'Unlimited' })).not.toBeInTheDocument();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 });
 

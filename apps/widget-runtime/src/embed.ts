@@ -77,7 +77,9 @@ export function embedScript(widgetId: string, origin: string): string {
     // widget was archived or deleted, nor any billing/internal detail.
     if(data && data.unavailable){
       renderedOnce=true;
-      if(data.state==='unavailable'){
+      if(data.state==='unapproved-site'){
+        status(mount, 'unavailable', 'This website is not approved to display this widget. Ask the widget owner to approve this website or remove the embed code.', 'status');
+      }else if(data.state==='unavailable'){
         status(mount, 'unavailable', 'This content is currently unavailable.', 'status');
       }else{
         // Draft render-nothing is semantically empty. This does not expose any
@@ -137,7 +139,7 @@ export function embedScript(widgetId: string, origin: string): string {
     if(data && (data.unavailable || data.restricted)){
       try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
     }else if(data && (hasRendered(data) || Array.isArray(data.announcements))){
-      toCache(data, data.cacheTtlSeconds||30);
+      toCache(data, data.cacheTtlSeconds??30);
     }
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);

@@ -11,6 +11,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  DEFAULT_MAX_ITEMS,
   ROLES,
   type Role,
   type Widget,
@@ -35,7 +36,7 @@ export function defaultWidgetConfig(): WidgetConfig {
     themeId: 'default',
     tokens: {},
     customCss: null,
-    maxItems: null,
+    maxItems: DEFAULT_MAX_ITEMS,
     // Restricted widgets disappear unless their owner deliberately adds copy.
     restrictedMessage: null,
   };

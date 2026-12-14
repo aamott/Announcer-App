@@ -203,6 +203,8 @@ export interface ServingEvaluationInputs {
   readonly viewsThisPeriod: number;
   readonly paygEnabled: boolean;
   readonly paygCentsPerView: number;
+  /** Actual opt-in usage when the PAYG metering ledger is available. */
+  readonly meteredPaygCents?: number;
   readonly spendingCapCents: number | null;
 }
 
@@ -223,9 +225,11 @@ export interface ServingEvaluation {
  */
 export function evaluateServing(inputs: ServingEvaluationInputs): ServingEvaluation {
   const overage = overageViews(inputs.tier, inputs.viewsThisPeriod);
-  const paygCents = paygActiveForTier(inputs.tier, inputs.paygEnabled)
-    ? paygChargeCents(overage, inputs.paygCentsPerView)
-    : 0;
+  const paygCents =
+    inputs.meteredPaygCents ??
+    (paygActiveForTier(inputs.tier, inputs.paygEnabled)
+      ? paygChargeCents(overage, inputs.paygCentsPerView)
+      : 0);
   const baseCents = baseSubscriptionCents(inputs.tier);
   const accruedCents = baseCents + paygCents;
   const spending = evaluateSpending(
@@ -261,22 +265,6 @@ export function paygChargeCents(overage: number, centsPerView: number): number {
   if (!Number.isFinite(overage) || overage < 0) return 0;
   if (!Number.isFinite(centsPerView) || centsPerView < 0) return 0;
   return Math.round(overage * centsPerView);
-}
-
-/**
- * Parses a raw `PAYG_CENTS_PER_VIEW` env var value into the effective rate.
- *
- * Pure parser shared by the API worker and the widget-runtime worker so both
- * enforce the identical rate. Behavior contract: `parseFloat` of the raw
- * string (or empty string when unset); if the result is finite and >= 0 it is
- * used as-is, otherwise the safe default of 0.05 cents applies.
- *
- * @param value - Raw env var value, or `undefined` when unset.
- * @returns Effective PAYG rate in cents per view.
- */
-export function parsePaygCentsPerView(value: string | undefined): number {
-  const n = Number.parseFloat(value ?? '');
-  return Number.isFinite(n) && n >= 0 ? n : 0.05;
 }
 
 /**

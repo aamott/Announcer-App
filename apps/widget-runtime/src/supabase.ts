@@ -8,6 +8,7 @@
  * first-served instrumentation update.
  */
 import {
+  DEFAULT_MAX_ITEMS,
   isWithinScheduleWindow,
   normalizeMaxItems,
   type PublicAnnouncement,
@@ -41,11 +42,18 @@ function headers(c: SupabaseCreds, extra: Record<string, string> = {}): Record<s
 
 const OWNER_SUBSCRIPTION_COLUMNS =
   'tier,status,payg_enabled,spending_cap_cents,current_period_start';
+const OWNER_PAYG_COLUMNS = ',payg_consented_at,stripe_subscription_id';
+
+function ownerSubscriptionColumns(env: Env): string {
+  return OWNER_SUBSCRIPTION_COLUMNS + (env.PAYG_ACTIVATED === 'true' ? OWNER_PAYG_COLUMNS : '');
+}
 
 export interface OwnerSubscription {
   readonly tier: Tier;
   readonly status: SubscriptionStatus;
   readonly payg_enabled: boolean;
+  readonly payg_consented_at?: string | null;
+  readonly stripe_subscription_id?: string | null;
   readonly spending_cap_cents: number | null;
   readonly current_period_start: string;
 }
@@ -58,7 +66,7 @@ export async function fetchOwnerSubscription(
   const c = creds(env);
   const response = await fetch(
     `${c.url}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(ownerId)}` +
-      `&select=${OWNER_SUBSCRIPTION_COLUMNS}&limit=1`,
+      `&select=${ownerSubscriptionColumns(env)}&limit=1`,
     { headers: headers(c) },
   );
   if (!response.ok) throw new Error(`Subscription lookup failed: ${response.status}`);
@@ -77,6 +85,7 @@ export interface WidgetRow {
   readonly status?: WidgetStatus;
   readonly deleted_at?: string | null;
   readonly first_served_at?: string | null;
+  readonly content_revision?: string;
 }
 
 /**
@@ -126,9 +135,13 @@ export async function fetchWidget(env: Env, widgetId: string): Promise<WidgetRow
   const c = creds(env);
   const baseQuery = `${c.url}/rest/v1/widgets?id=eq.${encodeURIComponent(widgetId)}`;
   const lifecycleUrl = `${baseQuery}&select=id,owner_id,config,status,deleted_at,first_served_at`;
-  const subscription = `owner:users!widgets_owner_id_fkey(subscription:subscriptions!subscriptions_user_id_fkey(${OWNER_SUBSCRIPTION_COLUMNS}))`;
+  const subscription = `owner:users!widgets_owner_id_fkey(subscription:subscriptions!subscriptions_user_id_fkey(${ownerSubscriptionColumns(env)}))`;
   const options = { headers: headers(c) };
-  let res = await fetch(`${lifecycleUrl},${subscription}&limit=1`, options);
+  const withRevision = env.CF_VERSION_METADATA?.id ? ',content_revision' : '';
+  let res = await fetch(`${lifecycleUrl}${withRevision},${subscription}&limit=1`, options);
+  if (withRevision && !res.ok && (await isUnknownColumnError(res.clone(), /content_revision/))) {
+    res = await fetch(`${lifecycleUrl},${subscription}&limit=1`, options);
+  }
   if (!res.ok && (await retryWithoutSubscription(res))) {
     res = await fetch(`${lifecycleUrl}&limit=1`, options);
   }
@@ -189,9 +202,7 @@ function buildAnnouncementsQuery(
       `or(ends_at.is.null,ends_at.gt.${now}))`;
   }
   const limit = normalizeMaxItems(maxItems);
-  if (limit !== null) {
-    url += `&limit=${limit}`;
-  }
+  url += `&limit=${limit}`;
   return url;
 }
 
@@ -210,13 +221,24 @@ function buildAnnouncementsQuery(
 export async function fetchPublishedAnnouncements(
   env: Env,
   widgetId: string,
-  maxItems: number | null = null,
+  maxItems: number | null = DEFAULT_MAX_ITEMS,
 ): Promise<PublicAnnouncement[]> {
   const c = creds(env);
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
-  const url = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, true);
-  let res = await fetch(url, { headers: headers(c) });
+  let res = await fetch(`${c.url}/rest/v1/rpc/list_widget_public_announcements`, {
+    method: 'POST',
+    headers: headers(c),
+    body: JSON.stringify({
+      p_widget_id: widgetId,
+      p_limit: normalizeMaxItems(maxItems),
+      p_at: nowIso,
+    }),
+  });
+  if (res.status === 404) {
+    const url = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, true);
+    res = await fetch(url, { headers: headers(c) });
+  }
 
   if (!res.ok && (await isUnknownColumnError(res, /starts_at|ends_at/))) {
     const legacyUrl = buildAnnouncementsQuery(c.url, widgetId, maxItems, nowIso, false);
@@ -237,14 +259,48 @@ export async function fetchPublishedAnnouncements(
     }));
 }
 
-/** Inserts a usage event (billable view) for analytics + billing reporting. */
-export async function insertUsageEvent(env: Env, widgetId: string, viewCount = 1): Promise<void> {
+/** Earliest time a scheduled announcement can change the currently rendered feed. */
+export async function nextWidgetContentTransition(
+  env: Env,
+  widgetId: string,
+  after: string,
+): Promise<string | null> {
   const c = creds(env);
-  const res = await fetch(`${c.url}/rest/v1/usage_events`, {
+  const res = await fetch(`${c.url}/rest/v1/rpc/next_widget_content_transition`, {
+    method: 'POST',
+    headers: headers(c),
+    body: JSON.stringify({ p_widget_id: widgetId, p_after: after }),
+  });
+  if (!res.ok) throw new Error(`Schedule lookup failed: ${res.status}`);
+  const value: unknown = await res.json();
+  if (value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value))))
+    return value;
+  throw new Error('Schedule lookup returned an invalid timestamp');
+}
+
+/** Inserts a usage event (billable view) for analytics + billing reporting. */
+export async function insertUsageEvent(
+  env: Env,
+  widgetId: string,
+  viewCount = 1,
+  ownerId?: string,
+  paygCycleId?: string,
+): Promise<void> {
+  const c = creds(env);
+  const url = `${c.url}/rest/v1/usage_events`;
+  const legacyBody = { widget_id: widgetId, view_count: viewCount };
+  const options: RequestInit = {
     method: 'POST',
     headers: headers(c, { Prefer: 'return=minimal' }),
-    body: JSON.stringify({ widget_id: widgetId, view_count: viewCount }),
-  });
+    body: JSON.stringify({ ...legacyBody, billing_owner_id: ownerId, payg_cycle_id: paygCycleId }),
+  };
+  let res = await fetch(url, options);
+  if (ownerId && !paygCycleId && res.status === 400) {
+    const body = (await res.json().catch(() => null)) as { code?: string } | null;
+    if (body?.code === 'PGRST204') {
+      res = await fetch(url, { ...options, body: JSON.stringify(legacyBody) });
+    }
+  }
   if (!res.ok) throw new Error(`insertUsageEvent failed: ${res.status}`);
 }
 

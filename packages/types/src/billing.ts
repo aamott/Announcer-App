@@ -55,6 +55,7 @@ export interface BillingStatus {
   readonly paygEnabled: boolean;
   /** Whether the current tier permits PAYG at all. */
   readonly paygAvailable: boolean;
+  readonly paygCentsPerThousand?: number;
   readonly spendingCapCents: number | null;
   readonly includedViews: number;
   readonly viewsThisPeriod: number;
@@ -73,6 +74,7 @@ export interface BillingStatus {
 /** Request body for enabling/disabling PAYG and setting a spending cap. */
 export interface UpdatePaygRequest {
   readonly enabled: boolean;
+  readonly acceptTerms?: boolean;
   readonly spendingCapCents: number | null;
 }
 

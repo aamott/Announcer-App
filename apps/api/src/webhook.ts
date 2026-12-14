@@ -19,6 +19,7 @@ import Stripe from 'stripe';
 import { createStripe } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
 import { notifyPaymentFailure } from './email.js';
+import { settlePaygRenewal } from './payg.js';
 import { expandableObjectId, reconcileSubscription } from './stripeMirror.js';
 import {
   getSubscriptionByStripeCustomer,
@@ -131,6 +132,12 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
           return { status: 200, body: { received: true, patched: false } };
         }
         break;
+      }
+      case 'invoice.created': {
+        const invoice = event.data.object;
+        const id = invoiceSubscriptionId(invoice);
+        if (id) await settlePaygRenewal(env, stripe, id, invoice);
+        return { status: 200, body: { received: true } };
       }
       case 'invoice.payment_failed':
       case 'invoice.paid': {

@@ -139,8 +139,46 @@ describe('widget route lifecycle orchestration', () => {
     expect(body.widgetId).toBe('w1');
     expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
     expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
-    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1', undefined);
+    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1', undefined, false);
     expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { Origin: 'https://copied.example' },
+    { Origin: 'null', Referer: 'https://customer.example/' },
+    { Origin: 'https://sub.customer.example' },
+  ])('returns the denied-embed notice before billing for $Origin', async (headers) => {
+    const state = activeState();
+    loadWidgetServingStateMock.mockResolvedValueOnce({
+      ...state,
+      widget: { ...state.widget, config: { ...CONFIG, allowedDomains: ['customer.example'] } },
+    });
+    const response = await worker.fetch(request('w1', headers), env, ctx());
+    expect(await response.json()).toEqual({
+      widgetId: 'w1',
+      unavailable: true,
+      state: 'unapproved-site',
+    });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(evaluateWidgetSpendingMock).not.toHaveBeenCalled();
+    expect(buildWidgetRuntimePayloadMock).not.toHaveBeenCalled();
+    expect(recordBillableViewMock).not.toHaveBeenCalled();
+    expect(recordFirstServedMock).not.toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([
+    { Origin: 'https://CUSTOMER.example:443' },
+    { Referer: 'https://customer.example/path' },
+  ])('passes approved website evidence to billing', async (headers) => {
+    const state = activeState();
+    loadWidgetServingStateMock.mockResolvedValueOnce({
+      ...state,
+      widget: { ...state.widget, config: { ...CONFIG, allowedDomains: ['customer.example'] } },
+    });
+    await worker.fetch(request('w1', headers), env, ctx());
+    expect(evaluateWidgetSpendingMock).toHaveBeenCalledWith(env, 'owner-1', undefined, true);
+    expect(recordBillableViewMock).toHaveBeenCalledOnce();
   });
 
   it('treats a loopback dashboard on a different port as cross-site embed evidence', async () => {
@@ -175,7 +213,10 @@ describe('widget route lifecycle orchestration', () => {
 
     expect(res.status).toBe(200);
     expect(context.pending).toHaveLength(1);
-    expect(recordBillableViewMock).toHaveBeenCalledOnce();
+    expect(recordBillableViewMock).toHaveBeenCalledExactlyOnceWith(env, 'w1', {
+      billable: true,
+      ownerId: 'owner-1',
+    });
     expect(recordFirstServedMock).not.toHaveBeenCalled();
   });
 

@@ -19,11 +19,13 @@ if (!globalThis.crypto?.subtle) {
 
 const WEBHOOK_SECRET = 'whsec_testsecret';
 
-const { retrieveMock, notifyPaymentFailure } = vi.hoisted(() => ({
+const { retrieveMock, notifyPaymentFailure, settlePaygRenewal } = vi.hoisted(() => ({
   retrieveMock: vi.fn(),
   notifyPaymentFailure: vi.fn(),
+  settlePaygRenewal: vi.fn(),
 }));
 vi.mock('./email.js', () => ({ notifyPaymentFailure }));
+vi.mock('./payg.js', () => ({ settlePaygRenewal }));
 
 // Keep real signature verification (constructEventAsync is offline crypto) but
 // prevent any network calls by replacing subscriptions.retrieve.
@@ -45,7 +47,6 @@ const baseEnv: Env = {
   STRIPE_SECRET_KEY: 'sk_test_x',
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'false',
 };
 
@@ -189,7 +190,10 @@ describe('handleStripeWebhook signature verification', () => {
 });
 
 describe('handleStripeWebhook reconciliation', () => {
-  beforeEach(() => retrieveMock.mockReset());
+  beforeEach(() => {
+    retrieveMock.mockReset();
+    settlePaygRenewal.mockReset();
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('mirrors tier + status for an active subscription event', async () => {
@@ -449,6 +453,59 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(result.body.patched).toBe(false);
     expect(retrieveMock).not.toHaveBeenCalled();
     expect(patches).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      shape: 'modern string subscription',
+      fields: {
+        parent: {
+          type: 'subscription_details',
+          subscription_details: { subscription: 'sub_123', metadata: null },
+        },
+      },
+    },
+    {
+      shape: 'modern expanded subscription',
+      fields: {
+        parent: {
+          type: 'subscription_details',
+          subscription_details: { subscription: { id: 'sub_123' }, metadata: null },
+        },
+      },
+    },
+    { shape: 'legacy string subscription', fields: { subscription: 'sub_123' } },
+    { shape: 'legacy expanded subscription', fields: { subscription: { id: 'sub_123' } } },
+  ])('dispatches invoice.created with a $shape', async ({ fields }) => {
+    const invoice = {
+      id: 'in_renewal',
+      object: 'invoice',
+      billing_reason: 'subscription_cycle',
+      currency: 'usd',
+      ...fields,
+    };
+    const payload = eventPayload('invoice.created', invoice);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result).toMatchObject({ status: 200, body: { received: true } });
+    expect(settlePaygRenewal).toHaveBeenCalledOnce();
+    expect(settlePaygRenewal).toHaveBeenCalledWith(
+      baseEnv,
+      expect.anything(),
+      'sub_123',
+      expect.objectContaining({ id: 'in_renewal' }),
+    );
+    expect(retrieveMock).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges a manual invoice without PAYG settlement', async () => {
+    const invoice = { id: 'in_manual', object: 'invoice', billing_reason: 'manual' };
+    const payload = eventPayload('invoice.created', invoice);
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result).toMatchObject({ status: 200, body: { received: true } });
+    expect(settlePaygRenewal).not.toHaveBeenCalled();
+    expect(retrieveMock).not.toHaveBeenCalled();
   });
 
   it('is idempotent: replaying the same event produces the same write', async () => {

@@ -25,9 +25,8 @@ export interface TierLimits {
 
 /**
  * Phase 1 tier limit table. Keep in sync with `plans/features/billing.md`.
- * Included paid allowances are priced as a volume discount against the
- * $0.50/1k-view PAYG rate: Standard costs $0.40/1k included views and
- * Premium costs $0.20/1k included views.
+ * Standard costs $0.40 per 1,000 included views and Premium costs $0.20.
+ * The overage rate for each paid tier is higher than its included rate.
  */
 export const TIER_LIMITS: Record<Tier, TierLimits> = {
   free: {
@@ -58,6 +57,13 @@ export const THRESHOLD_BILLING_CENTS = 500;
  * Used for UI display, Stripe provisioning, and accrued-spend estimates.
  */
 export const DEFAULT_TIER_PRICE_CENTS = { standard: 1000, premium: 2000 } as const;
+
+/** Whole cents per 1,000 overage views. The Free tier cannot opt in. */
+export const PAYG_CENTS_PER_THOUSAND = { free: 0, standard: 75, premium: 50 } as const;
+
+export function paygCentsPerView(tier: Tier): number {
+  return PAYG_CENTS_PER_THOUSAND[tier] / 1_000;
+}
 
 /** Spending-cap warning thresholds as fractions of the configured cap. */
 export const SPENDING_WARNING_THRESHOLDS = {

@@ -18,12 +18,8 @@
  * - Cap enforcement is best-effort and fails open; copy never calls it a
  *   guarantee.
  *
- * DECISION 4 — RULED (plans/ui-overhaul/00-direction.md): PAYG is postponed
- * to release 1.1; the launch model is flat tiers + view-allowance caps. Every PAYG
- * control and PAYG figure is HIDDEN behind the single `PAYG_CONTROLS_VISIBLE`
- * seam in `billing/billingCopy.ts` — the spending-cap controls stay as an
- * independent cost-control boundary alongside the launch view-allowance cap.
- * Reactivation: `plan:release-1.1-payg` / `plan:payg-execution-loop`.
+ * PAYG controls render only when the API confirms availability for the
+ * account's current paid tier. Spending caps remain independently editable.
  */
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -49,11 +45,7 @@ import {
 } from '../api/billing.js';
 import { formatShortDateUtc, formatUsdCents } from '../format.js';
 import { formatViews } from '../analytics/metrics.js';
-import {
-  billingBanner,
-  PAYG_CONTROLS_VISIBLE,
-  TIER_DISPLAY_NAMES,
-} from '../billing/billingCopy.js';
+import { billingBanner, TIER_DISPLAY_NAMES } from '../billing/billingCopy.js';
 import { CapControlsSheet } from '../billing/CapControlsSheet.js';
 import { PlanSection } from '../billing/PlanSection.js';
 import { BillingManagementSection } from '../billing/BillingManagementSection.js';
@@ -244,8 +236,7 @@ function BillingPanel() {
                   {formatUsdCents(status.baseCents)}
                 </dd>
               </div>
-              {/* Decision-4 seam: the PAYG estimate is hidden at launch. */}
-              {PAYG_CONTROLS_VISIBLE ? (
+              {status.paygAvailable ? (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt>Est. pay as you go</dt>
                   <dd className="m-0 text-foreground tabular-nums">
@@ -347,8 +338,7 @@ function BillingPanel() {
                   {formatViews(Math.max(0, status.viewsThisPeriod - status.includedViews))}
                 </dd>
               </div>
-              {/* Decision-4 seam: the PAYG estimate is hidden at launch. */}
-              {PAYG_CONTROLS_VISIBLE ? (
+              {status.paygAvailable ? (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt>Est. pay as you go</dt>
                   <dd className="m-0 text-foreground tabular-nums">
@@ -384,8 +374,7 @@ function BillingPanel() {
             </ul>
           </section>
 
-          {/* Spending controls — cap stays at launch; PAYG rows are hidden
-              behind the decision-4 seam inside the section. */}
+          {/* Cap editing remains available independently of PAYG eligibility. */}
           <SpendingControlsSection
             status={status}
             canEdit={canEditCap}
@@ -408,8 +397,6 @@ function BillingPanel() {
             <BillingManagementSection busy={busy} onOpen={() => void openBillingManagement()} />
           ) : null}
 
-          {/* Launch-final copy (decision 4). 1.1 reactivation: restore the
-              pay-as-you-go mention alongside the estimate rows. */}
           <p className="m-0 px-1 text-micro text-muted">
             Final charges are determined by Stripe — the billing source of truth. Accrued figures on
             this page are informational estimates, and serving-cap enforcement is best-effort: it
@@ -424,8 +411,16 @@ function BillingPanel() {
           status={status}
           busy={busy}
           onClose={() => setCapSheetOpen(false)}
-          onSave={(enabled, cap) =>
-            run(() => updatePayg({ enabled, spendingCapCents: cap }), 'Spending controls saved.')
+          onSave={(enabled, cap, acceptTerms) =>
+            run(
+              () =>
+                updatePayg({
+                  enabled,
+                  spendingCapCents: cap,
+                  ...(acceptTerms ? { acceptTerms: true } : {}),
+                }),
+              'Spending controls saved.',
+            )
           }
         />
       ) : null}

@@ -13,6 +13,7 @@ export interface SubscriptionRow {
   stripe_subscription_id: string | null;
   stripe_customer_id: string | null;
   payg_enabled: boolean;
+  payg_consented_at?: string | null;
   spending_cap_cents: number | null;
   current_period_start: string;
   current_period_end: string;
@@ -144,4 +145,21 @@ export function updateSubscriptionForStripeSubscription(
     attempt = `&${encodeURIComponent('stripe_checkout_attempt->>id')}=eq.${encodeURIComponent(expectedAttemptId)}`;
   }
   return patchSubscription(env, userId, patch, `&stripe_subscription_id=${expected}${attempt}`);
+}
+
+/** Applies settings only to the paid tier and period the caller reviewed. */
+export function updatePaygForCurrentPeriod(
+  env: Env,
+  sub: SubscriptionRow,
+  patch: SubscriptionPatch,
+): Promise<SubscriptionRow | null> {
+  return patchSubscription(
+    env,
+    sub.user_id,
+    patch,
+    `&stripe_subscription_id=eq.${encodeURIComponent(sub.stripe_subscription_id ?? '')}` +
+      `&tier=eq.${sub.tier}&status=eq.active` +
+      `&current_period_start=eq.${encodeURIComponent(sub.current_period_start)}` +
+      `&payg_enabled=eq.${sub.payg_enabled}`,
+  );
 }
