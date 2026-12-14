@@ -16,7 +16,7 @@ Pricing math uses the planned $0.50/1k-view PAYG rate as the retail anchor: Stan
 
 Owned-widget caps count every live owned widget in any customer lifecycle state, including drafts and archived widgets. Soft-deleted tombstones (`deleted_at` set) do not count toward the cap because they are hidden and customer-immutable; this accounting is intentional pending any future product change. The cap is enforced authoritatively at the database layer because widget creation is a direct browser write — see `features/database.md`.
 
-Paid-tier entitlements apply only while the mirrored subscription status is `active` or `past_due` (the Stripe dunning grace window). `canceled` and `incomplete` rows are effectively Free for widget/collaborator quotas, included usage, PAYG, and accrued-cost estimates; the mirrored paid tier may remain visible for reconciliation, but it must not grant capacity.
+Paid-tier entitlements apply while Stripe confirms payment or retries a failed renewal (`past_due`). Stripe `unpaid` maps to `incomplete`, so paid capacity ends when Stripe stops retrying and marks it unpaid or canceled. `canceled` and `incomplete` rows have Free quotas and included usage. An unpaid initial Checkout grants no paid capacity even if a delayed payment method has already activated the subscription in Stripe.
 
 ## Included usage
 
@@ -40,11 +40,15 @@ Pure decisions in `packages/billing`; Stripe SDK wrapper in `packages/billing/sr
 
 Paid tier changes resolve both active Stripe lookup keys in one request and validate each price's terms. Billing mutations use the committed subscription row returned by the write to build the response, then query period usage once. A concurrent downgrade reconciled by a webhook uses the row read to verify that cancellation. Stripe's missing-subscription 404 allows a downgrade to clear the same observed mirror identity. Other cancellation errors propagate.
 
+First purchases use hosted Checkout. The subscription row holds one 45-minute reservation with a fixed tier, price, and expiry. The first concurrent request wins, and retries for that tier resume its session with the same Stripe key. Expired attempts reconcile Stripe's session and any remaining subscription before another checkout can open. A paid Checkout event attaches a new subscription only when the customer and reservation still match. If Stripe shows an unexpected live subscription, checkout stops and logs IDs for operator reconciliation.
+
 The runtime and Billing status read the same committed usage total, through one service-role RPC across currently owned widgets. The query uses UTC daily totals plus raw events for a partial opening day when needed. Events are recorded asynchronously, so concurrent serves can still pass a cap check before their views commit.
 
 ## Launch billing UI
 
 The dashboard billing page is a cost-control console: current-period accrued estimate, spending-cap meter, usage, spending-cap controls, and plan selection. At launch, PAYG is invisible (see `features/billing-payg.md`); the user-adjustable spending cap is the exposed money-cost control, while the included allowance is shown as the serving limit. Copy honesty: cap enforcement is best-effort and fails open, never a guarantee; accrued figures are informational estimates and Stripe determines final charges. On the Free plan there are no monthly charges, so the spending-controls section says there is nothing to cap.
+
+The dashboard starts initial checkout, preserves the existing paid-plan change flow, and opens the account's Stripe Portal for invoices and payment-method changes. The return page loads billing status once and lets the user refresh if Stripe confirmation is pending. Payment recovery stays visible while Stripe reports a payment problem. Hosted purchases and Portal access require the deployment's billing configuration switch.
 
 ## Related
 

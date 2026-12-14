@@ -266,6 +266,26 @@ describe('evaluateServing (pure cap enforcement)', () => {
     expect(decision.canServe).toBe(false);
   });
 
+  it.each([
+    { tier: 'standard' as const, allowance: 25_000, monthlyPriceCents: 1_000 },
+    { tier: 'premium' as const, allowance: 100_000, monthlyPriceCents: 2_000 },
+  ])(
+    'keeps $tier flat at its allowance while PAYG is disabled',
+    ({ tier, allowance, monthlyPriceCents }) => {
+      const decision = evaluateServing({
+        tier,
+        viewsThisPeriod: allowance + 1_000,
+        paygEnabled: false,
+        paygCentsPerView: 0.05,
+        spendingCapCents: null,
+      });
+
+      expect(decision.paygCents).toBe(0);
+      expect(decision.accruedCents).toBe(monthlyPriceCents);
+      expect(decision.canServe).toBe(false);
+    },
+  );
+
   it('serves below the included allowance when PAYG is disabled and no money cap exists', () => {
     const decision = evaluateServing({
       tier: 'standard',

@@ -19,20 +19,17 @@ import {
   entitledTier,
   evaluateServing,
   isPaygActivated,
-  mapStripeStatus,
   resolveUsagePeriodStartIso,
 } from '@announceit/billing';
 import { sumOwnerWidgetViewsSince } from '@announceit/billing/usage';
 import {
-  attachTestCard,
   changeSubscriptionTier,
   createStripe,
-  createSubscription,
-  ensureCustomer,
   resolveTierPrices,
 } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
 import { paygCentsPerView } from './env.js';
+import { reconcileSubscription } from './stripeMirror.js';
 import {
   ensureSubscription,
   getSubscription,
@@ -82,6 +79,12 @@ async function buildStatusForSubscription(
   return {
     tier,
     status: sub?.status ?? 'active',
+    checkoutAvailable: env.HOSTED_BILLING_ENABLED === 'true',
+    hasBillingAccount: Boolean(sub?.stripe_customer_id),
+    checkoutPendingTier:
+      sub?.stripe_checkout_attempt && sub.stripe_checkout_attempt.expiresAt > Date.now() / 1000
+        ? sub.stripe_checkout_attempt.tier
+        : null,
     paygEnabled,
     paygAvailable: paygActivated && TIER_LIMITS[effectiveTier].paygAvailable,
     spendingCapCents,
@@ -125,7 +128,11 @@ export async function updatePayg(
     return badRequest(`PAYG is not available on the ${tier} tier.`);
   }
   if (body.spendingCapCents !== null) {
-    if (!Number.isInteger(body.spendingCapCents) || body.spendingCapCents <= 0) {
+    if (
+      !Number.isInteger(body.spendingCapCents) ||
+      body.spendingCapCents <= 0 ||
+      body.spendingCapCents > 2_147_483_647
+    ) {
       return badRequest('spendingCapCents must be a positive integer or null.');
     }
   }
@@ -140,19 +147,16 @@ export async function updatePayg(
   return buildStatusForSubscription(env, userId, updated);
 }
 
-/** Creates or changes the Stripe subscription for a tier and mirrors it. */
+/** Changes an existing Stripe subscription. Initial purchases use hosted Checkout. */
 export async function changeSubscription(
   env: Env,
   userId: string,
-  userEmail: string | null,
   body: ChangeSubscriptionRequest,
 ): Promise<BillingStatus | HandlerError> {
   if (!body || !TIERS.includes(body.tier)) return badRequest('Unknown tier.');
 
   const sub = await ensureSubscription(env, userId);
   const stripe = createStripe(env.STRIPE_SECRET_KEY);
-  const isTestMode =
-    env.STRIPE_SECRET_KEY.startsWith('sk_test_') || env.STRIPE_SECRET_KEY.startsWith('rk_test_');
 
   // Downgrade to free: cancel any active Stripe subscription, keep the customer.
   if (body.tier === 'free') {
@@ -192,36 +196,16 @@ export async function changeSubscription(
     return buildStatusForSubscription(env, userId, current);
   }
 
-  const customer = await ensureCustomer(stripe, {
-    customerId: sub.stripe_customer_id,
-    email: userEmail,
-  });
-  // TEST MODE: attach a card so the subscription activates immediately. In
-  // production this is replaced by a Stripe Checkout/Elements confirmation flow.
-  if (isTestMode) await attachTestCard(stripe, customer.id);
-
-  const prices = await resolveTierPrices(stripe);
-  const priceId = body.tier === 'standard' ? prices.standard : prices.premium;
-
-  // SECURITY: mirror the tier ONLY when Stripe confirms the subscription is
-  // active (payment collected / payment method on file). With no card attached,
-  // Stripe creates the subscription as `incomplete`; mirroring the paid tier at
-  // that point would grant the tier before payment. When payment later completes,
-  // the Stripe webhook (POST /billing/webhook) reconciles the tier. Test mode
-  // attaches a test card above, so test subscriptions activate immediately.
-  const stripeSub = sub.stripe_subscription_id
-    ? await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId)
-    : await createSubscription(stripe, customer.id, priceId);
-  const mirroredStatus = mapStripeStatus(stripeSub.status);
-  const active = mirroredStatus === 'active';
-
-  const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
-    stripe_customer_id: customer.id,
-    ...(sub.stripe_subscription_id ? {} : { stripe_subscription_id: stripeSub.id }),
-    status: mirroredStatus,
-    ...(active ? { tier: body.tier } : {}),
-  };
-
-  const updated = await updateSubscription(env, userId, patch);
+  if (!sub.stripe_subscription_id) {
+    return { status: 409, message: 'Start Checkout to purchase a paid plan.' };
+  }
+  if (sub.status !== 'active') {
+    return { status: 409, message: 'Resolve your payment before changing plans.' };
+  }
+  if (sub.tier === body.tier) return buildStatusForSubscription(env, userId, sub);
+  const priceId = (await resolveTierPrices(stripe))[body.tier];
+  const stripeSub = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
+  const updated = await reconcileSubscription(env, sub, stripeSub);
+  if (!updated) return { status: 409, message: 'Subscription changed. Refresh and try again.' };
   return buildStatusForSubscription(env, userId, updated);
 }

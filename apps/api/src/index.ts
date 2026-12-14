@@ -7,7 +7,6 @@
  * source of truth.
  */
 import type {
-  BillingStatus,
   ChangeSubscriptionRequest,
   ChangeCollaboratorRoleRequest,
   InviteCollaboratorRequest,
@@ -22,6 +21,7 @@ import { dashboardUrl } from './env.js';
 import { json, corsHeaders } from './cors.js';
 import { resolveRoute } from './router.js';
 import { buildStatus, changeSubscription, updatePayg, type HandlerError } from './billing.js';
+import { openBillingPortal, startCheckout } from './checkout.js';
 import {
   CollaborationError,
   acceptInvite,
@@ -40,10 +40,8 @@ import { createApiEmailDelivery, retryApiEmails } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
 import { TombstoneConflictError } from './tombstone.js';
 
-function isError(value: BillingStatus | HandlerError): value is HandlerError {
-  return (
-    (value as HandlerError).status !== undefined && (value as HandlerError).message !== undefined
-  );
+function isError(value: object): value is HandlerError {
+  return 'message' in value && 'status' in value;
 }
 
 class InvalidJsonError extends Error {
@@ -120,7 +118,18 @@ export default {
         }
         case 'billing_subscription': {
           const body = await readJsonBody<ChangeSubscriptionRequest>(request);
-          const result = await changeSubscription(env, user.id, user.email, body);
+          const result = await changeSubscription(env, user.id, body);
+          if (isError(result)) return json(env, origin, { error: result.message }, result.status);
+          return json(env, origin, result);
+        }
+        case 'billing_checkout': {
+          const body = await readJsonBody<ChangeSubscriptionRequest>(request);
+          const result = await startCheckout(env, user.id, body);
+          if (isError(result)) return json(env, origin, { error: result.message }, result.status);
+          return json(env, origin, result);
+        }
+        case 'billing_portal': {
+          const result = await openBillingPortal(env, user.id);
           if (isError(result)) return json(env, origin, { error: result.message }, result.status);
           return json(env, origin, result);
         }

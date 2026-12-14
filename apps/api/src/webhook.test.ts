@@ -19,7 +19,11 @@ if (!globalThis.crypto?.subtle) {
 
 const WEBHOOK_SECRET = 'whsec_testsecret';
 
-const { retrieveMock } = vi.hoisted(() => ({ retrieveMock: vi.fn() }));
+const { retrieveMock, notifyPaymentFailure } = vi.hoisted(() => ({
+  retrieveMock: vi.fn(),
+  notifyPaymentFailure: vi.fn(),
+}));
+vi.mock('./email.js', () => ({ notifyPaymentFailure }));
 
 // Keep real signature verification (constructEventAsync is offline crypto) but
 // prevent any network calls by replacing subscriptions.retrieve.
@@ -144,8 +148,13 @@ const mirrorRow = {
   current_period_end: new Date(0).toISOString(),
 };
 
+const checkoutAttempt = { id: 'checkout-1', tier: 'premium' };
+
 describe('handleStripeWebhook signature verification', () => {
-  beforeEach(() => retrieveMock.mockReset());
+  beforeEach(() => {
+    retrieveMock.mockReset();
+    notifyPaymentFailure.mockReset();
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('rejects requests when STRIPE_WEBHOOK_SECRET is not configured', async () => {
@@ -201,6 +210,55 @@ describe('handleStripeWebhook reconciliation', () => {
       new Date(1_700_000_000 * 1000).toISOString(),
     );
     expect(patches[0]?.body.current_period_end).toBe(new Date(1_702_592_000 * 1000).toISOString());
+  });
+
+  it('keeps a delayed-payment Checkout on Free until Stripe confirms payment', async () => {
+    const fixture = subscriptionFixture({
+      metadata: { announceit_checkout_id: checkoutAttempt.id },
+    });
+    retrieveMock.mockResolvedValue(fixture);
+    const { patches } = stubSupabase({ ...mirrorRow, stripe_checkout_attempt: checkoutAttempt });
+    const session = {
+      mode: 'subscription',
+      subscription: fixture.id,
+      customer: fixture.customer,
+      client_reference_id: checkoutAttempt.id,
+      payment_status: 'unpaid',
+    };
+
+    const created = eventPayload('customer.subscription.created', fixture);
+    const completed = eventPayload('checkout.session.completed', session);
+    for (const payload of [created, completed]) {
+      const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+      expect(result.body.patched).toBe(false);
+    }
+    expect(patches).toHaveLength(0);
+
+    const paid = eventPayload('checkout.session.async_payment_succeeded', {
+      ...session,
+      payment_status: 'paid',
+    });
+    const result = await call(paid, await signPayload(paid, WEBHOOK_SECRET));
+    expect(result.body.patched).toBe(true);
+    expect(new URL(patches[0]?.url ?? '').searchParams.get('stripe_checkout_attempt->>id')).toBe(
+      'eq.checkout-1',
+    );
+    expect(patches[0]?.body).toMatchObject({ tier: 'premium', stripe_checkout_attempt: null });
+  });
+
+  it('ignores a paid Checkout event for a retired reservation', async () => {
+    const { patches } = stubSupabase({ ...mirrorRow, stripe_checkout_attempt: checkoutAttempt });
+    const payload = eventPayload('checkout.session.completed', {
+      mode: 'subscription',
+      subscription: 'sub_old',
+      customer: 'cus_123',
+      client_reference_id: 'old-attempt',
+      payment_status: 'paid',
+    });
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+    expect(result.body.patched).toBe(false);
+    expect(retrieveMock).not.toHaveBeenCalled();
+    expect(patches).toHaveLength(0);
   });
 
   it('retries a failed Stripe read without attaching an active event payload', async () => {
@@ -295,7 +353,7 @@ describe('handleStripeWebhook reconciliation', () => {
   });
 
   it('reconciles invoice.payment_failed via a fresh subscription retrieval', async () => {
-    const fixture = subscriptionFixture({ status: 'past_due' });
+    const fixture = subscriptionFixture({ status: 'past_due', latest_invoice: 'in_1' });
     retrieveMock.mockResolvedValue(fixture);
     const { patches } = stubSupabase({
       ...mirrorRow,
@@ -318,6 +376,11 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(patches[0]?.body.status).toBe('past_due');
     // past_due keeps the mirrored tier; entitlement enforcement is downstream.
     expect(patches[0]?.body.tier).toBeUndefined();
+    expect(notifyPaymentFailure).toHaveBeenCalledExactlyOnceWith(
+      baseEnv,
+      'user-1',
+      expect.objectContaining({ id: 'in_1' }),
+    );
   });
 
   it.each([
@@ -429,7 +492,7 @@ describe('mapStripeStatus', () => {
     expect(mapStripeStatus('active')).toBe('active');
     expect(mapStripeStatus('trialing')).toBe('active');
     expect(mapStripeStatus('past_due')).toBe('past_due');
-    expect(mapStripeStatus('unpaid')).toBe('past_due');
+    expect(mapStripeStatus('unpaid')).toBe('incomplete');
     expect(mapStripeStatus('canceled')).toBe('canceled');
     expect(mapStripeStatus('incomplete_expired')).toBe('canceled');
     expect(mapStripeStatus('incomplete')).toBe('incomplete');

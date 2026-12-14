@@ -109,6 +109,31 @@ describe('malformed JSON body handling', () => {
   });
 });
 
+describe('hosted billing routes', () => {
+  it.each(['checkout', 'portal'])('rejects anonymous requests to %s', async (route) => {
+    const request = new Request(`https://api.test/billing/${route}`, { method: 'POST' });
+    const response = await worker.fetch(request, baseEnv);
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects Free as a hosted purchase', async () => {
+    const request = new Request(authed('POST', '/billing/checkout'), {
+      body: JSON.stringify({ tier: 'free' }),
+    });
+    const response = await worker.fetch(request, baseEnv);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: 'Unknown paid tier.' });
+  });
+
+  it('returns the online billing availability error from the portal route', async () => {
+    const response = await worker.fetch(authed('POST', '/billing/portal'), baseEnv);
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: 'Online billing is temporarily unavailable.',
+    });
+  });
+});
+
 describe('webhook wiring', () => {
   it('routes POST /billing/webhook without requiring user auth', async () => {
     // No auth headers at all; without a configured secret the handler itself

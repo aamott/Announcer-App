@@ -10,8 +10,7 @@ import Stripe from 'stripe';
 import { buildStatus, changeSubscription, updatePayg } from './billing.js';
 import type { Env } from './env.js';
 
-const { createSubscriptionMock, changeTierMock, cancelMock } = vi.hoisted(() => ({
-  createSubscriptionMock: vi.fn(),
+const { changeTierMock, cancelMock } = vi.hoisted(() => ({
   changeTierMock: vi.fn(),
   cancelMock: vi.fn(),
 }));
@@ -19,10 +18,7 @@ const { createSubscriptionMock, changeTierMock, cancelMock } = vi.hoisted(() => 
 vi.mock('@announceit/billing/stripe', async () => {
   return {
     createStripe: () => ({ subscriptions: { cancel: cancelMock } }),
-    attachTestCard: vi.fn(async () => undefined),
-    ensureCustomer: vi.fn(async () => ({ id: 'cus_123', deleted: false })),
     resolveTierPrices: vi.fn(async () => ({ standard: 'price_std', premium: 'price_prem' })),
-    createSubscription: createSubscriptionMock,
     changeSubscriptionTier: changeTierMock,
   };
 });
@@ -90,74 +86,66 @@ describe('changeSubscription tier mirroring', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-    createSubscriptionMock.mockReset();
     changeTierMock.mockReset();
     cancelMock.mockReset();
   });
 
-  it('mirrors the tier when Stripe reports the subscription active', async () => {
-    createSubscriptionMock.mockResolvedValue({ id: 'sub_1', status: 'active' });
+  it('requires hosted Checkout before starting a paid plan', async () => {
     const { patches } = stubSupabase(freeRow);
-
-    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', {
-      tier: 'premium',
-    });
-
-    expect(patches).toHaveLength(1);
-    expect(patches[0]?.body.tier).toBe('premium');
-    expect(patches[0]?.body.status).toBe('active');
-    expect(result).toMatchObject({ tier: 'premium', status: 'active' });
-    expect(fetch).toHaveBeenCalledTimes(3);
-  });
-
-  it('does NOT mirror the tier when the subscription is incomplete (unpaid)', async () => {
-    createSubscriptionMock.mockResolvedValue({ id: 'sub_1', status: 'incomplete' });
-    const { patches } = stubSupabase(freeRow);
-
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'premium' });
-
-    expect(patches).toHaveLength(1);
-    // The critical security invariant: no tier write without payment confirmation.
-    expect(patches[0]?.body.tier).toBeUndefined();
-    expect(patches[0]?.body.status).toBe('incomplete');
-    // The Stripe ids ARE mirrored so the webhook can reconcile this user later.
-    expect(patches[0]?.body.stripe_subscription_id).toBe('sub_1');
-    expect(patches[0]?.body.stripe_customer_id).toBe('cus_123');
+    const result = await changeSubscription(baseEnv, 'user-1', { tier: 'premium' });
+    expect(result).toMatchObject({ status: 409 });
+    expect(patches).toHaveLength(0);
+    expect(changeTierMock).not.toHaveBeenCalled();
   });
 
   it('does NOT mirror the tier on a tier change that stays incomplete', async () => {
-    changeTierMock.mockResolvedValue({ id: 'sub_1', status: 'incomplete' });
+    changeTierMock.mockResolvedValue({
+      id: 'sub_1',
+      status: 'incomplete',
+      customer: 'cus_123',
+      items: { data: [] },
+    });
     const { patches } = stubSupabase({ ...freeRow, stripe_subscription_id: 'sub_1' });
 
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'standard' });
+    await changeSubscription(baseEnv, 'user-1', { tier: 'standard' });
 
     expect(patches[0]?.body.tier).toBeUndefined();
     expect(patches[0]?.body.status).toBe('incomplete');
   });
 
   it('uses the shared Stripe status mapping for unpaid tier changes', async () => {
-    changeTierMock.mockResolvedValue({ id: 'sub_1', status: 'unpaid' });
+    changeTierMock.mockResolvedValue({
+      id: 'sub_1',
+      status: 'unpaid',
+      customer: 'cus_123',
+      items: { data: [] },
+    });
     const { patches } = stubSupabase({
       ...freeRow,
       tier: 'standard',
       stripe_subscription_id: 'sub_1',
     });
 
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'premium' });
+    await changeSubscription(baseEnv, 'user-1', { tier: 'premium' });
 
-    expect(patches[0]?.body.status).toBe('past_due');
+    expect(patches[0]?.body.status).toBe('incomplete');
     expect(patches[0]?.body.tier).toBeUndefined();
   });
 
   it('mirrors the tier on a tier change that remains active', async () => {
-    changeTierMock.mockResolvedValue({ id: 'sub_1', status: 'active' });
+    changeTierMock.mockResolvedValue({
+      id: 'sub_1',
+      status: 'active',
+      customer: 'cus_123',
+      items: { data: [{ price: { lookup_key: 'announceit_premium_monthly' } }] },
+    });
     const { patches } = stubSupabase({
       ...freeRow,
       tier: 'standard',
       stripe_subscription_id: 'sub_1',
     });
 
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'premium' });
+    await changeSubscription(baseEnv, 'user-1', { tier: 'premium' });
 
     expect(patches[0]?.body.tier).toBe('premium');
     expect(patches[0]?.body.status).toBe('active');
@@ -301,7 +289,7 @@ describe('changeSubscription tier mirroring', () => {
         }),
       );
 
-      const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+      const result = await changeSubscription(baseEnv, 'user-1', { tier: 'free' });
 
       expect(result).toMatchObject({ status: 409 });
       expect(row.stripe_subscription_id).toBe('sub_new');
@@ -323,7 +311,7 @@ describe('changeSubscription tier mirroring', () => {
       }),
     );
 
-    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    const result = await changeSubscription(baseEnv, 'user-1', { tier: 'free' });
     expect(result).toMatchObject({ tier: 'free', status: 'canceled' });
     expect(fetch).toHaveBeenCalledTimes(4);
   });
@@ -335,7 +323,7 @@ describe('changeSubscription tier mirroring', () => {
       tier: 'premium',
       stripe_subscription_id: 'sub_old',
     });
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    await changeSubscription(baseEnv, 'user-1', { tier: 'free' });
     expect(cancelMock).toHaveBeenCalledWith('sub_old');
     expect(patches[0]?.body).toMatchObject({
       tier: 'free',
@@ -347,9 +335,9 @@ describe('changeSubscription tier mirroring', () => {
   it('does not update the mirror when cancellation fails', async () => {
     cancelMock.mockRejectedValue(new Error('Stripe unavailable'));
     const { patches } = stubSupabase({ ...freeRow, stripe_subscription_id: 'sub_old' });
-    await expect(
-      changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' }),
-    ).rejects.toThrow('Stripe unavailable');
+    await expect(changeSubscription(baseEnv, 'user-1', { tier: 'free' })).rejects.toThrow(
+      'Stripe unavailable',
+    );
     expect(patches).toHaveLength(0);
   });
 
@@ -366,7 +354,7 @@ describe('changeSubscription tier mirroring', () => {
       stripe_subscription_id: 'sub_old',
     });
 
-    const result = await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    const result = await changeSubscription(baseEnv, 'user-1', { tier: 'free' });
 
     expect(result).toMatchObject({ tier: 'free' });
     expect(patches[0]?.body).toMatchObject({ stripe_subscription_id: null });
@@ -375,7 +363,7 @@ describe('changeSubscription tier mirroring', () => {
   it('downgrade to free mirrors free tier immediately (no payment involved)', async () => {
     const { patches } = stubSupabase({ ...freeRow, tier: 'premium', stripe_subscription_id: null });
 
-    await changeSubscription(baseEnv, 'user-1', 'u@example.com', { tier: 'free' });
+    await changeSubscription(baseEnv, 'user-1', { tier: 'free' });
 
     expect(patches[0]?.body.tier).toBe('free');
     expect(patches[0]?.body.payg_enabled).toBe(false);

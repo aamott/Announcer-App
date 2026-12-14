@@ -98,20 +98,23 @@ describe('billingBanner', () => {
     expect(banner?.action).toBe('none');
   });
 
-  it('prioritizes payment failure over cap state', () => {
+  it('prioritizes payment failure over cap state and offers portal recovery', () => {
     const banner = billingBanner({
       ...base,
       status: 'past_due',
       spending: { ...base.spending, state: 'capped', capFraction: 1 },
     });
     expect(banner?.title).toBe('Payment failed');
-    expect(banner?.action).toBe('none');
+    expect(banner?.action).toBe('portal');
+    expect(banner?.actionLabel).toBe('Update payment method');
   });
 
-  it('surfaces incomplete setup without a dead action', () => {
+  it('explains that incomplete payment removes paid access and offers recovery', () => {
     const banner = billingBanner({ ...base, status: 'incomplete' });
-    expect(banner?.title).toBe('Finish setting up payment');
-    expect(banner?.action).toBe('none');
+    expect(banner?.title).toBe('Payment needed');
+    expect(banner?.body).toMatch(/paid plan can be active/i);
+    expect(banner?.action).toBe('portal');
+    expect(banner?.actionLabel).toBe('Complete payment');
   });
 
   it('notes cancellation as neutral information', () => {

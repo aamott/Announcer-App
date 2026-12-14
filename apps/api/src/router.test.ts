@@ -5,6 +5,8 @@ describe('api router', () => {
   it('resolves billing routes by method + path', () => {
     expect(resolveRoute('GET', '/billing/status').kind).toBe('billing_status');
     expect(resolveRoute('POST', '/billing/subscription').kind).toBe('billing_subscription');
+    expect(resolveRoute('POST', '/billing/checkout').kind).toBe('billing_checkout');
+    expect(resolveRoute('POST', '/billing/portal').kind).toBe('billing_portal');
     expect(resolveRoute('POST', '/billing/payg').kind).toBe('billing_payg');
     expect(resolveRoute('POST', '/billing/webhook').kind).toBe('billing_webhook');
     expect(resolveRoute('GET', '/billing/webhook').kind).toBe('not_found');
@@ -18,6 +20,8 @@ describe('api router', () => {
   it('rejects wrong methods and unknown paths', () => {
     expect(resolveRoute('POST', '/billing/status').kind).toBe('not_found');
     expect(resolveRoute('GET', '/billing/payg').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/billing/checkout').kind).toBe('not_found');
+    expect(resolveRoute('GET', '/billing/portal').kind).toBe('not_found');
     expect(resolveRoute('GET', '/nope').kind).toBe('not_found');
   });
 
