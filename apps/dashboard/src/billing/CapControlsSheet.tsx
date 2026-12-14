@@ -5,20 +5,14 @@
  * implemented with the shared `Sheet` primitive (focus trap, Escape/backdrop
  * dismissal, focus return — bottom sheet on phones).
  *
- * DECISION 4 (ruled): the PAYG switch is HIDDEN at launch behind
- * `PAYG_CONTROLS_VISIBLE` — the cap input is the launch model and always
- * renders. While the switch is hidden the `enabled` state simply round-trips
- * the server value, so saving a cap never silently mutates PAYG state.
- * Reactivation: flip the flag; the layout already contains the seam.
- *
  * Mutation honesty: saving posts to `/billing/payg` and the page applies the
  * server-returned billing status — no local optimistic fabrication.
  */
 import { useEffect, useState } from 'react';
-import type { BillingStatus } from '@announceit/types';
+import { PAYG_CENTS_PER_THOUSAND, type BillingStatus } from '@announceit/types';
 import { Button, FormField, Input, Sheet, StatusMessage, Switch } from '@announceit/ui';
 import { formatUsdCents } from '../format.js';
-import { PAYG_CONTROLS_VISIBLE, SPENDING_CONTROLS_COPY as COPY } from './billingCopy.js';
+import { SPENDING_CONTROLS_COPY as COPY } from './billingCopy.js';
 
 export interface CapControlsSheetProps {
   readonly open: boolean;
@@ -26,7 +20,11 @@ export interface CapControlsSheetProps {
   readonly busy: boolean;
   readonly onClose: () => void;
   /** Persist handler; receives the desired state. Errors surface in-page. */
-  readonly onSave: (enabled: boolean, capCents: number | null) => Promise<boolean>;
+  readonly onSave: (
+    enabled: boolean,
+    capCents: number | null,
+    acceptTerms: boolean,
+  ) => Promise<boolean>;
 }
 
 /**
@@ -44,32 +42,40 @@ function parseCapInput(raw: string): { capCents: number | null; valid: boolean }
 }
 
 export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapControlsSheetProps) {
-  const [enabled, setEnabled] = useState(status.paygEnabled);
+  const [enabled, setEnabled] = useState(status.paygAvailable && status.paygEnabled);
   const [capDollars, setCapDollars] = useState(
     status.spendingCapCents !== null ? (status.spendingCapCents / 100).toString() : '',
   );
   const [error, setError] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   // Re-seed the form from the latest server status each time the sheet opens.
   useEffect(() => {
     if (open) {
-      setEnabled(status.paygEnabled);
+      setEnabled(status.paygAvailable && status.paygEnabled);
       setCapDollars(
         status.spendingCapCents !== null ? (status.spendingCapCents / 100).toString() : '',
       );
       setError(null);
+      setAcceptTerms(false);
     }
-  }, [open, status.paygEnabled, status.spendingCapCents]);
+  }, [open, status.paygAvailable, status.paygEnabled, status.spendingCapCents]);
 
   const { capCents, valid } = parseCapInput(capDollars);
-  const capInvalid = !valid || (enabled && capCents === null);
+  const needsTerms = enabled && !status.paygEnabled;
+  const capInvalid =
+    !valid ||
+    (enabled && (capCents === null || (status.paygAvailable && capCents <= status.baseCents)));
   // Blocking warning state (spec §3.3): a cap below current accrued spend may
   // restrict widgets immediately, so the confirm becomes an explicit choice.
   const alreadyExceeded = capCents !== null && capCents <= status.accruedCents;
+  const paygRate = formatUsdCents(
+    status.paygCentsPerThousand ?? PAYG_CENTS_PER_THOUSAND[status.tier],
+  );
 
   async function handleSave() {
     setError(null);
-    const saved = await onSave(enabled, capCents);
+    const saved = await onSave(enabled, capCents, needsTerms && acceptTerms);
     if (saved) {
       onClose();
     } else {
@@ -82,7 +88,7 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
       open={open}
       onClose={onClose}
       title={COPY.dialogTitle}
-      description={COPY.dialogExplainer}
+      description={COPY.dialogExplainer(status.paygAvailable)}
       closeLabel="Close spending cap controls"
     >
       <dl className="m-0 flex flex-col gap-1.5 text-caption text-muted">
@@ -104,8 +110,8 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
 
       <FormField
         label={COPY.dialogCapInputLabel}
-        help={COPY.dialogCapInputHelp}
-        error={capInvalid ? COPY.dialogCapInvalid : undefined}
+        help={status.paygAvailable ? COPY.dialogPaygCapHelp : COPY.dialogCapInputHelp}
+        error={capInvalid ? COPY.dialogCapInvalid(formatUsdCents(status.baseCents)) : undefined}
       >
         {(controlProps) => (
           <Input
@@ -121,18 +127,30 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
         )}
       </FormField>
 
-      {/* Decision-4 seam: the PAYG switch is hidden (not disabled) until the
-          1.1 execution loop exists — see PAYG_CONTROLS_VISIBLE. While hidden,
-          `enabled` round-trips the server value unchanged on save. */}
-      {PAYG_CONTROLS_VISIBLE ? (
+      {status.paygAvailable ? (
         <div className="flex flex-col gap-1">
           <Switch
             label={COPY.dialogPaygLabel}
             checked={enabled}
-            onCheckedChange={setEnabled}
-            disabled={!status.paygAvailable}
+            onCheckedChange={(checked) => {
+              setEnabled(checked);
+              setAcceptTerms(false);
+            }}
           />
-          <p className="m-0 text-caption text-muted">{COPY.dialogPaygHelp(status.includedViews)}</p>
+          <p className="m-0 text-caption text-muted">
+            {COPY.dialogPaygHelp(status.includedViews, paygRate)}
+          </p>
+          {needsTerms ? (
+            <label className="flex items-start gap-2 text-caption text-foreground">
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(event) => setAcceptTerms(event.currentTarget.checked)}
+                className="mt-1 size-4 accent-primary"
+              />
+              <span>{COPY.dialogPaygTerms(paygRate)}</span>
+            </label>
+          ) : null}
         </div>
       ) : null}
 
@@ -147,7 +165,7 @@ export function CapControlsSheet({ open, status, busy, onClose, onSave }: CapCon
         </Button>
         <Button
           variant={alreadyExceeded ? 'danger' : 'primary'}
-          disabled={busy || capInvalid}
+          disabled={busy || capInvalid || (needsTerms && !acceptTerms)}
           onClick={() => void handleSave()}
         >
           {alreadyExceeded ? COPY.saveAnyway : COPY.saveCap}

@@ -1,7 +1,7 @@
 import type { BillingStatus } from '@announceit/types';
 import { Button } from '@announceit/ui';
 import { formatUsdCents } from '../format.js';
-import { PAYG_CONTROLS_VISIBLE, SPENDING_CONTROLS_COPY } from './billingCopy.js';
+import { SPENDING_CONTROLS_COPY } from './billingCopy.js';
 
 export function SpendingControlsSection({
   status,
@@ -39,7 +39,7 @@ export function SpendingControlsSection({
         {SPENDING_CONTROLS_COPY.sectionTitle}
       </h2>
       <dl className="m-0 mt-3 flex flex-col gap-2.5 text-caption">
-        {PAYG_CONTROLS_VISIBLE && status.paygAvailable ? (
+        {status.paygAvailable ? (
           <div className="flex items-center justify-between gap-4">
             <dt className="text-muted">{SPENDING_CONTROLS_COPY.paygRowLabel}</dt>
             <dd className="m-0 font-semibold text-foreground">

@@ -6,7 +6,6 @@ const env: Env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
   SUPABASE_URL: 'https://db.test',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
-  PAYG_CENTS_PER_VIEW: '0.05',
 };
 const OWNER_ID = 'owner-1';
 const STRIPE_PERIOD_START = '2026-06-07T08:00:00.000Z';
@@ -22,6 +21,15 @@ function stubBilling(sub: Record<string, unknown> | null, usage: Response) {
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
     if (url.includes('/subscriptions?')) return Response.json(sub ? [sub] : []);
     if (url.endsWith('/rpc/sum_owner_widget_views_since')) return usage;
+    if (url.endsWith('/rpc/get_payg_usage')) {
+      const views = (await usage.clone().json()) as number;
+      return Response.json({
+        views,
+        cents: Math.round(Math.max(0, views - 25_000) * 0.075),
+        cycleId: 'cycle-1',
+        acceptingViews: sub?.status === 'active' && sub.payg_enabled === true,
+      });
+    }
     throw new Error(`Unexpected billing request: ${url}`);
   });
   vi.stubGlobal('fetch', fetch);
@@ -89,13 +97,26 @@ describe('widget serving billing', () => {
     },
     { label: 'active at cap', status: 'active', views: 182_000, state: 'capped', canServe: false },
     { label: 'past due', status: 'past_due', views: 182_000, state: 'capped', canServe: false },
-    { label: 'canceled', status: 'canceled', views: 182_000, state: 'ok', canServe: false },
-    { label: 'incomplete', status: 'incomplete', views: 2_000_000, state: 'ok', canServe: false },
+    { label: 'canceled', status: 'canceled', views: 182_000, state: 'capped', canServe: false },
+    {
+      label: 'incomplete',
+      status: 'incomplete',
+      views: 2_000_000,
+      state: 'capped',
+      canServe: false,
+    },
   ])(
     'applies tier entitlements and PAYG for a $label subscription',
     async ({ status, views, state, canServe }) => {
       stubBilling(
-        { ...subscription, status, payg_enabled: true, spending_cap_cents: 5_000 },
+        {
+          ...subscription,
+          status,
+          payg_enabled: true,
+          payg_consented_at: STRIPE_PERIOD_START,
+          stripe_subscription_id: 'sub_test',
+          spending_cap_cents: 5_000,
+        },
         Response.json(views),
       );
       expect(
@@ -104,7 +125,6 @@ describe('widget serving billing', () => {
         canServe,
         spending: {
           state,
-          ...(status === 'canceled' || status === 'incomplete' ? { capFraction: 0 } : {}),
         },
       });
     },
@@ -112,7 +132,13 @@ describe('widget serving billing', () => {
 
   it('enforces the included allowance on a paid widget with a stored PAYG opt-in at launch', async () => {
     stubBilling(
-      { ...subscription, payg_enabled: true, spending_cap_cents: 5_000 },
+      {
+        ...subscription,
+        payg_enabled: true,
+        payg_consented_at: STRIPE_PERIOD_START,
+        stripe_subscription_id: 'sub_test',
+        spending_cap_cents: 5_000,
+      },
       Response.json(100_000),
     );
 

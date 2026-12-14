@@ -38,3 +38,5 @@ Supabase Realtime: live dashboard updates, collaborative sessions.
 ## Worker responsibilities
 
 Serve widget content, billable usage tracking, permission/restricted-state validation, embed loader snippet.
+
+The API Worker runs separate schedules for notification retries and PAYG settlement. The settlement invocation also prunes old raw widget events in a bounded batch. Hosted dev checks PAYG every five minutes. Production checks hourly. Invoice work is gated by its deployment flag, while retention runs independently.

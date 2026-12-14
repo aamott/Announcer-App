@@ -137,7 +137,7 @@ export function embedScript(widgetId: string, origin: string): string {
     if(data && (data.unavailable || data.restricted)){
       try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
     }else if(data && (hasRendered(data) || Array.isArray(data.announcements))){
-      toCache(data, data.cacheTtlSeconds||30);
+      toCache(data, data.cacheTtlSeconds??30);
     }
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);

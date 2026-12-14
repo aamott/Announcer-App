@@ -41,7 +41,6 @@ const env: Env = {
   SUPABASE_SERVICE_ROLE_KEY: serviceKey,
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? '',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'true',
   // RESEND_API_KEY deliberately unset: invite emails no-op in this suite.
 };

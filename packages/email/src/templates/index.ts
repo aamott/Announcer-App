@@ -9,6 +9,7 @@ export { buildVerificationEmail, buildPasswordResetEmail } from './account.js';
 export {
   buildBudgetWarning80Email,
   buildBudgetWarning90Email,
+  buildBudgetCappedEmail,
   buildPaymentFailureEmail,
 } from './billing.js';
 export {

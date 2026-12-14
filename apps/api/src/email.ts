@@ -57,3 +57,29 @@ export async function notifyPaymentFailure(
     manageBillingUrl: `${dashboardUrl(env)}/billing`,
   });
 }
+
+interface PaygBudgetNotice {
+  cycleId: string;
+  userId: string;
+  email: string;
+  capCents: number;
+  accruedCents: number;
+  percent: 80 | 90 | 100;
+}
+
+export async function notifyPaygBudget(env: Env, notice: PaygBudgetNotice): Promise<void> {
+  const service = createEmailService(notificationDeps(env));
+  const send = {
+    80: service.sendBudgetWarning80,
+    90: service.sendBudgetWarning90,
+    100: service.sendBudgetCapped,
+  }[notice.percent];
+  await send({
+    to: notice.email,
+    userId: notice.userId,
+    idempotencyKey: `payg-budget:${notice.cycleId}:${notice.percent}`,
+    spendingCapCents: notice.capCents,
+    accruedCents: notice.accruedCents,
+    manageBillingUrl: `${dashboardUrl(env)}/billing`,
+  });
+}

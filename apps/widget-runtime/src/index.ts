@@ -27,6 +27,7 @@ import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
 import { logBillingOperation } from './billing-telemetry.js';
+import { loadCachedWidgetContent } from './content-cache.js';
 
 // Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; serving-cap
 // enforcement remains the authoritative billing protection. See `fraud.ts`.
@@ -130,7 +131,9 @@ export default {
 
           // Billing allows content (or failed open): only now pay the
           // announcement query + rendering cost for a serve visitors can see.
-          const payload = await buildWidgetRuntimePayload(env, result.widget, defaultTtl);
+          const payload = await loadCachedWidgetContent(url.origin, env, ctx, result.widget, () =>
+            buildWidgetRuntimePayload(env, result.widget, defaultTtl),
+          );
           scheduleFirstServed();
 
           // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
@@ -143,7 +146,11 @@ export default {
           if (decision.billable) {
             const usageStartedAt = performance.now();
             ctx.waitUntil(
-              recordBillableView(env, route.widgetId, decision).then(
+              recordBillableView(env, route.widgetId, {
+                billable: true,
+                ownerId: result.widget.owner_id,
+                ...(serving?.paygCycleId ? { paygCycleId: serving.paygCycleId } : {}),
+              }).then(
                 () => logBillingOperation('usage_write', 'ok', usageStartedAt),
                 () => logBillingOperation('usage_write', 'failed', usageStartedAt),
               ),

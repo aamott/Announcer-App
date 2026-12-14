@@ -247,25 +247,28 @@ describe('WidgetSettingsPage — General mutations', () => {
     );
   });
 
-  it('keeps a non-standard persisted maxItems as a selectable option', () => {
-    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 7 } }));
+  it('floors fractional persisted maxItems without rewriting it', () => {
+    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 7.8 } }));
     renderPage('owner');
-    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
-    expect(select.value).toBe('7');
-    // No config save affordance while nothing is dirty.
-    expect(screen.queryByRole('button', { name: 'Save configuration' })).not.toBeInTheDocument();
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('7');
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 
-  it('treats a legacy config with maxItems absent as unlimited', () => {
+  it('clamps oversized persisted maxItems without rewriting it', () => {
+    widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 100 } }));
+    renderPage('owner');
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('25');
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+  });
+
+  it('defaults legacy and invalid maxItems without rewriting them', () => {
     const legacyConfig: Partial<Widget['config']> = { ...makeWidget().config };
     Reflect.deleteProperty(legacyConfig, 'maxItems');
     widgetState = stateFor(makeWidget({ config: legacyConfig as Widget['config'] }));
-
     renderPage('owner');
-
-    const select = screen.getByLabelText('Items shown at once') as HTMLSelectElement;
-    expect(select.value).toBe('');
-    expect(screen.queryByRole('option', { name: 'undefined' })).not.toBeInTheDocument();
+    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('15');
+    expect(screen.queryByRole('option', { name: 'Unlimited' })).not.toBeInTheDocument();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 });
 

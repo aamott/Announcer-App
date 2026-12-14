@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { UsageSnapshot } from '@announceit/types';
+import { paygCentsPerView, type UsageSnapshot } from '@announceit/types';
 import {
   allowanceRestrictsServing,
   canServeBillableContent,
@@ -12,7 +12,6 @@ import {
   includedAllowanceExhausted,
   includedViews,
   overageViews,
-  parsePaygCentsPerView,
   paygChargeCents,
   resolveUsagePeriodStartIso,
 } from './index.js';
@@ -189,38 +188,13 @@ describe('spending cap evaluation', () => {
   });
 });
 
-/* eslint-disable sonarjs/no-floating-point-equality -- exact parser outputs are intentional */
-describe('parsePaygCentsPerView', () => {
-  it('parses valid positive rates, including partial numeric prefixes', () => {
-    expect(parsePaygCentsPerView('0.05')).toBe(0.05);
-    expect(parsePaygCentsPerView('1')).toBe(1);
-    expect(parsePaygCentsPerView('0.25abc')).toBe(0.25);
-  });
-
-  it('accepts zero as a valid rate', () => {
-    expect(parsePaygCentsPerView('0')).toBe(0);
-    expect(parsePaygCentsPerView('0.0')).toBe(0);
-  });
-
-  it('falls back to the 0.05 default for negative rates', () => {
-    expect(parsePaygCentsPerView('-1')).toBe(0.05);
-    expect(parsePaygCentsPerView('-0.001')).toBe(0.05);
-  });
-
-  it('falls back to the 0.05 default for NaN/non-numeric values', () => {
-    expect(parsePaygCentsPerView('abc')).toBe(0.05);
-    expect(parsePaygCentsPerView('NaN')).toBe(0.05);
-    expect(parsePaygCentsPerView('Infinity')).toBe(0.05);
-  });
-
-  it('falls back to the 0.05 default for empty or undefined values', () => {
-    expect(parsePaygCentsPerView('')).toBe(0.05);
-    expect(parsePaygCentsPerView(undefined)).toBe(0.05);
-    expect(parsePaygCentsPerView('   ')).toBe(0.05);
+describe('tier-specific overage', () => {
+  it('charges each paid tier its published rate and never charges Free', () => {
+    expect(paygChargeCents(1000, paygCentsPerView('standard'))).toBe(75);
+    expect(paygChargeCents(1000, paygCentsPerView('premium'))).toBe(50);
+    expect(paygChargeCents(1000, paygCentsPerView('free'))).toBe(0);
   });
 });
-
-/* eslint-enable sonarjs/no-floating-point-equality */
 
 const inputs = (overrides: Partial<ServingEvaluationInputs> = {}): ServingEvaluationInputs => ({
   tier: 'standard',

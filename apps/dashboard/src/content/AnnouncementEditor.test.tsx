@@ -44,6 +44,20 @@ describe('AnnouncementEditor', () => {
     expect(screen.getByRole('button', { name: 'Save announcement' })).toBeDisabled();
   });
 
+  it('warns when public text exceeds the byte budget and keeps saved text intact', () => {
+    const onSubmit = vi.fn();
+    const content = 'é'.repeat(5000);
+    render(<AnnouncementEditor onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Long message' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: content } });
+
+    expect(screen.getByRole('status')).toHaveTextContent(/public widget will shorten this text/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Save announcement' }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Long message', content }),
+    );
+  });
+
   it('submits trimmed values with publish + ordering defaults', () => {
     const onSubmit = vi.fn();
     render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Save announcement" />);

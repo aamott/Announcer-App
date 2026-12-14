@@ -30,7 +30,7 @@ export function capAnnouncements(
   maxItems: number | null,
 ): PublicAnnouncement[] {
   const limit = normalizeMaxItems(maxItems);
-  return limit === null ? [...announcements] : announcements.slice(0, limit);
+  return announcements.slice(0, limit);
 }
 
 /**
@@ -172,9 +172,13 @@ export async function recordFirstServed(
 export async function recordBillableView(
   env: Env,
   widgetId: string,
-  decision?: { readonly billable: boolean },
+  decision?: {
+    readonly billable: boolean;
+    readonly ownerId?: string;
+    readonly paygCycleId?: string;
+  },
 ): Promise<boolean> {
   if (decision?.billable === false) return false;
-  await insertUsageEvent(env, widgetId);
+  await insertUsageEvent(env, widgetId, 1, decision?.ownerId, decision?.paygCycleId);
   return true;
 }

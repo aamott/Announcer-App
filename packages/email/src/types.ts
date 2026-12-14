@@ -19,6 +19,7 @@ export type EmailKind =
   | 'account.password_reset'
   | 'billing.budget_warning_80'
   | 'billing.budget_warning_90'
+  | 'billing.budget_capped'
   | 'billing.payment_failure'
   | 'collaboration.invite_sent'
   | 'collaboration.invite_accepted'

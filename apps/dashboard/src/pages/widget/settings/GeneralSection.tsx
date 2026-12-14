@@ -9,19 +9,19 @@
  * types do not exist yet (`plan:domain-allowlist`), and the spec forbids
  * rendering a dead control.
  *
- * `maxItems` is a capped choice list because the runtime honors any positive
- * integer but the product offers curated values; a non-standard persisted
- * value is surfaced as its own option rather than silently rewritten.
+ * Legacy invalid caps display the runtime default without rewriting stored
+ * config until the user saves.
  */
 import { useEffect, useState } from 'react';
-import type { Widget, WidgetConfig } from '@announceit/types';
+import {
+  MAX_MAX_ITEMS,
+  normalizeMaxItems,
+  type Widget,
+  type WidgetConfig,
+} from '@announceit/types';
 import { Button, Input, Select, StatusMessage, Textarea, cn, cardVariants } from '@announceit/ui';
 
-/** Curated cap choices for "items shown at once"; `null` means unbounded. */
-const STANDARD_MAX_ITEMS: readonly number[] = [3, 5, 10, 15, 20];
-
-/** Select encoding: the empty string represents unbounded (`null`). */
-const UNBOUNDED = '';
+const MAX_ITEMS_OPTIONS = Array.from({ length: MAX_MAX_ITEMS }, (_, index) => index + 1);
 
 export type WidgetSettingsPatch = Partial<Pick<WidgetConfig, 'maxItems' | 'restrictedMessage'>>;
 
@@ -46,7 +46,7 @@ export function GeneralSection({
   onSaveConfig,
 }: GeneralSectionProps) {
   const [name, setName] = useState(widget.name);
-  const [maxItemsKey, setMaxItemsKey] = useState(String(widget.config.maxItems ?? UNBOUNDED));
+  const [maxItemsKey, setMaxItemsKey] = useState(String(normalizeMaxItems(widget.config.maxItems)));
   const [restrictedMessage, setRestrictedMessage] = useState(widget.config.restrictedMessage ?? '');
 
   // Resync the draft when the persisted widget changes (successful save or
@@ -55,7 +55,7 @@ export function GeneralSection({
   // the feedback sits directly above the fields.
   useEffect(() => setName(widget.name), [widget.name]);
   useEffect(
-    () => setMaxItemsKey(String(widget.config.maxItems ?? UNBOUNDED)),
+    () => setMaxItemsKey(String(normalizeMaxItems(widget.config.maxItems))),
     [widget.config.maxItems],
   );
   useEffect(
@@ -66,25 +66,16 @@ export function GeneralSection({
   const trimmedName = name.trim();
   const nameUnchanged = trimmedName === widget.name;
 
-  const persistedMaxItemsKey = String(widget.config.maxItems ?? UNBOUNDED);
+  const persistedMaxItemsKey = String(normalizeMaxItems(widget.config.maxItems));
   const persistedRestrictedMessage = widget.config.restrictedMessage ?? '';
   const capChanged = maxItemsKey !== persistedMaxItemsKey;
   const messageChanged = restrictedMessage !== persistedRestrictedMessage;
-
-  // A persisted cap outside the curated list still round-trips honestly.
-  const maxItemsOptions: readonly number[] =
-    // Rows persisted before `maxItems` entered the config contract can still
-    // have it absent at runtime; only real numbers become custom options.
-    typeof widget.config.maxItems === 'number' &&
-    !STANDARD_MAX_ITEMS.includes(widget.config.maxItems)
-      ? [...STANDARD_MAX_ITEMS, widget.config.maxItems].sort((a, b) => a - b)
-      : STANDARD_MAX_ITEMS;
 
   /** Sends only the settings the user edited. */
   function saveConfig(): void {
     onSaveConfig({
       ...(capChanged && {
-        maxItems: maxItemsKey === UNBOUNDED ? null : Number.parseInt(maxItemsKey, 10),
+        maxItems: Number.parseInt(maxItemsKey, 10),
       }),
       ...(messageChanged && { restrictedMessage: restrictedMessage.trim() || null }),
     });
@@ -152,8 +143,7 @@ export function GeneralSection({
             disabled={!canEdit || busy}
             onChange={(e) => setMaxItemsKey(e.target.value)}
           >
-            <option value={UNBOUNDED}>Unlimited</option>
-            {maxItemsOptions.map((option) => (
+            {MAX_ITEMS_OPTIONS.map((option) => (
               <option key={option} value={String(option)}>
                 {option}
               </option>
@@ -161,7 +151,7 @@ export function GeneralSection({
           </Select>
         </div>
         <p className="m-0 mt-1 text-micro text-muted">
-          The only home for this cap — it is deliberately not duplicated in the designer.
+          Shows 15 by default. Choose from 1 to 25. Saved announcements remain editable.
         </p>
       </div>
 

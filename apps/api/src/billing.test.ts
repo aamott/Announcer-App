@@ -29,7 +29,6 @@ const baseEnv: Env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service',
   STRIPE_SECRET_KEY: 'sk_test_x',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'false',
 };
 const paygEnv: Env = { ...baseEnv, PAYG_ACTIVATED: 'true' };
@@ -55,6 +54,7 @@ type FetchInput = string | URL | Request;
 function stubSupabase(
   row: Record<string, unknown>,
   views = 0,
+  meteredCents = 0,
 ): { patches: CapturedPatch[]; usageQueries: Record<string, unknown>[] } {
   const patches: CapturedPatch[] = [];
   const usageQueries: Record<string, unknown>[] = [];
@@ -71,6 +71,14 @@ function stubSupabase(
       }
       if (url.includes('subscriptions?')) {
         return { ok: true, json: async () => [row] } as unknown as Response;
+      }
+      if (url.endsWith('/rpc/get_payg_usage')) {
+        return Response.json({
+          views,
+          cents: meteredCents,
+          cycleId: 'cycle',
+          acceptingViews: row.status === 'active',
+        });
       }
       if (url.endsWith('/rpc/sum_owner_widget_views_since') && init?.method === 'POST') {
         usageQueries.push(JSON.parse(init.body ?? '{}') as Record<string, unknown>);
@@ -203,15 +211,26 @@ describe('changeSubscription tier mirroring', () => {
   });
 
   it('keeps paid-tier entitlements during the past_due dunning window', async () => {
-    stubSupabase({ ...freeRow, tier: 'standard', status: 'past_due', payg_enabled: true }, 30_000);
+    stubSupabase(
+      {
+        ...freeRow,
+        tier: 'standard',
+        status: 'past_due',
+        payg_enabled: true,
+        stripe_subscription_id: 'sub_paid',
+        payg_consented_at: '2026-12-01',
+      },
+      30_000,
+      375,
+    );
 
     const status = await buildStatus(paygEnv, 'user-1');
 
-    expect(status.paygAvailable).toBe(true);
+    expect(status.paygAvailable).toBe(false);
     expect(status.includedViews).toBe(25_000);
     expect(status.baseCents).toBe(1000);
-    expect(status.paygCents).toBe(250);
-    expect(status.accruedCents).toBe(1250);
+    expect(status.paygCents).toBe(375);
+    expect(status.accruedCents).toBe(1375);
   });
 
   it('rejects PAYG enablement when a paid mirror is not currently entitled', async () => {
@@ -223,6 +242,36 @@ describe('changeSubscription tier mirroring', () => {
     });
 
     expect(result).toMatchObject({ status: 400 });
+  });
+
+  it('requires an explicit rate confirmation and a cap above the paid plan', async () => {
+    const { patches } = stubSupabase({
+      ...freeRow,
+      tier: 'standard',
+      stripe_subscription_id: 'sub_paid',
+    });
+    expect(
+      await updatePayg(paygEnv, 'user-1', {
+        enabled: true,
+        spendingCapCents: 1200,
+      }),
+    ).toMatchObject({ status: 400, message: expect.stringContaining('Confirm') });
+    expect(
+      await updatePayg(paygEnv, 'user-1', {
+        enabled: true,
+        spendingCapCents: 1000,
+        acceptTerms: true,
+      }),
+    ).toMatchObject({ status: 400, message: expect.stringContaining('monthly plan price') });
+    expect(patches).toHaveLength(0);
+    expect(
+      await updatePayg(paygEnv, 'user-1', {
+        enabled: true,
+        spendingCapCents: 1200,
+        acceptTerms: true,
+      }),
+    ).toMatchObject({ paygEnabled: true, paygCentsPerThousand: 75, spendingCapCents: 1200 });
+    expect(patches[0]?.body).toMatchObject({ payg_consented_at: expect.any(String) });
   });
 
   it('rejects PAYG activation before looking up or changing the subscription at launch', async () => {

@@ -1,5 +1,3 @@
-import { parsePaygCentsPerView } from '@announceit/billing';
-
 /** API worker environment. Secrets via `wrangler secret put`; vars in wrangler.toml. */
 export interface Env {
   readonly SUPABASE_URL: string;
@@ -15,7 +13,6 @@ export interface Env {
   /** Enable after Checkout, the customer portal, and the webhook are configured. */
   readonly HOSTED_BILLING_ENABLED?: string;
   readonly ALLOWED_ORIGINS: string;
-  readonly PAYG_CENTS_PER_VIEW: string;
   /** Deployment switch for PAYG. Omit or set to "false" until reporting is ready. */
   readonly PAYG_ACTIVATED?: string;
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */
@@ -47,10 +44,4 @@ export function dashboardUrl(env: Env): string {
     .map((o) => o.trim())
     .filter(Boolean)[0];
   return (firstOrigin ?? 'http://localhost:5173').replace(/\/$/, '');
-}
-
-/** Parsed PAYG rate (cents per view) with a safe default. */
-export function paygCentsPerView(env: Env): number {
-  // Pure parser shared with the widget runtime; both enforce the same rate.
-  return parsePaygCentsPerView(env.PAYG_CENTS_PER_VIEW);
 }

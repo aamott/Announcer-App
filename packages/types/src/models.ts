@@ -63,8 +63,8 @@ export interface WidgetConfig {
   readonly restrictedMessage?: string | null;
   /**
    * Maximum number of announcements rendered in the feed.
-   * `null` = unbounded (backward compat for widgets without the field).
-   * Positive integer caps the feed; runtime honors via query limit + defensive slice.
+   * Missing, `null`, and invalid legacy values use the default feed size.
+   * Runtime caps the effective value at 25 and floors fractional values.
    */
   readonly maxItems: number | null;
 }

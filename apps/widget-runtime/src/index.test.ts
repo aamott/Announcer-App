@@ -175,7 +175,10 @@ describe('widget route lifecycle orchestration', () => {
 
     expect(res.status).toBe(200);
     expect(context.pending).toHaveLength(1);
-    expect(recordBillableViewMock).toHaveBeenCalledOnce();
+    expect(recordBillableViewMock).toHaveBeenCalledExactlyOnceWith(env, 'w1', {
+      billable: true,
+      ownerId: 'owner-1',
+    });
     expect(recordFirstServedMock).not.toHaveBeenCalled();
   });
 

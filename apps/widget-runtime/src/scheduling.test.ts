@@ -105,16 +105,15 @@ describe('fetchPublishedAnnouncements scheduling windows', () => {
     expect(feed.map((a) => a.id)).toEqual(['live-null-window', 'live-bounded']);
   });
 
-  it('encodes the window filter into the query so limits apply to eligible rows', async () => {
+  it('passes the serving instant and cap to the SQL feed function', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     const calls = stubRows([]);
     await fetchPublishedAnnouncements(env, 'w1');
-    const url = calls[0] ?? '';
-    expect(url).toContain('published=eq.true');
-    expect(url).toContain('starts_at.is.null');
-    expect(url).toContain('starts_at.lte.');
-    expect(url).toContain('ends_at.is.null');
-    expect(url).toContain('ends_at.gt.');
-    expect(url).toContain('select=id,title,content,sort_order,starts_at,ends_at');
+    expect(calls[0]).toContain('/rpc/list_widget_public_announcements');
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ p_widget_id: 'w1', p_limit: 15 });
+    expect(Date.parse(body.p_at)).toBe(NOW);
   });
 
   it('keeps rows without window fields (legacy pre-0010 projection shape)', async () => {

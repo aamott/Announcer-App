@@ -182,9 +182,17 @@ describe('selectPreviewAnnouncements', () => {
     ]);
   });
 
-  it('treats missing, non-finite, non-positive, and sub-integer caps as unbounded', () => {
+  it('defaults invalid caps and floors fractional values', () => {
+    const feed = Array.from({ length: 30 }, (_, index) => ({
+      ...unscheduled,
+      title: `Item ${index}`,
+      content: `Item ${index}`,
+      published: true,
+    }));
     for (const cap of [undefined, null, Number.POSITIVE_INFINITY, Number.NaN, 0, -2, 0.5]) {
-      expect(selectPreviewAnnouncements(ordered, cap, now)).toHaveLength(3);
+      expect(selectPreviewAnnouncements(feed, cap, now)).toHaveLength(15);
     }
+    expect(selectPreviewAnnouncements(feed, 4.9, now)).toHaveLength(4);
+    expect(selectPreviewAnnouncements(feed, 100, now)).toHaveLength(25);
   });
 });

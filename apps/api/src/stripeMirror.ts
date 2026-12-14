@@ -73,6 +73,7 @@ export async function reconcileSubscription(
   };
   if (status === 'active' && priceTier) {
     patch.tier = priceTier;
+    if (priceTier !== row.tier) patch.payg_enabled = false;
   } else if (status === 'canceled') {
     patch.tier = 'free';
     patch.payg_enabled = false;

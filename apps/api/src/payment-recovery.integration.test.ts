@@ -20,7 +20,6 @@ const env: Env = {
   STRIPE_WEBHOOK_SECRET: webhookSecret,
   HOSTED_BILLING_ENABLED: 'false',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'true',
 };
 

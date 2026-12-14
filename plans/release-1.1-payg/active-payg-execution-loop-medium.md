@@ -21,6 +21,12 @@ Execute the already-built billing machinery in production:
 
 `plans/ui-overhaul/mockup/billing-healthy.html`, `plans/ui-overhaul/mockup/billing-warning.html`, and `plans/ui-overhaul/mockup/billing-capped.html` show the PAYG billing and threshold-warning surfaces to reactivate for 1.1. Reconcile their copy and controls with the final 1.1 billing spec before exposing them.
 
+## Implementation and release state
+
+Use the same owner-usage lookup for serving and Billing. The Workers send no Stripe calls per view. An opt-in billing cycle stores capped overage and one durable invoice reservation. This uses the existing Stripe subscription and draft invoice APIs. Metered Stripe prices would add provisioned rates and another asynchronous reporting stream.
+
+Keep production PAYG disabled until the deployment checklist passes. The sandbox verification covers included allowances, exact capped charges, duplicate scheduling, and renewal invoices. Establish the measured cold-feed cost and retained usage size before live activation.
+
 ## Acceptance
 
 - Usage reporting executes on a production schedule; $5 threshold invoicing fires
