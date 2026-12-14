@@ -13,7 +13,7 @@ import type { BillingStatus } from '@announceit/types';
 import worker from './index.js';
 import type { Env } from './env.js';
 import type { SubscriptionRow } from './supabase.js';
-import { withBillingFixture } from './billing.integration.fixture.js';
+import { withBillingFixture } from './test/billingFixture.js';
 
 // Node < 19 does not expose Web Crypto as a global; both the test signer and
 // stripe-node's offline SubtleCrypto verifier need it.

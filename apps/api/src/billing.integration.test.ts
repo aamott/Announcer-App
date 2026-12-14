@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BillingStatus } from '@announceit/types';
 import worker from './index.js';
 import type { Env } from './env.js';
-import { withBillingFixture } from './billing.integration.fixture.js';
+import { withBillingFixture } from './test/billingFixture.js';
 
 const ready = Boolean(
   process.env.SUPABASE_URL &&

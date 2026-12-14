@@ -4,7 +4,7 @@ import {
   createTestCustomerWithCard,
   resolveTierPrices,
 } from '@announceit/billing/stripe';
-import type { Env } from './env.js';
+import type { Env } from '../env.js';
 
 export interface BillingFixture {
   readonly userId: string;
