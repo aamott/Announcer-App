@@ -27,9 +27,14 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Input, Select, StatusMessage, Textarea, cn } from '@announceit/ui';
 import {
+  FEED_CONTENT,
   MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES,
   measureAnnouncementTextBytes,
+  type FeedWidgetType,
+  type WidgetConfig,
 } from '@announceit/types';
+import { defaultWidgetConfig } from '@announceit/api-client';
+import { buildPreviewDocument } from '../widgets/designer/preview.js';
 import {
   DRAFT_KEY_PREFIX,
   clearDraft,
@@ -67,6 +72,8 @@ export interface AnnouncementFormValues {
 interface AnnouncementWidgetOption {
   readonly id: string;
   readonly name: string;
+  readonly type?: FeedWidgetType;
+  readonly config?: WidgetConfig;
 }
 
 export interface AnnouncementEditorProps {
@@ -85,6 +92,8 @@ export interface AnnouncementEditorProps {
   readonly initialWidgetId?: string | undefined;
   /** Fixed widget name shown read-only when no picker is rendered. */
   readonly widgetLabel?: string | undefined;
+  readonly feedType?: FeedWidgetType | undefined;
+  readonly previewConfig?: WidgetConfig | undefined;
   /** Submit button label (e.g. "Publish announcement" / "Save changes"). */
   readonly submitLabel?: string;
   readonly busy?: boolean;
@@ -121,7 +130,9 @@ export function AnnouncementEditor({
   widgetOptions,
   initialWidgetId,
   widgetLabel,
-  submitLabel = 'Save announcement',
+  feedType = 'announcement',
+  previewConfig,
+  submitLabel,
   busy = false,
   error,
   onSubmit,
@@ -233,6 +244,15 @@ export function AnnouncementEditor({
   const trimmedTitle = title.trim();
   const trimmedContent = content.trim();
   const textBytes = measureAnnouncementTextBytes(trimmedTitle, trimmedContent);
+  const destination = widgetOptions?.find((option) => option.id === widgetId);
+  const type = destination?.type ?? feedType;
+  const copy = FEED_CONTENT[type];
+  const editorLabel = `${copy.item.charAt(0).toUpperCase()}${copy.item.slice(1)} editor`;
+  const expands = type !== 'announcement';
+  const exceedsBudget = textBytes > MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES;
+  const tooLong = expands && exceedsBudget;
+  const [showPreview, setShowPreview] = useState(false);
+  const saveCopy = expands ? `Save ${copy.item}` : (submitLabel ?? 'Save announcement');
 
   // --- Scheduling derivation + validation ------------------------------------
   // The controls show dates and local minutes. Preserve exact saved instants
@@ -263,8 +283,18 @@ export function AnnouncementEditor({
       (!showPicker || widgetId !== '') &&
       !startMissing &&
       !endMissing &&
-      !windowInverted,
-    [trimmedTitle, trimmedContent, showPicker, widgetId, startMissing, endMissing, windowInverted],
+      !windowInverted &&
+      !tooLong,
+    [
+      trimmedTitle,
+      trimmedContent,
+      showPicker,
+      widgetId,
+      startMissing,
+      endMissing,
+      windowInverted,
+      tooLong,
+    ],
   );
 
   const [deleteArmed, setDeleteArmed] = useState(false);
@@ -357,7 +387,7 @@ export function AnnouncementEditor({
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label="Announcement editor">
+    <form className="flex flex-col gap-4" onSubmit={handleSubmit} aria-label={editorLabel}>
       {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
 
       {draftRestored ? (
@@ -377,40 +407,69 @@ export function AnnouncementEditor({
       {widgetFieldNode}
 
       <div className={fieldClass}>
-        <label htmlFor={fieldId('title')}>Title</label>
+        <label htmlFor={fieldId('title')}>{copy.title}</label>
         <Input
           id={fieldId('title')}
           type="text"
           value={title}
           required
           disabled={busy}
-          placeholder="e.g. Holiday sale: 25% off everything"
+          placeholder={expands ? undefined : 'e.g. Holiday sale: 25% off everything'}
           onChange={(e) => setTitle(e.target.value)}
         />
       </div>
 
       <div className={fieldClass}>
-        <label htmlFor={fieldId('content')}>Message</label>
+        <label htmlFor={fieldId('content')}>{copy.body}</label>
         <Textarea
           id={fieldId('content')}
-          className="min-h-30 resize-y"
+          className={cn('resize-y', expands ? 'min-h-48' : 'min-h-30')}
           value={content}
           required
           rows={4}
           disabled={busy}
-          placeholder="Write your announcement…"
+          placeholder={expands ? undefined : 'Write your announcement…'}
           onChange={(e) => setContent(e.target.value)}
         />
-        <p className="m-0 text-micro text-muted">
-          Shown under the title. Keep it short — a sentence or two.
-        </p>
-        {textBytes > MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES ? (
+        {!expands ? (
+          <p className="m-0 text-micro text-muted">
+            Shown under the title. Keep it short — a sentence or two.
+          </p>
+        ) : null}
+        {exceedsBudget ? (
           <p className="m-0 text-micro text-danger" role="status" aria-live="polite">
-            The public widget will shorten this text to fit. Your saved announcement remains
-            unchanged.
+            {expands
+              ? 'Shorten the title or body so the full text fits in the widget.'
+              : 'The public widget will shorten this text to fit. Your saved announcement remains unchanged.'}
           </p>
         ) : null}
       </div>
+
+      {expands && (
+        <div className="grid justify-items-start gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            aria-expanded={showPreview}
+            onClick={() => setShowPreview(!showPreview)}
+          >
+            {showPreview ? 'Hide preview' : `Preview ${copy.item}`}
+          </Button>
+          {showPreview && (
+            <iframe
+              className="h-52 w-full rounded-card border border-border bg-canvas"
+              title={`Preview ${copy.item}`}
+              sandbox=""
+              srcDoc={buildPreviewDocument(
+                previewConfig ?? destination?.config ?? defaultWidgetConfig(),
+                [{ title: trimmedTitle, content: trimmedContent }],
+                type,
+                true,
+              )}
+            />
+          )}
+        </div>
+      )}
 
       {/*
        * "When should it show?" — visually-hidden native radios (keyboard
@@ -529,7 +588,7 @@ export function AnnouncementEditor({
         "
       >
         <Button type="submit" disabled={!valid || busy}>
-          {busy ? 'Saving…' : submitLabel}
+          {busy ? 'Saving…' : saveCopy}
         </Button>
         {onCancel ? (
           <Button variant="secondary" type="button" disabled={busy} onClick={onCancel}>

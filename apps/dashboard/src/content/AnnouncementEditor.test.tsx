@@ -58,6 +58,42 @@ describe('AnnouncementEditor', () => {
     );
   });
 
+  it('uses the selected feed’s editor and previews the full text before saving', () => {
+    const onSubmit = vi.fn();
+    render(
+      <AnnouncementEditor
+        onSubmit={onSubmit}
+        widgetOptions={[
+          { id: 'feed', name: 'Announcements' },
+          { id: 'faq', name: 'Help', type: 'faq' },
+        ]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Widget'), { target: { value: 'faq' } });
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'Where?' } });
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'Here.\nNext line.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview question' }));
+    const frame = screen.getByTitle('Preview question');
+    expect(frame.getAttribute('srcdoc')).toContain('<details class="announceit-entry" open>');
+    expect(frame.getAttribute('srcdoc')).toContain('Here.\nNext line.');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }));
+    expect(frame).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save question' }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ widgetId: 'faq', title: 'Where?' }),
+    );
+  });
+
+  it('blocks saving a post too large to serve in full', () => {
+    const onSubmit = vi.fn();
+    render(<AnnouncementEditor feedType="blog" onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Long post' } });
+    fireEvent.change(screen.getByLabelText('Post'), { target: { value: 'é'.repeat(5000) } });
+    expect(screen.getByRole('status')).toHaveTextContent(/full text fits in the widget/i);
+    expect(screen.getByRole('button', { name: 'Save post' })).toBeDisabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('submits trimmed values with publish + ordering defaults', () => {
     const onSubmit = vi.fn();
     render(<AnnouncementEditor onSubmit={onSubmit} submitLabel="Save announcement" />);

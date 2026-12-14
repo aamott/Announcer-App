@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Announcement } from '@announceit/types';
+import { isFeedWidgetType, type Announcement } from '@announceit/types';
 import {
   Button,
   ConfirmDialog,
@@ -70,10 +70,13 @@ export function ContentPage() {
   const { widgets, loading: widgetsLoading } = useWidgets();
   const { announcements, loading, error, reload } = useAnnouncements();
   const actions = useAnnouncementActions(reload);
-  const announcementWidgets = useMemo(
-    () => widgets.filter((widget) => widget.type === 'announcement'),
+  const feedWidgets = useMemo(
+    () => widgets.filter((widget) => isFeedWidgetType(widget.type)),
     [widgets],
   );
+  const hasExpandableFeeds = feedWidgets.some((widget) => widget.type !== 'announcement');
+  const item = hasExpandableFeeds ? 'entry' : 'announcement';
+  const items = hasExpandableFeeds ? 'entries' : 'announcements';
   const { publishable, canPublishAnywhere, rolesStatus } = usePublishableWidgets(widgets);
   const accountRoles = useAccountWidgetRoles();
 
@@ -175,13 +178,13 @@ export function ContentPage() {
 
   const widgetMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const widget of announcementWidgets) map.set(widget.id, widget.name);
+    for (const widget of feedWidgets) map.set(widget.id, widget.name);
     return map;
-  }, [announcementWidgets]);
+  }, [feedWidgets]);
 
-  const hasWidgets = announcementWidgets.length > 0;
+  const hasWidgets = feedWidgets.length > 0;
   const widgetOptions = useMemo(
-    () => publishable.map((widget) => ({ id: widget.id, name: widget.name })),
+    () => publishable.map(({ id, name, type, config }) => ({ id, name, type, config })),
     [publishable],
   );
   // The URL widget filter is also the creation preselection contract. Only a
@@ -204,10 +207,14 @@ export function ContentPage() {
 
   async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
     const { widgetId, ...fields } = values;
+    const targetId = dialog?.mode === 'edit' ? dialog.announcement.widgetId : widgetId;
+    const type = feedWidgets.find((widget) => widget.id === targetId)?.type;
+    const actionType =
+      type && isFeedWidgetType(type) && type !== 'announcement' ? ([type] as const) : [];
     const ok =
       dialog?.mode === 'edit'
-        ? await actions.update(dialog.announcement.id, fields)
-        : await actions.create({ ...fields, widgetId: widgetId ?? '' });
+        ? await actions.update(dialog.announcement.id, fields, ...actionType)
+        : await actions.create({ ...fields, widgetId: widgetId ?? '' }, ...actionType);
     if (ok) setDialog(null);
   }
 
@@ -218,11 +225,14 @@ export function ContentPage() {
   }
 
   const editing = dialog?.mode === 'edit' ? dialog.announcement : null;
+  const editingWidget = feedWidgets.find((widget) => widget.id === editing?.widgetId);
+  const editingType = editingWidget?.type;
   const totalCount = announcements.length;
-  const widgetCount = announcementWidgets.length;
+  const widgetCount = feedWidgets.length;
 
   const viewProps = {
     rows: visibleRows,
+    mixedFeeds: hasExpandableFeeds,
     now,
     busy: actions.busy,
     onEdit: openEditRow,
@@ -231,7 +241,7 @@ export function ContentPage() {
 
   let contentBody: ReactNode;
   if (loading || widgetsLoading) {
-    contentBody = <Spinner label="Loading announcements" />;
+    contentBody = <Spinner label={`Loading ${items}`} />;
   } else if (error) {
     contentBody = <StatusMessage tone="error">{error}</StatusMessage>;
   } else if (!hasWidgets) {
@@ -262,31 +272,31 @@ export function ContentPage() {
           "
           role="status"
         >
-          <h2 className="m-0 text-title font-semibold text-foreground">No announcements yet</h2>
+          <h2 className="m-0 text-title font-semibold text-foreground">No {items} yet</h2>
           <p className="m-0 mt-2 max-w-copy text-body">
-            Your widgets are ready — write your first announcement and it will appear here, then
-            publish into the widget you choose.
+            Your widgets are ready — write your first {item} and it will appear here, then publish
+            into the widget you choose.
           </p>
           {canPublishAnywhere ? (
             <div className="mt-5">
-              <Button onClick={openCreate}>+ Create your first announcement</Button>
+              <Button onClick={openCreate}>+ Create your first {item}</Button>
             </div>
           ) : null}
           <p className="m-0 mt-4 text-caption">
-            {announcementWidgets.map((widget) => widget.name).join(', ')}{' '}
-            {announcementWidgets.length === 1 ? 'is' : 'are'} available as{' '}
-            {announcementWidgets.length === 1 ? 'a destination' : 'destinations'}.
+            {feedWidgets.map((widget) => widget.name).join(', ')}{' '}
+            {feedWidgets.length === 1 ? 'is' : 'are'} available as{' '}
+            {feedWidgets.length === 1 ? 'a destination' : 'destinations'}.
           </p>
         </div>
       </section>
     );
   } else {
-    const announcementNoun = totalCount === 1 ? 'announcement' : 'announcements';
+    const entryNoun = totalCount === 1 ? item : items;
     const widgetNoun = widgetCount === 1 ? 'widget' : 'widgets';
     const visibleCountText =
       visibleRows.length === totalCount
-        ? `${totalCount} ${announcementNoun} across ${widgetCount} ${widgetNoun}`
-        : `${visibleRows.length} of ${totalCount} announcements shown`;
+        ? `${totalCount} ${entryNoun} across ${widgetCount} ${widgetNoun}`
+        : `${visibleRows.length} of ${totalCount} ${items} shown`;
     contentBody = (
       <>
         <section
@@ -295,8 +305,8 @@ export function ContentPage() {
         >
           <div className="grid gap-3 lg:grid-cols-content-filters lg:items-center">
             <SearchInput
-              label="Search announcements"
-              placeholder="Search announcements…"
+              label={`Search ${items}`}
+              placeholder={`Search ${items}…`}
               value={query.q}
               onValueChange={(value) => updateQuery({ q: value })}
             />
@@ -306,7 +316,7 @@ export function ContentPage() {
               onChange={(event) => updateQuery({ widget: event.target.value })}
             >
               <option value="all">All widgets</option>
-              {announcementWidgets.map((widget) => (
+              {feedWidgets.map((widget) => (
                 <option key={widget.id} value={widget.id}>
                   {widget.name}
                 </option>
@@ -346,7 +356,7 @@ export function ContentPage() {
                 No {statusFilterNoun(query.status)} match these filters.
               </h2>
               <p className="m-0 mt-1 text-body text-muted">
-                {filterDescription(query, widgetMap, totalCount)}
+                {filterDescription(query, widgetMap, totalCount, items)}
               </p>
               <div className="mt-4">
                 <Button variant="secondary" onClick={clearFilters}>
@@ -379,11 +389,11 @@ export function ContentPage() {
   return (
     <Page
       title="Content"
-      subtitle="Manage announcements across all of your widgets."
+      subtitle={`Manage ${items} across all of your widgets.`}
       actions={
         canPublishAnywhere ? (
           <Button onClick={openCreate} className="whitespace-nowrap">
-            + New<span className="max-md:hidden">&nbsp;announcement</span>
+            + New<span className="max-md:hidden">&nbsp;{item}</span>
           </Button>
         ) : null
       }
@@ -407,6 +417,9 @@ export function ContentPage() {
         onSubmit={handleSubmit}
         busy={actions.busy}
         error={actions.error}
+        feedType={editingType && isFeedWidgetType(editingType) ? editingType : undefined}
+        previewConfig={editingWidget?.config}
+        {...(!editing && hasExpandableFeeds ? { title: 'New entry' } : {})}
         submitLabel={editing ? 'Save changes' : 'Publish announcement'}
         initial={editing}
         widgetOptions={editing ? undefined : widgetOptions}
@@ -428,7 +441,7 @@ export function ContentPage() {
         open={pendingDelete !== null}
         title={`Delete “${pendingDelete?.announcement.title ?? ''}”?`}
         description="This cannot be undone."
-        confirmLabel="Delete announcement"
+        confirmLabel={`Delete ${item}`}
         destructive
         loading={actions.busy}
         onConfirm={() => void confirmDelete()}
@@ -443,13 +456,12 @@ function filterDescription(
   query: ContentListQuery,
   widgetMap: ReadonlyMap<string, string>,
   totalCount: number,
+  items: string,
 ): string {
-  const parts: string[] = [];
-  if (query.status !== 'all') parts.push(statusFilterNoun(query.status));
-  else parts.push('announcements');
+  const parts = [statusFilterNoun(query.status, items)];
   if (query.widget !== 'all') {
     parts.push(`in ${widgetMap.get(query.widget) ?? 'this widget'}`);
   }
   if (query.q.trim()) parts.push(`that match “${query.q.trim()}”`);
-  return `You’re viewing ${parts.join(' ')}. Clear the filters to see all ${totalCount} announcements again.`;
+  return `You’re viewing ${parts.join(' ')}. Clear the filters to see all ${totalCount} ${items} again.`;
 }

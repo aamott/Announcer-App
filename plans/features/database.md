@@ -28,6 +28,8 @@ Callout copy lives at `widgets.config.callout`. The API uses a service-role RPC 
 
 ## Announcements
 
+The `announcements` table also stores Blog posts and FAQ entries. The parent widget determines how the row renders and which labels the editor shows. Callouts cannot receive feed entries. Blog and FAQ reject writes if the combined JSON-encoded title and body exceed 8,064 bytes, so their expandable bodies always fit the public payload. Announcements still preserve saved text and clip only the public projection.
+
 `published` is the draft-vs-live intent flag, not the serving state. Effective serving is derived: published AND now within the half-open scheduling window [`starts_at`, `ends_at`), where NULL start = started and NULL end = no automatic end (migration `0010`). Rows with NULL windows (all pre-scheduling rows) serve exactly as before. When both bounds are set, `ends_at` must be strictly after `starts_at` — enforced by the `announcements_window_check` constraint, which is the authoritative enforcement because announcement CRUD is a deliberate direct browser write path; the API worker mirrors the same rule for API-mediated mutations (`apps/api/src/schedulingWindow.ts`). The window columns are content fields and ride the existing announcement CRUD write surface. The runtime excludes out-of-window rows in the feed query (so `maxItems` limits apply to eligible rows) plus a pure in-worker re-filter. Display grouping (Live now / Scheduled / Drafts / Ended) is derived in `apps/dashboard/src/content/announcementGroups.ts`; unpublished-after-live is indistinguishable from never-published in the model and groups as Draft until the end window passes.
 
 ## Collaborators
@@ -63,10 +65,6 @@ Immutable. No update/delete RLS policy; inserts service-role only (clients must 
 ## Notifications
 
 `user_id` is nullable and `recipient_email` always carries the delivery address (migration `invitation_lifecycle_foundations`): invitation lifecycle emails must be logged for recipients without accounts. `user_id` stays populated whenever the recipient account is known.
-
-## Phase 2 (reserved)
-
-scheduled_publications, blog_posts
 
 ## Phase 3 (reserved)
 

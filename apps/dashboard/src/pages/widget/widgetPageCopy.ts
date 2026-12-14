@@ -156,13 +156,13 @@ export function goesLiveLabel(startsAt: string | null): string | null {
  */
 export function sharedAccessLine(
   role: 'editor' | 'announcement_manager' | 'viewer',
-  callout = false,
+  genericContent = false,
 ): string {
   switch (role) {
     case 'editor':
       return 'Shared with you · you can edit the widget';
     case 'announcement_manager':
-      return callout
+      return genericContent
         ? 'Shared with you · you can edit content'
         : 'Shared with you · you can manage announcements';
     case 'viewer':

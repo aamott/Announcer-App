@@ -13,7 +13,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetConfig } from '@announceit/types';
-import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import {
+  buildAnnouncementFeedMarkup,
+  buildEffectiveCss,
+  buildWidgetMarkup,
+} from '@announceit/widget-renderer';
 import { embedScript } from './embed.js';
 
 const config: WidgetConfig = {
@@ -128,6 +132,26 @@ describe('embed loader execution', () => {
 
     expect(mount.getAttribute('data-announceit-state')).toBe('empty');
     expect(mount.querySelector('[role="status"]')?.textContent).toContain('No announcements yet.');
+  });
+
+  it('keeps an open post when a fresh response matches its cached markup', async () => {
+    const data = {
+      ...contentPayload(),
+      rendered: {
+        css: buildEffectiveCss(config, 'blog'),
+        markup: buildWidgetMarkup('blog', config, ANNOUNCEMENTS),
+        state: 'content',
+      },
+    };
+    localStorage.setItem('announceit:widget-1', JSON.stringify({ exp: Date.now() + 30_000, data }));
+    stubFetchOnce(data);
+    const mount = mountEl();
+    runScript();
+    const post = mount.querySelector('details');
+    post?.setAttribute('open', '');
+    await flush();
+    expect(mount.querySelector('details')).toBe(post);
+    expect(post?.hasAttribute('open')).toBe(true);
   });
 
   it('shows a role=alert error when the first load fails', async () => {

@@ -15,6 +15,8 @@ import {
   MAX_APPROVED_EMBED_DOMAINS,
   normalizeEmbedDomain,
   normalizeMaxItems,
+  FEED_CONTENT,
+  isFeedWidgetType,
   type Widget,
   type WidgetConfig,
 } from '@announceit/types';
@@ -171,10 +173,11 @@ export function GeneralSection({
         </div>
       </div>
 
-      {widget.type === 'announcement' ? (
+      {isFeedWidgetType(widget.type) ? (
         <div className="mt-4">
           <label className="block text-caption font-semibold text-foreground" htmlFor="max-items">
-            Items shown at once
+            {widget.type === 'announcement' ? 'Items' : FEED_CONTENT[widget.type].list} shown at
+            once
           </label>
           <div className="mt-1.5">
             <Select
@@ -192,7 +195,8 @@ export function GeneralSection({
             </Select>
           </div>
           <p className="m-0 mt-1 text-micro text-muted">
-            Shows 15 by default. Choose from 1 to 25. Saved announcements remain editable.
+            Shows 15 by default. Choose from 1 to 25. Saved {FEED_CONTENT[widget.type].item}s remain
+            editable.
           </p>
         </div>
       ) : null}

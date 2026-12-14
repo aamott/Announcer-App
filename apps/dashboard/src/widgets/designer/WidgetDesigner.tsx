@@ -12,7 +12,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import type { WidgetConfig, WidgetType } from '@announceit/types';
+import { isFeedWidgetType, type WidgetConfig, type WidgetType } from '@announceit/types';
 import { Button, ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
 import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { useSession } from '../../auth/SessionContext.js';
@@ -88,7 +88,7 @@ export function WidgetDesigner({
     loading: announcementsLoading,
     error: announcementsError,
     reload: reloadAnnouncements,
-  } = useAnnouncements(widgetId, widgetType === 'announcement');
+  } = useAnnouncements(widgetId, isFeedWidgetType(widgetType));
 
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
   const [mode, setMode] = useState<EditorMode>('design');
@@ -359,7 +359,7 @@ export function WidgetDesigner({
             onPageContextChange={preferences.setContext}
             customColor={preferences.customColor}
             onCustomColorChange={preferences.setCustomColor}
-            {...(widgetType === 'announcement' && { onReloadContent: reloadAnnouncements })}
+            {...(isFeedWidgetType(widgetType) && { onReloadContent: reloadAnnouncements })}
           />
         </main>
       </div>

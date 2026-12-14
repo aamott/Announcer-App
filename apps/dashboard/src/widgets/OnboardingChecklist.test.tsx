@@ -38,13 +38,14 @@ function renderChecklist(
   widgets: Widget[],
   announcements: Announcement[],
   onCreateWidget = vi.fn(async (name: string) => ({ ...widget(), id: 'w-new', name })),
+  canPublishAnywhere = true,
 ) {
   return render(
     <MemoryRouter>
       <OnboardingChecklist
         widgets={widgets}
         announcements={announcements}
-        canPublishAnywhere
+        canPublishAnywhere={canPublishAnywhere}
         onCreateWidget={onCreateWidget}
       />
     </MemoryRouter>,
@@ -121,6 +122,69 @@ describe('OnboardingChecklist', () => {
     expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /check again/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Embed code')).not.toBeInTheDocument();
+  });
+
+  it('offers Callout content editing when Callout publication is incomplete', () => {
+    const calloutWidget: Widget = {
+      ...widget(),
+      type: 'callout',
+      config: {
+        themeId: 'default',
+        tokens: {},
+        customCss: null,
+        maxItems: null,
+        callout: { heading: '', body: '', linkLabel: '', linkUrl: '' },
+      },
+    };
+    renderChecklist([calloutWidget], [], undefined, false);
+
+    expect(screen.getByText('Add your first Callout')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit Callout content' })).toHaveAttribute(
+      'href',
+      '/widgets/w1',
+    );
+    expect(screen.queryByRole('link', { name: 'Write announcement' })).not.toBeInTheDocument();
+  });
+
+  it('moves Callout onboarding forward when saved Callout copy exists', () => {
+    const calloutWidget: Widget = {
+      ...widget(),
+      type: 'callout',
+      config: {
+        themeId: 'default',
+        tokens: {},
+        customCss: null,
+        maxItems: null,
+        callout: {
+          heading: 'Store hours',
+          body: 'Open until 8 PM',
+          linkLabel: '',
+          linkUrl: '',
+        },
+      },
+    };
+    renderChecklist([calloutWidget], [], undefined, false);
+
+    expect(screen.getByText('“Store hours”')).toBeInTheDocument();
+    expect(screen.getByText('Put it on your website').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    expect(screen.getByText('Add your first Callout').closest('li')).not.toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+  });
+
+  it('uses a feed-specific action for Blog and FAQ rather than an Announcement CTA', () => {
+    const blogWidget: Widget = { ...widget(), type: 'blog' };
+    renderChecklist([blogWidget], []);
+
+    expect(screen.getByText('Publish your first post')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Write post' })).toHaveAttribute(
+      'href',
+      '/content?create=1&widget=w1',
+    );
   });
 
   it('marks publish parallel with install while both are unfinished', () => {

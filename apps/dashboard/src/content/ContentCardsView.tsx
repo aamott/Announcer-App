@@ -10,14 +10,21 @@ import { AnnouncementStatusBadge } from './AnnouncementStatusBadge.js';
 import { ContentRowMenu } from './ContentRowMenu.js';
 import type { ContentViewProps } from './ContentTableView.js';
 
-export function ContentCardsView({ rows, now, busy, onEdit, onRequestDelete }: ContentViewProps) {
+export function ContentCardsView({
+  rows,
+  mixedFeeds,
+  now,
+  busy,
+  onEdit,
+  onRequestDelete,
+}: ContentViewProps) {
   return (
     <section
       className="
         mt-5 overflow-hidden rounded-card border border-border bg-surface shadow-card
         md:hidden
       "
-      aria-label="Announcement list"
+      aria-label={mixedFeeds ? 'Entry list' : 'Announcement list'}
     >
       <div className="divide-y divide-border">
         {rows.map((row) => (

@@ -61,7 +61,7 @@ export function buildSitePreviewDocument(
     return buildRestrictedPreviewDocument(widget.config.restrictedMessage);
   }
   const content = selectLivePreviewContent(widget, announcements, now);
-  return buildPreviewDocument(widget.config, content);
+  return buildPreviewDocument(widget.config, content, widget.type);
 }
 
 export function SitePreviewCard({

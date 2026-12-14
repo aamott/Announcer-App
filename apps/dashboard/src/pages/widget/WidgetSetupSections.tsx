@@ -6,7 +6,7 @@
  * setup/stale/done mockups. All color and surface choices use semantic tokens.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import type { WidgetType } from '@announceit/types';
+import { WIDGET_TYPES, type WidgetType } from '@announceit/types';
 import { Link } from 'react-router-dom';
 import { CopyButton, Input, Textarea, cn } from '@announceit/ui';
 import { buildEmbedSnippet } from '../../widgets/embed.js';
@@ -517,9 +517,9 @@ export function SetupSuccess({
       <div className="mx-auto mt-7 grid max-w-copy gap-2">
         <Link
           to={
-            widgetType === 'callout'
-              ? `/widgets/${widgetId}`
-              : `/content?create=1&widget=${widgetId}`
+            widgetType === 'announcement'
+              ? `/content?create=1&widget=${widgetId}`
+              : `/widgets/${widgetId}`
           }
           className={cn(
             'inline-flex w-full items-center justify-center gap-2 rounded-card border',
@@ -528,7 +528,9 @@ export function SetupSuccess({
             focusRing,
           )}
         >
-          {widgetType === 'callout' ? 'Add Callout content' : 'Post your first announcement'}
+          {widgetType === 'announcement'
+            ? 'Post your first announcement'
+            : `Add ${WIDGET_TYPES[widgetType].label} content`}
         </Link>
       </div>
     </section>

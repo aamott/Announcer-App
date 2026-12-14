@@ -70,6 +70,7 @@ export function embedScript(widgetId: string, origin: string): string {
   // never replaces visible content (or a deliberate restricted-disappear)
   // with a visitor-facing error.
   var renderedOnce=false;
+  var lastRendered=null;
   function render(data, mount){
     // Lifecycle-unavailable widgets (draft/archived/deleted) share one typed
     // contract. It is deliberate, not an error: draft renders nothing yet
@@ -77,6 +78,7 @@ export function embedScript(widgetId: string, origin: string): string {
     // widget was archived or deleted, nor any billing/internal detail.
     if(data && data.unavailable){
       renderedOnce=true;
+      lastRendered=null;
       if(data.state==='unapproved-site'){
         status(mount, 'unavailable', 'This website is not approved to display this widget. Ask the widget owner to approve this website or remove the embed code.', 'status');
       }else if(data.state==='unavailable'){
@@ -92,6 +94,7 @@ export function embedScript(widgetId: string, origin: string): string {
     }
     if(data && data.restricted){
       renderedOnce=true;
+      lastRendered=null;
       setState(mount, 'restricted', false);
       // Restricted widgets are intentionally invisible unless their owner has
       // explicitly configured visitor-facing copy.
@@ -102,15 +105,19 @@ export function embedScript(widgetId: string, origin: string): string {
       }
       return;
     }
-    if(!hasRendered(data)){ renderLegacy(data, mount); return; }
+    if(!hasRendered(data)){ lastRendered=null; renderLegacy(data, mount); return; }
+    var next=data.rendered;
+    // Keep open native disclosures when a revalidation confirms cached markup.
+    if(lastRendered && lastRendered.markup===next.markup && lastRendered.css===next.css && lastRendered.state===next.state){ return; }
+    lastRendered=next;
     // CSS is textContent rather than HTML so even a literal </style> in custom
     // CSS cannot escape this element. Markup was escaped by the worker.
     var style=document.createElement('style');
-    style.textContent=data.rendered.css;
+    style.textContent=next.css;
     var container=document.createElement('div');
-    container.innerHTML=data.rendered.markup;
+    container.innerHTML=next.markup;
     renderedOnce=true;
-    setState(mount, data.rendered.state, false);
+    setState(mount, next.state, false);
     mount.replaceChildren(style);
     while(container.firstChild){ mount.appendChild(container.firstChild); }
   }

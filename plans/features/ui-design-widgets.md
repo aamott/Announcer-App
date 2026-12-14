@@ -53,23 +53,27 @@ Owner-only controls publish/restore to active, unpublish to draft, archive, rest
 
 ## Creation
 
-Creation is compressed to one real input (name) — type is stated, not picked, while only one widget type exists; appearance is deferred to the designer. The schema reserves a type-picker step for future widget types; re-add it when a second type ships.
+Choose the widget type and give it a name. Appearance is deferred to the designer. Announcement creation opens guided embed setup. Callout, Blog, and FAQ open their widget page to add content before installing the embed.
 
 ## Callout
 
 Create a Callout from the widget type picker. Its widget page edits a heading, message, and optional labeled HTTP or HTTPS link, with a preview of unsaved changes. Start embed setup from the same page. Owners, widget editors, and content editors can publish changes. Viewers see the saved preview. Callouts have one content block, so they are managed on the widget page and are excluded from announcement destinations in Content.
 
+## Blog and FAQ
+
+Blog publishes plain-text posts and FAQ publishes questions with plain-text answers. Visitors can open an entry with a keyboard or pointer to see its full text in the embed. Both preserve line breaks and share the publication controls, schedule, content roles, and published-entry limits. The editor can preview unsaved text and blocks saving when it exceeds the public text limit. Both types appear in Content and use the same embed setup and designer as other widgets. These pilots do not provide standalone post URLs, rich text, images, or uploads.
+
 ## Widget Designer
 
 A dedicated full-screen **route** (`/widgets/:id/design`) — not a modal — entered from the widget page's Customize action. Design/Code switch, device preview widths, local draft, explicit non-navigating Save/Discard, dirty navigation and browser-unload guards. Generic across widget types — customizes container/presentation, not content items.
 
-The default preview is the **page-context canvas**: an honest simulated customer-page surround behind the real widget, answering "will this look right on my site?" without fabricating a customer's actual page. Light, dark, checkerboard, and custom-color contexts are preview-only and per-user; fixed-width device frames scroll horizontally rather than being squished. The preview consumes the shared widget renderer and the widget's published announcements inside their serving windows, applying the **saved** Settings-owned `maxItems` cap; renderer loading/error/empty states are explicit rather than sample content.
+The default preview is a simulated site around the real widget. Light, dark, checkerboard, and custom-color contexts are preview-only and per-user. Fixed-width device frames scroll horizontally. The shared renderer previews saved Callout content or eligible published feed entries, applying the widget's saved items limit. The preview displays loading, error, and empty states.
 
 The designer is **design-only**: appearance settings live in Settings. Each surface sends only its edited fields, and the shared optimistic save reapplies them to the latest config on conflict. Concurrent edits to other fields and unrecognized config keys survive. Progressive disclosure: theme gallery + colors + shape visible, typography/layout accordioned, custom CSS as the explicit power path. Monaco is bundled/self-hosted and lazy-loaded only for Code mode. Invalid CSS is a non-blocking status, with a preview-without-custom-CSS bisect control. The simple path must work fully on phones; Code mode stays available everywhere but is desktop-optimized. Roles without `widget.design.edit` keep a working deep link with preview controls and read-only explanatory chrome, never a 404.
 
 ## Publish label by type
 
-List uses generic `Publish`; editor title is type-specific (announcement, post, changelog entry, status update).
+Feed lists use `Publish` as the action for a draft. The editor labels its content by type (announcement, post, or question).
 
 ## Long names
 

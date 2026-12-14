@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
   CALLOUT_LIMITS,
   EMPTY_CALLOUT,
@@ -21,12 +20,10 @@ const FIELDS = [
 export function CalloutSection({
   widget,
   canEdit,
-  showSetup,
   onSave,
 }: {
   readonly widget: Widget;
   readonly canEdit: boolean;
-  readonly showSetup: boolean;
   readonly onSave: (widget: Widget) => void;
 }) {
   const savedContent = widget.config.callout ?? EMPTY_CALLOUT;
@@ -113,14 +110,6 @@ export function CalloutSection({
               {busy ? 'Saving…' : submitLabel}
             </Button>
           </form>
-        ) : null}
-        {showSetup ? (
-          <Link
-            to={`/widgets/${widget.id}/setup`}
-            className="mt-4 inline-block text-primary underline"
-          >
-            Set up your embed
-          </Link>
         ) : null}
       </div>
       <iframe

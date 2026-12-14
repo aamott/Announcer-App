@@ -91,6 +91,25 @@ describe('CreateWidgetWizard', () => {
     );
   });
 
+  it.each([
+    ['blog', 'Blog'],
+    ['faq', 'FAQ'],
+  ] as const)('offers %s and routes to its content surface', async (type, label) => {
+    const feedWidget = { ...createdWidget, type };
+    setup({ onCreate: vi.fn(async () => feedWidget) });
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(label) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.change(screen.getByLabelText('Widget name'), {
+      target: { value: `${label} widget` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create widget' }));
+    expect(await screen.findByRole('link', { name: `Add ${label} content` })).toHaveAttribute(
+      'href',
+      '/widgets/new-widget-id',
+    );
+  });
+
   it('requires a non-empty name before advancing', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Next' })); // to step 2

@@ -1,7 +1,7 @@
 /**
  * Four-step widget creation wizard (WP-07).
  *
- *   1. Type      — choose Announcement or Callout.
+ *   1. Type      — choose a widget type from shared type metadata.
  *   2. Name      — name the widget.
  *   3. Appearance— a sensible default theme is applied now; full design happens
  *                  afterward in the widget's routed designer (designer, WP-16).
@@ -14,28 +14,13 @@
  */
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { Widget, WidgetType } from '@announceit/types';
-import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
+import { WIDGET_TYPES, type Widget, type WidgetType } from '@announceit/types';
+import { Button, buttonVariants, Dialog, Input, StatusMessage } from '@announceit/ui';
 
-/** Widget types available in the dashboard. */
-interface WidgetTypeOption {
-  readonly type: WidgetType;
-  readonly label: string;
-  readonly description: string;
-}
-
-const WIDGET_TYPE_OPTIONS: readonly WidgetTypeOption[] = [
-  {
-    type: 'announcement',
-    label: 'Announcement',
-    description: 'Show a feed of announcements, updates, and news on your site.',
-  },
-  {
-    type: 'callout',
-    label: 'Callout',
-    description: 'Show a focused message with a title, text, and optional link.',
-  },
-];
+const WIDGET_TYPE_OPTIONS = Object.entries(WIDGET_TYPES) as [
+  WidgetType,
+  (typeof WIDGET_TYPES)[WidgetType],
+][];
 
 export interface CreateWidgetWizardProps {
   readonly isOpen: boolean;
@@ -125,9 +110,9 @@ export function CreateWidgetWizard({
         {step === 1 ? (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 font-semibold">Widget type</legend>
-            {WIDGET_TYPE_OPTIONS.map((option) => (
+            {WIDGET_TYPE_OPTIONS.map(([optionType, option]) => (
               <label
-                key={option.type}
+                key={optionType}
                 className="
                   flex cursor-pointer items-start gap-3 rounded-card border border-border p-3
                 "
@@ -135,9 +120,9 @@ export function CreateWidgetWizard({
                 <input
                   type="radio"
                   name="widget-type"
-                  value={option.type}
-                  checked={type === option.type}
-                  onChange={() => setType(option.type)}
+                  value={optionType}
+                  checked={type === optionType}
+                  onChange={() => setType(optionType)}
                   className="mt-1 shrink-0"
                 />
                 <span className="flex flex-col gap-1">
@@ -176,22 +161,23 @@ export function CreateWidgetWizard({
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               <h3 className="font-semibold">Next step</h3>
               <p className="m-0 text-caption text-muted">
-                {created.type === 'callout'
-                  ? 'Add your message and preview it before installing the embed.'
-                  : 'Setup opens in a focused mode. You can leave and come back — it resumes where you stopped.'}
+                {created.type === 'announcement'
+                  ? 'Setup opens in a focused mode. You can leave and come back — it resumes where you stopped.'
+                  : `Add your ${WIDGET_TYPES[created.type].label} content and preview it before installing the embed.`}
               </p>
               <div>
                 <Link
                   to={
-                    created.type === 'callout'
-                      ? `/widgets/${created.id}`
-                      : `/widgets/${created.id}/setup`
+                    created.type === 'announcement'
+                      ? `/widgets/${created.id}/setup`
+                      : `/widgets/${created.id}`
                   }
                   onClick={close}
+                  className={buttonVariants()}
                 >
-                  <Button>
-                    {created.type === 'callout' ? 'Add Callout content' : 'Start guided setup'}
-                  </Button>
+                  {created.type === 'announcement'
+                    ? 'Start guided setup'
+                    : `Add ${WIDGET_TYPES[created.type].label} content`}
                 </Link>
               </div>
             </div>
