@@ -3,12 +3,8 @@
  * opened from the widget toolbar or the `?share=1` deep link (the permanent
  * redirect target of the retired `/widgets/:id/sharing` tab URL).
  *
- * Backend honesty is a product requirement here: this surface uses only the
- * existing API-worker operations — list, invite an existing account, change
- * role, remove, and the invitee's own accept endpoint. It does not expose
- * resend, cancel/revoke, copy-link, expiry countdowns, or invitations for
- * people without accounts because those server capabilities do not exist yet
- * (`plan:collaboration-invitation-flow`). Ownership transfer stays in Settings.
+ * Accepted members and pending email invitations share this surface. Ownership
+ * transfer lives in Settings.
  *
  * Client gating is UX only — the API worker re-enforces ownership server-side
  * and writes immutable audit logs; RLS is the final guard.
@@ -26,10 +22,13 @@ import {
   acceptInvite,
   changeCollaboratorRole,
   fetchMembership,
+  fetchInvitationLink,
+  manageInvitation,
   inviteCollaborator,
   removeCollaborator,
   useCollaborators,
 } from '../../sharing/sharingApi.js';
+import { PendingInvitationsSection } from './PendingInvitationsSection.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -139,31 +138,58 @@ function OwnerSharing({ widgetId }: { readonly widgetId: string }) {
   if (!data) return <StatusMessage tone="error">Collaborators not found.</StatusMessage>;
 
   return (
-    <Sharing
-      data={data}
-      busy={busy}
-      error={actionError}
-      notice={notice}
-      currentUserId={user?.id ?? null}
-      onInvite={(email, role) =>
-        run(async () => {
-          apply(await inviteCollaborator(widgetId, email, role));
-          setNotice(`Invitation created for ${email}.`);
-        })
-      }
-      onChangeRole={(userId, role) =>
-        void run(async () => {
-          apply(await changeCollaboratorRole(widgetId, userId, role));
-          setNotice('Role updated.');
-        })
-      }
-      onRemove={(userId) =>
-        void run(async () => {
-          apply(await removeCollaborator(widgetId, userId));
-          setNotice('Person removed.');
-        })
-      }
-    />
+    <>
+      <Sharing
+        data={data}
+        busy={busy}
+        error={actionError}
+        notice={notice}
+        currentUserId={user?.id ?? null}
+        onInvite={(email, role) =>
+          run(async () => {
+            apply(await inviteCollaborator(widgetId, email, role));
+            setNotice(`Invitation created for ${email}.`);
+          })
+        }
+        onChangeRole={(userId, role) =>
+          void run(async () => {
+            apply(await changeCollaboratorRole(widgetId, userId, role));
+            setNotice('Role updated.');
+          })
+        }
+        onRemove={(userId) =>
+          void run(async () => {
+            apply(await removeCollaborator(widgetId, userId));
+            setNotice('Person removed.');
+          })
+        }
+      />
+      {data.invitations ? (
+        <PendingInvitationsSection
+          invitations={data.invitations}
+          busy={busy}
+          onCopyLink={(id) => fetchInvitationLink(widgetId, id)}
+          onResend={(id) =>
+            void run(async () => {
+              apply(await manageInvitation(widgetId, id, 'resend'));
+              setNotice('Invitation sent again.');
+            })
+          }
+          onRevoke={(id) =>
+            void run(async () => {
+              apply(await manageInvitation(widgetId, id, 'revoke'));
+              setNotice('Invitation revoked.');
+            })
+          }
+          onChangeRole={(id, role) =>
+            void run(async () => {
+              apply(await manageInvitation(widgetId, id, 'role', role));
+              setNotice('Invitation role updated.');
+            })
+          }
+        />
+      ) : null}
+    </>
   );
 }
 

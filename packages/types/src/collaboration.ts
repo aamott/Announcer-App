@@ -56,6 +56,7 @@ export interface CollaboratorsResponse {
   readonly widgetId: string;
   /** Owner row first, then collaborators (accepted + pending). */
   readonly collaborators: readonly CollaboratorView[];
+  readonly invitations?: readonly WidgetInvitationView[];
   /** Current non-owner collaborator count (accepted + pending). */
   readonly collaboratorCount: number;
   /** Per-tier collaborator cap; `null` means unlimited. Owner is excluded. */
@@ -127,4 +128,45 @@ export interface WidgetLifecycleResponse {
 /** Narrows an arbitrary value to a {@link WidgetLifecycleAction}. */
 export function isWidgetLifecycleAction(value: unknown): value is WidgetLifecycleAction {
   return value === 'activate' || value === 'draft' || value === 'archive' || value === 'delete';
+}
+
+export type InvitationState = 'pending' | 'accepted' | 'declined' | 'revoked' | 'expired';
+
+export interface WidgetInvitationView {
+  readonly id: string;
+  readonly email: string;
+  readonly role: AssignableCollaboratorRole;
+  readonly state: InvitationState;
+  readonly invitedAt: IsoTimestamp;
+  readonly expiresAt: IsoTimestamp;
+}
+
+export interface InvitationReview {
+  readonly widgetId: string;
+  readonly widgetName: string;
+  readonly email: string;
+  readonly role: AssignableCollaboratorRole;
+  readonly state: InvitationState;
+  readonly inviterEmail: string;
+  readonly inviterName: string | null;
+  readonly invitedAt: IsoTimestamp;
+  readonly expiresAt: IsoTimestamp;
+  readonly viewer: 'anonymous' | 'recipient' | 'wrong_account' | 'unverified';
+  readonly signedInEmail: string | null;
+}
+
+export interface OwnershipTransferView {
+  readonly id: string;
+  readonly widgetId: string;
+  readonly widgetName: string;
+  readonly recipientId: string;
+  readonly viewer: 'owner' | 'recipient';
+  readonly state: 'pending' | 'accepted' | 'declined' | 'canceled' | 'expired';
+  readonly expiresAt: IsoTimestamp;
+}
+
+export interface RespondToOwnershipRequest {
+  readonly transferId: string;
+  readonly action: 'accept' | 'decline' | 'cancel';
+  readonly confirmed?: boolean;
 }

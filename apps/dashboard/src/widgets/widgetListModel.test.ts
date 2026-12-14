@@ -48,12 +48,13 @@ describe('parseWidgetListQuery', () => {
 
   it('parses a full query string', () => {
     const params = new URLSearchParams(
-      'q=spring&status=active&embed=unverified&sort=views&dir=desc&page=2',
+      'q=spring&status=active&embed=unverified&ownership=shared&sort=views&dir=desc&page=2',
     );
     expect(parseWidgetListQuery(params)).toEqual({
       q: 'spring',
       status: 'active',
       embed: 'unverified',
+      ownership: 'shared',
       sort: 'views',
       dir: 'desc',
       page: 2,
@@ -61,7 +62,9 @@ describe('parseWidgetListQuery', () => {
   });
 
   it('falls back to defaults for malformed values', () => {
-    const params = new URLSearchParams('status=bogus&embed=nope&sort=hacked&dir=sideways&page=-3');
+    const params = new URLSearchParams(
+      'status=bogus&embed=nope&ownership=other&sort=hacked&dir=sideways&page=-3',
+    );
     expect(parseWidgetListQuery(params)).toEqual(DEFAULT_WIDGET_LIST_QUERY);
   });
 });
@@ -77,6 +80,7 @@ describe('writeWidgetListQuery', () => {
       q: 'spring',
       status: 'draft',
       embed: 'verified',
+      ownership: 'shared',
       sort: 'name',
       dir: 'asc',
       page: 3,
@@ -151,6 +155,48 @@ describe('filterWidgetRows', () => {
   it('combines search and filters', () => {
     const result = filterWidgetRows(rows, query({ q: 'spring', status: 'draft' }));
     expect(result.map((r) => r.widget.id)).toEqual(['b']);
+  });
+
+  it('filters owned and shared widgets by the signed-in user and composes with other filters', () => {
+    const mixedRows = buildWidgetRows(
+      [
+        makeWidget({
+          id: 'owned-draft',
+          ownerId: 'current-user',
+          name: 'Spring owned',
+          status: 'draft',
+        }),
+        makeWidget({
+          id: 'shared-draft',
+          ownerId: 'another-user',
+          name: 'Spring shared',
+          status: 'draft',
+        }),
+        makeWidget({
+          id: 'shared-live',
+          ownerId: 'another-user',
+          name: 'Spring live',
+          status: 'active',
+        }),
+      ],
+      null,
+    );
+
+    expect(
+      filterWidgetRows(mixedRows, query({ ownership: 'owned' }), 'current-user').map(
+        (row) => row.widget.id,
+      ),
+    ).toEqual(['owned-draft']);
+    expect(
+      filterWidgetRows(
+        mixedRows,
+        query({ q: 'spring', status: 'draft', ownership: 'shared' }),
+        'current-user',
+      ).map((row) => row.widget.id),
+    ).toEqual(['shared-draft']);
+    expect(
+      filterWidgetRows(mixedRows, query({ ownership: 'shared' })).map((row) => row.widget.id),
+    ).toEqual([]);
   });
 });
 

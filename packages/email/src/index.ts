@@ -43,6 +43,7 @@ export {
   buildCollaboratorRemovedEmail,
   buildRoleChangedEmail,
   buildOwnershipTransferredEmail,
+  buildOwnershipTransferRequestedEmail,
   escapeHtml,
   formatCents,
 } from './templates/index.js';

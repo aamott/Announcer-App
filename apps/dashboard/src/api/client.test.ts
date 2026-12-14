@@ -130,4 +130,20 @@ describe('api client authentication', () => {
     expect((failure as ApiErrorType).message).toContain('refresh token expired');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('allows invitation requests without a session and sends one when available', async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubGlobal('fetch', fetchMock);
+    mockSession(null);
+    mockJsonResponse();
+
+    await api.getOptionalAuth('/invites/token');
+    expect(sentHeaders().Authorization).toBeUndefined();
+
+    fetchMock.mockClear();
+    mockSession({ access_token: 'invitee-token' });
+    mockJsonResponse();
+    await api.postOptionalAuth('/invites/token/decline', { confirmed: true });
+    expect(sentHeaders().Authorization).toBe('Bearer invitee-token');
+  });
 });
