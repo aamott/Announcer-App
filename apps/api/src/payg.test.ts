@@ -188,6 +188,33 @@ describe('runPaygBilling', () => {
     expect(mocks.createStripe).not.toHaveBeenCalled();
     expect(mocks.request).not.toHaveBeenCalled();
   });
+
+  it('sends a budget warning and completes its durable notice claim', async () => {
+    const notice = {
+      cycleId: claim.cycleId,
+      userId: claim.userId,
+      email: 'owner@example.com',
+      capCents: 2_000,
+      accruedCents: 1_600,
+      percent: 80,
+    } as const;
+    mocks.request.mockImplementation(async (path: string) => {
+      if (path === 'rpc/claim_payg_invoice') return response(null);
+      if (path === 'rpc/list_payg_budget_notices') return response([notice]);
+      if (path === 'rpc/finish_payg_budget_notice') return response(null);
+      throw new Error(`Unexpected RPC: ${path}`);
+    });
+
+    await runPaygBilling(env);
+
+    expect(mocks.notifyPaygBudget).toHaveBeenCalledWith(env, notice);
+    expect(mocks.request.mock.calls.map(([path]) => path)).toEqual([
+      'rpc/claim_payg_invoice',
+      'rpc/list_payg_budget_notices',
+      'rpc/finish_payg_budget_notice',
+    ]);
+    expect(rpcBody(2)).toEqual({ p_id: notice.cycleId, p_percent: notice.percent });
+  });
 });
 
 describe('settlePaygRenewal', () => {

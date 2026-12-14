@@ -55,6 +55,9 @@ describe('CapControlsSheet PAYG controls', () => {
         name: /I agree to pay \$0\.75 per 1,000 overage views/i,
       }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Each widget needs an approved website to accrue overage/),
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Monthly spending cap'), {
       target: { value: '10.00' },

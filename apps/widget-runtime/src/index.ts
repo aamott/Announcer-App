@@ -7,6 +7,7 @@
  * loader are in place. WP-12 wires real Supabase reads + usage persistence and
  * WP-15 adds fraud guards.
  */
+import { normalizeEmbedDomain } from '@announceit/types';
 import type { Env } from './env.js';
 import { resolveRoute } from './router.js';
 import {
@@ -66,6 +67,14 @@ export function appearsEmbedBrowserOriginated(request: Request): boolean {
   return true;
 }
 
+function approvedEmbed(request: Request, domains: readonly string[]): boolean {
+  const source = request.headers.get('Origin') ?? request.headers.get('Referer');
+  // A sandboxed browser sends Origin: null; keep it distinct from a missing header.
+  if (!source?.includes('://')) return false;
+  const domain = normalizeEmbedDomain(source);
+  return domain !== null && domains.includes(domain);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -97,6 +106,18 @@ export default {
             );
           }
 
+          const domains = result.widget.config.allowedDomains ?? [];
+          const hasDomains = !Array.isArray(domains) || domains.length > 0;
+          const websiteApproved =
+            hasDomains && Array.isArray(domains) && approvedEmbed(request, domains);
+          if (hasDomains && !websiteApproved) {
+            return jsonResponse(
+              unavailablePayload(route.widgetId, 'unapproved-site'),
+              0,
+              'no-store',
+            );
+          }
+
           // WP-15: the included-view allowance (while PAYG is inactive) and the
           // owner-set spending cap are independent billing protections. If either
           // boundary is reached, serve the restricted state and do NOT count a view.
@@ -106,6 +127,7 @@ export default {
             env,
             result.widget.owner_id,
             result.widget.owner?.subscription,
+            websiteApproved,
           );
           let billingOutcome: 'allowed' | 'restricted' | 'fail_open' = 'fail_open';
           if (serving) billingOutcome = serving.canServe ? 'allowed' : 'restricted';

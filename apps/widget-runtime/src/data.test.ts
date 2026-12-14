@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { capAnnouncements } from './data.js';
+import { describe, expect, it, vi } from 'vitest';
+import { buildWidgetRuntimePayload, capAnnouncements } from './data.js';
 import type { PublicAnnouncement } from '@announceit/types';
 
 // Build N fake announcements for testing.
@@ -67,4 +67,34 @@ describe('capAnnouncements', () => {
     const items = makeAnnouncements(20);
     expect(capAnnouncements(items, -0)).toEqual(items.slice(0, 15));
   });
+});
+
+it('keeps the approved website list out of the served payload and cached content', async () => {
+  const config = {
+    themeId: 'default',
+    tokens: {},
+    customCss: null,
+    maxItems: 15,
+    allowedDomains: ['private.example'],
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([])),
+  );
+  try {
+    const payload = await buildWidgetRuntimePayload(
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_SERVICE_ROLE_KEY: 'service',
+        DEFAULT_CACHE_TTL_SECONDS: '30',
+      },
+      { id: 'widget', owner_id: 'owner', config },
+      30,
+    );
+    expect(JSON.stringify(payload)).not.toContain('private.example');
+    expect(payload.config.maxItems).toBe(15);
+    expect(config.allowedDomains).toEqual(['private.example']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

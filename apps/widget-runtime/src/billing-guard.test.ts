@@ -120,7 +120,7 @@ describe('widget serving billing', () => {
         Response.json(views),
       );
       expect(
-        await evaluateWidgetSpending({ ...env, PAYG_ACTIVATED: 'true' }, OWNER_ID),
+        await evaluateWidgetSpending({ ...env, PAYG_ACTIVATED: 'true' }, OWNER_ID, undefined, true),
       ).toMatchObject({
         canServe,
         spending: {
@@ -143,6 +143,26 @@ describe('widget serving billing', () => {
     );
 
     expect(await evaluateWidgetSpending(env, OWNER_ID)).toMatchObject({ canServe: false });
+  });
+
+  it('stops open widgets at their included allowance even on a PAYG account', async () => {
+    stubBilling(
+      {
+        ...subscription,
+        status: 'active',
+        payg_enabled: true,
+        payg_consented_at: STRIPE_PERIOD_START,
+        stripe_subscription_id: 'sub_test',
+        spending_cap_cents: 5000,
+      },
+      Response.json(25_000),
+    );
+    expect(
+      await evaluateWidgetSpending({ ...env, PAYG_ACTIVATED: 'true' }, OWNER_ID),
+    ).toMatchObject({
+      canServe: false,
+      restriction: { allowanceRestricted: true, spendingCapBlocked: false },
+    });
   });
 
   it.each([

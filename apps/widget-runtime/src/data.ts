@@ -71,7 +71,8 @@ export async function buildWidgetRuntimePayload(
   // contract rather than rebuilding user content in the browser. Raw config
   // and announcement fields remain transitional compatibility data and are
   // not trusted rendering input.
-  const config = widget.config;
+  const config = { ...widget.config };
+  delete config.allowedDomains;
   return {
     widgetId: widget.id,
     config,

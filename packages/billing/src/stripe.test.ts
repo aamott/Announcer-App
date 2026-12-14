@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type Stripe from 'stripe';
+import Stripe from 'stripe';
 import { DEFAULT_TIER_PRICE_CENTS, THRESHOLD_BILLING_CENTS } from '@announceit/types';
 import {
   attachTestCard,
@@ -19,9 +19,15 @@ const unusedStripe = {} as unknown as Stripe;
 /** Minimal Stripe-ish shape for threshold billing tests. */
 function mockThresholdStripe(overrides: {
   finalizeStatus?: string;
-  payError?: { code?: string; message?: string };
+  payError?: Error | { code?: string; message?: string };
+  retrievedStatus?: string;
+  attempted?: boolean;
 }) {
-  const invoice = { id: 'in_1', status: overrides.finalizeStatus ?? 'open' };
+  const invoice = {
+    id: 'in_1',
+    status: overrides.finalizeStatus ?? 'open',
+    attempted: overrides.attempted ?? false,
+  };
   const mocks = {
     create: vi.fn(async (_params: unknown, _options: unknown) => ({ id: 'in_1', status: 'draft' })),
     addLines: vi.fn(async (_id: string, _params: unknown, _options: unknown) => invoice),
@@ -30,7 +36,10 @@ function mockThresholdStripe(overrides: {
       if (overrides.payError) throw overrides.payError;
       return { ...invoice, status: 'paid' };
     }),
-    retrieve: vi.fn(async (_id: string) => ({ ...invoice, status: 'paid' })),
+    retrieve: vi.fn(async (_id: string) => ({
+      ...invoice,
+      status: overrides.retrievedStatus ?? 'paid',
+    })),
   };
   const stripe = { invoices: mocks } as unknown as Stripe;
   return { stripe, mocks };
@@ -129,6 +138,34 @@ describe('runThresholdBilling idempotency + precision', () => {
     expect(result.invoice?.status).toBe('paid');
   });
 
+  it('passes operation metadata, auto-advance, and the saved payment method to Stripe', async () => {
+    const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'open' });
+    const operationId = 'operation_123';
+
+    await runThresholdBilling(stripe, {
+      ...validInput,
+      operationId,
+      defaultPaymentMethod: 'pm_saved',
+    });
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: { announceit_payg_operation: operationId },
+      }),
+      expect.anything(),
+    );
+    expect(mocks.finalizeInvoice).toHaveBeenCalledWith(
+      'in_1',
+      { auto_advance: true },
+      { idempotencyKey: `${validInput.idempotencyKey}:finalize` },
+    );
+    expect(mocks.pay).toHaveBeenCalledWith(
+      'in_1',
+      { payment_method: 'pm_saved' },
+      { idempotencyKey: `${validInput.idempotencyKey}:pay:pm_saved` },
+    );
+  });
+
   it('skips the explicit pay call when finalize already paid', async () => {
     const { stripe, mocks } = mockThresholdStripe({ finalizeStatus: 'paid' });
     await runThresholdBilling(stripe, validInput);
@@ -143,6 +180,28 @@ describe('runThresholdBilling idempotency + precision', () => {
     const result = await runThresholdBilling(stripe, validInput);
     expect(mocks.retrieve).toHaveBeenCalledWith('in_1');
     expect(result).toEqual({ triggered: true, invoice: expect.objectContaining({ id: 'in_1' }) });
+  });
+
+  it('keeps the original open invoice when the payment method is declined', async () => {
+    const invoice = { id: 'in_1', status: 'open', attempted: true };
+    const { stripe, mocks } = mockThresholdStripe({
+      finalizeStatus: 'open',
+      payError: new Stripe.errors.StripeCardError({
+        type: 'card_error',
+        code: 'card_declined',
+        message: 'Your card was declined.',
+      }),
+      retrievedStatus: 'open',
+      attempted: true,
+    });
+
+    const result = await runThresholdBilling(stripe, {
+      ...validInput,
+      operationId: 'operation_123',
+    });
+
+    expect(mocks.retrieve).toHaveBeenCalledWith(invoice.id);
+    expect(result).toEqual({ triggered: true, invoice });
   });
 
   it('rethrows unrelated pay errors', async () => {

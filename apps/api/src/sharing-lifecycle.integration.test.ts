@@ -176,6 +176,27 @@ run('email invitation and recipient-confirmed ownership lifecycle', () => {
       );
       expect(transferred.collaborators[0]).toMatchObject({ userId: recipient.id, role: 'owner' });
       expect(transferred.collaborators[1]).toMatchObject({ userId: owner.id, role: 'editor' });
+
+      const updateDomains = (actor: UserFixture, domain: string) =>
+        fetch(`${url}/rest/v1/widgets?id=eq.${widget.id}`, {
+          method: 'PATCH',
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${actor.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            config: {
+              themeId: 'default',
+              tokens: {},
+              customCss: null,
+              maxItems: 15,
+              allowedDomains: [domain],
+            },
+          }),
+        });
+      expect((await updateDomains(owner, 'stolen-widget.example')).status).toBe(403);
+      expect((await updateDomains(recipient, 'recipient.example')).status).toBe(204);
     } finally {
       // Delete the new owner first so widget and membership cascades don't race.
       for (const id of users.reverse()) {

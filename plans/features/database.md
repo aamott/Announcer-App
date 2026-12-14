@@ -16,7 +16,7 @@ The service-role email RPC reserves one notification per transition key within a
 
 ## Widgets
 
-Each widget: one Owner, many collaborators, many announcements.
+Each widget: one Owner, many collaborators, many announcements. The optional `config.allowedDomains` list stores up to 20 exact hostnames. A trigger protects allowed-domain updates from widget editors while preserving their access to the other configuration fields.
 
 ### Lifecycle and serving facts
 

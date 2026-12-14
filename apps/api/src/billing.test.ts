@@ -274,6 +274,68 @@ describe('changeSubscription tier mirroring', () => {
     expect(patches[0]?.body).toMatchObject({ payg_consented_at: expect.any(String) });
   });
 
+  it.each([
+    ['payg_cap_below_accrued', 400, 'cover the total already accrued'],
+    ['payg_cycle_terms_changed', 409, 'after renewal'],
+  ])('reports a recoverable cap or terms conflict (%s)', async (message, status, hint) => {
+    const paid = { ...freeRow, tier: 'standard', stripe_subscription_id: 'sub_paid' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PATCH') {
+          return Response.json({ message }, { status: 400 });
+        }
+        return Response.json([paid]);
+      }),
+    );
+    expect(
+      await updatePayg(paygEnv, 'user-1', {
+        enabled: true,
+        spendingCapCents: 1200,
+        acceptTerms: true,
+      }),
+    ).toMatchObject({ status, message: expect.stringContaining(hint) });
+  });
+
+  it('rejects consent when the reviewed Stripe subscription changes concurrently', async () => {
+    const paid = { ...freeRow, tier: 'premium', stripe_subscription_id: 'sub_paid' };
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const { searchParams } = new URL(url);
+        expect(searchParams.get('stripe_subscription_id')).toBe('eq.sub_paid');
+        expect(searchParams.get('tier')).toBe('eq.premium');
+        expect(searchParams.get('payg_enabled')).toBe('eq.false');
+        return Response.json([]);
+      }
+      return Response.json([paid]);
+    });
+    vi.stubGlobal('fetch', fetch);
+    expect(
+      await updatePayg(paygEnv, 'user-1', {
+        enabled: true,
+        spendingCapCents: 2500,
+        acceptTerms: true,
+      }),
+    ).toMatchObject({ status: 409 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires opting out before changing between paid tiers', async () => {
+    const { patches } = stubSupabase({
+      ...freeRow,
+      tier: 'standard',
+      stripe_subscription_id: 'sub_paid',
+      payg_enabled: true,
+      payg_consented_at: '2026-12-01',
+    });
+    expect(await changeSubscription(paygEnv, 'user-1', { tier: 'premium' })).toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Turn off PAYG'),
+    });
+    expect(patches).toHaveLength(0);
+    expect(changeTierMock).not.toHaveBeenCalled();
+  });
+
   it('rejects PAYG activation before looking up or changing the subscription at launch', async () => {
     stubSupabase({ ...freeRow, tier: 'standard' });
 

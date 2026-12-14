@@ -61,6 +61,8 @@ export interface WidgetConfig {
    * introduced continue to disappear when restricted.
    */
   readonly restrictedMessage?: string | null;
+  /** Exact embedding domains controlled by the owner. An empty list leaves included views open. */
+  readonly allowedDomains?: readonly string[];
   /**
    * Maximum number of announcements rendered in the feed.
    * Missing, `null`, and invalid legacy values use the default feed size.

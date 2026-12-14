@@ -20,6 +20,7 @@ export async function evaluateWidgetSpending(
   env: Env,
   ownerId: string,
   subscription?: OwnerSubscription | null,
+  websiteApproved = false,
 ): Promise<(ServingEvaluation & { paygCycleId?: string }) | null> {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey } = env;
   if (!url || !serviceRoleKey) return null;
@@ -40,7 +41,7 @@ export async function evaluateWidgetSpending(
       periodStart,
       sub?.payg_consented_at && sub.stripe_subscription_id,
     );
-    const paygEnabled = paygActivated && usage.acceptingViews;
+    const paygEnabled = paygActivated && usage.acceptingViews && websiteApproved;
     const serving = evaluateServing({
       tier,
       viewsThisPeriod: usage.views,

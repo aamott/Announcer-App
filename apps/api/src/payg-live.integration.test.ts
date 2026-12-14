@@ -135,6 +135,13 @@ run('PAYG caps, threshold charging, and subscription renewal', () => {
             owner_id: userId,
             name: 'PAYG fixture',
             status: 'active',
+            config: {
+              themeId: 'default',
+              tokens: {},
+              customCss: null,
+              maxItems: 15,
+              allowedDomains: ['payg-test.example'],
+            },
           }),
         );
         await supabase('/rest/v1/announcements', 'POST', {
@@ -168,9 +175,12 @@ run('PAYG caps, threshold charging, and subscription renewal', () => {
             payg_cycle_id: cycleId,
           });
         await billable(included);
-        const view = () =>
+        const view = (origin = 'https://payg-test.example') =>
           fetch(`${widgetUrl}/widget/${widgetId}`, {
-            headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' },
+            headers: {
+              'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36',
+              Origin: origin,
+            },
           });
         if (mode === 'deployed') {
           expect(await json(await view())).toMatchObject({ restricted: true });
@@ -196,6 +206,15 @@ run('PAYG caps, threshold charging, and subscription renewal', () => {
             periodStart,
             stripeId,
           );
+        if (mode === 'deployed') {
+          for (const origin of ['null', 'https://copied-widget.example']) {
+            expect(await json(await view(origin))).toMatchObject({
+              unavailable: true,
+              state: 'unapproved-site',
+            });
+          }
+          expect((await usage()).views).toBe(included);
+        }
         const { cycleId } = await usage();
         if (!cycleId) throw new Error('PAYG consent did not create a billing cycle.');
         if (mode === 'deployed') {

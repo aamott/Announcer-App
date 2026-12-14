@@ -16,7 +16,13 @@ A missing site key is a visible development-only bypass that emits the documente
 
 Monitor: rapid repeated requests, abnormal spikes, known bot signatures. Implementation: `apps/widget-runtime/src/fraud.ts`.
 
-Known limitations (in-memory, per-isolate): distributed floods never trip heuristics. The **spending cap is the primary protection**; fraud heuristics are best-effort. No embed domain allowlist exists yet — planned for release 1.1: `plan:domain-allowlist`.
+The spending cap bounds recorded overage. Per-isolate fraud detection has limited visibility into distributed floods.
+
+### Approved embed websites
+
+Owners can store up to 20 exact domains per widget. The Worker uses the request's Origin, with Referer as a fallback when Origin is absent. A configured list blocks unmatched and missing websites before billing or loading announcement content. The visitor sees a warning to ask the owner for approval or remove the embed code. The response excludes widget content and the owner's website list. Widget editors can view the settings. Only owners can change them.
+
+Widgets with no approved list can use the included allowance. Overage is available only on an approved website. Browser-provided headers stop copied embeds on other sites. Direct server requests can forge those headers, which is why charge limits and fraud checks still matter.
 
 ## Billing protection (priority order)
 

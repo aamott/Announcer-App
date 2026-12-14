@@ -174,6 +174,8 @@ describe('WidgetSettingsPage — section rendering by role', () => {
     expect(screen.queryByRole('button', { name: 'Transfer ownership…' })).not.toBeInTheDocument();
     // The editor still gets working edit controls.
     expect(screen.getByLabelText('Widget name')).toBeEnabled();
+    expect(screen.getByLabelText('Approved websites')).toBeDisabled();
+    expect(screen.getByText(/Only the widget owner can edit this list/)).toBeInTheDocument();
   });
 
   it('degrades to read-only explanations for a viewer', () => {
@@ -242,6 +244,57 @@ describe('WidgetSettingsPage — General mutations', () => {
           maxItems: 5,
           restrictedMessage: 'Back soon.',
         },
+        makeWidget().config,
+      ),
+    );
+  });
+
+  it('normalizes and saves approved website hosts through the merged config path', async () => {
+    const config = { ...makeWidget().config, allowedDomains: ['old.example.com'] };
+    widgetState = stateFor(makeWidget({ config }));
+    renderPage('owner');
+    fireEvent.change(screen.getByLabelText('Approved websites'), {
+      target: {
+        value: 'https://Example.com/shop\nwww.example.com, https://sub.example.com/path',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+
+    await waitFor(() =>
+      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
+        'w1',
+        { allowedDomains: ['example.com', 'www.example.com', 'sub.example.com'] },
+        config,
+      ),
+    );
+  });
+
+  it('rejects invalid and over-limit approved website lists without saving', () => {
+    renderPage('owner');
+    const websites = screen.getByLabelText('Approved websites');
+    fireEvent.change(websites, { target: { value: 'good.example.com, bad domain' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid website entries (bad domain).');
+    expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+
+    fireEvent.change(websites, {
+      target: {
+        value: Array.from({ length: 21 }, (_, index) => `site${index}.example.com`).join('\n'),
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/no more than 20 websites/i);
+    expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled();
+    expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
+  });
+
+  it('keeps editor configuration saves available without allowing domain changes', async () => {
+    renderPage('editor');
+    fireEvent.change(screen.getByLabelText('Items shown at once'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() =>
+      expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
+        'w1',
+        { maxItems: 5 },
         makeWidget().config,
       ),
     );

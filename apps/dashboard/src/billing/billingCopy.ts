@@ -169,7 +169,7 @@ export const SPENDING_CONTROLS_COPY = {
   dialogCapInvalid: (base: string) =>
     `Enter a monthly cap greater than your ${base} plan fee to enable pay as you go.`,
   dialogPaygTerms: (rate: string) =>
-    `I agree to pay ${rate} per 1,000 overage views. Overage accrues toward renewal and may be billed earlier at $5. My spending cap includes the plan fee and overage, but enforcement is best-effort.`,
+    `I agree to pay ${rate} per 1,000 overage views. Each widget needs an approved website to accrue overage. Overage accrues toward renewal and may be billed earlier at $5. My spending cap includes the plan fee and overage, but enforcement is best-effort.`,
 } as const;
 
 // ---------------------------------------------------------------------------

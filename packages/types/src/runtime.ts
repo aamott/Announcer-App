@@ -15,7 +15,7 @@ export interface PublicAnnouncement {
 /** Payload served at the public widget endpoint. */
 export interface WidgetRuntimePayload {
   readonly widgetId: string;
-  readonly config: WidgetConfig;
+  readonly config: Omit<WidgetConfig, 'allowedDomains'>;
   readonly announcements: readonly PublicAnnouncement[];
   /**
    * Trusted, server-rendered output for the embed loader. The raw fields above
@@ -40,20 +40,21 @@ export interface WidgetRestrictedPayload {
 }
 
 /**
- * Served instead of content for lifecycle-unavailable widgets (draft,
- * archived, soft-deleted). Never billable; never records usage.
+ * Served instead of content when a widget is unavailable or the embedding
+ * site is unapproved. No usage is recorded.
  *
  * The contract is deliberately generic: it never reveals whether the widget
  * was archived vs deleted, nor any billing/internal lifecycle detail. The
  * only distinction is visitor-facing rendering:
  * - `empty` — draft widgets render nothing yet.
  * - `unavailable` — archived/deleted widgets render a generic notice.
+ * - `unapproved-site` — asks the site maintainer to obtain approval or remove the embed.
  */
 export interface WidgetUnavailablePayload {
   readonly widgetId: string;
   readonly unavailable: true;
   /** Visitor-facing rendering hint; carries no internal lifecycle detail. */
-  readonly state: 'empty' | 'unavailable';
+  readonly state: 'empty' | 'unavailable' | 'unapproved-site';
 }
 
 export type WidgetRuntimeResponse =
@@ -64,25 +65,10 @@ export const MAX_MAX_ITEMS = 25;
 /** Per-item public text budget, leaving room below an 8 KiB serialized payload. */
 export const MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES = 8064;
 
-function utf8ByteLength(value: string): number {
-  let bytes = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x7f) bytes += 1;
-    else if (code <= 0x7ff) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        index += 1;
-      } else bytes += 3;
-    } else bytes += 3;
-  }
-  return bytes;
-}
+const textEncoder = new TextEncoder();
 
 function serializedTextBytes(value: string): number {
-  return utf8ByteLength(JSON.stringify(value));
+  return textEncoder.encode(JSON.stringify(value)).byteLength;
 }
 
 /** Matches the DB projection budget: JSON-serialized title bytes plus content bytes. */
@@ -123,4 +109,23 @@ export function isWithinScheduleWindow(
     if (Number.isNaN(end) || now >= end) return false;
   }
   return true;
+}
+
+export const MAX_APPROVED_EMBED_DOMAINS = 20;
+const DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/** Accepts a domain or web URL and stores its canonical, exact hostname. */
+export function normalizeEmbedDomain(input: string): string | null {
+  const value = input.trim();
+  if (value.length === 0 || /[\s\\]/.test(value)) return null;
+  try {
+    const url = new URL(value.includes('://') ? value : `https://${value}`);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    const hostname = url.hostname.replace(/\.$/, '');
+    if (hostname.length > 253 || !hostname.split('.').every((label) => DOMAIN_LABEL.test(label)))
+      return null;
+    return hostname;
+  } catch {
+    return null;
+  }
 }

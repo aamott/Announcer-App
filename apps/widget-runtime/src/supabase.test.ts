@@ -5,7 +5,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
-import { fetchPublishedAnnouncements, fetchWidget, markFirstServedAt } from './supabase.js';
+import {
+  fetchPublishedAnnouncements,
+  fetchWidget,
+  insertUsageEvent,
+  markFirstServedAt,
+} from './supabase.js';
 
 const env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
@@ -173,5 +178,31 @@ describe('markFirstServedAt', () => {
   it('fails loudly when the write fails (callers decide to swallow)', async () => {
     stubFetch({ ok: false, status: 500 });
     await expect(markFirstServedAt(env, 'w1')).rejects.toThrow(/markFirstServedAt failed: 500/);
+  });
+});
+
+describe('insertUsageEvent during migration rollout', () => {
+  it('retries the legacy body only when an added attribution column is missing', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ code: 'PGRST204' }, { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    await insertUsageEvent(env, WIDGET_ID, 1, 'owner');
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toHaveProperty(
+      'billing_owner_id',
+      'owner',
+    );
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({
+      widget_id: WIDGET_ID,
+      view_count: 1,
+    });
+  });
+
+  it('never drops a PAYG cycle from a rejected usage event', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ code: 'PGRST204' }, { status: 400 }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(insertUsageEvent(env, WIDGET_ID, 1, 'owner', 'cycle')).rejects.toThrow('400');
+    expect(fetch).toHaveBeenCalledOnce();
   });
 });

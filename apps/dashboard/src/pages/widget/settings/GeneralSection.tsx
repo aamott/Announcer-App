@@ -1,13 +1,10 @@
 /**
- * General settings section (plan:widget-settings-page): widget name, items
- * shown at once (`maxItems`), and the restricted-state message — the ONLY
- * home for these fields now that the designer is design-only.
+ * General widget settings: name, feed size, restricted-state message, and
+ * approved websites.
  *
  * Presentational: dirty tracking is local, persistence is delegated through
- * callbacks so the page body owns the typed mutation paths. The allowed-
- * websites control is deliberately ABSENT: the domain-allowlist backend and
- * types do not exist yet (`plan:domain-allowlist`), and the spec forbids
- * rendering a dead control.
+ * callbacks so the page body owns the typed mutation paths. Approved websites
+ * are owner-editable and use the shared domain normalizer.
  *
  * Legacy invalid caps display the runtime default without rewriting stored
  * config until the user saves.
@@ -15,6 +12,8 @@
 import { useEffect, useState } from 'react';
 import {
   MAX_MAX_ITEMS,
+  MAX_APPROVED_EMBED_DOMAINS,
+  normalizeEmbedDomain,
   normalizeMaxItems,
   type Widget,
   type WidgetConfig,
@@ -23,12 +22,16 @@ import { Button, Input, Select, StatusMessage, Textarea, cn, cardVariants } from
 
 const MAX_ITEMS_OPTIONS = Array.from({ length: MAX_MAX_ITEMS }, (_, index) => index + 1);
 
-export type WidgetSettingsPatch = Partial<Pick<WidgetConfig, 'maxItems' | 'restrictedMessage'>>;
+export type WidgetSettingsPatch = Partial<
+  Pick<WidgetConfig, 'allowedDomains' | 'maxItems' | 'restrictedMessage'>
+>;
 
 export interface GeneralSectionProps {
   readonly widget: Widget;
   /** Owners + editors may edit; other roles get a read-only explanation. */
   readonly canEdit: boolean;
+  /** Only widget owners can change approved website hosts. */
+  readonly canEditDomains: boolean;
   readonly busy: boolean;
   readonly error: string | null;
   readonly notice: string | null;
@@ -39,6 +42,7 @@ export interface GeneralSectionProps {
 export function GeneralSection({
   widget,
   canEdit,
+  canEditDomains,
   busy,
   error,
   notice,
@@ -48,6 +52,9 @@ export function GeneralSection({
   const [name, setName] = useState(widget.name);
   const [maxItemsKey, setMaxItemsKey] = useState(String(normalizeMaxItems(widget.config.maxItems)));
   const [restrictedMessage, setRestrictedMessage] = useState(widget.config.restrictedMessage ?? '');
+  const [approvedWebsites, setApprovedWebsites] = useState(
+    (widget.config.allowedDomains ?? []).join('\n'),
+  );
 
   // Resync the draft when the persisted widget changes (successful save or
   // reload). Failed mutations never touch the widget object, so dirty state
@@ -62,14 +69,45 @@ export function GeneralSection({
     () => setRestrictedMessage(widget.config.restrictedMessage ?? ''),
     [widget.config.restrictedMessage],
   );
+  useEffect(
+    () => setApprovedWebsites((widget.config.allowedDomains ?? []).join('\n')),
+    [widget.config.allowedDomains],
+  );
 
   const trimmedName = name.trim();
   const nameUnchanged = trimmedName === widget.name;
 
   const persistedMaxItemsKey = String(normalizeMaxItems(widget.config.maxItems));
   const persistedRestrictedMessage = widget.config.restrictedMessage ?? '';
+  const persistedDomains = widget.config.allowedDomains ?? [];
   const capChanged = maxItemsKey !== persistedMaxItemsKey;
   const messageChanged = restrictedMessage !== persistedRestrictedMessage;
+  const websiteEntries = approvedWebsites
+    .split(/[\n,]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const normalizedEntries = websiteEntries.map((entry) => ({
+    entry,
+    domain: normalizeEmbedDomain(entry),
+  }));
+  const invalidWebsites = normalizedEntries
+    .filter(({ domain }) => domain === null)
+    .map(({ entry }) => entry);
+  const approvedDomains = [
+    ...new Set(normalizedEntries.map(({ domain }) => domain).filter((domain) => domain !== null)),
+  ];
+  const tooManyWebsites = approvedDomains.length > MAX_APPROVED_EMBED_DOMAINS;
+  const websitesChanged =
+    invalidWebsites.length > 0 ||
+    tooManyWebsites ||
+    approvedDomains.length !== persistedDomains.length ||
+    approvedDomains.some((domain, index) => domain !== persistedDomains[index]);
+  const domainLimitError = tooManyWebsites
+    ? `Approve no more than ${MAX_APPROVED_EMBED_DOMAINS} websites.`
+    : null;
+  const domainValidationError = invalidWebsites.length
+    ? `Invalid website entries (${invalidWebsites.join(', ')}).`
+    : domainLimitError;
 
   /** Sends only the settings the user edited. */
   function saveConfig(): void {
@@ -78,12 +116,14 @@ export function GeneralSection({
         maxItems: Number.parseInt(maxItemsKey, 10),
       }),
       ...(messageChanged && { restrictedMessage: restrictedMessage.trim() || null }),
+      ...(canEditDomains && websitesChanged && { allowedDomains: approvedDomains }),
     });
   }
 
   function discardConfig(): void {
     setMaxItemsKey(persistedMaxItemsKey);
     setRestrictedMessage(persistedRestrictedMessage);
+    setApprovedWebsites(persistedDomains.join('\n'));
   }
 
   return (
@@ -178,9 +218,62 @@ export function GeneralSection({
         </p>
       </div>
 
-      {canEdit && (capChanged || messageChanged) ? (
+      <div className="mt-4">
+        <label
+          className="block text-caption font-semibold text-foreground"
+          htmlFor="approved-websites"
+        >
+          Approved websites
+        </label>
+        <div className="mt-1.5">
+          <Textarea
+            id="approved-websites"
+            rows={4}
+            maxLength={8192}
+            className="w-full"
+            value={approvedWebsites}
+            disabled={!canEditDomains || busy}
+            aria-invalid={canEditDomains && domainValidationError !== null}
+            aria-describedby={
+              canEditDomains && domainValidationError
+                ? 'approved-websites-help approved-websites-error'
+                : 'approved-websites-help'
+            }
+            onChange={(event) => setApprovedWebsites(event.target.value)}
+          />
+        </div>
+        <p id="approved-websites-help" className="m-0 mt-1 text-micro text-muted">
+          One domain per line or comma. Website URLs are normalized to their exact host. Up to{' '}
+          {MAX_APPROVED_EMBED_DOMAINS} websites.
+        </p>
+        <p className="m-0 mt-1 text-micro text-muted">
+          On unapproved websites or requests without a website origin, the embed shows a generic
+          notice with no widget content. Ask the widget owner to approve the domain or remove the
+          embed. With no websites listed, this widget is open and can serve within included views.
+          Direct scripts can forge website headers.
+        </p>
+        {!canEditDomains ? (
+          <p className="m-0 mt-1 text-micro text-muted">
+            Only the widget owner can edit this list.
+          </p>
+        ) : null}
+        {canEditDomains && domainValidationError ? (
+          <p
+            id="approved-websites-error"
+            className="m-0 mt-1 text-caption text-danger"
+            role="alert"
+          >
+            {domainValidationError}
+          </p>
+        ) : null}
+      </div>
+
+      {canEdit && (capChanged || messageChanged || (canEditDomains && websitesChanged)) ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button disabled={busy} onClick={saveConfig}>
+          <Button
+            disabled={busy || (canEditDomains && domainValidationError !== null)}
+            onClick={saveConfig}
+          >
             {busy ? 'Saving…' : 'Save configuration'}
           </Button>
           <Button variant="secondary" disabled={busy} onClick={discardConfig}>
