@@ -13,7 +13,8 @@
  * 10. Threshold billing
  *
  * Requires: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY (test),
- * TEST_USER_ID. Skips gracefully when unconfigured.
+ * Creates isolated test users and Stripe subscriptions. Skips gracefully when
+ * Supabase service credentials or a Stripe test key are unavailable.
  */
 import { describe, expect, it } from 'vitest';
 import type { BillingStatus } from '@announceit/types';
@@ -26,13 +27,12 @@ import {
 import { generateUsageEvents, totalViews, HARNESS_VOLUMES } from '@announceit/billing/harness';
 import worker from './index.js';
 import type { Env } from './env.js';
+import { withBillingFixture } from './billing.integration.fixture.js';
 
-const userId = process.env.TEST_USER_ID;
 const ready = Boolean(
   process.env.SUPABASE_URL &&
   process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  process.env.STRIPE_SECRET_KEY?.includes('test') &&
-  userId,
+  process.env.STRIPE_SECRET_KEY?.includes('test'),
 );
 const run = describe.skipIf(!ready);
 
@@ -47,7 +47,7 @@ const env: Env = {
   ALLOW_DEV_AUTH: 'true',
 };
 
-function call(method: string, path: string, body?: unknown): Promise<Response> {
+function call(userId: string, method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = {
     method,
     headers: {
@@ -62,65 +62,74 @@ function call(method: string, path: string, body?: unknown): Promise<Response> {
 
 run('Critical Path 7 — Subscription upgrade', () => {
   it('upgrades from standard to premium and verifies tier change', async () => {
-    // Upgrade to premium.
-    const upgradeRes = await call('POST', '/billing/subscription', { tier: 'premium' });
-    expect(upgradeRes.status).toBe(200);
-    const upgraded = (await upgradeRes.json()) as BillingStatus;
-    expect(upgraded.tier).toBe('premium');
-    expect(upgraded.includedViews).toBeGreaterThan(0);
-    expect(['active', 'incomplete']).toContain(upgraded.status);
+    await withBillingFixture(env, async ({ userId }) => {
+      // Upgrade to premium.
+      const upgradeRes = await call(userId, 'POST', '/billing/subscription', { tier: 'premium' });
+      expect(upgradeRes.status).toBe(200);
+      const upgraded = (await upgradeRes.json()) as BillingStatus;
+      expect(upgraded.tier).toBe('premium');
+      expect(upgraded.includedViews).toBeGreaterThan(0);
+      expect(['active', 'incomplete']).toContain(upgraded.status);
 
-    // Verify the change persisted via GET.
-    const statusRes = await call('GET', '/billing/status');
-    expect(statusRes.status).toBe(200);
-    const status = (await statusRes.json()) as BillingStatus;
-    expect(status.tier).toBe('premium');
+      // Verify the change persisted via GET.
+      const statusRes = await call(userId, 'GET', '/billing/status');
+      expect(statusRes.status).toBe(200);
+      const status = (await statusRes.json()) as BillingStatus;
+      expect(status.tier).toBe('premium');
 
-    // Restore to standard for other suites.
-    const restoreRes = await call('POST', '/billing/subscription', { tier: 'standard' });
-    expect(restoreRes.status).toBe(200);
-    expect(((await restoreRes.json()) as BillingStatus).tier).toBe('standard');
+      // Restore to standard for other suites.
+      const restoreRes = await call(userId, 'POST', '/billing/subscription', { tier: 'standard' });
+      expect(restoreRes.status).toBe(200);
+      expect(((await restoreRes.json()) as BillingStatus).tier).toBe('standard');
+    });
   });
 });
 
 run('Critical Path 8 — PAYG activation', () => {
   it('enables PAYG with spending cap, confirms round-trip', async () => {
-    // Enable PAYG with a $50 cap.
-    const enableRes = await call('POST', '/billing/payg', {
-      enabled: true,
-      spendingCapCents: 5000,
-    });
-    expect(enableRes.status).toBe(200);
-    const enabled = (await enableRes.json()) as BillingStatus;
-    expect(enabled.paygEnabled).toBe(true);
-    expect(enabled.spendingCapCents).toBe(5000);
+    await withBillingFixture(env, async ({ userId }) => {
+      // Enable PAYG with a $50 cap.
+      const enableRes = await call(userId, 'POST', '/billing/payg', {
+        enabled: true,
+        spendingCapCents: 5000,
+      });
+      expect(enableRes.status).toBe(200);
+      const enabled = (await enableRes.json()) as BillingStatus;
+      expect(enabled.paygEnabled).toBe(true);
+      expect(enabled.spendingCapCents).toBe(5000);
 
-    // Verify it persisted via status endpoint.
-    const statusRes = await call('GET', '/billing/status');
-    const status = (await statusRes.json()) as BillingStatus;
-    expect(status.paygEnabled).toBe(true);
-    expect(status.spendingCapCents).toBe(5000);
+      // Verify it persisted via status endpoint.
+      const statusRes = await call(userId, 'GET', '/billing/status');
+      const status = (await statusRes.json()) as BillingStatus;
+      expect(status.paygEnabled).toBe(true);
+      expect(status.spendingCapCents).toBe(5000);
 
-    // Increase cap to $100 and verify.
-    const capRes = await call('POST', '/billing/payg', {
-      enabled: true,
-      spendingCapCents: 10000,
-    });
-    expect(capRes.status).toBe(200);
-    const capped = (await capRes.json()) as BillingStatus;
-    expect(capped.spendingCapCents).toBe(10000);
+      // Increase cap to $100 and verify.
+      const capRes = await call(userId, 'POST', '/billing/payg', {
+        enabled: true,
+        spendingCapCents: 10000,
+      });
+      expect(capRes.status).toBe(200);
+      const capped = (await capRes.json()) as BillingStatus;
+      expect(capped.spendingCapCents).toBe(10000);
 
-    // Disable PAYG to clean up.
-    const disableRes = await call('POST', '/billing/payg', {
-      enabled: false,
-      spendingCapCents: null,
+      // Disable PAYG to clean up.
+      const disableRes = await call(userId, 'POST', '/billing/payg', {
+        enabled: false,
+        spendingCapCents: null,
+      });
+      expect(disableRes.status).toBe(200);
     });
-    expect(disableRes.status).toBe(200);
   });
 
   it('rejects PAYG activation without a spending cap', async () => {
-    const res = await call('POST', '/billing/payg', { enabled: true, spendingCapCents: null });
-    expect(res.status).toBe(400);
+    await withBillingFixture(env, async ({ userId }) => {
+      const res = await call(userId, 'POST', '/billing/payg', {
+        enabled: true,
+        spendingCapCents: null,
+      });
+      expect(res.status).toBe(400);
+    });
   });
 });
 

@@ -8,13 +8,15 @@
  */
 import {
   deliverReservedNotification,
+  createEmailService,
   isEmailConfigured,
   retryDueNotifications,
   SupabaseNotificationStore,
   transportFromEnv,
   type NotificationRecord,
 } from '@announceit/email';
-import type { Env } from './env.js';
+import { dashboardUrl, type Env } from './env.js';
+import { createPostgrestClient } from './postgrest.js';
 
 function notificationDeps(env: Env) {
   const store = new SupabaseNotificationStore({
@@ -35,4 +37,23 @@ export function createApiEmailDelivery(env: Env) {
 
 export async function retryApiEmails(env: Env): Promise<void> {
   if (isEmailConfigured(env)) await retryDueNotifications(notificationDeps(env));
+}
+
+export async function notifyPaymentFailure(
+  env: Env,
+  userId: string,
+  invoice: { id: string; amount_due: number },
+): Promise<void> {
+  const [user] = await createPostgrestClient(env).getRows<{ email: string | null }>(
+    `users?id=eq.${encodeURIComponent(userId)}&select=email&limit=1`,
+    'getPaymentFailureRecipient',
+  );
+  if (!user?.email) return;
+  await createEmailService(notificationDeps(env)).sendPaymentFailure({
+    to: user.email,
+    userId,
+    idempotencyKey: `payment-failure:${invoice.id}`,
+    amountCents: invoice.amount_due,
+    manageBillingUrl: `${dashboardUrl(env)}/billing`,
+  });
 }

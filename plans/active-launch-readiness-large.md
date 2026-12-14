@@ -13,6 +13,10 @@ See `plans/launch-readiness/` — status visible in filenames.
 - ~~Cut PAYG for launch vs build the execution loop~~ **decided 2026-12-02:** PAYG postponed to release 1.1 (`plan:release-1.1-payg`)
 - ~~`customHtml`~~ **decided 2026-12-02: dropped entirely** (implemented in this branch)
 
+## 1.0 paid launch
+
+`plan:billing-self-service` and `plan:concurrent-paid-subscription-creation` share a PR. Initial purchases use hosted Checkout, with a single conditional reservation in the subscription row. Existing plan changes stay in the Billing page, and the Stripe portal handles cards and invoices. Exercise the real development sandbox and signed webhooks before enabling production Checkout. Apply the migration before turning on the checkout switch.
+
 ## Renderer-first implementation batch
 
 This batch implements the recommended vertical slice without duplicating existing stories:
@@ -23,4 +27,4 @@ This batch implements the recommended vertical slice without duplicating existin
 4. `plan:widget-lifecycle-status` and `plan:widget-lifecycle-deletion` are complete; lifecycle writes are owner-only API-worker mutations and deletion is a history-preserving tombstone.
 5. Shared UI primitives are extracted only where these stories create repeated product concepts.
 
-Do not start `plan:billing-self-service` or `plan:account-lifecycle` in this batch; they require separate product/payment decisions.
+Account lifecycle remains a separate `plan:account-lifecycle` story.

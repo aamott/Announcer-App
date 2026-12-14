@@ -76,14 +76,34 @@ function mockFetchFailure() {
   );
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/billing') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <StaticSessionProvider value={makeSession()}>
         <BillingPage />
       </StaticSessionProvider>
     </MemoryRouter>,
   );
+}
+
+function mockBillingApi(
+  status: BillingStatus & {
+    checkoutAvailable?: boolean;
+    checkoutPendingTier?: 'standard' | 'premium' | null;
+    hasBillingAccount?: boolean;
+  },
+) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/billing/status')) return Response.json(status);
+    if (url.endsWith('/billing/checkout'))
+      return Response.json({ url: 'https://checkout.stripe.com/session' });
+    if (url.endsWith('/billing/portal'))
+      return Response.json({ url: 'https://billing.stripe.com/session' });
+    throw new Error(`Unexpected billing request: ${init?.method ?? 'GET'} ${url}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 describe('BillingPage', () => {
@@ -187,10 +207,11 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/[Rr]estricted/)).not.toBeInTheDocument();
   });
 
-  it('prioritizes payment failure over cap state and renders no dead update button', async () => {
+  it('prioritizes payment failure over cap state and offers portal recovery', async () => {
     mockFetchOnceWith({
       ...healthyStatus,
       status: 'past_due',
+      hasBillingAccount: true,
       spending: {
         state: 'capped',
         capFraction: 1,
@@ -201,9 +222,7 @@ describe('BillingPage', () => {
     renderPage();
     expect((await screen.findAllByText('Payment failed')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Monthly spending cap reached')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /update (card|payment)/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update payment method' })).toBeInTheDocument();
   });
 
   it('renders no fake payment-method or invoice data', async () => {
@@ -286,6 +305,7 @@ describe('BillingPage', () => {
   });
 
   it('opens the cap controls sheet from the hero action', async () => {
+    mockBillingApi({ ...healthyStatus, paygAvailable: false });
     renderPage();
     const adjust = await screen.findAllByRole('button', { name: 'Adjust spending cap' });
     const first = adjust[0];
@@ -293,5 +313,138 @@ describe('BillingPage', () => {
     fireEvent.click(first);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/best-effort protection, not a guarantee/)).toBeInTheDocument();
+  });
+
+  it('confirms first purchase and starts hosted checkout', async () => {
+    const fetchMock = mockBillingApi({
+      ...healthyStatus,
+      tier: 'free',
+      status: 'active',
+      paygEnabled: false,
+      paygAvailable: false,
+      spendingCapCents: null,
+      includedViews: 1_000,
+      baseCents: 0,
+      accruedCents: 0,
+    });
+    const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, assign },
+    });
+    try {
+      renderPage();
+      const choosePlan = await screen.findAllByRole('button', { name: 'Choose plan' });
+      fireEvent.click(choosePlan[0]!);
+      expect(
+        await screen.findByRole('button', { name: 'Continue to checkout' }),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue to checkout' }));
+      await vi.waitFor(() =>
+        expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/session'),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/billing\/checkout$/),
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ tier: 'standard' }) }),
+      );
+    } finally {
+      if (originalLocation) Object.defineProperty(window, 'location', originalLocation);
+    }
+  });
+
+  it('resumes only the pending checkout tier and shows automatic expiry guidance', async () => {
+    const fetchMock = mockBillingApi({
+      ...healthyStatus,
+      tier: 'free',
+      checkoutPendingTier: 'standard',
+    });
+    const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, assign },
+    });
+    try {
+      renderPage();
+      const resume = await screen.findByRole('button', { name: 'Resume checkout' });
+      expect(screen.getByText(/checkout session expires automatically/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Choose plan' })).toBeDisabled();
+      fireEvent.click(resume);
+      await vi.waitFor(() =>
+        expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/session'),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/billing\/checkout$/),
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ tier: 'standard' }) }),
+      );
+    } finally {
+      if (originalLocation) Object.defineProperty(window, 'location', originalLocation);
+    }
+  });
+
+  it('opens the billing portal for an account with a failed payment', async () => {
+    const fetchMock = mockBillingApi({
+      ...healthyStatus,
+      status: 'past_due',
+      hasBillingAccount: true,
+    });
+    const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, assign },
+    });
+    try {
+      renderPage();
+      expect(
+        await screen.findByText(/Update your payment method to keep the paid plan active/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Update payment method' }));
+      await vi.waitFor(() =>
+        expect(assign).toHaveBeenCalledWith('https://billing.stripe.com/session'),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/billing\/portal$/),
+        expect.objectContaining({ method: 'POST', body: '{}' }),
+      );
+    } finally {
+      if (originalLocation) Object.defineProperty(window, 'location', originalLocation);
+    }
+  });
+
+  it('hides billing actions and explains when hosted checkout is unavailable', async () => {
+    mockBillingApi({
+      ...healthyStatus,
+      tier: 'free',
+      checkoutAvailable: false,
+      hasBillingAccount: true,
+    });
+    renderPage();
+    expect(
+      await screen.findByText('Online checkout is temporarily unavailable.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Choose plan' })) {
+      expect(button).toBeDisabled();
+    }
+  });
+
+  it('loads billing once after Checkout and can refresh manually while payment is pending', async () => {
+    const fetchMock = mockBillingApi({ ...healthyStatus, tier: 'free', baseCents: 0 });
+    renderPage('/billing?checkout=success');
+    expect(
+      await screen.findByText('Waiting for Stripe to confirm your payment'),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh billing status' }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('loads billing once after leaving Checkout', async () => {
+    const fetchMock = mockBillingApi(healthyStatus);
+    renderPage('/billing?checkout=cancel');
+    expect(await screen.findByText(/You left Checkout/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

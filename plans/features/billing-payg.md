@@ -32,7 +32,7 @@ Reduce unpaid balances. **Threshold: $5.00** — create, finalize, attempt payme
 
 Subscription created/changed, payment succeeded/failed, usage reported, invoice finalized.
 
-The production webhook (`apps/api/src/webhook.ts`) refreshes subscription state from Stripe and conditions the mirror write on the subscription ID it read. Events for a retired ID leave its replacement intact. Subscription events can attach a nonterminal subscription to an empty mirror using fresh Stripe state. Invoices reconcile subscriptions already tracked by the mirror. Failed reads return an error so Stripe retries the delivery.
+The production webhook (`apps/api/src/webhook.ts`) refreshes subscription state from Stripe and conditions the mirror write on the subscription ID it read. Events for a retired ID leave its replacement intact. A new checkout-created subscription must match the current reservation and a confirmed Stripe payment. Invoices reconcile subscriptions already tracked by the mirror. Failed reads return an error so Stripe retries the delivery.
 
 **Open gap (the 1.1 work):** nothing executes the usage-reporting/threshold-billing loop yet (no cron trigger). Tracked in `plan:payg-execution-loop`.
 

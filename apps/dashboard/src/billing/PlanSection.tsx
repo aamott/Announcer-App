@@ -8,10 +8,15 @@
  * deletion of over-limit resources). On success the page applies the
  * server-returned billing status rather than mutating the tier locally.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BillingStatus, Tier } from '@announceit/types';
 import { Badge, Button, ConfirmDialog } from '@announceit/ui';
-import { planChangeCopy, planChangeTransition, planRows } from './billingCopy.js';
+import {
+  planChangeCopy,
+  planChangeTransition,
+  planRows,
+  TIER_DISPLAY_NAMES,
+} from './billingCopy.js';
 
 const TIER_ORDER: Record<Tier, number> = { free: 0, standard: 1, premium: 2 };
 
@@ -24,16 +29,15 @@ export interface PlanSectionProps {
 
 export function PlanSection({ status, busy, onChangeTier }: PlanSectionProps) {
   const [pendingTier, setPendingTier] = useState<Tier | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const checkoutAvailable = status.checkoutAvailable !== false;
+  const checkoutPendingTier = status.checkoutPendingTier ?? null;
+  const paymentUnresolved = status.status === 'past_due' || status.status === 'incomplete';
 
   const copy = pendingTier !== null ? planChangeCopy(status.tier, pendingTier) : null;
 
   async function handleConfirm() {
     if (pendingTier === null) return;
-    setConfirming(true);
-    const changed = await onChangeTier(pendingTier);
-    setConfirming(false);
-    if (changed) setPendingTier(null);
+    if (await onChangeTier(pendingTier)) setPendingTier(null);
   }
 
   return (
@@ -46,8 +50,42 @@ export function PlanSection({ status, busy, onChangeTier }: PlanSectionProps) {
         {planRows().map((row) => {
           const current = row.tier === status.tier;
           let actionLabel: string | null = null;
+          let rowAction: ReactNode;
           if (!current) {
             actionLabel = TIER_ORDER[row.tier] < TIER_ORDER[status.tier] ? 'Downgrade' : 'Upgrade';
+          }
+          if (current) {
+            rowAction = (
+              <Badge tone="primary" className="shrink-0">
+                Current plan
+              </Badge>
+            );
+          } else if (checkoutPendingTier === row.tier) {
+            rowAction = (
+              <Button
+                className="shrink-0 px-3 py-1.5 text-caption"
+                disabled={busy || !checkoutAvailable}
+                onClick={() => void onChangeTier(checkoutPendingTier)}
+              >
+                Resume checkout
+              </Button>
+            );
+          } else {
+            rowAction = (
+              <Button
+                variant="secondary"
+                className="shrink-0 px-3 py-1.5 text-caption"
+                disabled={
+                  busy ||
+                  (row.tier !== 'free' && paymentUnresolved) ||
+                  (status.tier === 'free' && !checkoutAvailable) ||
+                  (checkoutPendingTier !== null && row.tier !== 'free')
+                }
+                onClick={() => setPendingTier(row.tier)}
+              >
+                {status.tier === 'free' ? 'Choose plan' : actionLabel}
+              </Button>
+            );
           }
           return (
             <div key={row.tier} className="flex items-center justify-between gap-3 py-2.5">
@@ -58,24 +96,24 @@ export function PlanSection({ status, busy, onChangeTier }: PlanSectionProps) {
                 </p>
                 <p className="m-0 text-micro text-muted">{row.limitsLabel}</p>
               </div>
-              {current ? (
-                <Badge tone="primary" className="shrink-0">
-                  Current plan
-                </Badge>
-              ) : (
-                <Button
-                  variant="secondary"
-                  className="shrink-0 px-3 py-1.5 text-caption"
-                  disabled={busy}
-                  onClick={() => setPendingTier(row.tier)}
-                >
-                  {actionLabel}
-                </Button>
-              )}
+              {rowAction}
             </div>
           );
         })}
       </div>
+
+      {checkoutPendingTier ? (
+        <p className="m-0 mt-3 text-micro text-muted">
+          Your {checkoutPendingTier === 'standard' ? 'Standard' : 'Premium'} checkout session
+          expires automatically. Resume it to continue, or wait until it expires before choosing a
+          different paid plan.
+        </p>
+      ) : null}
+      {status.tier === 'free' && !checkoutAvailable ? (
+        <p className="m-0 mt-3 text-micro text-muted">
+          Online checkout is temporarily unavailable.
+        </p>
+      ) : null}
 
       {pendingTier !== null && copy ? (
         <ConfirmDialog
@@ -84,19 +122,25 @@ export function PlanSection({ status, busy, onChangeTier }: PlanSectionProps) {
           description={
             <div className="flex flex-col gap-2">
               <p className="m-0 font-semibold text-foreground">
-                {planChangeTransition(status.tier, pendingTier)}
+                {status.tier === 'free'
+                  ? `Start a ${TIER_DISPLAY_NAMES[pendingTier]} subscription`
+                  : planChangeTransition(status.tier, pendingTier)}
               </p>
               <ul className="m-0 list-disc pl-5">
                 {copy.bullets.map((bullet) => (
                   <li key={bullet}>{bullet}</li>
                 ))}
               </ul>
-              <p className="m-0">{copy.stripeNote}</p>
+              <p className="m-0">
+                {status.tier === 'free'
+                  ? 'Stripe securely collects payment and manages your recurring subscription.'
+                  : copy.stripeNote}
+              </p>
             </div>
           }
-          confirmLabel={copy.confirmLabel}
-          destructive={copy.downgrade}
-          loading={confirming}
+          confirmLabel={status.tier === 'free' ? 'Continue to checkout' : copy.confirmLabel}
+          destructive={status.tier !== 'free' && copy.downgrade}
+          loading={busy}
           onConfirm={() => void handleConfirm()}
           onCancel={() => setPendingTier(null)}
         />
