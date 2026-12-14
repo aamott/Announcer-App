@@ -232,6 +232,7 @@ export function ContentPage() {
 
   const viewProps = {
     rows: visibleRows,
+    mixedFeeds: hasExpandableFeeds,
     now,
     busy: actions.busy,
     onEdit: openEditRow,

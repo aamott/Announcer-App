@@ -318,7 +318,10 @@ describe('ContentPage (Content hub)', () => {
         { ...widget('w4', 'Callout'), type: 'callout' },
       ],
     };
+    listState = { ...listState, announcements: [announcement('a1', 'w2', 'First blog post')] };
     renderPage('owner', { w1: 'owner', w2: 'owner', w3: 'owner', w4: 'owner' });
+    expect(screen.getByRole('table', { name: 'Entries across all widgets' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Entry list' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /\+ New/ }));
     const dialog = within(screen.getByRole('dialog'));
     const picker = dialog.getByLabelText('Widget');

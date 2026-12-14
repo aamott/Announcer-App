@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local time zone 'America/Denver';
 
-select extensions.plan(22);
+select extensions.plan(23);
 
 -- Auth-user insertion provisions the matching public profile and subscription.
 insert into auth.users (
@@ -152,18 +152,26 @@ select extensions.is(
 );
 select extensions.is(
   public.sum_owner_widget_views_since('f1000000-0000-0000-0000-000000000002', '2026-06-01 00:00:00+00'),
-  18::bigint,
-  'the new owner receives historical period usage for the transferred widget'
+  0::bigint,
+  'the new owner starts without historical usage for the transferred widget'
 );
 select extensions.is(
   public.sum_owner_widget_views_since('f1000000-0000-0000-0000-000000000001', '2026-06-01 00:00:00+00'),
-  11::bigint,
-  'the former owner no longer receives usage for the transferred widget'
+  29::bigint,
+  'the former owner retains usage recorded before transfer'
 );
 select extensions.is(
   public.sum_owner_widget_views_since('f1000000-0000-0000-0000-000000000003', '2026-06-01 00:00:00+00'),
   0::bigint,
   'an owner with no widgets receives zero'
+);
+
+insert into public.usage_events (widget_id, occurred_at, view_count)
+values ('f2000000-0000-0000-0000-000000000001', '2026-06-04 00:00:00+00', 2);
+select extensions.is(
+  public.sum_owner_widget_views_since('f1000000-0000-0000-0000-000000000002', '2026-06-01 00:00:00+00'),
+  2::bigint,
+  'the new owner receives usage recorded after transfer'
 );
 
 select extensions.ok(
