@@ -30,7 +30,7 @@ export function capAnnouncements(
   maxItems: number | null,
 ): PublicAnnouncement[] {
   const limit = normalizeMaxItems(maxItems);
-  return limit === null ? [...announcements] : announcements.slice(0, limit);
+  return announcements.slice(0, limit);
 }
 
 /**
@@ -71,7 +71,8 @@ export async function buildWidgetRuntimePayload(
   // contract rather than rebuilding user content in the browser. Raw config
   // and announcement fields remain transitional compatibility data and are
   // not trusted rendering input.
-  const config = widget.config;
+  const config = { ...widget.config };
+  delete config.allowedDomains;
   return {
     widgetId: widget.id,
     config,
@@ -172,9 +173,13 @@ export async function recordFirstServed(
 export async function recordBillableView(
   env: Env,
   widgetId: string,
-  decision?: { readonly billable: boolean },
+  decision?: {
+    readonly billable: boolean;
+    readonly ownerId?: string;
+    readonly paygCycleId?: string;
+  },
 ): Promise<boolean> {
   if (decision?.billable === false) return false;
-  await insertUsageEvent(env, widgetId);
+  await insertUsageEvent(env, widgetId, 1, decision?.ownerId, decision?.paygCycleId);
   return true;
 }

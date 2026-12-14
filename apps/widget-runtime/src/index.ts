@@ -7,6 +7,7 @@
  * loader are in place. WP-12 wires real Supabase reads + usage persistence and
  * WP-15 adds fraud guards.
  */
+import { normalizeEmbedDomain } from '@announceit/types';
 import type { Env } from './env.js';
 import { resolveRoute } from './router.js';
 import {
@@ -27,6 +28,7 @@ import { embedScript } from './embed.js';
 import { FraudGuard, signalFromRequest } from './fraud.js';
 import { evaluateWidgetSpending } from './billing-guard.js';
 import { logBillingOperation } from './billing-telemetry.js';
+import { loadCachedWidgetContent } from './content-cache.js';
 
 // Per-isolate fraud guard (WP-15). Best-effort in-memory rate state; serving-cap
 // enforcement remains the authoritative billing protection. See `fraud.ts`.
@@ -65,6 +67,14 @@ export function appearsEmbedBrowserOriginated(request: Request): boolean {
   return true;
 }
 
+function approvedEmbed(request: Request, domains: readonly string[]): boolean {
+  const source = request.headers.get('Origin') ?? request.headers.get('Referer');
+  // A sandboxed browser sends Origin: null; keep it distinct from a missing header.
+  if (!source?.includes('://')) return false;
+  const domain = normalizeEmbedDomain(source);
+  return domain !== null && domains.includes(domain);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -96,6 +106,18 @@ export default {
             );
           }
 
+          const domains = result.widget.config.allowedDomains ?? [];
+          const hasDomains = !Array.isArray(domains) || domains.length > 0;
+          const websiteApproved =
+            hasDomains && Array.isArray(domains) && approvedEmbed(request, domains);
+          if (hasDomains && !websiteApproved) {
+            return jsonResponse(
+              unavailablePayload(route.widgetId, 'unapproved-site'),
+              0,
+              'no-store',
+            );
+          }
+
           // WP-15: the included-view allowance (while PAYG is inactive) and the
           // owner-set spending cap are independent billing protections. If either
           // boundary is reached, serve the restricted state and do NOT count a view.
@@ -105,6 +127,7 @@ export default {
             env,
             result.widget.owner_id,
             result.widget.owner?.subscription,
+            websiteApproved,
           );
           let billingOutcome: 'allowed' | 'restricted' | 'fail_open' = 'fail_open';
           if (serving) billingOutcome = serving.canServe ? 'allowed' : 'restricted';
@@ -130,7 +153,9 @@ export default {
 
           // Billing allows content (or failed open): only now pay the
           // announcement query + rendering cost for a serve visitors can see.
-          const payload = await buildWidgetRuntimePayload(env, result.widget, defaultTtl);
+          const payload = await loadCachedWidgetContent(url.origin, env, ctx, result.widget, () =>
+            buildWidgetRuntimePayload(env, result.widget, defaultTtl),
+          );
           scheduleFirstServed();
 
           // WP-15: screen the view for fraud (rapid repeats, spikes, bot signatures)
@@ -143,7 +168,11 @@ export default {
           if (decision.billable) {
             const usageStartedAt = performance.now();
             ctx.waitUntil(
-              recordBillableView(env, route.widgetId, decision).then(
+              recordBillableView(env, route.widgetId, {
+                billable: true,
+                ownerId: result.widget.owner_id,
+                ...(serving?.paygCycleId ? { paygCycleId: serving.paygCycleId } : {}),
+              }).then(
                 () => logBillingOperation('usage_write', 'ok', usageStartedAt),
                 () => logBillingOperation('usage_write', 'failed', usageStartedAt),
               ),

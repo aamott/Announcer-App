@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { capAnnouncements } from './data.js';
+import { describe, expect, it, vi } from 'vitest';
+import { buildWidgetRuntimePayload, capAnnouncements } from './data.js';
 import type { PublicAnnouncement } from '@announceit/types';
 
 // Build N fake announcements for testing.
@@ -13,21 +13,13 @@ function makeAnnouncements(n: number): PublicAnnouncement[] {
 }
 
 describe('capAnnouncements', () => {
-  it('returns all announcements when maxItems is null', () => {
-    const items = makeAnnouncements(5);
-    expect(capAnnouncements(items, null)).toEqual(items);
-  });
-
-  it('returns all announcements when maxItems is non-positive', () => {
-    const items = makeAnnouncements(5);
-    expect(capAnnouncements(items, 0)).toEqual(items);
-    expect(capAnnouncements(items, -2)).toEqual(items);
-  });
-
-  it('returns all announcements when maxItems is non-finite', () => {
-    const items = makeAnnouncements(5);
-    expect(capAnnouncements(items, NaN)).toEqual(items);
-    expect(capAnnouncements(items, Infinity)).toEqual(items);
+  it('shows the default number of announcements for null and invalid legacy values', () => {
+    const items = makeAnnouncements(20);
+    expect(capAnnouncements(items, null)).toEqual(items.slice(0, 15));
+    expect(capAnnouncements(items, 0)).toEqual(items.slice(0, 15));
+    expect(capAnnouncements(items, -2)).toEqual(items.slice(0, 15));
+    expect(capAnnouncements(items, NaN)).toEqual(items.slice(0, 15));
+    expect(capAnnouncements(items, Infinity)).toEqual(items.slice(0, 15));
   });
 
   it('caps to the first N items when maxItems is a positive integer', () => {
@@ -45,7 +37,7 @@ describe('capAnnouncements', () => {
     expect(capAnnouncements(items, 10)).toEqual(items);
   });
 
-  it('returns a shallow copy when unbounded (does not alias input)', () => {
+  it('returns a copy when a legacy null cap uses the default', () => {
     const items = makeAnnouncements(3);
     const result = capAnnouncements(items, null);
     expect(result).toEqual(items);
@@ -59,20 +51,50 @@ describe('capAnnouncements', () => {
     expect(result).not.toBe(items);
   });
 
-  it('returns all announcements when 0 < maxItems < 1 (floors to 0 = unbounded)', () => {
-    const items = makeAnnouncements(5);
-    expect(capAnnouncements(items, 0.5)).toEqual(items);
-    expect(capAnnouncements(items, 0.9)).toEqual(items);
+  it('uses the default when a positive fraction floors below one', () => {
+    const items = makeAnnouncements(20);
+    expect(capAnnouncements(items, 0.5)).toEqual(items.slice(0, 15));
+    expect(capAnnouncements(items, 0.9)).toEqual(items.slice(0, 15));
   });
 
-  it('clamps very large maxItems to MAX_SAFE_INTEGER', () => {
-    const items = makeAnnouncements(3);
-    expect(capAnnouncements(items, 1e30)).toEqual(items);
-    expect(capAnnouncements(items, Number.MAX_SAFE_INTEGER)).toEqual(items);
+  it('clamps oversized values to the maximum of 25', () => {
+    const items = makeAnnouncements(30);
+    expect(capAnnouncements(items, 26)).toEqual(items.slice(0, 25));
+    expect(capAnnouncements(items, 1e30)).toEqual(items.slice(0, 25));
   });
 
-  it('handles negative zero as unbounded', () => {
-    const items = makeAnnouncements(5);
-    expect(capAnnouncements(items, -0)).toEqual(items);
+  it('uses the default for negative zero', () => {
+    const items = makeAnnouncements(20);
+    expect(capAnnouncements(items, -0)).toEqual(items.slice(0, 15));
   });
+});
+
+it('keeps the approved website list out of the served payload and cached content', async () => {
+  const config = {
+    themeId: 'default',
+    tokens: {},
+    customCss: null,
+    maxItems: 15,
+    allowedDomains: ['private.example'],
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([])),
+  );
+  try {
+    const payload = await buildWidgetRuntimePayload(
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_SERVICE_ROLE_KEY: 'service',
+        DEFAULT_CACHE_TTL_SECONDS: '30',
+      },
+      { id: 'widget', owner_id: 'owner', config },
+      30,
+    );
+    expect(JSON.stringify(payload)).not.toContain('private.example');
+    expect(payload.config.maxItems).toBe(15);
+    expect(config.allowedDomains).toEqual(['private.example']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

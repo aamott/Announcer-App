@@ -12,7 +12,6 @@ const env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
   SUPABASE_URL: 'https://db.test',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
-  PAYG_CENTS_PER_VIEW: '0.05',
 } satisfies Env;
 
 const WIDGET_ID = '10000000-0000-0000-0000-000000000001';
@@ -86,6 +85,7 @@ function stubServingPath(options: {
           ? new Response('upstream details', { status: 503 })
           : jsonResponse(options.viewCount);
       }
+      if (url.endsWith('/rpc/list_widget_public_announcements')) return jsonResponse([]);
       if (url.includes('/announcements?')) return jsonResponse([]);
       throw new Error(`unscripted fetch: ${url}`);
     }),
@@ -141,7 +141,7 @@ describe('widget serving path PostgREST cost', () => {
     expect(lookups).toEqual([
       '/rest/v1/widgets',
       '/rest/v1/rpc/sum_owner_widget_views_since',
-      '/rest/v1/announcements',
+      '/rest/v1/rpc/list_widget_public_announcements',
     ]);
     expect(console.info).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe('widget serving path PostgREST cost', () => {
       '/rest/v1/widgets',
       '/rest/v1/widgets',
       '/rest/v1/subscriptions',
-      '/rest/v1/announcements',
+      '/rest/v1/rpc/list_widget_public_announcements',
     ]);
   });
 

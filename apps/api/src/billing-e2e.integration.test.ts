@@ -42,7 +42,6 @@ const env: Env = {
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? '',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   PAYG_ACTIVATED: 'true',
   ALLOW_DEV_AUTH: 'true',
 };
@@ -91,6 +90,7 @@ run('Critical Path 8 — PAYG activation', () => {
       // Enable PAYG with a $50 cap.
       const enableRes = await call(userId, 'POST', '/billing/payg', {
         enabled: true,
+        acceptTerms: true,
         spendingCapCents: 5000,
       });
       expect(enableRes.status).toBe(200);

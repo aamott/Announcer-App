@@ -6,11 +6,12 @@
  *
  * Composition (visual spec: mockup/widget-settings.html): one narrow,
  * low-chrome column of sections — General (name, items shown at once,
- * restricted message), Install (verification facts, embed code, developer
+ * restricted message, approved websites), Install (verification facts, embed code, developer
  * handoff, guided setup), a People signpost, and Lifecycle & danger.
  *
  * Role degradation (advisory UX; RLS + the API worker are the real guard):
- * - owners + editors edit General and see Install;
+ * - owners edit all General fields; editors can edit other General fields and see approved
+ *   websites read-only;
  * - Lifecycle & danger is owner-only and ABSENT FROM THE DOM otherwise;
  * - viewers/announcement managers deep-linking here get read-only fields
  *   with an explanation, never a 404.
@@ -115,9 +116,7 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
 
   /**
    * Persists the Settings-owned config fields through the shared optimistic
-   * write helper. Only these two scalar fields are reapplied if a designer
-   * write races the save; designer-owned fields are never resurrected from
-   * this page's stale snapshot.
+   * write helper. A retry reapplies the edited settings to the latest config.
    */
   async function handleSaveConfig(patch: WidgetSettingsPatch): Promise<void> {
     setGeneralBusy(true);
@@ -203,6 +202,7 @@ function WidgetSettingsBody({ widgetId }: { readonly widgetId: string }) {
         <GeneralSection
           widget={widget}
           canEdit={canEdit}
+          canEditDomains={isOwner}
           busy={generalBusy}
           error={generalFeedback.error}
           notice={generalFeedback.notice}

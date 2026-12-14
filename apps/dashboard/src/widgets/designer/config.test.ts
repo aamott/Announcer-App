@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeMaxItems, type WidgetConfig } from '@announceit/types';
+import {
+  DEFAULT_MAX_ITEMS,
+  MAX_MAX_ITEMS,
+  normalizeMaxItems,
+  type WidgetConfig,
+} from '@announceit/types';
 import { getDesignPatch } from './config.js';
 
 const base: WidgetConfig = {
@@ -39,8 +44,9 @@ describe('getDesignPatch', () => {
 });
 
 describe('normalizeMaxItems', () => {
-  it('preserves a null maxItems', () => {
-    expect(normalizeMaxItems(null)).toBeNull();
+  it('uses the default for missing and null legacy values', () => {
+    expect(normalizeMaxItems(null)).toBe(DEFAULT_MAX_ITEMS);
+    expect(normalizeMaxItems(undefined)).toBe(DEFAULT_MAX_ITEMS);
   });
 
   it('preserves a positive finite maxItems', () => {
@@ -48,30 +54,20 @@ describe('normalizeMaxItems', () => {
     expect(normalizeMaxItems(3)).toBe(3);
   });
 
-  it('normalizes a non-positive maxItems to null', () => {
-    expect(normalizeMaxItems(0)).toBeNull();
-    expect(normalizeMaxItems(-3)).toBeNull();
+  it('uses the default for non-positive and non-finite values', () => {
+    expect(normalizeMaxItems(0)).toBe(DEFAULT_MAX_ITEMS);
+    expect(normalizeMaxItems(-3)).toBe(DEFAULT_MAX_ITEMS);
+    expect(normalizeMaxItems(NaN)).toBe(DEFAULT_MAX_ITEMS);
+    expect(normalizeMaxItems(Infinity)).toBe(DEFAULT_MAX_ITEMS);
   });
 
-  it('normalizes NaN maxItems to null', () => {
-    expect(normalizeMaxItems(NaN)).toBeNull();
-  });
-
-  it('normalizes non-finite maxItems (Infinity) to null', () => {
-    expect(normalizeMaxItems(Infinity)).toBeNull();
-  });
-
-  it('floors a non-integer maxItems', () => {
+  it('floors fractional values before applying the cap', () => {
     expect(normalizeMaxItems(5.9)).toBe(5);
+    expect(normalizeMaxItems(0.9)).toBe(DEFAULT_MAX_ITEMS);
   });
 
-  it('normalizes 0.5 to null (floors to 0 = unbounded)', () => {
-    expect(normalizeMaxItems(0.5)).toBeNull();
-    expect(normalizeMaxItems(0.9)).toBeNull();
-  });
-
-  it('normalizes very large numbers by clamping to MAX_SAFE_INTEGER', () => {
-    expect(normalizeMaxItems(1e30)).toBe(Number.MAX_SAFE_INTEGER);
-    expect(normalizeMaxItems(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
+  it('clamps values above the supported maximum', () => {
+    expect(normalizeMaxItems(MAX_MAX_ITEMS + 1)).toBe(MAX_MAX_ITEMS);
+    expect(normalizeMaxItems(1e30)).toBe(MAX_MAX_ITEMS);
   });
 });

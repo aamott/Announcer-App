@@ -319,6 +319,8 @@ export async function changeSubscriptionTier(
 
 export interface ThresholdBillingInput {
   readonly customerId: string;
+  readonly defaultPaymentMethod?: string;
+  readonly operationId?: string;
   /** Accrued unbilled PAYG spend in whole cents. */
   readonly unbilledCents: number;
   readonly description: string;
@@ -330,6 +332,20 @@ export interface ThresholdBillingInput {
    * double-charging. Per-step keys are derived from it with suffixes.
    */
   readonly idempotencyKey: string;
+}
+
+export async function addPaygInvoiceLine(
+  stripe: Stripe,
+  invoiceId: string,
+  cents: number,
+  description: string,
+  key: string,
+): Promise<void> {
+  await stripe.invoices.addLines(
+    invoiceId,
+    { lines: [{ amount: cents, description }] },
+    { idempotencyKey: `${key}:lines` },
+  );
 }
 
 export interface ThresholdBillingResult {
@@ -388,30 +404,17 @@ export async function runThresholdBilling(
       // Pin the invoice currency: lines added via addLines with a raw `amount`
       // inherit the invoice currency (the Line shape has no currency of its own).
       currency: 'usd',
+      ...(input.operationId ? { metadata: { announceit_payg_operation: input.operationId } } : {}),
     },
     { idempotencyKey: `${key}:invoice` },
   );
   if (!draft.id) throw new Error('Invoice creation returned no id');
 
-  await stripe.invoices.addLines(
-    draft.id,
-    {
-      lines: [
-        {
-          // `amount` is already the total for this line. Stripe rejects
-          // amount+quantity together because quantity is only for price-based
-          // lines; omitting it pins the exact whole-cent charge.
-          amount: input.unbilledCents,
-          description: input.description,
-        },
-      ],
-    },
-    { idempotencyKey: `${key}:lines` },
-  );
+  await addPaygInvoiceLine(stripe, draft.id, input.unbilledCents, input.description, key);
 
   const finalized = await stripe.invoices.finalizeInvoice(
     draft.id,
-    {},
+    input.operationId ? { auto_advance: true } : {},
     {
       idempotencyKey: `${key}:finalize`,
     },
@@ -425,11 +428,19 @@ export async function runThresholdBilling(
     return { triggered: true, invoice: finalized };
   }
   try {
-    const paid = await stripe.invoices.pay(invoiceId, {}, { idempotencyKey: `${key}:pay` });
+    const paymentMethod = input.defaultPaymentMethod;
+    const paid = await stripe.invoices.pay(
+      invoiceId,
+      paymentMethod ? { payment_method: paymentMethod } : {},
+      { idempotencyKey: paymentMethod ? `${key}:pay:${paymentMethod}` : `${key}:pay` },
+    );
     return { triggered: true, invoice: paid };
   } catch (err) {
     const code = (err as { code?: string } | null)?.code;
     const message = (err as { message?: string } | null)?.message ?? '';
+    if (input.operationId && err instanceof Stripe.errors.StripeCardError) {
+      return { triggered: true, invoice: await stripe.invoices.retrieve(invoiceId) };
+    }
     if (code === 'invoice_already_paid' || /already paid/i.test(message)) {
       const retrieved = await stripe.invoices.retrieve(invoiceId);
       return { triggered: true, invoice: retrieved };

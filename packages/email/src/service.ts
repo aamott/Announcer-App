@@ -25,6 +25,7 @@ import type {
 import {
   buildBudgetWarning80Email,
   buildBudgetWarning90Email,
+  buildBudgetCappedEmail,
   buildCollaboratorRemovedEmail,
   buildInviteAcceptedEmail,
   buildInviteDeclinedEmail,
@@ -73,6 +74,7 @@ export interface EmailService {
   sendPasswordReset(req: Request<PasswordResetEmailInput>): Promise<SendNotificationResult>;
   sendBudgetWarning80(req: BudgetWarningRequest): Promise<SendNotificationResult>;
   sendBudgetWarning90(req: BudgetWarningRequest): Promise<SendNotificationResult>;
+  sendBudgetCapped(req: BudgetWarningRequest): Promise<SendNotificationResult>;
   sendPaymentFailure(req: Request<PaymentFailureEmailInput>): Promise<SendNotificationResult>;
   sendInviteSent(req: Request<InviteSentEmailInput>): Promise<SendNotificationResult>;
   sendInviteAccepted(req: Request<InviteAcceptedEmailInput>): Promise<SendNotificationResult>;
@@ -116,6 +118,7 @@ export function createEmailService(deps: NotificationDeps): EmailService {
     sendPasswordReset: send('account.password_reset', buildPasswordResetEmail),
     sendBudgetWarning80: send('billing.budget_warning_80', buildBudgetWarning80Email),
     sendBudgetWarning90: send('billing.budget_warning_90', buildBudgetWarning90Email),
+    sendBudgetCapped: send('billing.budget_capped', buildBudgetCappedEmail),
     sendPaymentFailure: send('billing.payment_failure', buildPaymentFailureEmail),
     sendInviteSent: send('collaboration.invite_sent', buildInviteSentEmail),
     sendInviteAccepted: send('collaboration.invite_accepted', buildInviteAcceptedEmail),

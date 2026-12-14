@@ -16,7 +16,7 @@ The service-role email RPC reserves one notification per transition key within a
 
 ## Widgets
 
-Each widget: one Owner, many collaborators, many announcements.
+Each widget: one Owner, many collaborators, many announcements. The optional `config.allowedDomains` list stores up to 20 exact hostnames. A trigger protects allowed-domain updates from widget editors while preserving their access to the other configuration fields.
 
 ### Lifecycle and serving facts
 
@@ -34,11 +34,11 @@ Roles: owner, editor, announcement_manager, viewer. Customer collaboration and o
 
 ## Usage events
 
-Store: widget ID, timestamp, view count, billing status. Used for analytics, billing reporting, auditing. **Stripe remains billing source of truth.**
+Each event records its widget, timestamp, view count and billing owner at serve time. Historical usage stays with that owner after a transfer. Draft, restricted, and fraud-filtered responses produce no events. Stripe remains the source of truth for payments and subscriptions.
 
-`private.widget_usage_daily` holds derived UTC-day totals by widget. A trigger maintains it in the raw event transaction, and the migration backfills existing events before allowing writes to resume. The service-role-only usage RPC sums complete days and uses raw events only for a partial start day. It resolves ownership from current widget rows, including tombstones retained for usage history.
+`private.widget_usage_daily` holds UTC-day totals by widget and billing owner. A trigger maintains it as raw events commit. The service-role usage RPC sums complete days with raw events for the partial opening day of the current period. A scheduled job removes raw events older than 45 days in batches of 5,000 and keeps the daily totals. The PAYG ledger stores eligible overage separately so invoice recovery has no raw-event dependency.
 
-Dashboard analytics reads the same daily totals through the authenticated `list_widget_usage_days` RPC. It pages by widget ID and UTC day, with at most 500 buckets per response. The private table grants read access under the same membership and operator rules as raw usage. Analytics reads omit empty buckets left after event deletion.
+Dashboard analytics reads the same daily totals through the authenticated `list_widget_usage_days` RPC. It pages by widget ID and UTC day, with at most 500 buckets per response. The private table grants read access under the same membership and operator rules as raw usage. Analytics combines owner buckets into widget/day totals and omits zero counts.
 
 ## Browser write surface (invariant)
 

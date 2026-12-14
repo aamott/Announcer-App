@@ -13,28 +13,34 @@ import type {
   Tier,
   UpdatePaygRequest,
 } from '@announceit/types';
-import { TIER_LIMITS, TIERS } from '@announceit/types';
 import {
-  entitledPaygEnabled,
+  DEFAULT_TIER_PRICE_CENTS,
+  paygCentsPerView,
+  PAYG_CENTS_PER_THOUSAND,
+  TIER_LIMITS,
+  TIERS,
+} from '@announceit/types';
+import {
   entitledTier,
   evaluateServing,
   isPaygActivated,
   resolveUsagePeriodStartIso,
 } from '@announceit/billing';
-import { sumOwnerWidgetViewsSince } from '@announceit/billing/usage';
+import { getOwnerBillingUsage } from '@announceit/billing/usage';
 import {
   changeSubscriptionTier,
   createStripe,
   resolveTierPrices,
 } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
-import { paygCentsPerView } from './env.js';
+import { PostgrestError } from './postgrest.js';
 import { reconcileSubscription } from './stripeMirror.js';
 import {
   ensureSubscription,
   getSubscription,
   updateSubscription,
   updateSubscriptionForStripeSubscription,
+  updatePaygForCurrentPeriod,
   type SubscriptionRow,
 } from './supabase.js';
 
@@ -58,21 +64,23 @@ async function buildStatusForSubscription(
     currentPeriodStart: sub?.current_period_start ?? null,
   });
 
-  const viewsThisPeriod = await sumOwnerWidgetViewsSince(
+  const paygActivated = isPaygActivated(env.PAYG_ACTIVATED);
+  const usage = await getOwnerBillingUsage(
     env.SUPABASE_URL,
     env.SUPABASE_SERVICE_ROLE_KEY,
     userId,
     periodStart,
+    sub?.payg_consented_at && sub.stripe_subscription_id,
   );
-
-  const paygActivated = isPaygActivated(env.PAYG_ACTIVATED);
-  const paygEnabled = paygActivated && (sub?.payg_enabled ?? false);
+  const viewsThisPeriod = usage.views;
+  const paygEnabled = paygActivated && Boolean(sub?.payg_enabled);
   const spendingCapCents = sub?.spending_cap_cents ?? null;
   const { baseCents, paygCents, accruedCents, spending, restriction } = evaluateServing({
     tier: effectiveTier,
     viewsThisPeriod,
-    paygEnabled: entitledPaygEnabled(paygEnabled, sub?.status),
-    paygCentsPerView: paygCentsPerView(env),
+    paygEnabled: paygEnabled && usage.acceptingViews,
+    meteredPaygCents: usage.cents,
+    paygCentsPerView: paygCentsPerView(effectiveTier),
     spendingCapCents,
   });
 
@@ -86,7 +94,12 @@ async function buildStatusForSubscription(
         ? sub.stripe_checkout_attempt.tier
         : null,
     paygEnabled,
-    paygAvailable: paygActivated && TIER_LIMITS[effectiveTier].paygAvailable,
+    paygAvailable:
+      paygActivated &&
+      TIER_LIMITS[effectiveTier].paygAvailable &&
+      sub?.status === 'active' &&
+      Boolean(sub.stripe_subscription_id),
+    paygCentsPerThousand: PAYG_CENTS_PER_THOUSAND[effectiveTier],
     spendingCapCents,
     includedViews: TIER_LIMITS[effectiveTier].includedMonthlyViews,
     viewsThisPeriod,
@@ -140,11 +153,43 @@ export async function updatePayg(
     return badRequest('A spending cap is required to enable PAYG.');
   }
 
-  const updated = await updateSubscription(env, userId, {
+  if (body.enabled) {
+    if (
+      tier === 'free' ||
+      sub.status !== 'active' ||
+      !sub.stripe_subscription_id ||
+      !sub.stripe_customer_id
+    ) {
+      return badRequest('PAYG requires an active paid subscription.');
+    }
+    if (body.spendingCapCents === null || body.spendingCapCents <= DEFAULT_TIER_PRICE_CENTS[tier]) {
+      return badRequest('The spending cap must exceed the monthly plan price.');
+    }
+    if ((!sub.payg_enabled || !sub.payg_consented_at) && body.acceptTerms !== true) {
+      return badRequest('Confirm the PAYG rate and spending cap to continue.');
+    }
+  }
+
+  const patch = {
     payg_enabled: body.enabled,
     spending_cap_cents: body.spendingCapCents,
-  });
-  return buildStatusForSubscription(env, userId, updated);
+    ...(body.enabled && !sub.payg_enabled ? { payg_consented_at: new Date().toISOString() } : {}),
+  };
+  try {
+    const updated = body.enabled
+      ? await updatePaygForCurrentPeriod(env, sub, patch)
+      : await updateSubscription(env, userId, patch);
+    if (!updated) return { status: 409, message: 'Subscription changed. Refresh and try again.' };
+    return await buildStatusForSubscription(env, userId, updated);
+  } catch (error) {
+    if (error instanceof PostgrestError && error.body.includes('payg_cap_below_accrued')) {
+      return badRequest('The spending cap must cover the total already accrued this period.');
+    }
+    if (error instanceof PostgrestError && error.body.includes('payg_cycle_terms_changed')) {
+      return { status: 409, message: 'You can re-enable PAYG at the new plan rate after renewal.' };
+    }
+    throw error;
+  }
 }
 
 /** Changes an existing Stripe subscription. Initial purchases use hosted Checkout. */
@@ -203,6 +248,9 @@ export async function changeSubscription(
     return { status: 409, message: 'Resolve your payment before changing plans.' };
   }
   if (sub.tier === body.tier) return buildStatusForSubscription(env, userId, sub);
+  if (sub.payg_enabled) {
+    return { status: 409, message: 'Turn off PAYG before changing your paid plan.' };
+  }
   const priceId = (await resolveTierPrices(stripe))[body.tier];
   const stripeSub = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
   const updated = await reconcileSubscription(env, sub, stripeSub);

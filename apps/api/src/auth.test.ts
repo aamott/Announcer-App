@@ -9,7 +9,6 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   STRIPE_SECRET_KEY: 'stripe-key',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'false',
 } satisfies Env;
 

@@ -100,6 +100,7 @@ function mockBillingApi(
       return Response.json({ url: 'https://checkout.stripe.com/session' });
     if (url.endsWith('/billing/portal'))
       return Response.json({ url: 'https://billing.stripe.com/session' });
+    if (url.endsWith('/billing/payg')) return Response.json(status);
     throw new Error(`Unexpected billing request: ${init?.method ?? 'GET'} ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -260,35 +261,75 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/Upgrade to .* continue serving/i)).not.toBeInTheDocument();
   });
 
-  it('hides every PAYG control and figure at launch while cap controls stay (decision 4)', async () => {
-    // Even when the API reports PAYG state (as it does today), launch hides it:
-    // no on/off row, no estimate rows, no switch — but the cap row, the edit
-    // action, and the hero cap button all render because hard caps are the
-    // launch model.
+  it('shows PAYG controls and figures when the API reports tier availability', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Spending controls' });
-    expect(screen.queryByText(/pay as you go/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    // Cap controls are present: readout row, section action, hero action.
+    expect(screen.getByText('Pay as you go')).toBeInTheDocument();
     expect(screen.getByText('Monthly spending cap')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit controls' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit controls' }));
+    expect(await screen.findByRole('checkbox', { name: 'Pay as you go' })).toBeInTheDocument();
+    expect(screen.getByText(/\$0\.75 per 1,000 views/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Adjust spending cap' }).length).toBeGreaterThan(
       0,
     );
   });
 
-  it('keeps the cap sheet PAYG-free: cap input present, no PAYG switch', async () => {
+  it('hides PAYG controls when unavailable while preserving independent cap editing', async () => {
+    mockBillingApi({ ...healthyStatus, paygAvailable: false, paygEnabled: false });
     renderPage();
     const adjust = await screen.findAllByRole('button', { name: 'Adjust spending cap' });
     const first = adjust[0];
     if (!first) throw new Error('expected an Adjust spending cap button');
     fireEvent.click(first);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    // Cap input is the launch model and always renders.
     expect(screen.getByLabelText('Monthly spending cap')).toBeInTheDocument();
-    // No PAYG anywhere inside the sheet — hidden, not disabled.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByText(/pay as you go/i)).not.toBeInTheDocument();
+  });
+
+  it('sends explicit terms acceptance only when enabling PAYG', async () => {
+    const fetchMock = mockBillingApi({ ...healthyStatus, paygEnabled: false });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit controls' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Pay as you go' }));
+    const save = screen.getByRole('button', { name: 'Save cap' });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /I agree to pay/ }));
+    fireEvent.click(save);
+
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/billing\/payg$/),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            enabled: true,
+            spendingCapCents: 1200,
+            acceptTerms: true,
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('does not send terms acceptance when saving a standalone cap', async () => {
+    const fetchMock = mockBillingApi({ ...healthyStatus, paygEnabled: false });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit controls' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save cap' }));
+
+    await vi.waitFor(() => {
+      const paygRequest = fetchMock.mock.calls.find(([input]) =>
+        String(input).endsWith('/billing/payg'),
+      );
+      expect(paygRequest?.[1]).toEqual(
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ enabled: false, spendingCapCents: 1200 }),
+        }),
+      );
+    });
   });
 
   it('confirms plan changes in a real dialog, never window.confirm', async () => {

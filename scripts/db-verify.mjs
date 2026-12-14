@@ -235,6 +235,33 @@ console.log(
     : 'audit_action enum covers the invitation lifecycle actions',
 );
 
+const runtimeRpcs = [
+  'public.get_payg_usage(uuid,timestamptz,text)',
+  'public.claim_payg_invoice(text,timestamptz,text)',
+  'public.finish_payg_invoice(uuid,uuid)',
+  'public.list_payg_budget_notices()',
+  'public.finish_payg_budget_notice(uuid,integer)',
+  'public.prune_raw_widget_usage()',
+  'public.list_widget_public_announcements(uuid,integer,timestamptz)',
+  'public.next_widget_content_transition(uuid,timestamptz)',
+];
+const { rows: rpcGrants } = await client.query(
+  `select name,
+     coalesce(has_function_privilege('service_role', to_regprocedure(name), 'EXECUTE'), false) as service,
+     coalesce(has_function_privilege('anon', to_regprocedure(name), 'EXECUTE'), false) as anon,
+     coalesce(has_function_privilege('authenticated', to_regprocedure(name), 'EXECUTE'), false) as authenticated
+   from unnest($1::text[]) as name`,
+  [runtimeRpcs],
+);
+const invalidRpcs = rpcGrants.filter(
+  ({ service, anon, authenticated }) => !service || anon || authenticated,
+);
+console.log(
+  invalidRpcs.length
+    ? `RPC PRIVILEGE MISMATCH: ${invalidRpcs.map(({ name }) => name).join(', ')}`
+    : 'billing and public-serving RPCs are executable only by the service role',
+);
+
 await client.end();
 
 if (
@@ -244,7 +271,8 @@ if (
   violations.length ||
   announcementUpdateColumnProblems.length ||
   columnProblems.length ||
-  missingActions.length
+  missingActions.length ||
+  invalidRpcs.length
 ) {
   console.error('db.verify.failed');
   process.exit(1);

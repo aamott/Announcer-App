@@ -15,7 +15,6 @@ const env: Env = {
   HOSTED_BILLING_ENABLED: 'true',
   ALLOW_DEV_AUTH: 'false',
   ALLOWED_ORIGINS: 'https://develop.announceit-dashboard.pages.dev',
-  PAYG_CENTS_PER_VIEW: '0.05',
 };
 const devApi = 'https://announceit-api-dev.adam-amott-bcb.workers.dev';
 const hosted = process.env.VERIFY_HOSTED_CHECKOUT === 'deployed';

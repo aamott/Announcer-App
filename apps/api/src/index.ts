@@ -50,6 +50,7 @@ import { LifecycleError, transitionWidgetLifecycle } from './lifecycle.js';
 import { createSupabaseLifecycleStore } from './lifecycleStore.js';
 import { createApiEmailDelivery, retryApiEmails } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
+import { pruneRawWidgetUsage, runPaygBilling } from './payg.js';
 import { TombstoneConflictError } from './tombstone.js';
 
 function isError(value: object): value is HandlerError {
@@ -109,8 +110,12 @@ async function withTokenInvitations(
 }
 
 export default {
-  scheduled(_controller, env) {
-    return retryApiEmails(env);
+  async scheduled(controller, env) {
+    if (controller.cron === '17 * * * *' || controller.cron === '47 * * * *') {
+      await retryApiEmails(env);
+      return;
+    }
+    await Promise.all([pruneRawWidgetUsage(env), runPaygBilling(env)]);
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {

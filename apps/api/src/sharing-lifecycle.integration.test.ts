@@ -20,7 +20,6 @@ const env: Env = {
   STRIPE_SECRET_KEY: '',
   WIDGET_INVITATIONS_ENABLED: 'true',
   ALLOWED_ORIGINS: 'https://develop.announceit-dashboard.pages.dev',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'false',
 };
 const adminHeaders = {
@@ -88,10 +87,8 @@ run('email invitation and recipient-confirmed ownership lifecycle', () => {
     }
 
     try {
-      const [owner, recipient] = await Promise.all([
-        user('sharing-owner'),
-        user('sharing-recipient'),
-      ]);
+      const owner = await user('sharing-owner');
+      const recipient = await user('sharing-recipient');
       const [widget] = await json<Array<{ id: string }>>(
         await fetch(`${url}/rest/v1/widgets`, {
           headers: { ...adminHeaders, Prefer: 'return=representation' },
@@ -179,16 +176,36 @@ run('email invitation and recipient-confirmed ownership lifecycle', () => {
       );
       expect(transferred.collaborators[0]).toMatchObject({ userId: recipient.id, role: 'owner' });
       expect(transferred.collaborators[1]).toMatchObject({ userId: owner.id, role: 'editor' });
-    } finally {
-      const removed = await Promise.all(
-        users.map((id) =>
-          fetch(`${url}/auth/v1/admin/users/${id}`, {
-            method: 'DELETE',
-            headers: adminHeaders,
+
+      const updateDomains = (actor: UserFixture, domain: string) =>
+        fetch(`${url}/rest/v1/widgets?id=eq.${widget.id}`, {
+          method: 'PATCH',
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${actor.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            config: {
+              themeId: 'default',
+              tokens: {},
+              customCss: null,
+              maxItems: 15,
+              allowedDomains: [domain],
+            },
           }),
-        ),
-      );
-      expect(removed.every((response) => response.ok)).toBe(true);
+        });
+      expect((await updateDomains(owner, 'stolen-widget.example')).status).toBe(403);
+      expect((await updateDomains(recipient, 'recipient.example')).status).toBe(204);
+    } finally {
+      // Delete the new owner first so widget and membership cascades don't race.
+      for (const id of users.reverse()) {
+        const response = await fetch(`${url}/auth/v1/admin/users/${id}`, {
+          method: 'DELETE',
+          headers: adminHeaders,
+        });
+        expect(response.ok, `Sharing fixture cleanup returned HTTP ${response.status}`).toBe(true);
+      }
     }
   });
 });

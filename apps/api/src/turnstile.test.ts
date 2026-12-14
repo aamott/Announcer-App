@@ -13,7 +13,6 @@ const baseEnv: Env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service',
   STRIPE_SECRET_KEY: 'sk_test_x',
   ALLOWED_ORIGINS: 'http://localhost:5173',
-  PAYG_CENTS_PER_VIEW: '0.05',
   ALLOW_DEV_AUTH: 'false',
 };
 

@@ -150,7 +150,12 @@ describe('widget data-access', () => {
     const { client, builder } = fakeClient({ data: row(), error: null });
     await createWidget(client, { ownerId: 'u1', name: 'Main' });
     expect(builder['insert']).toHaveBeenCalledWith(
-      expect.objectContaining({ owner_id: 'u1', name: 'Main', type: 'announcement' }),
+      expect.objectContaining({
+        owner_id: 'u1',
+        name: 'Main',
+        type: 'announcement',
+        config: expect.objectContaining({ maxItems: 15 }),
+      }),
     );
   });
 

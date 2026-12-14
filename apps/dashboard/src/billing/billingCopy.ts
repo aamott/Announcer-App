@@ -5,14 +5,8 @@
  * (cross-cutting spending/payment alert language). Kept React-free and
  * clock-free so the exact wording is unit-testable without rendering.
  *
- * DECISION 4 — RULED, FINAL (plans/ui-overhaul/00-direction.md): PAYG is
- * postponed to release 1.1. The launch model is flat tiers + monthly
- * view-allowance serving caps, so every PAYG control is HIDDEN — not disabled — behind
- * {@link PAYG_CONTROLS_VISIBLE} and PAYG never appears in launch copy. The
- * reactivation work lives in `plan:release-1.1-payg` /
- * `plan:payg-execution-loop`: flip the flag, restore the PAYG mentions in the
- * shared strings marked below, and un-gate the 1.1-dormant keys — no layout
- * rework needed.
+ * PAYG availability is supplied by `/billing/status` per account tier. Keep
+ * tier availability and overage rates in the shared tier/status contracts.
  *
  * Honesty rules (non-negotiable):
  * - Stripe is the billing source of truth; usage/accrued figures are
@@ -103,8 +97,8 @@ export function billingBanner(status: BillingStatus): BillingBannerModel | null 
       body: bothBoundaries
         ? `Additional billable widget usage is paused because you have used all ${included} included monthly views and reached your monthly spending cap. Visitors see each widget's restricted state (blank by default) until the next billing period or until a plan/control change allows serving again. Enforcement is best-effort.`
         : `Additional billable widget usage is paused because you have used all ${included} included monthly views. Visitors see each widget's restricted state (blank by default) until the next billing period or until a plan with more included views is active. Enforcement is best-effort.`,
-      // Raising the money cap cannot resume serving while the launch allowance
-      // boundary is the active restriction, so the banner must not imply it can.
+      // Raising the money cap cannot resume serving while the allowance
+      // restriction is active, so the banner must not imply that it can.
       action: 'none',
       actionLabel: null,
     };
@@ -133,75 +127,49 @@ export function billingBanner(status: BillingStatus): BillingBannerModel | null 
 }
 
 // ---------------------------------------------------------------------------
-// Spending controls — visibility seam + copy (decision 4, ruled)
+// Spending controls — copy
 // ---------------------------------------------------------------------------
 
 /**
- * Launch feature flag — the single visibility seam for decision 4.
- *
- * PAYG is postponed to release 1.1, so every PAYG control (the on/off row,
- * the sheet switch, the PAYG estimate rows, the downgrade bullet) is hidden
- * behind this constant. The spending-cap controls are NOT gated: they are an
- * independent launch cost-control boundary. Reactivation (`plan:release-1.1-payg` /
- * `plan:payg-execution-loop`) is intentionally small: flip this to `true`,
- * restore the PAYG mentions in `dialogExplainer`/`dialogCapInputHelp` (1.1
- * wording noted on each string), and re-add the PAYG mention to the footer
- * note in `BillingPage.tsx`.
- */
-// Widened to `boolean` deliberately: the literal type would be a lie — the
-// value changes at 1.1 reactivation — and would needlessly narrow every
-// consuming conditional.
-export const PAYG_CONTROLS_VISIBLE: boolean = false;
-
-/**
  * Copy for the spending-controls section and the cap sheet. The layout
- * consumes this object wholesale; launch copy is final.
+ * consumes this object wholesale.
  *
- * Keys marked `1.1-DORMANT` render only inside `PAYG_CONTROLS_VISIBLE`-gated
- * blocks, so they are dead at launch but already final for reactivation.
+ * PAYG UI is shown only when the API confirms the account's tier permits it.
  */
 export const SPENDING_CONTROLS_COPY = {
   sectionTitle: 'Spending controls',
   capRowLabel: 'Monthly spending cap',
   capUnset: 'Not set',
   editControls: 'Edit controls',
-  /**
-   * Free tier: no monthly charges are possible at launch ($0 base, no PAYG),
-   * so there is nothing to cap. Factual, and deliberately not an upsell.
-   */
+  /** Free tier has no monthly charges, so there is nothing to cap. */
   capUnavailable: (tier: Tier) =>
     `The ${TIER_DISPLAY_NAMES[tier]} plan has no monthly charges, so there is nothing to cap.`,
   dialogTitle: 'Adjust spending cap',
-  /**
-   * Launch-final. 1.1 reactivation: restore the PAYG coverage mention —
-   * "Your cap includes the monthly subscription and estimated pay-as-you-go
-   * charges. It is best-effort protection, not a guarantee." — and revise the
-   * allowance sentence because enabled PAYG converts overage into billable usage.
-   */
-  dialogExplainer:
-    "Your cap limits your total monthly spend. Your plan's included view allowance is a separate serving limit. When either boundary is reached, additional billable widget usage pauses. This is best-effort protection, not a guarantee.",
+  dialogExplainer: (paygAvailable: boolean) =>
+    paygAvailable
+      ? 'Your cap includes the monthly plan fee and overage charges. It is best-effort protection, not a guarantee.'
+      : 'Your cap limits monthly spend. It is best-effort protection, not a guarantee.',
   dialogAccruedLabel: 'Current accrued this period',
   dialogCurrentCapLabel: 'Current cap',
   dialogCapInputLabel: 'Monthly spending cap',
-  /**
-   * Launch-final. 1.1 reactivation: restore —
-   * "Covers subscription + pay as you go. Required to enable pay as you go."
-   */
-  dialogCapInputHelp: 'Covers your total monthly spend. Leave blank for no cap.',
+  dialogCapInputHelp: 'Covers your monthly plan fee. Leave blank for no cap.',
+  dialogPaygCapHelp:
+    'Covers your plan fee and overage charges. A cap above the plan fee is required to enable pay as you go.',
   dialogExceededWarning:
     'This cap is already exceeded. Saving it may restrict widgets immediately.',
   saveCap: 'Save cap',
   saveAnyway: 'Save anyway',
   cancel: 'Cancel',
-  // -- 1.1-DORMANT: PAYG-only copy, hidden behind PAYG_CONTROLS_VISIBLE -----
   paygRowLabel: 'Pay as you go',
   paygOn: 'On',
   paygOff: 'Off',
-  /** 1.1-DORMANT: free-tier note once PAYG exists again. */
   dialogPaygLabel: 'Pay as you go',
-  dialogPaygHelp: (includedViews: number) =>
-    `Required for usage beyond ${includedViews.toLocaleString('en-US')} included monthly views.`,
-  dialogCapInvalid: 'Enter a positive dollar amount to enable pay as you go.',
+  dialogPaygHelp: (includedViews: number, rate: string) =>
+    `After ${includedViews.toLocaleString('en-US')} included views, overage is ${rate} per 1,000 views. It accrues toward renewal and may be billed earlier when it reaches $5.`,
+  dialogCapInvalid: (base: string) =>
+    `Enter a monthly cap greater than your ${base} plan fee to enable pay as you go.`,
+  dialogPaygTerms: (rate: string) =>
+    `I agree to pay ${rate} per 1,000 overage views. Each widget needs an approved website to accrue overage. Overage accrues toward renewal and may be billed earlier at $5. My spending cap includes the plan fee and overage, but enforcement is best-effort.`,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -286,8 +254,7 @@ const TIER_ORDER: Record<Tier, number> = { free: 0, standard: 1, premium: 2 };
  * Downgrade honesty: the API turns PAYG off when moving to Free; nothing in
  * the backend deletes or archives over-limit widgets/collaborators, and the
  * copy must not claim otherwise. The PAYG bullet only exists while PAYG is a
- * visible feature — at launch it would reference a concept the user cannot
- * see, so it is gated on the same visibility seam as the controls.
+ * only exists for tiers where PAYG is available.
  */
 export function planChangeCopy(current: Tier, target: Tier): PlanChangeCopy {
   const downgrade = TIER_ORDER[target] < TIER_ORDER[current];
@@ -301,7 +268,7 @@ export function planChangeCopy(current: Tier, target: Tier): PlanChangeCopy {
     `${collaboratorsLabel(targetLimits.maxCollaborators)} per widget (currently ${collaboratorsLabel(currentLimits.maxCollaborators)})`,
   ];
   if (downgrade && target === 'free') {
-    if (PAYG_CONTROLS_VISIBLE) bullets.unshift('Pay as you go turns off.');
+    if (TIER_LIMITS[current].paygAvailable) bullets.unshift('Pay as you go turns off.');
     bullets.push(
       'Existing widgets and collaborators over the new limits are not deleted by this change.',
     );

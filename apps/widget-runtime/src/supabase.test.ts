@@ -5,7 +5,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './env.js';
-import { fetchPublishedAnnouncements, fetchWidget, markFirstServedAt } from './supabase.js';
+import {
+  fetchPublishedAnnouncements,
+  fetchWidget,
+  insertUsageEvent,
+  markFirstServedAt,
+} from './supabase.js';
 
 const env = {
   DEFAULT_CACHE_TTL_SECONDS: '30',
@@ -108,20 +113,52 @@ describe('fetchWidget', () => {
 });
 
 describe('fetchPublishedAnnouncements maxItems', () => {
-  it('uses the shared normalized positive integer as the PostgREST limit', async () => {
+  it('passes the shared normalized integer to the public feed RPC', async () => {
     const calls = stubFetch({ ok: true, body: [] });
     await fetchPublishedAnnouncements(env, 'w1', 3.9);
-    expect(calls[0]?.url).toContain('&limit=3');
+    expect(calls[0]?.url).toContain('/rpc/list_widget_public_announcements');
+    expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+      p_limit: 3,
+      p_widget_id: 'w1',
+    });
   });
 
   it.each([null, 0, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    'omits the PostgREST limit for unbounded value %s',
+    'uses the default PostgREST limit for legacy or invalid value %s',
     async (maxItems) => {
       const calls = stubFetch({ ok: true, body: [] });
       await fetchPublishedAnnouncements(env, 'w1', maxItems);
-      expect(calls[0]?.url).not.toContain('&limit=');
+      expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({ p_limit: 15 });
     },
   );
+
+  it('uses the default limit when no cap is provided and clamps to 25', async () => {
+    const defaultCalls = stubFetch({ ok: true, body: [] });
+    await fetchPublishedAnnouncements(env, 'w1');
+    expect(JSON.parse(String(defaultCalls[0]?.init.body))).toMatchObject({ p_limit: 15 });
+
+    const cappedCalls = stubFetch({ ok: true, body: [] });
+    await fetchPublishedAnnouncements(env, 'w1', 100);
+    expect(JSON.parse(String(cappedCalls[0]?.init.body))).toMatchObject({ p_limit: 25 });
+  });
+
+  it('falls back to a schedule-filtered query when the serving RPC is not deployed', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        calls.push({ url: String(url), init: init ?? {} });
+        return calls.length === 1 ? new Response(null, { status: 404 }) : Response.json([]);
+      }),
+    );
+
+    await fetchPublishedAnnouncements(env, 'w1', 4);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toContain('published=eq.true');
+    expect(calls[1]?.url).toContain('starts_at.is.null');
+    expect(calls[1]?.url).toContain('&limit=4');
+  });
 });
 
 describe('markFirstServedAt', () => {
@@ -141,5 +178,31 @@ describe('markFirstServedAt', () => {
   it('fails loudly when the write fails (callers decide to swallow)', async () => {
     stubFetch({ ok: false, status: 500 });
     await expect(markFirstServedAt(env, 'w1')).rejects.toThrow(/markFirstServedAt failed: 500/);
+  });
+});
+
+describe('insertUsageEvent during migration rollout', () => {
+  it('retries the legacy body only when an added attribution column is missing', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ code: 'PGRST204' }, { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    await insertUsageEvent(env, WIDGET_ID, 1, 'owner');
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toHaveProperty(
+      'billing_owner_id',
+      'owner',
+    );
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({
+      widget_id: WIDGET_ID,
+      view_count: 1,
+    });
+  });
+
+  it('never drops a PAYG cycle from a rejected usage event', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ code: 'PGRST204' }, { status: 400 }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(insertUsageEvent(env, WIDGET_ID, 1, 'owner', 'cycle')).rejects.toThrow('400');
+    expect(fetch).toHaveBeenCalledOnce();
   });
 });

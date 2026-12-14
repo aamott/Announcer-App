@@ -27,6 +27,10 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Input, Select, StatusMessage, Textarea, cn } from '@announceit/ui';
 import {
+  MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES,
+  measureAnnouncementTextBytes,
+} from '@announceit/types';
+import {
   DRAFT_KEY_PREFIX,
   clearDraft,
   loadDraft,
@@ -228,6 +232,7 @@ export function AnnouncementEditor({
   const showPicker = Boolean(widgetOptions && widgetOptions.length > 0);
   const trimmedTitle = title.trim();
   const trimmedContent = content.trim();
+  const textBytes = measureAnnouncementTextBytes(trimmedTitle, trimmedContent);
 
   // --- Scheduling derivation + validation ------------------------------------
   // The controls show dates and local minutes. Preserve exact saved instants
@@ -399,6 +404,12 @@ export function AnnouncementEditor({
         <p className="m-0 text-micro text-muted">
           Shown under the title. Keep it short — a sentence or two.
         </p>
+        {textBytes > MAX_PUBLIC_ANNOUNCEMENT_TEXT_BYTES ? (
+          <p className="m-0 text-micro text-danger" role="status" aria-live="polite">
+            The public widget will shorten this text to fit. Your saved announcement remains
+            unchanged.
+          </p>
+        ) : null}
       </div>
 
       {/*

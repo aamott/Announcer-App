@@ -25,7 +25,6 @@ const env: Env = {
   STRIPE_SECRET_KEY: 'rk_test_placeholder',
   ALLOWED_ORIGINS: 'https://dashboard.example.test',
   ALLOW_DEV_AUTH: 'false',
-  PAYG_CENTS_PER_VIEW: '0.05',
   WIDGET_INVITATIONS_ENABLED: 'true',
 };
 
