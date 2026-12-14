@@ -61,7 +61,7 @@ export function createInvitationStore(env: Env) {
       body: JSON.stringify({ ...command, p_notice: notice }),
     });
     const rows = (await result.json()) as NotificationRow[];
-    return rows.map(mapNotificationRow);
+    return rows.map((row) => mapNotificationRow(row));
   }
 
   return {

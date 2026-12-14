@@ -74,7 +74,7 @@ export function OwnershipReviewPage() {
       );
       if (action === 'accept') {
         invalidateWidgetRoles();
-        navigate(`/widgets/${encodeURIComponent(result.widgetId)}`, { replace: true });
+        void navigate(`/widgets/${encodeURIComponent(result.widgetId)}`, { replace: true });
       } else {
         setRequest((current) =>
           current ? { ...current, state: action === 'decline' ? 'declined' : 'canceled' } : current,

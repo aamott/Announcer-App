@@ -66,7 +66,7 @@ export function InviteReviewPage() {
     setBusy(true);
     try {
       await signOut();
-      navigate('/signin', { state: { from: resumePath } });
+      void navigate('/signin', { state: { from: resumePath } });
     } catch {
       setError('We could not switch accounts. Try signing out and opening the invitation again.');
     } finally {
@@ -84,7 +84,7 @@ export function InviteReviewPage() {
         {},
       );
       invalidateWidgetRoles();
-      navigate(`/widgets/${encodeURIComponent(result.widgetId)}`, { replace: true });
+      void navigate(`/widgets/${encodeURIComponent(result.widgetId)}`, { replace: true });
     } catch (cause: unknown) {
       setError(mutationError(cause));
     } finally {
