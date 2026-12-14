@@ -95,14 +95,17 @@ describe('SignUpPage', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
   });
 
-  it('routes to verify-email when verification is required', async () => {
-    signUpWithPassword.mockResolvedValue({ needsVerification: true });
+  it.each([
+    { needsVerification: true, destination: 'VERIFY SCREEN' },
+    { needsVerification: false, destination: 'OVERVIEW SHELL' },
+  ])('routes successful signup to $destination', async ({ needsVerification, destination }) => {
+    signUpWithPassword.mockResolvedValue({ needsVerification });
     renderSignUp();
     fillValid();
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(signUpWithPassword).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('VERIFY SCREEN')).toBeInTheDocument();
+    expect(await screen.findByText(destination)).toBeInTheDocument();
   });
 
   it('maps server failures to focused safe copy and preserves values', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { User } from '@announceit/types';
 import { StaticSessionProvider, type SessionContextValue } from '../../auth/SessionContext.js';
 import { makeSession } from '../../test/session.js';
@@ -28,7 +28,10 @@ function renderVerify(sessionOverrides: Partial<SessionContextValue> = {}, email
   return render(
     <StaticSessionProvider value={makeSession(sessionOverrides)}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <VerifyEmailPage />
+        <Routes>
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/signup" element={<h1>Create an account</h1>} />
+        </Routes>
       </MemoryRouter>
     </StaticSessionProvider>,
   );
@@ -47,6 +50,14 @@ function unverifiedSession(refresh: SessionContextValue['refresh']) {
 afterEach(() => vi.clearAllMocks());
 
 describe('VerifyEmailPage', () => {
+  it('returns to signup after signing out', async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    renderVerify({ ...unverifiedSession(vi.fn().mockResolvedValue('unverified')), signOut });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and start over' }));
+    expect(await screen.findByRole('heading', { name: 'Create an account' })).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
   it('keeps verification usable when signing out to start over fails', async () => {
     const signOut = vi.fn().mockRejectedValueOnce(new Error('Request failed'));
     renderVerify({ ...unverifiedSession(vi.fn().mockResolvedValue('unverified')), signOut });
