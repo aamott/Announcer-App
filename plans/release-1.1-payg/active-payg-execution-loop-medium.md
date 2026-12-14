@@ -33,6 +33,6 @@ Keep production PAYG disabled until the deployment checklist passes. The sandbox
 - Retries and overlapping runs submit one logical charge for the same events, including when Stripe succeeds before the local reporting marker commits.
 - 80/90/100% cap notifications dispatch by email + dashboard
 - PAYG enable UI live; user can enable → configure cap → confirm
-- `verify:payg` + `verify:billing-e2e` cover the scheduled path
+- `payg-live.integration` covers the scheduled path and actual renewal delivery in hosted dev
 - Living specs updated: `plans/features/billing-payg.md`, `plans/features/infrastructure.md` (cron), `DEPLOYMENT.md` (ops)
 - `npm run typecheck && npm run lint && npm run test:run` green

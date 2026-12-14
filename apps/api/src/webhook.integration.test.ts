@@ -24,7 +24,7 @@ if (!globalThis.crypto?.subtle) {
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ready = Boolean(
-  SUPABASE_URL && SERVICE_KEY && process.env.STRIPE_SECRET_KEY?.includes('test'),
+  SUPABASE_URL && SERVICE_KEY && /^[sr]k_test_/.test(process.env.STRIPE_SECRET_KEY ?? ''),
 );
 const run = describe.skipIf(!ready);
 
