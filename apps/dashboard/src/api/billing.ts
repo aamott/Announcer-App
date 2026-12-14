@@ -21,6 +21,14 @@ export function changeSubscription(tier: Tier): Promise<BillingStatus> {
   return api.post<BillingStatus>('/billing/subscription', body);
 }
 
+export function createCheckoutSession(tier: Exclude<Tier, 'free'>): Promise<{ url: string }> {
+  return api.post<{ url: string }>('/billing/checkout', { tier });
+}
+
+export function createBillingPortalSession(): Promise<{ url: string }> {
+  return api.post<{ url: string }>('/billing/portal', {});
+}
+
 export interface BillingState {
   readonly status: BillingStatus | null;
   readonly loading: boolean;

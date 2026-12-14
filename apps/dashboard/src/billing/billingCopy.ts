@@ -34,17 +34,16 @@ type BannerTone = 'info' | 'warning' | 'danger';
 
 /**
  * Which primary control the banner should surface. `cap` opens the spending
- * cap controls; `none` means no action renders — the payment-update endpoints
- * do not exist yet, so payment banners never get a dead button.
+ * cap controls and `portal` opens hosted billing management.
  */
-type BannerAction = 'cap' | 'none';
+type BannerAction = 'cap' | 'portal' | 'none';
 
 export interface BillingBannerModel {
   readonly tone: BannerTone;
   readonly title: string;
   readonly body: string;
   readonly action: BannerAction;
-  /** Label for the cap action when present (state-dependent). */
+  /** Label for the action when present (state-dependent). */
   readonly actionLabel: string | null;
 }
 
@@ -68,9 +67,8 @@ function warningBanner(status: BillingStatus): BillingBannerModel | null {
  * Precedence (spec §2/§6): payment failure is more fundamental than the cap
  * state, so `past_due`/`incomplete` win; then the highest spending state; the
  * canceled notice is lowest. The 80%/90% warnings never stack — the API's
- * `spending.state` is already the highest current state. Payment banners carry
- * no action button because no Stripe portal/update endpoint exists yet —
- * rendering one would be a dead control.
+ * `spending.state` is already the highest current state. Payment banners
+ * provide a recovery action through hosted billing.
  *
  * @param status - Loaded billing status. NEVER call this for a fetch failure:
  *   a billing data gap must fail open with no banner at all.
@@ -81,17 +79,17 @@ export function billingBanner(status: BillingStatus): BillingBannerModel | null 
       tone: 'danger',
       title: 'Payment failed',
       body: 'Stripe could not collect the latest payment. Update your payment method to keep the paid plan active.',
-      action: 'none',
-      actionLabel: null,
+      action: 'portal',
+      actionLabel: 'Update payment method',
     };
   }
   if (status.status === 'incomplete') {
     return {
-      tone: 'warning',
-      title: 'Finish setting up payment',
-      body: 'Your plan change is not active yet because payment setup is incomplete.',
-      action: 'none',
-      actionLabel: null,
+      tone: 'info',
+      title: 'Payment needed',
+      body: 'Stripe needs a successful payment before your paid plan can be active. Complete payment to restore paid access.',
+      action: 'portal',
+      actionLabel: 'Complete payment',
     };
   }
   if (status.servingRestriction.allowanceRestricted) {
@@ -200,7 +198,6 @@ export const SPENDING_CONTROLS_COPY = {
   paygOn: 'On',
   paygOff: 'Off',
   /** 1.1-DORMANT: free-tier note once PAYG exists again. */
-  paygUnavailable: (tier: Tier) => `Pay as you go is not available on the ${tier} plan.`,
   dialogPaygLabel: 'Pay as you go',
   dialogPaygHelp: (includedViews: number) =>
     `Required for usage beyond ${includedViews.toLocaleString('en-US')} included monthly views.`,

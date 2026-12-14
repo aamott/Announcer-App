@@ -1,21 +1,14 @@
-/**
- * Live API billing test (Stripe test mode + hosted Supabase).
- *
- * Drives the worker's fetch handler end-to-end through the same code the
- * dashboard calls: status -> enable PAYG + cap -> change tier. Uses the dev-auth
- * header (ALLOW_DEV_AUTH) with the seeded TEST_USER_ID. Skips when unconfigured.
- */
+/** Live billing API tests against a Stripe test account and hosted Supabase. */
 import { describe, expect, it } from 'vitest';
 import type { BillingStatus } from '@announceit/types';
 import worker from './index.js';
 import type { Env } from './env.js';
+import { withBillingFixture } from './test/billingFixture.js';
 
-const userId = process.env.TEST_USER_ID;
 const ready = Boolean(
   process.env.SUPABASE_URL &&
   process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  process.env.STRIPE_SECRET_KEY?.includes('test') &&
-  userId,
+  process.env.STRIPE_SECRET_KEY?.includes('test'),
 );
 const run = describe.skipIf(!ready);
 
@@ -30,12 +23,12 @@ const env: Env = {
   ALLOW_DEV_AUTH: 'true',
 };
 
-function call(method: string, path: string, body?: unknown): Promise<Response> {
+function call(userId: string, method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = {
     method,
     headers: {
       'Content-Type': 'application/json',
-      'X-Dev-User-Id': userId as string,
+      'X-Dev-User-Id': userId,
       Origin: 'http://localhost:5173',
     },
   };
@@ -44,45 +37,55 @@ function call(method: string, path: string, body?: unknown): Promise<Response> {
 }
 
 run('API billing endpoints (live)', () => {
-  it('returns billing status for the user', async () => {
-    const res = await call('GET', '/billing/status');
-    expect(res.status).toBe(200);
-    const status = (await res.json()) as BillingStatus;
-    expect(['free', 'standard', 'premium']).toContain(status.tier);
-    expect(status.includedViews).toBeGreaterThan(0);
-    expect(status.spending).toBeTruthy();
+  it('reads billing status and updates PAYG for an isolated paid user', async () => {
+    await withBillingFixture(env, async ({ userId }) => {
+      const statusRes = await call(userId, 'GET', '/billing/status');
+      expect(statusRes.status).toBe(200);
+      const initial = (await statusRes.json()) as BillingStatus;
+      expect(initial.tier).toBe('standard');
+      expect(initial.includedViews).toBeGreaterThan(0);
+      expect(initial.spending).toBeTruthy();
+
+      const missingCap = await call(userId, 'POST', '/billing/payg', {
+        enabled: true,
+        spendingCapCents: null,
+      });
+      expect(missingCap.status).toBe(400);
+
+      const enabledRes = await call(userId, 'POST', '/billing/payg', {
+        enabled: true,
+        spendingCapCents: 5000,
+      });
+      expect(enabledRes.status).toBe(200);
+      const enabled = (await enabledRes.json()) as BillingStatus;
+      expect(enabled.paygEnabled).toBe(true);
+      expect(enabled.spendingCapCents).toBe(5000);
+
+      const disabled = await call(userId, 'POST', '/billing/payg', {
+        enabled: false,
+        spendingCapCents: null,
+      });
+      expect(disabled.status).toBe(200);
+    });
   });
 
-  it('rejects enabling PAYG without a spending cap', async () => {
-    const res = await call('POST', '/billing/payg', { enabled: true, spendingCapCents: null });
-    expect(res.status).toBe(400);
-  });
+  it('changes the tier of an existing Stripe subscription', async () => {
+    await withBillingFixture(env, async ({ userId }) => {
+      const upgrade = await call(userId, 'POST', '/billing/subscription', { tier: 'premium' });
+      expect(upgrade.status).toBe(200);
+      expect(((await upgrade.json()) as BillingStatus).tier).toBe('premium');
 
-  it('enables PAYG with a spending cap and persists it', async () => {
-    const res = await call('POST', '/billing/payg', { enabled: true, spendingCapCents: 5000 });
-    expect(res.status).toBe(200);
-    const status = (await res.json()) as BillingStatus;
-    expect(status.paygEnabled).toBe(true);
-    expect(status.spendingCapCents).toBe(5000);
-  });
-
-  it('changes the subscription tier (creates/updates Stripe subscription)', async () => {
-    const res = await call('POST', '/billing/subscription', { tier: 'premium' });
-    expect(res.status).toBe(200);
-    const status = (await res.json()) as BillingStatus;
-    expect(status.tier).toBe('premium');
-    expect(['active', 'incomplete']).toContain(status.status);
-
-    // Restore to standard to keep the seed stable for other suites.
-    const back = await call('POST', '/billing/subscription', { tier: 'standard' });
-    expect(back.status).toBe(200);
+      const restore = await call(userId, 'POST', '/billing/subscription', { tier: 'standard' });
+      expect(restore.status).toBe(200);
+      expect(((await restore.json()) as BillingStatus).tier).toBe('standard');
+    });
   });
 
   it('rejects unauthenticated requests', async () => {
-    const res = await worker.fetch(
+    const response = await worker.fetch(
       new Request('https://api.test/billing/status', { method: 'GET' }),
       { ...env, ALLOW_DEV_AUTH: 'false' },
     );
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
   });
 });

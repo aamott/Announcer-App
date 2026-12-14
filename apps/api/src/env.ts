@@ -12,6 +12,8 @@ export interface Env {
    * unsigned/unverifiable events are never processed. Set via `wrangler secret put`.
    */
   readonly STRIPE_WEBHOOK_SECRET?: string;
+  /** Enable after Checkout, the customer portal, and the webhook are configured. */
+  readonly HOSTED_BILLING_ENABLED?: string;
   readonly ALLOWED_ORIGINS: string;
   readonly WIDGET_INVITATIONS_ENABLED?: string;
   readonly PAYG_CENTS_PER_VIEW: string;

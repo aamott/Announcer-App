@@ -130,7 +130,6 @@ export function mapStripeStatus(stripeStatus: string): SubscriptionStatus {
     case 'trialing':
       return 'active';
     case 'past_due':
-    case 'unpaid':
       return 'past_due';
     case 'canceled':
     case 'incomplete_expired':

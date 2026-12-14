@@ -10,6 +10,8 @@ Supabase Auth sends signup verification and password-reset email directly throug
 
 **Billing:** 80% budget warning, 90% budget warning, payment failure
 
+Stripe's signed failed-payment events send the account owner a recovery link to Billing. The reservation key is the Stripe invoice ID, so retries and replays of that invoice share one email record. Renewal failures use the latest invoice of the currently tracked subscription. When Stripe confirms recovery the dashboard clears the alert.
+
 **Collaboration** (kind → recipient): invitation sent → invitee; invitation accepted → owner; invitation declined → current owner (never blindly the original inviter); invitation revoked → invitee (may have no account); collaborator removed → the removed member; role changed → the affected member; ownership transferred → both parties. Removal/role-change emails fire only for active (`accepted`) memberships — never for pending invite rows, whose lifecycle is the invitation flow's.
 
 Envelope: `notifications.user_id` is the recipient account when known, null for accountless recipients; the delivery address is always persisted to `notifications.recipient_email`. Role copy (capability/exclusion sentences, editor custom-CSS warning) comes from `@announceit/permissions` role presentation — shared with the dashboard, never forked.

@@ -16,14 +16,13 @@
  * deliveries without a processed-event-id table.
  */
 import Stripe from 'stripe';
-import type { Tier } from '@announceit/types';
-import { mapStripeStatus } from '@announceit/billing';
 import { createStripe } from '@announceit/billing/stripe';
 import type { Env } from './env.js';
+import { notifyPaymentFailure } from './email.js';
+import { expandableObjectId, reconcileSubscription } from './stripeMirror.js';
 import {
   getSubscriptionByStripeCustomer,
   getSubscriptionByStripeSubscription,
-  updateSubscriptionForStripeSubscription,
   type SubscriptionRow,
 } from './supabase.js';
 
@@ -32,91 +31,8 @@ export interface WebhookResult {
   readonly body: Record<string, unknown>;
 }
 
-export { mapStripeStatus };
-
-interface SubscriptionTierSource {
-  readonly items?: {
-    readonly data?: ReadonlyArray<{
-      readonly price?: {
-        readonly lookup_key?: string | null;
-        readonly metadata?: Record<string, string>;
-      } | null;
-    }>;
-  };
-}
-
-/** Derives the tier from a subscription's price lookup key / metadata. */
-export function tierFromSubscription(sub: SubscriptionTierSource): Tier | null {
-  const price = sub.items?.data?.[0]?.price;
-  if (!price) return null;
-  const lookupKey = price.lookup_key ?? '';
-  const metaTier = price.metadata?.announceit_tier;
-  if (lookupKey.includes('premium') || metaTier === 'premium') return 'premium';
-  if (lookupKey.includes('standard') || metaTier === 'standard') return 'standard';
-  return null;
-}
-
-function unixToIso(seconds: number | null | undefined): string | undefined {
-  if (!seconds) return undefined;
-  return new Date(seconds * 1000).toISOString();
-}
-
-/**
- * Mirrors the current Stripe subscription state into the local `subscriptions`
- * table. Naturally idempotent: the same input always produces the same write.
- *
- * Tier mirroring rule (security-hardening): the paid tier is only written when
- * Stripe reports the subscription as active/trialing — i.e. payment actually
- * confirmed. A canceled subscription mirrors down to the free tier. Other
- * non-active states (incomplete, past_due) update the status but keep the
- * previously mirrored tier; entitlement enforcement on non-active statuses is
- * downstream (widget-runtime) — see plans/features/billing.md.
- */
-async function reconcileSubscription(
-  env: Env,
-  row: SubscriptionRow,
-  sub: Stripe.Subscription,
-): Promise<boolean> {
-  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-  const status = mapStripeStatus(sub.status);
-  // A terminal subscription cannot attach to an empty mirror.
-  if (row.stripe_subscription_id === null && status === 'canceled') return false;
-  const priceTier = tierFromSubscription(sub);
-
-  const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
-    status,
-    stripe_customer_id: customerId,
-    stripe_subscription_id: status === 'canceled' ? null : sub.id,
-  };
-  if (status === 'active' && priceTier) {
-    patch.tier = priceTier;
-  } else if (status === 'canceled') {
-    patch.tier = 'free';
-    patch.payg_enabled = false;
-  }
-
-  // Stripe's current API puts the billing-period timestamps on the items.
-  const subscriptionItem = sub.items.data[0];
-  const periodStart = unixToIso(subscriptionItem?.current_period_start);
-  const periodEnd = unixToIso(subscriptionItem?.current_period_end);
-  if (periodStart) patch.current_period_start = periodStart;
-  if (periodEnd) patch.current_period_end = periodEnd;
-
-  const updated = await updateSubscriptionForStripeSubscription(
-    env,
-    row.user_id,
-    row.stripe_subscription_id,
-    patch,
-  );
-  return updated !== null;
-}
-
-/** Reads the id from a Stripe expandable reference represented as a string or object. */
-function expandableObjectId(value: unknown): string | null {
-  if (typeof value === 'string') return value || null;
-  if (typeof value !== 'object' || value === null || !('id' in value)) return null;
-  return typeof value.id === 'string' && value.id ? value.id : null;
-}
+export { mapStripeStatus } from '@announceit/billing';
+export { tierFromSubscription } from './stripeMirror.js';
 
 /** Extracts the subscription id referenced by an invoice, if any. */
 function invoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
@@ -166,6 +82,7 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
   try {
     let subscriptionId: string;
     let row: SubscriptionRow | null;
+    let paidCheckoutId: string | undefined;
     switch (event.type) {
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
@@ -176,6 +93,43 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
         row =
           (customerId && (await getSubscriptionByStripeCustomer(env, customerId))) ||
           (await getSubscriptionByStripeSubscription(env, subscriptionId));
+        if (row?.stripe_checkout_attempt && payloadSub.metadata?.announceit_checkout_id) {
+          return { status: 200, body: { received: true, patched: false } };
+        }
+        break;
+      }
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
+      case 'checkout.session.async_payment_failed': {
+        const session = event.data.object;
+        const id = expandableObjectId(session.subscription);
+        const customerId = expandableObjectId(session.customer);
+        if (!id || !customerId || session.mode !== 'subscription') {
+          return { status: 200, body: { received: true, patched: false } };
+        }
+        subscriptionId = id;
+        row = await getSubscriptionByStripeCustomer(env, customerId);
+        if (
+          row?.stripe_subscription_id === null &&
+          row.stripe_checkout_attempt?.id !== session.client_reference_id
+        ) {
+          row = null;
+        }
+        if (session.payment_status === 'paid') {
+          paidCheckoutId = session.client_reference_id ?? undefined;
+        } else if (
+          row?.stripe_checkout_attempt &&
+          event.type === 'checkout.session.async_payment_failed'
+        ) {
+          const invoiceId = expandableObjectId(session.invoice);
+          if (invoiceId) {
+            await notifyPaymentFailure(env, row.user_id, {
+              id: invoiceId,
+              amount_due: session.amount_total ?? 0,
+            });
+          }
+          return { status: 200, body: { received: true, patched: false } };
+        }
         break;
       }
       case 'invoice.payment_failed':
@@ -183,9 +137,15 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
         const id = invoiceSubscriptionId(event.data.object);
         if (!id) return { status: 200, body: { received: true, patched: false } };
         subscriptionId = id;
-        // Invoices can reconcile a tracked subscription. Subscription events
-        // and the checkout flow establish a new subscription identity.
         row = await getSubscriptionByStripeSubscription(env, id);
+        if (!row && event.type === 'invoice.payment_failed') {
+          const customerId = expandableObjectId(event.data.object.customer);
+          const candidate = customerId
+            ? await getSubscriptionByStripeCustomer(env, customerId)
+            : null;
+          // The first invoice can arrive before the Checkout or subscription event.
+          if (candidate?.stripe_checkout_attempt) row = candidate;
+        }
         break;
       }
       default:
@@ -201,8 +161,22 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
       return { status: 200, body: { received: true, patched: false } };
     }
     const sub = await stripe.subscriptions.retrieve(subscriptionId);
-    const patched = await reconcileSubscription(env, row, sub);
-    return { status: 200, body: { received: true, userId: row.user_id, patched } };
+    const updated = await reconcileSubscription(env, row, sub, paidCheckoutId);
+    if (event.type === 'invoice.payment_failed') {
+      const invoice = event.data.object;
+      const attempt = row.stripe_checkout_attempt;
+      if (
+        (updated || (attempt && attempt.id === sub.metadata?.announceit_checkout_id)) &&
+        (sub.status === 'past_due' || sub.status === 'incomplete' || sub.status === 'unpaid') &&
+        expandableObjectId(sub.latest_invoice) === invoice.id
+      ) {
+        await notifyPaymentFailure(env, row.user_id, invoice);
+      }
+    }
+    return {
+      status: 200,
+      body: { received: true, userId: row.user_id, patched: updated !== null },
+    };
   } catch (err) {
     // Log internals only; never leak them to the caller.
     console.error('Stripe webhook processing failed', err);

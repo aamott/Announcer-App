@@ -13,6 +13,7 @@ import type { BillingStatus } from '@announceit/types';
 import worker from './index.js';
 import type { Env } from './env.js';
 import type { SubscriptionRow } from './supabase.js';
+import { withBillingFixture } from './test/billingFixture.js';
 
 // Node < 19 does not expose Web Crypto as a global; both the test signer and
 // stripe-node's offline SubtleCrypto verifier need it.
@@ -20,11 +21,10 @@ if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 }
 
-const userId = process.env.TEST_USER_ID;
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ready = Boolean(
-  SUPABASE_URL && SERVICE_KEY && process.env.STRIPE_SECRET_KEY?.includes('test') && userId,
+  SUPABASE_URL && SERVICE_KEY && process.env.STRIPE_SECRET_KEY?.includes('test'),
 );
 const run = describe.skipIf(!ready);
 
@@ -81,7 +81,7 @@ function tamperSignature(signature: string): string {
   return `${timestampPart},v1=${replacement}${hex.slice(1)}`;
 }
 
-function call(method: string, path: string, body?: unknown): Promise<Response> {
+function call(userId: string, method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = {
     method,
     headers: {
@@ -117,8 +117,8 @@ const MIRROR_COLUMNS =
   'payg_enabled,spending_cap_cents,current_period_start,current_period_end';
 
 /** Reads only the stable mirrored subscription columns for the test user. */
-async function readMirror(): Promise<SubscriptionRow> {
-  if (!SUPABASE_URL || !userId) throw new Error('readMirror is missing test configuration');
+async function readMirror(userId: string): Promise<SubscriptionRow> {
+  if (!SUPABASE_URL) throw new Error('readMirror is missing test configuration');
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=${MIRROR_COLUMNS}&limit=1`,
@@ -132,8 +132,8 @@ async function readMirror(): Promise<SubscriptionRow> {
 }
 
 /** Deliberately corrupts the mirror so reconciliation has observable work to do. */
-async function corruptMirror(): Promise<void> {
-  if (!SUPABASE_URL || !userId) throw new Error('corruptMirror is missing test configuration');
+async function corruptMirror(userId: string): Promise<void> {
+  if (!SUPABASE_URL) throw new Error('corruptMirror is missing test configuration');
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
     {
@@ -143,6 +143,19 @@ async function corruptMirror(): Promise<void> {
     },
   );
   if (!res.ok) throw new Error(`corruptMirror failed: ${res.status}`);
+}
+
+async function restoreMirror(userId: string, row: SubscriptionRow): Promise<void> {
+  if (!SUPABASE_URL) throw new Error('restoreMirror is missing test configuration');
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      headers: restHeaders({ Prefer: 'return=minimal' }),
+      body: JSON.stringify(row),
+    },
+  );
+  if (!res.ok) throw new Error(`restoreMirror failed: ${res.status}`);
 }
 
 /**
@@ -164,101 +177,94 @@ function subscriptionPayload(
 
 run('Stripe webhook endpoint (live)', () => {
   it('reconciles a corrupted mirror and converges identically on replay', async () => {
-    let mirrorCorrupted = false;
-    try {
-      // Ensure a real, active standard subscription exists in Stripe test mode.
-      const createRes = await call('POST', '/billing/subscription', { tier: 'standard' });
-      expect(createRes.status).toBe(200);
-      const created = (await createRes.json()) as BillingStatus;
-      expect(created.tier).toBe('standard');
-      expect(created.status).toBe('active');
+    await withBillingFixture(env, async ({ userId }) => {
+      let mirrorCorrupted = false;
+      let initialMirror: SubscriptionRow | null = null;
+      try {
+        initialMirror = await readMirror(userId);
+        expect(initialMirror.stripe_subscription_id).toBeTruthy();
+        expect(initialMirror.stripe_customer_id).toBeTruthy();
+        const subscriptionId = initialMirror.stripe_subscription_id;
+        const customerId = initialMirror.stripe_customer_id;
+        if (!subscriptionId || !customerId) {
+          throw new Error('Expected mirror to contain Stripe subscription and customer ids');
+        }
 
-      const initialMirror = await readMirror();
-      expect(initialMirror.stripe_subscription_id).toBeTruthy();
-      expect(initialMirror.stripe_customer_id).toBeTruthy();
-      const subscriptionId = initialMirror.stripe_subscription_id;
-      const customerId = initialMirror.stripe_customer_id;
-      if (!subscriptionId || !customerId) {
-        throw new Error('Expected mirror to contain Stripe subscription and customer ids');
+        // Create observable room for the webhook to act: without reconciliation,
+        // the mirror remains free/incomplete and the later status assertion fails.
+        await corruptMirror(userId);
+        mirrorCorrupted = true;
+        const corruptedMirror = await readMirror(userId);
+        expect(corruptedMirror.tier).toBe('free');
+        expect(corruptedMirror.status).toBe('incomplete');
+
+        const payload = subscriptionPayload(
+          'customer.subscription.updated',
+          subscriptionId,
+          customerId,
+        );
+        const signature = await signPayload(payload, STRIPE_WEBHOOK_SECRET);
+
+        const firstRes = await postWebhook(payload, signature);
+        expect(firstRes.status).toBe(200);
+        const firstBody = (await firstRes.json()) as WebhookResponseBody;
+        expect(firstBody.received).toBe(true);
+        expect(firstBody.patched).toBe(true);
+
+        // Public API proof: the dashboard-facing mirror state converged back to
+        // the live Stripe subscription instead of trusting stale payload fields.
+        const statusRes = await call(userId, 'GET', '/billing/status');
+        expect(statusRes.status).toBe(200);
+        const status = (await statusRes.json()) as BillingStatus;
+        expect(status.tier).toBe('standard');
+        expect(status.status).toBe('active');
+
+        const convergedMirror = await readMirror(userId);
+        expect(convergedMirror.tier).toBe('standard');
+        expect(convergedMirror.status).toBe('active');
+        expect(convergedMirror.stripe_subscription_id).toBe(subscriptionId);
+        expect(convergedMirror.stripe_customer_id).toBe(customerId);
+
+        // Stripe retries are byte-identical. Reconciliation must converge to the
+        // same mirror state rather than applying an incremental event effect.
+        const replayRes = await postWebhook(payload, signature);
+        expect(replayRes.status).toBe(200);
+        const replayBody = (await replayRes.json()) as WebhookResponseBody;
+        expect(replayBody.received).toBe(true);
+        expect(replayBody.patched).toBe(true);
+        const replayedMirror = await readMirror(userId);
+        expect(replayedMirror).toEqual(convergedMirror);
+        mirrorCorrupted = false;
+
+        // A delayed cancellation for another subscription on the same customer
+        // is acknowledged without looking up the retired subscription in Stripe.
+        const retired = subscriptionPayload(
+          'customer.subscription.deleted',
+          'sub_retired_fixture',
+          customerId,
+        );
+        const ignored = await postWebhook(
+          retired,
+          await signPayload(retired, STRIPE_WEBHOOK_SECRET),
+        );
+        expect(ignored.status).toBe(200);
+        expect(((await ignored.json()) as WebhookResponseBody).patched).toBe(false);
+        expect(await readMirror(userId)).toEqual(convergedMirror);
+
+        // Negative controls: the route remains closed to unsigned and forged input.
+        const tamperedRes = await postWebhook(payload, tamperSignature(signature));
+        expect(tamperedRes.status).toBe(400);
+        expect(((await tamperedRes.json()) as WebhookResponseBody).error).toBe('invalid_signature');
+
+        const unsignedRes = await postWebhook(payload, null);
+        expect(unsignedRes.status).toBe(400);
+        expect(((await unsignedRes.json()) as WebhookResponseBody).error).toBe('missing_signature');
+      } finally {
+        // If any assertion interrupts the flow after corruption, restore through
+        // the real billing path so the other serialized live suites inherit a
+        // standard/active test user rather than test debris.
+        if (mirrorCorrupted && initialMirror) await restoreMirror(userId, initialMirror);
       }
-
-      // Create observable room for the webhook to act: without reconciliation,
-      // the mirror remains free/incomplete and the later status assertion fails.
-      await corruptMirror();
-      mirrorCorrupted = true;
-      const corruptedMirror = await readMirror();
-      expect(corruptedMirror.tier).toBe('free');
-      expect(corruptedMirror.status).toBe('incomplete');
-
-      const payload = subscriptionPayload(
-        'customer.subscription.updated',
-        subscriptionId,
-        customerId,
-      );
-      const signature = await signPayload(payload, STRIPE_WEBHOOK_SECRET);
-
-      const firstRes = await postWebhook(payload, signature);
-      expect(firstRes.status).toBe(200);
-      const firstBody = (await firstRes.json()) as WebhookResponseBody;
-      expect(firstBody.received).toBe(true);
-      expect(firstBody.patched).toBe(true);
-
-      // Public API proof: the dashboard-facing mirror state converged back to
-      // the live Stripe subscription instead of trusting stale payload fields.
-      const statusRes = await call('GET', '/billing/status');
-      expect(statusRes.status).toBe(200);
-      const status = (await statusRes.json()) as BillingStatus;
-      expect(status.tier).toBe('standard');
-      expect(status.status).toBe('active');
-
-      const convergedMirror = await readMirror();
-      expect(convergedMirror.tier).toBe('standard');
-      expect(convergedMirror.status).toBe('active');
-      expect(convergedMirror.stripe_subscription_id).toBe(subscriptionId);
-      expect(convergedMirror.stripe_customer_id).toBe(customerId);
-
-      // Stripe retries are byte-identical. Reconciliation must converge to the
-      // same mirror state rather than applying an incremental event effect.
-      const replayRes = await postWebhook(payload, signature);
-      expect(replayRes.status).toBe(200);
-      const replayBody = (await replayRes.json()) as WebhookResponseBody;
-      expect(replayBody.received).toBe(true);
-      expect(replayBody.patched).toBe(true);
-      const replayedMirror = await readMirror();
-      expect(replayedMirror).toEqual(convergedMirror);
-      mirrorCorrupted = false;
-
-      // A delayed cancellation for another subscription on the same customer
-      // is acknowledged without looking up the retired subscription in Stripe.
-      const retired = subscriptionPayload(
-        'customer.subscription.deleted',
-        'sub_retired_fixture',
-        customerId,
-      );
-      const ignored = await postWebhook(retired, await signPayload(retired, STRIPE_WEBHOOK_SECRET));
-      expect(ignored.status).toBe(200);
-      expect(((await ignored.json()) as WebhookResponseBody).patched).toBe(false);
-      expect(await readMirror()).toEqual(convergedMirror);
-
-      // Negative controls: the route remains closed to unsigned and forged input.
-      const tamperedRes = await postWebhook(payload, tamperSignature(signature));
-      expect(tamperedRes.status).toBe(400);
-      expect(((await tamperedRes.json()) as WebhookResponseBody).error).toBe('invalid_signature');
-
-      const unsignedRes = await postWebhook(payload, null);
-      expect(unsignedRes.status).toBe(400);
-      expect(((await unsignedRes.json()) as WebhookResponseBody).error).toBe('missing_signature');
-    } finally {
-      // If any assertion interrupts the flow after corruption, restore through
-      // the real billing path so the other serialized live suites inherit a
-      // standard/active test user rather than test debris.
-      if (mirrorCorrupted) {
-        const restoreRes = await call('POST', '/billing/subscription', { tier: 'standard' });
-        expect(restoreRes.status).toBe(200);
-        const restored = (await restoreRes.json()) as BillingStatus;
-        expect(restored.tier).toBe('standard');
-        expect(restored.status).toBe('active');
-      }
-    }
+    });
   });
 });

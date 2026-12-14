@@ -3,6 +3,8 @@ export type ApiRoute =
   | { readonly kind: 'preflight' }
   | { readonly kind: 'billing_status' }
   | { readonly kind: 'billing_subscription' }
+  | { readonly kind: 'billing_checkout' }
+  | { readonly kind: 'billing_portal' }
   | { readonly kind: 'billing_payg' }
   // Stripe webhook: unauthenticated but signature-verified (handled before auth).
   | { readonly kind: 'billing_webhook' }
@@ -131,6 +133,8 @@ export function resolveRoute(method: string, pathname: string): ApiRoute {
     return { kind: 'billing_subscription' };
   }
   if (pathname === '/billing/payg' && method === 'POST') return { kind: 'billing_payg' };
+  if (pathname === '/billing/checkout' && method === 'POST') return { kind: 'billing_checkout' };
+  if (pathname === '/billing/portal' && method === 'POST') return { kind: 'billing_portal' };
   if (pathname === '/billing/webhook' && method === 'POST') return { kind: 'billing_webhook' };
   if (pathname === '/admin/lookup' && method === 'GET') return { kind: 'admin_lookup' };
 

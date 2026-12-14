@@ -2,7 +2,7 @@
  * Supabase REST access for the API worker (service role; bypasses RLS).
  * `fetch`-only so it runs in Workers. Server-only — never ships to the browser.
  */
-import type { SubscriptionStatus, Tier } from '@announceit/types';
+import type { PaidTier, SubscriptionStatus, Tier } from '@announceit/types';
 import type { Env } from './env.js';
 import { createPostgrestClient } from './postgrest.js';
 
@@ -16,6 +16,16 @@ export interface SubscriptionRow {
   spending_cap_cents: number | null;
   current_period_start: string;
   current_period_end: string;
+  stripe_checkout_attempt?: CheckoutAttempt | null;
+}
+
+export interface CheckoutAttempt {
+  readonly id: string;
+  readonly tier: PaidTier;
+  readonly priceId: string;
+  readonly expiresAt: number;
+  readonly returnUrl: string;
+  readonly sessionId?: string;
 }
 
 async function findSubscriptionBy(
@@ -121,10 +131,17 @@ export function updateSubscriptionForStripeSubscription(
   userId: string,
   expectedStripeSubscriptionId: string | null,
   patch: SubscriptionPatch,
+  expectedAttemptId?: string | null,
 ): Promise<SubscriptionRow | null> {
   const expected =
     expectedStripeSubscriptionId === null
       ? 'is.null'
       : `eq.${encodeURIComponent(expectedStripeSubscriptionId)}`;
-  return patchSubscription(env, userId, patch, `&stripe_subscription_id=${expected}`);
+  let attempt = '';
+  if (expectedAttemptId === null) {
+    attempt = '&stripe_checkout_attempt=is.null';
+  } else if (expectedAttemptId !== undefined) {
+    attempt = `&${encodeURIComponent('stripe_checkout_attempt->>id')}=eq.${encodeURIComponent(expectedAttemptId)}`;
+  }
+  return patchSubscription(env, userId, patch, `&stripe_subscription_id=${expected}${attempt}`);
 }
