@@ -361,7 +361,7 @@ function InlineCreateForm({
       // Activation funnel: the install track is the long pole (it needs the
       // customer's own website), so creation hands straight into guided setup.
       // The publish track stays open in parallel whenever they return here.
-      navigate(`/widgets/${widget.id}/setup`);
+      await navigate(`/widgets/${widget.id}/setup`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create widget.');
       setBusy(false);

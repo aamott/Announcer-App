@@ -26,7 +26,7 @@ export function CopyButton({
   children = 'Copy',
   ...rest
 }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState<'idle' | 'copied' | 'failed'>('idle');
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -38,41 +38,43 @@ export function CopyButton({
   }, []);
 
   useEffect(() => {
-    setCopied(false);
+    setFeedback('idle');
   }, [text]);
 
-  const handleClick: MouseEventHandler<HTMLButtonElement> = async (event) => {
-    onClick?.(event);
-    if (event.defaultPrevented) {
-      return;
-    }
-
-    if (copyAction) {
-      await copyAction(text);
-    } else {
-      if (!navigator.clipboard) {
-        throw new Error('Clipboard API is unavailable in this browsing context.');
+  async function copy() {
+    try {
+      if (copyAction) {
+        await copyAction(text);
+      } else {
+        if (!navigator.clipboard) throw new Error('Clipboard API is unavailable.');
+        await navigator.clipboard.writeText(text);
       }
-      await navigator.clipboard.writeText(text);
+      setFeedback('copied');
+    } catch {
+      setFeedback('failed');
     }
-
-    setCopied(true);
 
     if (resetTimeoutRef.current) {
       clearTimeout(resetTimeoutRef.current);
     }
     if (resetDelay > 0) {
       resetTimeoutRef.current = setTimeout(() => {
-        setCopied(false);
+        setFeedback('idle');
         resetTimeoutRef.current = null;
       }, resetDelay);
     }
+  }
+
+  const handleClick: MouseEventHandler<HTMLButtonElement> = (event) => {
+    onClick?.(event);
+    if (!event.defaultPrevented) void copy();
   };
+  const label = { idle: children, copied: copiedLabel, failed: 'Copy failed' }[feedback];
 
   return (
     <Button {...rest} variant={variant} onClick={handleClick}>
       <span aria-live="polite" aria-atomic="true">
-        {copied ? copiedLabel : children}
+        {label}
       </span>
     </Button>
   );
