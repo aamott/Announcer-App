@@ -14,6 +14,7 @@ import type {
   ChangeCollaboratorRoleRequest,
   CollaboratorsResponse,
   InviteCollaboratorRequest,
+  OwnershipTransferView,
   TransferOwnershipRequest,
 } from '@announceit/types';
 import { api } from '../api/client.js';
@@ -52,6 +53,30 @@ export function changeCollaboratorRole(
   );
 }
 
+export function manageInvitation(
+  widgetId: string,
+  invitationId: string,
+  action: 'resend' | 'revoke' | 'role',
+  role?: AssignableCollaboratorRole,
+): Promise<CollaboratorsResponse> {
+  const url = `${base(widgetId)}/invitations/${encodeURIComponent(invitationId)}`;
+  switch (action) {
+    case 'resend':
+      return api.post<CollaboratorsResponse>(`${url}/resend`);
+    case 'revoke':
+      return api.del<CollaboratorsResponse>(url);
+    case 'role':
+      return api.patch<CollaboratorsResponse>(url, { role });
+  }
+}
+
+export async function fetchInvitationLink(widgetId: string, invitationId: string): Promise<string> {
+  const { url } = await api.get<{ url: string }>(
+    `${base(widgetId)}/invitations/${encodeURIComponent(invitationId)}/link`,
+  );
+  return url;
+}
+
 /** Removes a collaborator from a widget. */
 export function removeCollaborator(
   widgetId: string,
@@ -69,14 +94,17 @@ export async function acceptInvite(widgetId: string): Promise<AcceptInviteRespon
   return result;
 }
 
-/** Transfers ownership to an existing collaborator (confirmation required). */
+/** Requests ownership transfer to an existing collaborator. */
 export async function transferOwnership(
   widgetId: string,
   newOwnerUserId: string,
-): Promise<CollaboratorsResponse> {
+): Promise<CollaboratorsResponse | OwnershipTransferView> {
   const body: TransferOwnershipRequest = { newOwnerUserId, confirmed: true };
-  const result = await api.post<CollaboratorsResponse>(`${base(widgetId)}/ownership`, body);
-  invalidateWidgetRoles();
+  const result = await api.post<CollaboratorsResponse | OwnershipTransferView>(
+    `${base(widgetId)}/ownership`,
+    body,
+  );
+  if ('collaborators' in result) invalidateWidgetRoles();
   return result;
 }
 

@@ -7,7 +7,7 @@
  * pinning, and lifecycle semantics can never fork between layouts. Everything
  * in this module is pure and unit-testable; the page owns the wiring.
  *
- * URL contract: `/widgets?q=…&status=…&embed=…&sort=…&dir=…&page=…` with every
+ * URL contract: `/widgets?q=…&status=…&embed=…&ownership=…&sort=…&dir=…&page=…` with every
  * parameter omitted at its default, so shared links stay clean and browser
  * back/forward reconstructs the exact view.
  */
@@ -19,6 +19,7 @@ import type { Widget, WidgetStatus } from '@announceit/types';
 
 type StatusFilter = 'all' | WidgetStatus;
 type EmbedFilter = 'all' | 'verified' | 'unverified';
+type OwnershipFilter = 'all' | 'owned' | 'shared';
 export type WidgetSortKey = 'name' | 'status' | 'embed' | 'views' | 'created' | 'updated';
 export type WidgetSortDir = 'asc' | 'desc';
 
@@ -26,6 +27,7 @@ export interface WidgetListQuery {
   readonly q: string;
   readonly status: StatusFilter;
   readonly embed: EmbedFilter;
+  readonly ownership: OwnershipFilter;
   readonly sort: WidgetSortKey;
   readonly dir: WidgetSortDir;
   /** 1-based page number. */
@@ -36,6 +38,7 @@ export const DEFAULT_WIDGET_LIST_QUERY: WidgetListQuery = {
   q: '',
   status: 'all',
   embed: 'all',
+  ownership: 'all',
   // Default order: most recently updated first (setup-incomplete pinning is
   // applied on top of any sort — see `sortWidgetRows`).
   sort: 'updated',
@@ -55,6 +58,7 @@ const SORT_KEYS: ReadonlySet<string> = new Set([
 ]);
 const STATUS_FILTERS: ReadonlySet<string> = new Set(['all', 'active', 'draft', 'archived']);
 const EMBED_FILTERS: ReadonlySet<string> = new Set(['all', 'verified', 'unverified']);
+const OWNERSHIP_FILTERS: ReadonlySet<string> = new Set(['all', 'owned', 'shared']);
 
 /**
  * Parses URL search params into a normalized query. Unknown or malformed
@@ -74,6 +78,11 @@ export function parseWidgetListQuery(params: URLSearchParams): WidgetListQuery {
     EMBED_FILTERS.has(embedParam) ? embedParam : DEFAULT_WIDGET_LIST_QUERY.embed
   ) as EmbedFilter;
 
+  const ownershipParam = params.get('ownership') ?? '';
+  const ownership = (
+    OWNERSHIP_FILTERS.has(ownershipParam) ? ownershipParam : DEFAULT_WIDGET_LIST_QUERY.ownership
+  ) as OwnershipFilter;
+
   const sortParam = params.get('sort') ?? '';
   const sort = (
     SORT_KEYS.has(sortParam) ? sortParam : DEFAULT_WIDGET_LIST_QUERY.sort
@@ -87,7 +96,7 @@ export function parseWidgetListQuery(params: URLSearchParams): WidgetListQuery {
   const page =
     Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : DEFAULT_WIDGET_LIST_QUERY.page;
 
-  return { q, status, embed, sort, dir, page };
+  return { q, status, embed, ownership, sort, dir, page };
 }
 
 /**
@@ -112,6 +121,7 @@ export function writeWidgetListQuery(
   write('q', query.q, query.q === DEFAULT_WIDGET_LIST_QUERY.q);
   write('status', query.status, query.status === DEFAULT_WIDGET_LIST_QUERY.status);
   write('embed', query.embed, query.embed === DEFAULT_WIDGET_LIST_QUERY.embed);
+  write('ownership', query.ownership, query.ownership === DEFAULT_WIDGET_LIST_QUERY.ownership);
   write('sort', query.sort, query.sort === DEFAULT_WIDGET_LIST_QUERY.sort);
   write('dir', query.dir, query.dir === DEFAULT_WIDGET_LIST_QUERY.dir);
   write('page', String(query.page), query.page === DEFAULT_WIDGET_LIST_QUERY.page);
@@ -163,8 +173,12 @@ export function buildWidgetRows(
   }));
 }
 
-/** Applies the search + status + embed filters. Search matches the name, case-insensitively. */
-export function filterWidgetRows(rows: readonly WidgetRow[], query: WidgetListQuery): WidgetRow[] {
+/** Applies search, status, embed, and ownership filters. Search is case-insensitive. */
+export function filterWidgetRows(
+  rows: readonly WidgetRow[],
+  query: WidgetListQuery,
+  currentUserId?: string,
+): WidgetRow[] {
   const needle = query.q.trim().toLowerCase();
   return rows.filter((row) => {
     if (needle !== '' && !row.widget.name.toLowerCase().includes(needle)) {
@@ -178,6 +192,12 @@ export function filterWidgetRows(rows: readonly WidgetRow[], query: WidgetListQu
     }
     if (query.embed === 'unverified' && row.embedVerified) {
       return false;
+    }
+    if (query.ownership !== 'all') {
+      if (!currentUserId) return false;
+      const isOwned = row.widget.ownerId === currentUserId;
+      if (query.ownership === 'owned' && !isOwned) return false;
+      if (query.ownership === 'shared' && isOwned) return false;
     }
     return true;
   });

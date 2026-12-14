@@ -12,6 +12,8 @@ import type {
   ChangeCollaboratorRoleRequest,
   InviteCollaboratorRequest,
   TransferOwnershipRequest,
+  RespondToOwnershipRequest,
+  CollaboratorsResponse,
   UpdatePaygRequest,
   WidgetLifecycleRequest,
 } from '@announceit/types';
@@ -34,6 +36,16 @@ import {
   type CollaborationDeps,
 } from './collaborators.js';
 import { createSupabaseCollaboratorStore } from './collaboratorsStore.js';
+import { createInvitationStore } from './invitationsStore.js';
+import { getOwnershipRequest, requestOwnership, respondToOwnership } from './ownershipRequests.js';
+import {
+  acceptInvitationByEmail,
+  inviteByEmail,
+  manageInvitation,
+  pendingInvitationForUser,
+  respondToInvitation,
+  reviewInvitation,
+} from './invitations.js';
 import { LifecycleError, transitionWidgetLifecycle } from './lifecycle.js';
 import { createSupabaseLifecycleStore } from './lifecycleStore.js';
 import { createApiEmailDelivery, retryApiEmails } from './email.js';
@@ -76,6 +88,28 @@ function collabDeps(env: Env): CollaborationDeps {
   };
 }
 
+function privateJson(env: Env, origin: string | null, body: unknown, status = 200): Response {
+  const response = json(env, origin, body, status);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+async function withTokenInvitations(
+  env: Env,
+  sharing: CollaboratorsResponse,
+): Promise<CollaboratorsResponse> {
+  if (env.WIDGET_INVITATIONS_ENABLED !== 'true') return sharing;
+  const invitations = await createInvitationStore(env).list(sharing.widgetId);
+  const collaboratorCount =
+    sharing.collaboratorCount + invitations.filter((invite) => invite.state === 'pending').length;
+  return {
+    ...sharing,
+    invitations,
+    collaboratorCount,
+    canInvite: sharing.collaboratorLimit === null || collaboratorCount < sharing.collaboratorLimit,
+  };
+}
+
 export default {
   scheduled(_controller, env) {
     return retryApiEmails(env);
@@ -103,7 +137,34 @@ export default {
       return json(env, origin, result.body, result.status);
     }
 
+    const invitationRoute =
+      route.kind === 'invitation_review' ||
+      route.kind === 'invitation_accept' ||
+      route.kind === 'invitation_decline';
+    const invitationsEnabled = env.WIDGET_INVITATIONS_ENABLED === 'true';
     try {
+      if (invitationRoute) {
+        if (!invitationsEnabled)
+          return privateJson(env, origin, { code: 'invitation_not_available' }, 404);
+        const user = await authenticate(request, env);
+        if (route.kind === 'invitation_review') {
+          return privateJson(env, origin, await reviewInvitation(env, route.token, user));
+        }
+        const accept = route.kind === 'invitation_accept';
+        if (!accept) {
+          const body = await readJsonBody<{ confirmed?: unknown }>(request);
+          if (body.confirmed !== true) {
+            return privateJson(
+              env,
+              origin,
+              { error: 'Confirm before declining the invitation.' },
+              400,
+            );
+          }
+        }
+        return privateJson(env, origin, await respondToInvitation(env, route.token, user, accept));
+      }
+
       // All other routes require authentication.
       const user = await authenticate(request, env);
       if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
@@ -128,18 +189,64 @@ export default {
           return json(
             env,
             origin,
-            await listCollaborators(collabDeps(env), user.id, route.widgetId),
+            await withTokenInvitations(
+              env,
+              await listCollaborators(collabDeps(env), user.id, route.widgetId),
+            ),
           );
         }
         case 'widget_membership': {
-          return json(env, origin, await getMembership(collabDeps(env), user.id, route.widgetId));
+          const membership = await getMembership(collabDeps(env), user.id, route.widgetId);
+          if (invitationsEnabled && !membership.role) {
+            const invite = await pendingInvitationForUser(env, user, route.widgetId);
+            if (invite)
+              return json(env, origin, { ...membership, pending: true, role: invite.role });
+          }
+          return json(env, origin, membership);
         }
         case 'collaborator_invite': {
           const body = await readJsonBody<InviteCollaboratorRequest>(request);
+          if (invitationsEnabled) {
+            await inviteByEmail(env, user.id, route.widgetId, body);
+            return json(
+              env,
+              origin,
+              await withTokenInvitations(
+                env,
+                await listCollaborators(collabDeps(env), user.id, route.widgetId),
+              ),
+            );
+          }
           return json(
             env,
             origin,
             await inviteCollaborator(collabDeps(env), user.id, route.widgetId, body),
+          );
+        }
+        case 'invitation_manage': {
+          if (!invitationsEnabled)
+            return privateJson(env, origin, { code: 'invitation_not_available' }, 404);
+          const role =
+            route.action === 'role'
+              ? (await readJsonBody<{ role?: unknown }>(request)).role
+              : undefined;
+          const result = await manageInvitation(
+            env,
+            user.id,
+            route.widgetId,
+            route.invitationId,
+            route.action,
+            role,
+          );
+          return privateJson(
+            env,
+            origin,
+            route.action === 'link'
+              ? result
+              : await withTokenInvitations(
+                  env,
+                  await listCollaborators(collabDeps(env), user.id, route.widgetId),
+                ),
           );
         }
         case 'collaborator_role': {
@@ -147,12 +254,15 @@ export default {
           return json(
             env,
             origin,
-            await changeCollaboratorRole(
-              collabDeps(env),
-              user.id,
-              route.widgetId,
-              route.userId,
-              body.role,
+            await withTokenInvitations(
+              env,
+              await changeCollaboratorRole(
+                collabDeps(env),
+                user.id,
+                route.widgetId,
+                route.userId,
+                body.role,
+              ),
             ),
           );
         }
@@ -160,18 +270,53 @@ export default {
           return json(
             env,
             origin,
-            await removeCollaborator(collabDeps(env), user.id, route.widgetId, route.userId),
+            await withTokenInvitations(
+              env,
+              await removeCollaborator(collabDeps(env), user.id, route.widgetId, route.userId),
+            ),
           );
         }
         case 'collaborator_accept': {
+          if (invitationsEnabled && (await acceptInvitationByEmail(env, user, route.widgetId))) {
+            return json(env, origin, { accepted: true });
+          }
           return json(env, origin, await acceptInvite(collabDeps(env), user.id, route.widgetId));
         }
         case 'ownership_transfer': {
           const body = await readJsonBody<TransferOwnershipRequest>(request);
+          if (invitationsEnabled) {
+            return privateJson(
+              env,
+              origin,
+              await requestOwnership(env, user.id, route.widgetId, body),
+            );
+          }
           return json(
             env,
             origin,
             await transferOwnership(collabDeps(env), user.id, route.widgetId, body),
+          );
+        }
+        case 'ownership_review': {
+          return privateJson(
+            env,
+            origin,
+            invitationsEnabled ? await getOwnershipRequest(env, user.id, route.widgetId) : null,
+          );
+        }
+        case 'ownership_respond': {
+          if (!invitationsEnabled)
+            return privateJson(
+              env,
+              origin,
+              { error: 'This ownership request is unavailable.' },
+              404,
+            );
+          const body = await readJsonBody<RespondToOwnershipRequest>(request);
+          return privateJson(
+            env,
+            origin,
+            await respondToOwnership(env, user.id, route.widgetId, body),
           );
         }
         case 'widget_lifecycle': {
@@ -195,6 +340,12 @@ export default {
           return json(env, origin, { error: 'not_found' }, 404);
       }
     } catch (err) {
+      if (
+        (invitationRoute || route.kind === 'invitation_manage') &&
+        err instanceof CollaborationError
+      ) {
+        return privateJson(env, origin, { error: err.message, code: err.code }, err.status);
+      }
       // Handler-level failures carry an HTTP status; everything else is a 500.
       if (
         err instanceof InvalidJsonError ||

@@ -11,6 +11,7 @@ import type { Env } from './env.js';
 export interface AuthUser {
   readonly id: string;
   readonly email: string | null;
+  readonly emailConfirmed?: boolean;
 }
 
 /**
@@ -34,7 +35,16 @@ export async function authenticate(request: Request, env: Env): Promise<AuthUser
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;
-  const user = (await res.json()) as { id?: string; email?: string };
+  const user = (await res.json()) as {
+    id?: string;
+    email?: string;
+    email_confirmed_at?: string;
+    new_email?: string;
+  };
   if (!user.id) return null;
-  return { id: user.id, email: user.email ?? null };
+  return {
+    id: user.id,
+    email: user.email ?? null,
+    emailConfirmed: Boolean(user.email_confirmed_at && !user.new_email),
+  };
 }

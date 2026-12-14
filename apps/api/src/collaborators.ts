@@ -130,7 +130,7 @@ function duplicateInvite(): CollaborationError {
 }
 
 /** The insert trigger reports the tier it checked under lock. */
-function inviteConflict(error: unknown): CollaborationError | null {
+export function inviteConflict(error: unknown): CollaborationError | null {
   if (!(error instanceof PostgrestError)) return null;
   let body: unknown;
   try {

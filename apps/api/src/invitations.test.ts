@@ -1,0 +1,173 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { InvitationReview } from '@announceit/types';
+import { manageInvitation, respondToInvitation, reviewInvitation } from './invitations.js';
+import { CollaborationError } from './collaborators.js';
+import { createInvitationStore, type InvitationRecord } from './invitationsStore.js';
+import type { Env } from './env.js';
+
+const OWNER = '00000000-0000-4000-8000-000000000001';
+const RECIPIENT = '00000000-0000-4000-8000-000000000002';
+const OTHER = '00000000-0000-4000-8000-000000000003';
+const WIDGET = '10000000-0000-4000-8000-000000000001';
+const INVITATION = '20000000-0000-4000-8000-000000000001';
+const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+
+const env: Env = {
+  SUPABASE_URL: 'https://supabase.example.test',
+  SUPABASE_ANON_KEY: 'anon-test',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-test',
+  STRIPE_SECRET_KEY: 'rk_test_placeholder',
+  ALLOWED_ORIGINS: 'https://dashboard.example.test',
+  ALLOW_DEV_AUTH: 'false',
+  PAYG_CENTS_PER_VIEW: '0.05',
+  WIDGET_INVITATIONS_ENABLED: 'true',
+};
+
+function invitation(overrides: Partial<InvitationRecord> = {}): InvitationRecord {
+  return {
+    id: INVITATION,
+    email: 'recipient@example.com',
+    role: 'editor',
+    status: 'pending',
+    invited_at: '2030-01-01T00:00:00.000Z',
+    expires_at: '2030-01-31T00:00:00.000Z',
+    token: TOKEN,
+    inviter_email: 'owner@example.com',
+    inviter_display_name: 'Owner Olive',
+    accepted_by: null,
+    widgets: { id: WIDGET, name: 'Product updates', owner_id: OWNER },
+    ...overrides,
+  };
+}
+
+function setup(options: { row?: InvitationRecord; rpcStatus?: number } = {}) {
+  const row = options.row ?? invitation();
+  const requests: Array<{ readonly url: string; readonly init?: RequestInit }> = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    requests.push(init ? { url, init } : { url });
+    const parsed = new URL(url);
+
+    if (parsed.pathname.endsWith('/widget_invitations')) {
+      return Response.json([{ ...row, widget_id: WIDGET }]);
+    }
+    if (parsed.pathname.endsWith('/users')) {
+      return Response.json([
+        { id: OWNER, email: 'owner@example.com', display_name: 'Owner Olive' },
+      ]);
+    }
+    if (parsed.pathname.endsWith('/rpc/respond_to_widget_invitation')) {
+      return Response.json([], { status: options.rpcStatus ?? 200 });
+    }
+    if (parsed.pathname.endsWith('/rpc/manage_widget_invitation')) {
+      if (options.rpcStatus && options.rpcStatus !== 200) {
+        return Response.json({ code: 'invitation_resend_cooldown' }, { status: options.rpcStatus });
+      }
+      return Response.json([]);
+    }
+    throw new Error(`Unexpected fetch: ${parsed.pathname}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return { fetchMock, requests, row };
+}
+
+function authUser(overrides: Partial<{ id: string; email: string; emailConfirmed: boolean }> = {}) {
+  return {
+    id: RECIPIENT,
+    email: 'recipient@example.com',
+    emailConfirmed: true,
+    ...overrides,
+  };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('invitation handlers', () => {
+  it('shows the invitation role without exposing its token in review or owner list', async () => {
+    setup();
+
+    const review = await reviewInvitation(env, TOKEN, authUser());
+    expect(review).toMatchObject<Partial<InvitationReview>>({
+      widgetName: 'Product updates',
+      role: 'editor',
+      state: 'pending',
+      viewer: 'recipient',
+    });
+    expect(review).not.toHaveProperty('token');
+    expect(JSON.stringify(review)).not.toContain(TOKEN);
+
+    const listed = await createInvitationStore(env).list(WIDGET);
+    expect(listed[0]).toMatchObject({ id: INVITATION, role: 'editor', state: 'pending' });
+    expect(listed[0]).not.toHaveProperty('token');
+    expect(JSON.stringify(listed)).not.toContain(TOKEN);
+  });
+
+  it('accepts only for the matching verified email and preserves the invited role', async () => {
+    const { requests } = setup();
+
+    await expect(
+      respondToInvitation(env, TOKEN, authUser({ id: OTHER, email: 'other@example.com' }), true),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      respondToInvitation(env, TOKEN, authUser({ emailConfirmed: false }), true),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(respondToInvitation(env, TOKEN, authUser(), true)).resolves.toEqual({
+      widgetId: WIDGET,
+    });
+    const mutation = requests.find((request) =>
+      request.url.endsWith('/rpc/respond_to_widget_invitation'),
+    );
+    expect(JSON.parse(String(mutation?.init?.body))).toMatchObject({
+      p_invitation_id: INVITATION,
+      p_token: TOKEN,
+      p_user_id: RECIPIENT,
+      p_accept: true,
+      p_owner_id: OWNER,
+      p_role: 'editor',
+    });
+  });
+
+  it('hides accepted invites from other accounts and maps a terminal response to unavailable', async () => {
+    setup({ row: invitation({ status: 'accepted', accepted_by: RECIPIENT }) });
+
+    await expect(reviewInvitation(env, TOKEN, authUser({ id: OTHER }))).rejects.toMatchObject({
+      status: 404,
+      code: 'invitation_not_available',
+    });
+
+    setup({
+      row: invitation({ status: 'revoked' }),
+      rpcStatus: 404,
+    });
+    await expect(respondToInvitation(env, TOKEN, null, false)).rejects.toMatchObject({
+      status: 404,
+      code: 'invitation_not_available',
+    });
+  });
+
+  it('lets the owner copy or revoke an invite and maps resend limits', async () => {
+    const { requests } = setup();
+
+    await expect(manageInvitation(env, OWNER, WIDGET, INVITATION, 'link')).resolves.toEqual({
+      url: `https://dashboard.example.test/invite/${TOKEN}`,
+    });
+    await expect(manageInvitation(env, OWNER, WIDGET, INVITATION, 'revoke')).resolves.toEqual({
+      updated: true,
+    });
+    const revoke = requests.find((request) =>
+      request.url.endsWith('/rpc/manage_widget_invitation'),
+    );
+    expect(JSON.parse(String(revoke?.init?.body))).toMatchObject({
+      p_invitation_id: INVITATION,
+      p_owner_id: OWNER,
+      p_token: TOKEN,
+      p_action: 'revoke',
+    });
+
+    setup({ rpcStatus: 429 });
+    await expect(manageInvitation(env, OWNER, WIDGET, INVITATION, 'resend')).rejects.toMatchObject<
+      Partial<CollaborationError>
+    >({ status: 429, message: 'Invitation email limit reached. Try again later.' });
+  });
+});

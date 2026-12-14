@@ -343,3 +343,9 @@ When your production services are configured, also run:
 npm run test:e2e
 npm run verify:billing-e2e
 ```
+
+### Sharing activation
+
+Apply all three sharing migrations before setting `WIDGET_INVITATIONS_ENABLED=true`. Retain Supabase email confirmation for password accounts in every environment. The acceptance transaction verifies the confirmed Auth email and refuses pending email changes. The recipient review endpoint treats link opens as reads. Configure a dedicated Resend test sender if a hosted dev run must assert actual email delivery.
+
+`VERIFY_SHARING=deployed npm run verify:billing-api -- sharing-lifecycle.integration` runs through disposable signed-in dev users. Use `VERIFY_SHARING=local` to call the local handler with the configured dev or local Supabase database.
