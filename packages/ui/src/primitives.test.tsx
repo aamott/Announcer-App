@@ -56,6 +56,45 @@ describe('AlertBanner', () => {
 });
 
 describe('CopyButton', () => {
+  it('announces a failed copy and lets the visitor retry successfully', async () => {
+    const copyAction = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Clipboard denied'))
+      .mockResolvedValueOnce(undefined);
+    render(<CopyButton text="https://example.com/embed.js" copyAction={copyAction} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    const failed = await screen.findByRole('button', { name: 'Copy failed' });
+    fireEvent.click(failed);
+    await screen.findByRole('button', { name: 'Copied' });
+    expect(copyAction).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])('handles native clipboard availability (%s)', async (available) => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: available ? { writeText } : undefined });
+    try {
+      render(<CopyButton text="https://example.com/embed.js" resetDelay={0} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      await screen.findByRole('button', { name: available ? 'Copied' : 'Copy failed' });
+      expect(writeText).toHaveBeenCalledTimes(available ? 1 : 0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves the clipboard alone when the click is canceled', () => {
+    const copyAction = vi.fn();
+    render(
+      <CopyButton
+        text="example"
+        copyAction={copyAction}
+        onClick={(event) => event.preventDefault()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(copyAction).not.toHaveBeenCalled();
+  });
+
   it('copies text and exposes copied feedback in a live region', async () => {
     const copyAction = vi.fn((_: string) => Promise.resolve());
     render(

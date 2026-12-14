@@ -145,9 +145,12 @@ export function VerifyEmailPage() {
 
   async function handleStartOver() {
     setStartOverBusy(true);
+    setServerError(null);
     try {
       await signOut();
-      navigate('/signup', { replace: true });
+      await navigate('/signup', { replace: true });
+    } catch (error) {
+      setServerError(mapAuthError(error, 'We could not restart signup. Try again in a moment.'));
     } finally {
       setStartOverBusy(false);
     }
