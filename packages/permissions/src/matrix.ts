@@ -24,6 +24,7 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
     'announcement.create',
     'announcement.edit',
     'announcement.delete',
+    'widget.content.edit',
   ]),
 
   editor: new Set<Capability>([
@@ -33,6 +34,7 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
     'announcement.create',
     'announcement.edit',
     'announcement.delete',
+    'widget.content.edit',
     'widget.config.edit',
     'widget.design.edit',
     'widget.clone',
@@ -45,6 +47,7 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
     'announcement.create',
     'announcement.edit',
     'announcement.delete',
+    'widget.content.edit',
     'widget.config.edit',
     'widget.design.edit',
     'widget.clone',

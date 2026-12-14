@@ -154,12 +154,17 @@ export function goesLiveLabel(startsAt: string | null): string | null {
  *
  * @param role - The viewer's role on this widget.
  */
-export function sharedAccessLine(role: 'editor' | 'announcement_manager' | 'viewer'): string {
+export function sharedAccessLine(
+  role: 'editor' | 'announcement_manager' | 'viewer',
+  callout = false,
+): string {
   switch (role) {
     case 'editor':
       return 'Shared with you · you can edit the widget';
     case 'announcement_manager':
-      return 'Shared with you · you can manage announcements';
+      return callout
+        ? 'Shared with you · you can edit content'
+        : 'Shared with you · you can manage announcements';
     case 'viewer':
       return 'Shared with you · you can view only';
   }

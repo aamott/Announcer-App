@@ -42,7 +42,9 @@ describe('fetchWidget', () => {
   it('selects the subscription and lifecycle columns with the config', async () => {
     const calls = stubFetch({ ok: true, body: [] });
     await fetchWidget(env, WIDGET_ID);
-    expect(calls[0]?.url).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
+    expect(calls[0]?.url).toContain(
+      'select=id,owner_id,type,config,status,deleted_at,first_served_at',
+    );
     expect(calls[0]?.url).toContain('subscription:subscriptions!subscriptions_user_id_fkey');
   });
 
@@ -81,8 +83,8 @@ describe('fetchWidget', () => {
     const widget = await fetchWidget(env, WIDGET_ID);
     expect(widget).toEqual({ id: WIDGET_ID, owner_id: 'owner-1', config: { themeId: 'default' } });
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toContain('select=id,owner_id,config,status,deleted_at,first_served_at');
-    expect(calls[1]).toContain('select=id,owner_id,config');
+    expect(calls[0]).toContain('select=id,owner_id,type,config,status,deleted_at,first_served_at');
+    expect(calls[1]).toContain('select=id,owner_id,type,config');
     expect(calls[1]).not.toContain('status');
   });
 
@@ -97,7 +99,7 @@ describe('fetchWidget', () => {
     expect(await fetchWidget(env, WIDGET_ID)).toEqual(row);
     const fallbackUrl = new URL(String(fetch.mock.calls[1]?.[0]));
     expect(fallbackUrl.searchParams.get('select')).toBe(
-      'id,owner_id,config,status,deleted_at,first_served_at',
+      'id,owner_id,type,config,status,deleted_at,first_served_at',
     );
   });
 

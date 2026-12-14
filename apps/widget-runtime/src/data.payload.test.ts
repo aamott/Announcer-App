@@ -22,6 +22,7 @@ vi.mock('./supabase.js', () => ({
 
 import { buildWidgetRuntimePayload } from './data.js';
 import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import { fetchPublishedAnnouncements } from './supabase.js';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
 
@@ -68,5 +69,29 @@ describe('widget runtime rendered payload', () => {
     expect(payload?.rendered.markup).toBe(
       buildAnnouncementFeedMarkup(payload!.config, payload!.announcements),
     );
+  });
+
+  it('renders Callout content without fetching the announcement feed', async () => {
+    const widget = {
+      id: 'widget-1',
+      owner_id: 'owner-1',
+      type: 'callout' as const,
+      config: {
+        themeId: 'midnight',
+        tokens: {},
+        customCss: null,
+        maxItems: null,
+        restrictedMessage: null,
+        callout: { heading: 'Hello', body: 'Welcome', linkLabel: '', linkUrl: '' },
+      },
+    };
+
+    const payload = await buildWidgetRuntimePayload(env, widget, 30);
+
+    expect(fetchPublishedAnnouncements).not.toHaveBeenCalled();
+    expect(payload.announcements).toEqual([]);
+    expect(payload.rendered.markup).toContain('Hello');
+    expect(payload.rendered.markup).toContain('Welcome');
+    expect(payload.rendered.state).toBe('content');
   });
 });

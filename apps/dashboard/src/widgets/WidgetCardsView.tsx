@@ -67,6 +67,9 @@ export function WidgetCardsView({
                 <span className="line-clamp-2 text-body font-semibold wrap-break-word text-foreground">
                   {row.widget.name}
                 </span>
+                <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-micro text-muted">
+                  {row.widget.type === 'callout' ? 'Callout' : 'Announcement'}
+                </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <WidgetStatusBadge row={row} />

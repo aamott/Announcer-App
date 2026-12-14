@@ -52,6 +52,7 @@ import { createApiEmailDelivery, retryApiEmails } from './email.js';
 import { handleStripeWebhook } from './webhook.js';
 import { pruneRawWidgetUsage, runPaygBilling } from './payg.js';
 import { TombstoneConflictError } from './tombstone.js';
+import { saveWidgetCallout } from './callout.js';
 
 function isError(value: object): value is HandlerError {
   return 'message' in value && 'status' in value;
@@ -332,6 +333,15 @@ export default {
             origin,
             await respondToOwnership(env, user.id, route.widgetId, body),
           );
+        }
+        case 'widget_callout': {
+          const result = await saveWidgetCallout(
+            env,
+            route.widgetId,
+            user.id,
+            await readJsonBody(request),
+          );
+          return privateJson(env, origin, result.body, result.status);
         }
         case 'widget_lifecycle': {
           const body = await readJsonBody<WidgetLifecycleRequest>(request);

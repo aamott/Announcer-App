@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   'announcement.create',
   'announcement.edit',
   'announcement.delete',
+  'widget.content.edit',
   // Widget configuration / design
   'widget.config.edit',
   'widget.design.edit',

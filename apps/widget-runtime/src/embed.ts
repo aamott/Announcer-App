@@ -51,7 +51,7 @@ export function embedScript(widgetId: string, origin: string): string {
       (data.rendered.state==='content' || data.rendered.state==='empty');
   }
   function renderLegacy(data, mount){
-    if(!data || !Array.isArray(data.announcements)){ status(mount, 'error', 'Unable to load announcements.', 'alert'); return; }
+    if(!data || !Array.isArray(data.announcements)){ status(mount, 'error', 'Unable to load widget.', 'alert'); return; }
     var list=document.createElement('div');
     list.className='announceit-feed announceit-theme-'+(data.config&&data.config.themeId||'default');
     list.setAttribute('role', 'feed');
@@ -127,7 +127,7 @@ export function embedScript(widgetId: string, origin: string): string {
     console.warn('[AnnounceIt] Mount not found for widget '+WIDGET_ID+'. Add data-announceit="'+WIDGET_ID+'" to an element.');
     return;
   }
-  status(mount, 'loading', 'Loading announcements…', 'status', true);
+  status(mount, 'loading', 'Loading widget…', 'status', true);
   var cached=fromCache();
   if(cached){ render(cached, mount); }
   fetch(ORIGIN+'/widget/'+WIDGET_ID).then(function(r){
@@ -145,7 +145,7 @@ export function embedScript(widgetId: string, origin: string): string {
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see
     // (cache-rendered within its TTL); the error state is only for first loads.
-    if(!renderedOnce){ status(mount, 'error', 'Unable to load announcements.', 'alert'); }
+    if(!renderedOnce){ status(mount, 'error', 'Unable to load widget.', 'alert'); }
   });
 })();`;
 }

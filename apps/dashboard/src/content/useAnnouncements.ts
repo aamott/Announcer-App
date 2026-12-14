@@ -63,12 +63,13 @@ export interface AnnouncementsListState {
  * @param widgetId - When provided, restricts the list to that widget. Passing
  *   `undefined` loads every announcement the user can see (the Content hub).
  */
-export function useAnnouncements(widgetId?: string): AnnouncementsListState {
+export function useAnnouncements(widgetId?: string, enabled = true): AnnouncementsListState {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
+    if (!enabled) return;
     setLoading(true);
     setError(null);
     // Defer into the promise chain so a synchronous "not configured" throw from
@@ -78,7 +79,7 @@ export function useAnnouncements(widgetId?: string): AnnouncementsListState {
       .then(setAnnouncements)
       .catch((e: unknown) => setError(messageOf(e, 'Failed to load announcements')))
       .finally(() => setLoading(false));
-  }, [widgetId]);
+  }, [enabled, widgetId]);
 
   useEffect(() => {
     reload();

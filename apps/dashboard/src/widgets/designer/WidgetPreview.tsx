@@ -14,7 +14,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { WidgetConfig } from '@announceit/types';
+import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
 import {
   buildPreviewDocument,
@@ -39,6 +39,7 @@ export type PreviewContent =
 
 export interface WidgetPreviewProps {
   readonly config: WidgetConfig;
+  readonly widgetType?: WidgetType;
   readonly content: PreviewContent;
   readonly viewport: PreviewViewport;
   readonly onViewportChange: (viewport: PreviewViewport) => void;
@@ -256,6 +257,7 @@ function toolbarButton(content: ReactNode, label: string): ReactNode {
 /** Renders the complete preview stage: controls, honest page context, and status line. */
 export function WidgetPreview({
   config,
+  widgetType = 'announcement',
   content,
   viewport,
   onViewportChange,
@@ -268,14 +270,16 @@ export function WidgetPreview({
   const readyAnnouncements = content.status === 'ready' ? content.announcements : null;
   const [frameReloadKey, setFrameReloadKey] = useState(0);
   const srcDoc = useMemo(
-    () => (readyAnnouncements ? buildPreviewDocument(config, readyAnnouncements) : ''),
-    [config, readyAnnouncements],
+    () => (readyAnnouncements ? buildPreviewDocument(config, readyAnnouncements, widgetType) : ''),
+    [config, readyAnnouncements, widgetType],
   );
   const width = PREVIEW_WIDTHS[viewport];
   const announcementCount = readyAnnouncements?.length ?? 0;
 
   let announcementSummary: string;
-  if (content.status === 'ready') {
+  if (widgetType === 'callout') {
+    announcementSummary = 'Callout';
+  } else if (content.status === 'ready') {
     announcementSummary = `${announcementCount} ${announcementCount === 1 ? 'announcement' : 'announcements'}`;
   } else if (content.status === 'loading') {
     announcementSummary = 'loading announcements';

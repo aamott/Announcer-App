@@ -19,9 +19,11 @@ import {
   normalizeMaxItems,
   type Announcement,
   type WidgetConfig,
+  type WidgetType,
 } from '@announceit/types';
 import {
   buildAnnouncementFeedMarkup,
+  buildCalloutMarkup,
   buildEffectiveCss,
   escapeHtml,
   type FeedMarkupOptions,
@@ -112,13 +114,17 @@ export function selectPreviewAnnouncements(
 export function buildPreviewDocument(
   config: WidgetConfig,
   announcements: readonly PreviewAnnouncement[],
+  type: WidgetType = 'announcement',
 ): string {
   const css = buildEffectiveCss(config);
   const markupOptions: FeedMarkupOptions = {
     feedLabel: 'Preview announcements',
     emptyMessage: 'No published announcements yet.',
   };
-  const markup = buildAnnouncementFeedMarkup(config, announcements, markupOptions);
+  const markup =
+    type === 'callout'
+      ? buildCalloutMarkup(config)
+      : buildAnnouncementFeedMarkup(config, announcements, markupOptions);
   // `customCss` is intentionally previewed through the same sanitizer the
   // runtime uses, but must not be able to terminate this document's style
   // element before the iframe sandbox takes effect.

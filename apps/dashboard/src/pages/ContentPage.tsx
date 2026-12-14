@@ -70,6 +70,10 @@ export function ContentPage() {
   const { widgets, loading: widgetsLoading } = useWidgets();
   const { announcements, loading, error, reload } = useAnnouncements();
   const actions = useAnnouncementActions(reload);
+  const announcementWidgets = useMemo(
+    () => widgets.filter((widget) => widget.type === 'announcement'),
+    [widgets],
+  );
   const { publishable, canPublishAnywhere, rolesStatus } = usePublishableWidgets(widgets);
   const accountRoles = useAccountWidgetRoles();
 
@@ -171,11 +175,11 @@ export function ContentPage() {
 
   const widgetMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const widget of widgets) map.set(widget.id, widget.name);
+    for (const widget of announcementWidgets) map.set(widget.id, widget.name);
     return map;
-  }, [widgets]);
+  }, [announcementWidgets]);
 
-  const hasWidgets = widgets.length > 0;
+  const hasWidgets = announcementWidgets.length > 0;
   const widgetOptions = useMemo(
     () => publishable.map((widget) => ({ id: widget.id, name: widget.name })),
     [publishable],
@@ -215,7 +219,7 @@ export function ContentPage() {
 
   const editing = dialog?.mode === 'edit' ? dialog.announcement : null;
   const totalCount = announcements.length;
-  const widgetCount = widgets.length;
+  const widgetCount = announcementWidgets.length;
 
   const viewProps = {
     rows: visibleRows,
@@ -269,8 +273,9 @@ export function ContentPage() {
             </div>
           ) : null}
           <p className="m-0 mt-4 text-caption">
-            {widgets.map((widget) => widget.name).join(', ')} {widgets.length === 1 ? 'is' : 'are'}{' '}
-            available as {widgets.length === 1 ? 'a destination' : 'destinations'}.
+            {announcementWidgets.map((widget) => widget.name).join(', ')}{' '}
+            {announcementWidgets.length === 1 ? 'is' : 'are'} available as{' '}
+            {announcementWidgets.length === 1 ? 'a destination' : 'destinations'}.
           </p>
         </div>
       </section>
@@ -301,7 +306,7 @@ export function ContentPage() {
               onChange={(event) => updateQuery({ widget: event.target.value })}
             >
               <option value="all">All widgets</option>
-              {widgets.map((widget) => (
+              {announcementWidgets.map((widget) => (
                 <option key={widget.id} value={widget.id}>
                   {widget.name}
                 </option>

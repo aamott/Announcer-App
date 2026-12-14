@@ -1,11 +1,11 @@
 /**
- * Canonical, environment-neutral rendering contract for announcement widgets.
+ * Canonical, environment-neutral rendering contract for public widgets.
  *
  * This package intentionally deals only in strings and typed data. Browser code
  * decides how to insert the trusted server-rendered output, while the dashboard
  * can put the same output into a sandboxed iframe.
  */
-import type { PublicAnnouncement, WidgetConfig } from '@announceit/types';
+import { safeCalloutUrl, type PublicAnnouncement, type WidgetConfig } from '@announceit/types';
 import { sanitizeCustomCss } from './sanitize-css.js';
 
 export { CUSTOM_CSS_MAX_LENGTH, sanitizeCustomCss } from './sanitize-css.js';
@@ -242,22 +242,25 @@ export const BASE_LAYOUT_CSS = `
   flex-direction: column;
   gap: var(--aw-gap);
 }
-.announceit-widget .announceit-feed article {
+.announceit-widget article {
   border: 1px solid var(--aw-border);
   border-radius: var(--aw-radius);
   padding: var(--aw-padding);
   background: var(--aw-bg);
 }
-.announceit-widget .announceit-feed h3 {
+.announceit-widget h3 {
   margin: 0 0 6px;
   font-size: var(--aw-title-size);
   color: var(--aw-accent);
 }
-.announceit-widget .announceit-feed p,
+.announceit-widget article p,
 .announceit-widget .announceit-message {
   margin: 0;
   line-height: 1.5;
 }
+.announceit-widget .announceit-callout { overflow-wrap: anywhere; }
+.announceit-widget .announceit-callout p { white-space: pre-wrap; }
+.announceit-widget .announceit-callout a { display: inline-block; margin-top: 6px; color: var(--aw-accent); text-decoration: underline; }
 `.trim();
 
 /**
@@ -314,4 +317,19 @@ export function buildAnnouncementFeedMarkup(
       : `<div class="announceit-feed" role="feed" aria-label="${feedLabel}">${items}</div>`;
 
   return `<section class="announceit-widget announceit-theme-${themeId}" data-announceit-state="${state}" aria-busy="false" role="region" aria-label="${feedLabel}">${contents}</section>`;
+}
+
+/** Produces the same escaped Callout markup for the designer and its embed. */
+export function buildCalloutMarkup(config: WidgetConfig): string {
+  const content = config.callout;
+  if (!content) return '';
+  const url = safeCalloutUrl(content.linkUrl);
+  const heading = content.heading ? `<h3>${escapeHtml(content.heading)}</h3>` : '';
+  const body = content.body ? `<p>${escapeHtml(content.body)}</p>` : '';
+  const link =
+    url && content.linkLabel
+      ? `<a href="${escapeHtml(url)}">${escapeHtml(content.linkLabel)}</a>`
+      : '';
+  if (!heading && !body && !link) return '';
+  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" aria-label="Callout"><article class="announceit-callout">${heading}${body}${link}</article></section>`;
 }

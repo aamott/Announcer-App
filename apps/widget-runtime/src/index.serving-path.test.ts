@@ -25,6 +25,7 @@ const CONFIG = {
   customCss: null,
   maxItems: null,
   restrictedMessage: 'Temporarily unavailable',
+  callout: { heading: 'Hello', body: 'Welcome', linkLabel: '', linkUrl: '' },
 };
 
 function jsonResponse(body: unknown): Response {
@@ -38,6 +39,8 @@ function stubServingPath(options: {
   readonly subscriptionMissing?: boolean;
   readonly subscriptionUnavailable?: boolean;
   readonly writeUnavailable?: boolean;
+  readonly callout?: boolean;
+  readonly domainRestricted?: boolean;
 }): string[] {
   const urls: string[] = [];
   vi.stubGlobal(
@@ -57,7 +60,10 @@ function stubServingPath(options: {
           {
             id: new URL(url).searchParams.get('id')?.slice('eq.'.length),
             owner_id: 'owner-1',
-            config: CONFIG,
+            config: options.domainRestricted
+              ? { ...CONFIG, allowedDomains: ['https://approved.test'] }
+              : CONFIG,
+            ...(options.callout && { type: 'callout' }),
             status: 'active',
             deleted_at: null,
             first_served_at: '2026-01-01T00:00:00.000Z',
@@ -144,6 +150,34 @@ describe('widget serving path PostgREST cost', () => {
       '/rest/v1/rpc/list_widget_public_announcements',
     ]);
     expect(console.info).not.toHaveBeenCalled();
+  });
+
+  it('serves a Callout through the shared domain and billing checks without a feed lookup', async () => {
+    const scripted = stubServingPath({ viewCount: 0, callout: true });
+    const res = await worker.fetch(new Request(WIDGET_URL), env, ctx());
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      widgetId: WIDGET_ID,
+      announcements: [],
+      rendered: { markup: expect.stringContaining('Hello') },
+    });
+    expect(scripted.map((url) => new URL(url).pathname)).toEqual([
+      '/rest/v1/widgets',
+      '/rest/v1/rpc/sum_owner_widget_views_since',
+    ]);
+  });
+
+  it('denies a Callout from an unapproved domain before billing or usage recording', async () => {
+    const scripted = stubServingPath({ viewCount: 0, callout: true, domainRestricted: true });
+    const request = new Request(WIDGET_URL, { headers: { Origin: 'https://other.test' } });
+
+    const res = await worker.fetch(request, env, ctx());
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ unavailable: true, state: 'unapproved-site' });
+    expect(scripted.map((url) => new URL(url).pathname)).toEqual(['/rest/v1/widgets']);
+    expect(scripted.some((url) => url.includes('/usage_events'))).toBe(false);
   });
 
   it('skips announcement loading entirely for a restricted serve', async () => {

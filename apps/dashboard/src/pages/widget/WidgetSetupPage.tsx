@@ -127,6 +127,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
           widgetId={widgetId}
           widgetName={widget.name}
           firstServedAt={widget.firstServedAt}
+          widgetType={widget.type}
         />
       </SetupFocusShell>
     );

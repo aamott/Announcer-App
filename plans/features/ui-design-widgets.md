@@ -55,6 +55,10 @@ Owner-only controls publish/restore to active, unpublish to draft, archive, rest
 
 Creation is compressed to one real input (name) — type is stated, not picked, while only one widget type exists; appearance is deferred to the designer. The schema reserves a type-picker step for future widget types; re-add it when a second type ships.
 
+## Callout
+
+Create a Callout from the widget type picker. Its widget page edits a heading, message, and optional labeled HTTP or HTTPS link, with a preview of unsaved changes. Start embed setup from the same page. Owners, widget editors, and content editors can publish changes. Viewers see the saved preview. Callouts have one content block, so they are managed on the widget page and are excluded from announcement destinations in Content.
+
 ## Widget Designer
 
 A dedicated full-screen **route** (`/widgets/:id/design`) — not a modal — entered from the widget page's Customize action. Design/Code switch, device preview widths, local draft, explicit non-navigating Save/Discard, dirty navigation and browser-unload guards. Generic across widget types — customizes container/presentation, not content items.

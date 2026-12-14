@@ -58,7 +58,7 @@ e2e/                  Playwright critical-path specs
 
 ## Widget delivery
 
-Embed once → runtime worker serves config + announcements. Usage metering (`usage_events`) is always on — it feeds analytics at launch and becomes the PAYG input at release 1.1. Billable views recorded per `plans/features/billing-payg.md`. Restricted state is enforced at the included-view allowance while PAYG is inactive, and independently at the owner-set spending cap. The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
+Embed once → runtime worker serves rendered widget content. Announcement widgets load a bounded feed. Callouts keep one content block in their widget configuration, so they skip feed and schedule reads. Usage metering (`usage_events`) is always on — it feeds analytics at launch and becomes the PAYG input at release 1.1. Billable views recorded per `plans/features/billing-payg.md`. Restricted state is enforced at the included-view allowance while PAYG is inactive, and independently at the owner-set spending cap. The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
 The runtime reads widget metadata and its owner's subscription together. If the join fails, separate reads preserve best-effort serving. The runtime and Billing status read usage through one lookup over per-widget daily totals and, for a mid-day start, the opening partial day's raw events. The raw event transaction maintains the totals. Entitlement and period selection stay in the shared billing package.
 

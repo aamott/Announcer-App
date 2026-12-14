@@ -1,8 +1,7 @@
 /**
  * Four-step widget creation wizard (WP-07).
  *
- *   1. Type      — choose a widget type. Announcement is the only Phase 1 option,
- *                  but the step is data-driven so future types drop in cleanly.
+ *   1. Type      — choose Announcement or Callout.
  *   2. Name      — name the widget.
  *   3. Appearance— a sensible default theme is applied now; full design happens
  *                  afterward in the widget's routed designer (designer, WP-16).
@@ -18,7 +17,7 @@ import { Link } from 'react-router-dom';
 import type { Widget, WidgetType } from '@announceit/types';
 import { Button, Dialog, Input, StatusMessage } from '@announceit/ui';
 
-/** Selectable widget types. Phase 1 exposes only `announcement` (others deferred). */
+/** Widget types available in the dashboard. */
 interface WidgetTypeOption {
   readonly type: WidgetType;
   readonly label: string;
@@ -30,6 +29,11 @@ const WIDGET_TYPE_OPTIONS: readonly WidgetTypeOption[] = [
     type: 'announcement',
     label: 'Announcement',
     description: 'Show a feed of announcements, updates, and news on your site.',
+  },
+  {
+    type: 'callout',
+    label: 'Callout',
+    description: 'Show a focused message with a title, text, and optional link.',
   },
 ];
 
@@ -168,19 +172,26 @@ export function CreateWidgetWizard({
 
         {step === 4 && created ? (
           <>
-            <StatusMessage tone="success">
-              “{created.name}” was created. Guided setup will walk you through putting it on your
-              website and confirming the first browser-embed serve.
-            </StatusMessage>
+            <StatusMessage tone="success">“{created.name}” was created.</StatusMessage>
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               <h3 className="font-semibold">Next step</h3>
               <p className="m-0 text-caption text-muted">
-                Setup opens in a focused mode. You can leave and come back — it resumes where you
-                stopped.
+                {created.type === 'callout'
+                  ? 'Add your message and preview it before installing the embed.'
+                  : 'Setup opens in a focused mode. You can leave and come back — it resumes where you stopped.'}
               </p>
               <div>
-                <Link to={`/widgets/${created.id}/setup`} onClick={close}>
-                  <Button>Start guided setup</Button>
+                <Link
+                  to={
+                    created.type === 'callout'
+                      ? `/widgets/${created.id}`
+                      : `/widgets/${created.id}/setup`
+                  }
+                  onClick={close}
+                >
+                  <Button>
+                    {created.type === 'callout' ? 'Add Callout content' : 'Start guided setup'}
+                  </Button>
                 </Link>
               </div>
             </div>

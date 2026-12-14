@@ -3,6 +3,7 @@ import type { WidgetConfig } from '@announceit/types';
 import {
   BASE_LAYOUT_CSS,
   buildAnnouncementFeedMarkup,
+  buildCalloutMarkup,
   buildEffectiveCss,
   CSS_VAR_BY_TOKEN,
   isSafeTokenValue,
@@ -56,6 +57,36 @@ describe('widget renderer', () => {
     expect(markup).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(markup).toContain('&#39;&quot;&amp;&lt;&gt;');
     expect(markup).not.toContain('<script>alert(1)</script>');
+  });
+
+  it('escapes Callout fields and emits only safe links', () => {
+    const markup = buildCalloutMarkup({
+      ...config,
+      callout: {
+        heading: '<img src=x>',
+        body: `A & B <script>`,
+        linkLabel: 'Read "more"',
+        linkUrl: 'https://example.com/?a=1&b=2',
+      },
+    });
+
+    expect(markup).toContain('&lt;img src=x&gt;');
+    expect(markup).toContain('A &amp; B &lt;script&gt;');
+    expect(markup).toContain('Read &quot;more&quot;');
+    expect(markup).toContain('href="https://example.com/?a=1&amp;b=2"');
+    expect(markup).not.toContain('<script>');
+
+    const unsafe = buildCalloutMarkup({
+      ...config,
+      callout: {
+        heading: 'Safe text',
+        body: '',
+        linkLabel: 'Click',
+        linkUrl: 'javascript:alert(1)',
+      },
+    });
+    expect(unsafe).not.toContain('<a ');
+    expect(unsafe).not.toContain('javascript:');
   });
 
   it('returns an accessible empty-feed state', () => {

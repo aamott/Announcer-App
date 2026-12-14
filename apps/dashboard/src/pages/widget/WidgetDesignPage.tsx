@@ -54,6 +54,7 @@ function WidgetDesignBody({ widgetId }: { readonly widgetId: string }) {
     <WidgetDesigner
       widgetId={widget.id}
       widgetName={widget.name}
+      widgetType={widget.type}
       config={widget.config}
       canEdit={canEdit}
       onSave={handleSave}

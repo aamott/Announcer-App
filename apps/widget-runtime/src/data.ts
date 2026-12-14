@@ -11,7 +11,11 @@ import {
   type PublicAnnouncement,
   type WidgetRuntimePayload,
 } from '@announceit/types';
-import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import {
+  buildAnnouncementFeedMarkup,
+  buildCalloutMarkup,
+  buildEffectiveCss,
+} from '@announceit/widget-renderer';
 import { logBillingOperation } from './billing-telemetry.js';
 import type { Env } from './env.js';
 import {
@@ -62,10 +66,6 @@ export async function buildWidgetRuntimePayload(
   widget: WidgetRow,
   defaultTtl: number,
 ): Promise<WidgetRuntimePayload> {
-  const announcementStartedAt = performance.now();
-  const announcements = await fetchPublishedAnnouncements(env, widget.id, widget.config.maxItems);
-  logBillingOperation('announcement_read', 'ok', announcementStartedAt);
-  const cappedAnnouncements = capAnnouncements(announcements, widget.config.maxItems);
   // The canonical renderer sanitizes collaborator CSS and escapes
   // announcement fields, so the embed loader receives one trusted rendering
   // contract rather than rebuilding user content in the browser. Raw config
@@ -73,14 +73,26 @@ export async function buildWidgetRuntimePayload(
   // not trusted rendering input.
   const config = { ...widget.config };
   delete config.allowedDomains;
+  const isCallout = widget.type === 'callout';
+  let announcements: PublicAnnouncement[] = [];
+  if (!isCallout) {
+    const started = performance.now();
+    const published = await fetchPublishedAnnouncements(env, widget.id, config.maxItems);
+    logBillingOperation('announcement_read', 'ok', started);
+    announcements = capAnnouncements(published, config.maxItems);
+  }
+  const markup = isCallout
+    ? buildCalloutMarkup(config)
+    : buildAnnouncementFeedMarkup(config, announcements);
+  const hasContent = isCallout ? markup.length > 0 : announcements.length > 0;
   return {
     widgetId: widget.id,
     config,
-    announcements: cappedAnnouncements,
+    announcements,
     rendered: {
       css: buildEffectiveCss(config),
-      markup: buildAnnouncementFeedMarkup(config, cappedAnnouncements),
-      state: cappedAnnouncements.length === 0 ? 'empty' : 'content',
+      markup,
+      state: hasContent ? 'content' : 'empty',
     },
     cacheTtlSeconds: defaultTtl,
   };

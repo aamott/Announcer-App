@@ -74,6 +74,23 @@ describe('CreateWidgetWizard', () => {
     expect(screen.getByText(/resumes where you stopped/)).toBeInTheDocument();
   });
 
+  it('offers Callout and sends its success action to the widget content surface', async () => {
+    const callout = { ...createdWidget, type: 'callout' as const };
+    setup({ onCreate: vi.fn(async () => callout) });
+    expect(screen.getByRole('radio', { name: /Callout/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Callout/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.change(screen.getByLabelText('Widget name'), {
+      target: { value: 'Homepage message' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create widget' }));
+    expect(await screen.findByRole('link', { name: 'Add Callout content' })).toHaveAttribute(
+      'href',
+      '/widgets/new-widget-id',
+    );
+  });
+
   it('requires a non-empty name before advancing', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Next' })); // to step 2

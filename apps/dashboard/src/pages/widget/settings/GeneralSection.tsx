@@ -171,29 +171,31 @@ export function GeneralSection({
         </div>
       </div>
 
-      <div className="mt-4">
-        <label className="block text-caption font-semibold text-foreground" htmlFor="max-items">
-          Items shown at once
-        </label>
-        <div className="mt-1.5">
-          <Select
-            id="max-items"
-            className="w-full max-w-48"
-            value={maxItemsKey}
-            disabled={!canEdit || busy}
-            onChange={(e) => setMaxItemsKey(e.target.value)}
-          >
-            {MAX_ITEMS_OPTIONS.map((option) => (
-              <option key={option} value={String(option)}>
-                {option}
-              </option>
-            ))}
-          </Select>
+      {widget.type === 'announcement' ? (
+        <div className="mt-4">
+          <label className="block text-caption font-semibold text-foreground" htmlFor="max-items">
+            Items shown at once
+          </label>
+          <div className="mt-1.5">
+            <Select
+              id="max-items"
+              className="w-full max-w-48"
+              value={maxItemsKey}
+              disabled={!canEdit || busy}
+              onChange={(e) => setMaxItemsKey(e.target.value)}
+            >
+              {MAX_ITEMS_OPTIONS.map((option) => (
+                <option key={option} value={String(option)}>
+                  {option}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <p className="m-0 mt-1 text-micro text-muted">
+            Shows 15 by default. Choose from 1 to 25. Saved announcements remain editable.
+          </p>
         </div>
-        <p className="m-0 mt-1 text-micro text-muted">
-          Shows 15 by default. Choose from 1 to 25. Saved announcements remain editable.
-        </p>
-      </div>
+      ) : null}
 
       <div className="mt-4">
         <label
