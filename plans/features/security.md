@@ -38,6 +38,10 @@ Public lifecycle responses are deliberately generic: draft renders nothing, whil
 
 First-served browser classification uses cross-site `Origin`/`Referer` plus consistent browser fetch metadata when present. Those headers are spoofable; the timestamp is onboarding evidence only and must never become an authorization, fraud, or billing boundary.
 
+## Custom CSS trust boundary
+
+Custom CSS is trusted-collaborator input, sanitized through the canonical effective-CSS pipeline rather than raw HTML/script injection. Host-affecting selectors/properties are a host-page integrity concern; the warn-versus-block policy is explicitly open and owned with the embed/CSS-workbench contract in `embed-ux.md`.
+
 ## Widget abuse detection
 
 Flag: excessive traffic, automated traffic, invalid requests.

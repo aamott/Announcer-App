@@ -274,16 +274,30 @@ def seg_control(options, active, label, extra_class=''):
 def header(mode='design', mobile=False):
     design_active = 'bg-primary text-primary-contrast' if mode == 'design' else 'text-muted hover:text-foreground'
     code_active = 'bg-primary text-primary-contrast' if mode == 'code' else 'text-muted hover:text-foreground'
-    design_href = 'designer-desktop.html'
-    code_href = 'designer-code-mode.html'
+    if mobile:
+        design_href = 'designer-mobile.html'
+        code_href = 'designer-mobile-code-keyboard.html'
+    else:
+        design_href = 'designer-desktop.html'
+        code_href = 'designer-code-mode.html'
+
+    if mode == 'design':
+        toggle_href = code_href
+        toggle_aria = 'Design mode active, switch to Code mode'
+        toggle_inner = '<span class="size-[7px] rounded-full bg-primary" aria-hidden="true"></span><span>Design</span>'
+    else:
+        toggle_href = design_href
+        toggle_aria = 'Code mode active, switch to Design mode'
+        toggle_inner = '<span>Code</span><span class="size-[7px] rounded-full bg-primary" aria-hidden="true"></span>'
+
     return f'''
-<header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-canvas px-3 md:gap-3 md:px-4">
-  <a href="widget.html" class="flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground" aria-label="Back to Holiday Sale Banner">
+<header class="sticky top-0 z-30 flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-canvas px-2 md:h-14 md:gap-3 md:px-4">
+  <a href="widget.html" class="flex shrink-0 items-center gap-1.5 rounded-control px-1.5 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground md:px-2 md:py-1.5 md:text-caption" aria-label="Back to Holiday Sale Banner">
     <span aria-hidden="true">←</span>
     <span class="hidden sm:inline">Holiday Sale Banner</span>
   </a>
   <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
-  <h1 class="min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+  <h1 class="min-w-0 flex-1 truncate text-micro font-semibold text-foreground md:text-body">
     <span class="md:hidden">Customize</span>
     <span class="hidden md:inline"><span class="text-muted">Customize: </span>Holiday Sale Banner</span>
   </h1>
@@ -291,21 +305,25 @@ def header(mode='design', mobile=False):
     <a href="{design_href}" role="radio" aria-checked="{'true' if mode == 'design' else 'false'}" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback {design_active} md:px-2.5">Design</a>
     <a href="{code_href}" role="radio" aria-checked="{'true' if mode == 'code' else 'false'}" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback {code_active} md:px-2.5">&lt;/&gt; Code</a>
   </div>
+  <a href="{toggle_href}" class="flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-subtle px-1.5 text-micro font-semibold text-primary md:hidden" aria-label="{toggle_aria}">
+    {toggle_inner}
+  </a>
   <span class="hidden shrink-0 items-center gap-1.5 rounded-full border border-warning bg-surface px-2.5 py-1 text-micro font-semibold text-warning sm:inline-flex" title="You have unsaved changes">
     <span class="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true"></span>Unsaved changes
   </span>
-  <span class="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning sm:hidden" title="Unsaved changes" aria-label="Unsaved changes"></span>
+  <span class="inline-flex size-2 shrink-0 rounded-full bg-warning sm:hidden" title="Unsaved changes" aria-label="Unsaved changes"></span>
   <span class="hidden shrink-0 text-micro text-muted xl:inline">Applies to your live embed immediately</span>
   <button type="button" class="hidden shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-danger md:inline-flex">
     <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A4.5 4.5 0 0 1 8.5 1.5h.3M16 14.5a4.5 4.5 0 0 1-4.5 4h-.3" opacity="0"/><path d="M3.5 6.5 2 10l3.5 1.5M16.5 13.5 18 10l-3.5-1.5"/><path d="M5.5 8.5A4.5 4.5 0 0 1 14.5 7M14.5 11.5A4.5 4.5 0 0 1 5.5 13"/></svg>
     Discard
   </button>
-  <button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-caption font-semibold text-primary-contrast transition-feedback">
+  <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded-control bg-primary px-2 py-1 text-micro font-semibold text-primary-contrast transition-feedback md:gap-1.5 md:px-3 md:py-1.5 md:text-caption">
     <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>
     Save
   </button>
-  <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted md:hidden" aria-label="More actions — includes Discard">⋮</button>
+  <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted md:hidden" aria-label="More actions — includes Discard">⋮</button>
 </header>'''
+
 
 
 DEVICE_ICONS = {
@@ -363,7 +381,7 @@ def stage(context, device_label='960px', width=960, tokens=DRAFT, frame_min_h='m
     toolbar_context = 'owner' if context == 'light' else context
     return f'''
     {stage_toolbar(toolbar_context)}
-    <div class="flex-1 overflow-x-auto bg-canvas">
+    <div class="flex-1 overflow-x-auto overflow-y-auto bg-canvas">
       <div class="mx-auto w-max min-w-full">
         <div class="m-3 md:m-5">
           <div class="flex {frame_min_h} items-start justify-center">
@@ -383,7 +401,7 @@ def stage(context, device_label='960px', width=960, tokens=DRAFT, frame_min_h='m
 
 def annotation(text):
     return (f'<div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted">'
-            f'<strong class="font-semibold text-primary">Feedback needed:</strong> {text}</div>')
+            f'<strong class="font-semibold text-primary">Design note:</strong> {text}</div>')
 
 
 def design_panel(mobile_accordions=False):
@@ -399,8 +417,12 @@ def design_panel(mobile_accordions=False):
         theme_head = '<span class="text-caption font-semibold text-foreground">Theme</span>'
         colors_head = '<span class="text-caption font-semibold text-foreground">Colors</span>'
 
+    sheet_class = 'max-lg:h-1/2 max-lg:shrink-0 max-lg:overflow-y-auto max-lg:rounded-t-card max-lg:shadow-raised' if mobile_accordions else ''
+    sheet_handle = '<div class="flex h-5 shrink-0 items-start justify-center pt-1 lg:hidden" aria-hidden="true"><span class="h-1 w-9 rounded-full bg-border"></span></div>' if mobile_accordions else ''
+
     return f'''
-  <aside class="order-2 flex w-full flex-col border-t border-border bg-surface lg:order-1 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-[340px] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-t-0 xl:w-[360px]" aria-label="Design controls">
+  <aside class="order-2 flex w-full flex-col border-t border-border bg-surface {sheet_class} lg:order-1 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-[340px] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-t-0 xl:w-[360px]" aria-label="Design controls">
+    {sheet_handle}
     <div class="flex-1 px-4 py-4">
 
       <section aria-label="Theme">
@@ -437,20 +459,29 @@ def design_panel(mobile_accordions=False):
         <div class="pt-2 text-micro text-muted">Font family, base size, title size — sliders + curated select in the real build.</div>
       </details>
       <details class="mt-2 rounded-card border border-border bg-canvas px-3 py-2.5">
-        <summary class="cursor-pointer list-none text-caption font-semibold text-foreground"><span class="mr-1 text-muted">▸</span>Layout &amp; spacing <span class="ml-1 text-micro font-normal text-muted">(2)</span></summary>
-        <div class="pt-2 text-micro text-muted">Item spacing, item padding — slider + number combos.</div>
+        <summary class="cursor-pointer list-none text-caption font-semibold text-foreground"><span class="mr-1 text-muted">▸</span>Layout &amp; spacing <span class="ml-1 text-micro font-normal text-muted">(4)</span></summary>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <label class="block text-micro font-semibold text-foreground">Include up to
+            <input type="number" min="1" max="25" value="10" class="mt-1 h-8 w-full rounded-control border border-border bg-surface px-2 font-mono text-micro text-foreground" aria-label="Include up to items">
+          </label>
+          <label class="block text-micro font-semibold text-foreground">Visible at once
+            <select class="mt-1 h-8 w-full rounded-control border border-border bg-surface px-2 text-micro text-foreground" aria-label="Visible at once"><option>1</option><option selected>3</option><option>5</option></select>
+          </label>
+        </div>
+        <p class="m-0 mt-1.5 text-micro text-muted">Count is layout-owned here; the platform still validates the legacy 1–25 payload guardrail. Item spacing and item padding use slider + number combos in the real build.</p>
       </details>
 
       <a href="designer-code-mode.html" class="mt-5 flex items-center justify-center gap-2 rounded-card border border-border bg-canvas px-3 py-2.5 text-caption font-semibold text-foreground transition-feedback hover:border-primary">
         <span aria-hidden="true">&lt;/&gt;</span> Custom CSS — power path
       </a>
-      <p class="mt-2 text-center text-micro text-muted">Name, items shown, and restricted message live in <a class="font-semibold text-primary underline underline-offset-2" href="widget-settings.html">widget Settings</a> — the designer is design-only.</p>
+      <p class="mt-2 text-center text-micro text-muted">Name, domains, lifecycle, and restricted message live in <a class="font-semibold text-primary underline underline-offset-2" href="widget-settings.html">widget Settings</a>. Item count is layout-owned here.</p>
     </div>
   </aside>'''
 
 
 def mockup_bar(active):
     links = [('desktop', 'designer-desktop.html'), ('mobile', 'designer-mobile.html'),
+             ('mobile code', 'designer-mobile-code-keyboard.html'),
              ('code mode', 'designer-code-mode.html'), ('dark context', 'designer-dark-context.html')]
     parts = ''.join(
         f'<a class="text-primary underline" href="{href}">{label}</a>' if label != active
@@ -464,7 +495,7 @@ def mockup_bar(active):
 
 
 def page(title, body, active):
-    return f'''<!doctype html>
+    html = f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -478,7 +509,161 @@ def page(title, body, active):
 </body>
 </html>
 '''
+    # Generated conditional fragments can otherwise leave whitespace-only lines.
+    return '\n'.join(line.rstrip() for line in html.splitlines()) + '\n'
 
+
+
+# ---------------------------------------------------------------------------
+# Final mobile Code-mode keyboard state
+# ---------------------------------------------------------------------------
+def mobile_code_keyboard_header():
+    """Static compact mobile header inside the simulated phone, independent of browser width."""
+    return """
+<header class="flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-canvas px-2">
+  <a href="widget.html" class="flex shrink-0 items-center rounded-control px-1 py-1 text-micro font-semibold text-muted" aria-label="Back to Holiday Sale Banner">←</a>
+  <h1 class="min-w-0 flex-1 truncate text-micro font-semibold text-foreground">Customize</h1>
+  <a href="designer-mobile.html" class="flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-subtle px-1.5 text-micro font-semibold text-primary" aria-label="Code mode active, switch to Design mode">
+    <span>Code</span><span class="size-[7px] rounded-full bg-primary" aria-hidden="true"></span>
+  </a>
+  <span class="inline-flex size-2 shrink-0 rounded-full bg-warning" title="Unsaved changes" aria-label="Unsaved changes"></span>
+  <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded-control bg-primary px-2 py-1 text-micro font-semibold text-primary-contrast">
+    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>
+    Save
+  </button>
+  <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted" aria-label="More actions — includes Discard">⋮</button>
+</header>"""
+
+
+def mobile_keyboard_preview():
+    """Compressed live host-page preview shown above the editor while the keyboard is open."""
+    return """
+      <div class="h-full overflow-hidden" style="background:#fbf4e8;color:#342820;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <div class="px-3 pt-2">
+          <div class="h-1.5 w-24 rounded-full" style="background:#8a7154;"></div>
+          <div class="mt-1.5 h-2.5 w-4/5 rounded-full" style="background:#e6d5b8;"></div>
+          <section class="mt-2 rounded-md p-2" aria-label="Live widget preview" style="background:#14171c;color:#eef1f5;border:1px solid #2b313b;border-radius:4px;">
+            <h3 style="margin:0;font-size:12px;line-height:1.25;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fa5252;">Holiday sale: 25% off everything</h3>
+            <p style="margin:4px 0 0;font-size:10px;line-height:1.4;">Use code HOLIDAY25 — ends Dec 24.</p>
+            <div style="margin-top:6px;border-top:1px solid #2b313b;padding-top:5px;">
+              <h3 style="margin:0;font-size:11px;line-height:1.25;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fa5252;">Extended holiday hours</h3>
+            </div>
+          </section>
+          <div class="mt-2 h-1.5 w-3/5 rounded-full" style="background:#e6d5b8;"></div>
+        </div>
+      </div>"""
+
+
+def mobile_keyboard_editor():
+    """Monaco-only mobile editor: no extra panel chrome between divider and keyboard."""
+    rows = [
+        (1, '<span style="color:#6a9955;">/* announceit:design-tokens — generated */</span>'),
+        (2, '<span style="color:#d7ba7d;">.announceit-widget</span> <span style="color:#c586c0;">{</span>'),
+        (3, '  <span style="color:#9cdcfe;">--aw-bg</span>: <span style="color:#ce9178;">#14171c</span>;'),
+        (4, '  <span style="color:#9cdcfe;">--aw-text</span>: <span style="color:#ce9178;">#eef1f5</span>;'),
+        (5, '  <span style="color:#9cdcfe;">--aw-accent</span>: <span style="color:#ce9178;">#fa5252</span>;'),
+        (6, '<span style="color:#c586c0;">}</span>'),
+        (7, ''),
+        (8, '<span style="color:#d7ba7d;">.announceit-feed h3</span> <span style="color:#c586c0;">{</span>'),
+        (9, '  <span style="color:#9cdcfe;">text-transform</span>: <span style="color:#ce9178;">uppercase</span>;'),
+        (10, '  <span style="color:#9cdcfe;">letter-spacing</span>: <span style="color:#ce9178;">0.04em</span>;'),
+        (11, '<span style="color:#c586c0;">}</span>'),
+        (12, ''),
+        (13, '<span style="color:#d7ba7d;">.announceit-feed article</span> <span style="color:#c586c0;">{</span>'),
+        (14, '  <span style="color:#9cdcfe;text-decoration:underline wavy #f44747;text-underline-offset:3px;">colour</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">: <span style="color:#ce9178;">#fff</span>;</span>'),
+        (15, '  <span style="color:#9cdcfe;">box-shadow</span>: <span style="color:#ce9178;">0 4px 14px rgb(0 0 0 / 35%</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">;</span><span class="ml-1 inline-block h-3 w-px align-middle" style="background:#d4d4d4;"></span>'),
+    ]
+    body = ''.join(
+        f'<div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">{n}</span>'
+        f'<span class="whitespace-pre">{inner}</span></div>'
+        for n, inner in rows
+    )
+    return f"""
+      <div class="h-full overflow-hidden font-mono text-[10.5px] leading-[1.55]" style="background:#1e1e1e;color:#d4d4d4;">
+        <div class="h-full overflow-x-auto px-0 py-1.5">{body}</div>
+      </div>"""
+
+
+def keyboard_visual():
+    """Static mobile keyboard silhouette. It represents OS chrome, not app UI."""
+    row1 = ''.join('<span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span>' for _ in range(10))
+    row2 = ''.join('<span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span>' for _ in range(9))
+    row3 = ''.join('<span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span>' for _ in range(7))
+    return f"""
+      <div class="h-[244px] shrink-0 border-t border-border bg-canvas px-2 pb-2 pt-1.5" aria-label="Simulated mobile keyboard">
+        <div class="flex h-6 items-center gap-2 border-b border-border text-micro text-muted">
+          <span class="font-semibold">“Holiday”</span><span>sale</span><span>25%</span>
+          <span class="ml-auto">⌄</span>
+        </div>
+        <div class="mt-2 flex gap-1">{row1}</div>
+        <div class="mt-1.5 flex gap-1 px-3">{row2}</div>
+        <div class="mt-1.5 flex gap-1 px-7">{row3}</div>
+        <div class="mt-1.5 flex gap-1.5">
+          <span class="h-7 w-12 rounded-[4px] bg-surface shadow-card"></span>
+          <span class="h-7 flex-1 rounded-[4px] bg-surface shadow-card"></span>
+          <span class="h-7 w-16 rounded-[4px] bg-primary shadow-card"></span>
+        </div>
+      </div>"""
+
+
+mobile_code_keyboard_body = f"""
+<main class="min-h-screen bg-canvas px-3 py-4 md:px-6 md:py-6">
+  <div class="mx-auto grid max-w-[1060px] grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+    <div class="mx-auto flex w-full max-w-[390px] flex-col overflow-hidden rounded-[24px] border border-border bg-canvas shadow-raised" style="height:min(780px, calc(100dvh - 2rem));" aria-label="Final mobile Code mode with keyboard open">
+      {mobile_code_keyboard_header()}
+      <div class="h-[136px] shrink-0">{mobile_keyboard_preview()}</div>
+      <div class="h-[5px] shrink-0" style="background:linear-gradient(to bottom,rgb(255 255 255/.68),rgb(0 0 0/.24) 34%,rgb(0 0 0/.72) 52%,rgb(0 0 0/.24) 68%,rgb(255 255 255/.2));" aria-hidden="true"></div>
+      <div class="min-h-0 flex-1">{mobile_keyboard_editor()}</div>
+      {keyboard_visual()}
+    </div>
+
+    <section class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card" aria-labelledby="mobile-code-final-h">
+      <p class="m-0 text-micro font-semibold uppercase tracking-wider text-primary">Final direction · mobile only</p>
+      <h1 id="mobile-code-final-h" class="m-0 mt-1 text-title font-semibold text-foreground">Code mode with keyboard open</h1>
+      <p class="m-0 mt-2 max-w-[68ch] text-caption text-muted">
+        Approved composition: skinny global header → live preview → exact 5px neutral divider → Monaco → keyboard.
+        The outer designer does not scroll. Preview and Monaco are sibling regions; only their own content may scroll.
+      </p>
+
+      <div class="mt-4 grid gap-3 md:grid-cols-2">
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <h2 class="m-0 text-caption font-semibold text-foreground">Header contract</h2>
+          <ul class="m-0 mt-2 list-none space-y-1.5 p-0 text-micro text-muted">
+            <li><strong class="text-foreground">Mode pill:</strong> mobile shows only the current mode — <code>● Design</code> or <code>Code ●</code>. Tap toggles; animation moves the knob/word.</li>
+            <li><strong class="text-foreground">Accessibility:</strong> accessible name includes state and destination — “Code mode active, switch to Design mode.”</li>
+            <li><strong class="text-foreground">Save:</strong> stays explicit in the header.</li>
+            <li><strong class="text-foreground">Overflow ⋮:</strong> contains Discard changes, Preview without custom CSS, and secondary options.</li>
+          </ul>
+        </div>
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <h2 class="m-0 text-caption font-semibold text-foreground">Layout contract</h2>
+          <ul class="m-0 mt-2 list-none space-y-1.5 p-0 text-micro text-muted">
+            <li>Preview receives roughly <code>clamp(64px, 28%, 160px)</code> of post-keyboard space; editor takes the remainder.</li>
+            <li>The 5px divider is visual only — a neutral dual-edge line, never a button row and never widget-accent tinted.</li>
+            <li>Editor-local extras may use an editor toolbar when needed; global mode/save controls stay in the header.</li>
+            <li>No outer page scroll and no scrollbox inside a scrollbox.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-3 overflow-x-auto rounded-card border border-border bg-canvas p-3">
+        <h2 class="m-0 text-caption font-semibold text-foreground">Keyboard reaction matrix</h2>
+        <table class="mt-2 w-full min-w-[520px] border-collapse text-left text-micro">
+          <thead><tr class="border-b border-border text-muted"><th class="py-1 pr-3 font-semibold">State</th><th class="py-1 pr-3 font-semibold">Design mode</th><th class="py-1 font-semibold">Code mode</th></tr></thead>
+          <tbody class="align-top text-muted">
+            <tr class="border-b border-border"><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard closed</th><td class="py-1.5 pr-3">Canvas-first, half-height control sheet; Save stays visible and Discard remains in ⋮ at narrow widths.</td><td class="py-1.5">Same split composition with more editor/preview height; Discard may remain in ⋮ to preserve horizontal space.</td></tr>
+            <tr class="border-b border-border"><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard open</th><td class="py-1.5 pr-3">Active input stays directly above keyboard; unrelated controls collapse rather than nesting scroll regions.</td><td class="py-1.5">Composition shown here. Save remains visible; Discard lives in ⋮ if width is constrained.</td></tr>
+            <tr><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard closing</th><td class="py-1.5 pr-3" colspan="2">Layout expands in place; focus, selection, dirty state, and preview position are preserved.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3 rounded-card border border-dashed border-primary bg-primary-subtle p-3 text-micro text-muted">
+        <strong class="font-semibold text-primary">Implementation note:</strong> the designer root must respond to visual-viewport/keyboard resizing and own the remaining height. If the browser merely pushes the page upward, the header, divider, cursor, and keyboard alignment will drift. Invalid-CSS details and heavier editor tools belong to the keyboard-closed/workbench state, not this minimal typing state.
+      </div>
+    </section>
+  </div>
+</main>"""
 
 # ---------------------------------------------------------------------------
 # Page 1 — desktop route, light page context, mid-edit dirty state
@@ -503,18 +688,13 @@ desktop_body = f'''
 # depicted: accordions, Save visible / Discard in overflow, scrollable stage.
 # ---------------------------------------------------------------------------
 mobile_body = f'''
-<div class="flex min-h-screen flex-col">
+<div class="flex h-dvh min-h-screen flex-col overflow-hidden lg:h-auto lg:overflow-visible">
   {header('design', mobile=True)}
-  <div class="flex flex-1 flex-col lg:flex-row">
+  <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
     {design_panel(mobile_accordions=True)}
-    <main class="order-1 flex min-w-0 flex-1 flex-col lg:order-2" aria-label="Preview">
+    <main class="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-2" aria-label="Preview">
       {stage('owner', frame_min_h='min-h-[300px]')}
     </main>
-  </div>
-  <div class="bg-canvas px-3 pb-16 pt-2 md:px-5">
-    {annotation('Resize to 360px: the 960px site frame scrolls horizontally inside the stage instead of being squished — honest previewing on a phone. Width is always labeled below the stage.')}
-    {annotation('Simple path must work on phones: Theme + Colors are the first two accordions, native color picker is a fine touch target. Save stays pinned top-right; Discard moves into the ⋮ overflow — acceptable tradeoff?')}
-    {annotation('Depicted decision: the Design/Code segmented control hides below 768px — Code mode stays reachable on phones via the “Custom CSS” button at the bottom of the panel (per the mobile position: available, never blocked). Prefer keeping the segmented control visible instead?')}
   </div>
 </div>'''
 
@@ -596,7 +776,7 @@ code_body = f'''
     <main class="order-1 flex min-w-0 flex-1 flex-col lg:order-2" aria-label="Preview">
       {stage('owner', h3_extra='text-transform:uppercase;letter-spacing:0.04em;font-size:13px;')}
       <div class="bg-canvas px-3 pb-6 md:px-5">
-        {annotation('The preview above renders WITH the (broken) custom CSS layer — the valid uppercase/letter-spacing rules applied to the titles, while the two invalid declarations were dropped by the browser. Invalid CSS is surfaced as a non-blocking status line rather than blocking save — right call?')}
+        {annotation('The preview above renders WITH the (broken) custom CSS layer — the valid uppercase/letter-spacing rules applied to the titles, while the two invalid declarations were dropped by the browser. Invalid CSS is surfaced as a non-blocking status line rather than blocking save.')}
         {annotation('Monaco follows the dashboard theme in the real build (vs-dark shown here). ⌘/Ctrl+S inside the editor triggers Save.')}
       </div>
     </main>
@@ -625,6 +805,7 @@ pages = {
     'designer-desktop.html': page('Designer — dedicated route, desktop', desktop_body, 'desktop'),
     'designer-mobile.html': page('Designer — mobile evaluation', mobile_body, 'mobile'),
     'designer-code-mode.html': page('Designer — Code mode', code_body, 'code mode'),
+    'designer-mobile-code-keyboard.html': page('Designer — mobile Code keyboard', mobile_code_keyboard_body, 'mobile code'),
     'designer-dark-context.html': page('Designer — dark page context', dark_body, 'dark context'),
 }
 for name, content in pages.items():

@@ -9,14 +9,14 @@
 <body class="bg-canvas text-foreground">
 
 <div class="flex min-h-screen flex-col">
-  
-<header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-canvas px-3 md:gap-3 md:px-4">
-  <a href="widget.html" class="flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-foreground" aria-label="Back to Holiday Sale Banner">
+
+<header class="sticky top-0 z-30 flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-canvas px-2 md:h-14 md:gap-3 md:px-4">
+  <a href="widget.html" class="flex shrink-0 items-center gap-1.5 rounded-control px-1.5 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground md:px-2 md:py-1.5 md:text-caption" aria-label="Back to Holiday Sale Banner">
     <span aria-hidden="true">←</span>
     <span class="hidden sm:inline">Holiday Sale Banner</span>
   </a>
   <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
-  <h1 class="min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+  <h1 class="min-w-0 flex-1 truncate text-micro font-semibold text-foreground md:text-body">
     <span class="md:hidden">Customize</span>
     <span class="hidden md:inline"><span class="text-muted">Customize: </span>Holiday Sale Banner</span>
   </h1>
@@ -24,20 +24,23 @@
     <a href="designer-desktop.html" role="radio" aria-checked="false" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback text-muted hover:text-foreground md:px-2.5">Design</a>
     <a href="designer-code-mode.html" role="radio" aria-checked="true" class="rounded-control px-2 py-1 text-micro font-semibold transition-feedback bg-primary text-primary-contrast md:px-2.5">&lt;/&gt; Code</a>
   </div>
+  <a href="designer-desktop.html" class="flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-subtle px-1.5 text-micro font-semibold text-primary md:hidden" aria-label="Code mode active, switch to Design mode">
+    <span>Code</span><span class="size-[7px] rounded-full bg-primary" aria-hidden="true"></span>
+  </a>
   <span class="hidden shrink-0 items-center gap-1.5 rounded-full border border-warning bg-surface px-2.5 py-1 text-micro font-semibold text-warning sm:inline-flex" title="You have unsaved changes">
     <span class="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true"></span>Unsaved changes
   </span>
-  <span class="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning sm:hidden" title="Unsaved changes" aria-label="Unsaved changes"></span>
+  <span class="inline-flex size-2 shrink-0 rounded-full bg-warning sm:hidden" title="Unsaved changes" aria-label="Unsaved changes"></span>
   <span class="hidden shrink-0 text-micro text-muted xl:inline">Applies to your live embed immediately</span>
   <button type="button" class="hidden shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-caption font-semibold text-muted transition-feedback hover:text-danger md:inline-flex">
     <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A4.5 4.5 0 0 1 8.5 1.5h.3M16 14.5a4.5 4.5 0 0 1-4.5 4h-.3" opacity="0"/><path d="M3.5 6.5 2 10l3.5 1.5M16.5 13.5 18 10l-3.5-1.5"/><path d="M5.5 8.5A4.5 4.5 0 0 1 14.5 7M14.5 11.5A4.5 4.5 0 0 1 5.5 13"/></svg>
     Discard
   </button>
-  <button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-caption font-semibold text-primary-contrast transition-feedback">
+  <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded-control bg-primary px-2 py-1 text-micro font-semibold text-primary-contrast transition-feedback md:gap-1.5 md:px-3 md:py-1.5 md:text-caption">
     <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>
     Save
   </button>
-  <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted md:hidden" aria-label="More actions — includes Discard">⋮</button>
+  <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted md:hidden" aria-label="More actions — includes Discard">⋮</button>
 </header>
   <div class="flex flex-1 flex-col lg:flex-row">
     <aside class="order-2 flex w-full flex-col border-t border-border bg-surface lg:order-1 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-[480px] lg:shrink-0 lg:border-r lg:border-t-0" aria-label="Custom CSS editor">
@@ -47,7 +50,7 @@
           <a href="#" class="ml-1 font-semibold text-primary underline underline-offset-2">Learn more</a></p>
         <button type="button" class="shrink-0 rounded-control px-1 text-caption text-muted hover:text-foreground" aria-label="Dismiss warning">✕</button>
       </div>
-      
+
     <div class="flex min-h-[420px] flex-1 flex-col" style="background:#1e1e1e;color:#d4d4d4;">
       <div class="flex items-center gap-2 px-3 py-1.5 text-micro" style="background:#252526;color:#9d9d9d;border-bottom:1px solid #333;">
         <span class="font-semibold" style="color:#d4d4d4;">custom-css</span>
@@ -70,8 +73,8 @@
       </div>
     </aside>
     <main class="order-1 flex min-w-0 flex-1 flex-col lg:order-2" aria-label="Preview">
-      
-    
+
+
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 py-2 md:px-4">
       <div class="inline-flex shrink-0 rounded-control border border-border bg-canvas p-0.5" role="radiogroup" aria-label="Preview device width"><button type="button" role="radio" aria-checked="true" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold bg-primary text-primary-contrast"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg><span class="hidden md:inline">Desktop</span><span class="sr-only md:hidden">Desktop</span></button><button type="button" role="radio" aria-checked="false" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.5"/><path d="M8.5 14.5h3"/></svg><span class="hidden md:inline">Tablet</span><span class="sr-only md:hidden">Tablet</span></button><button type="button" role="radio" aria-checked="false" class="flex items-center gap-1.5 rounded-control px-2 py-1 text-micro font-semibold text-muted transition-feedback hover:text-foreground"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.5"/><path d="M9 14.5h2"/></svg><span class="hidden md:inline">Mobile</span><span class="sr-only md:hidden">Mobile</span></button></div>
       <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
@@ -81,11 +84,11 @@
         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 8A6.5 6.5 0 1 0 17 11.5"/><path d="M16.5 3.5v4h-4"/></svg>
       </button>
     </div>
-    <div class="flex-1 overflow-x-auto bg-canvas">
+    <div class="flex-1 overflow-x-auto overflow-y-auto bg-canvas">
       <div class="mx-auto w-max min-w-full">
         <div class="m-3 md:m-5">
           <div class="flex min-h-[560px] items-start justify-center">
-            
+
       <div class="shrink-0" style="width:960px;max-width:none;" data-device-frame>
         <div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
           <div class="border-b border-border bg-surface px-3 py-2">
@@ -102,7 +105,7 @@
               </div>
             </div>
           </div>
-          
+
       <div class="h-[560px] overflow-hidden" style="background:#fbf4e8;color:#342820;font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
         <nav class="mx-auto flex max-w-[880px] items-center gap-5 px-5 py-4" aria-label="Simulated bakery navigation">
           <span style="font-size:18px;font-weight:850;letter-spacing:-0.02em;">Riverstone Bakery</span>
@@ -160,12 +163,12 @@
       <span class="ml-auto hidden md:inline">scrolls horizontally when the frame is wider than your screen — the preview is never squished</span>
     </div>
       <div class="bg-canvas px-3 pb-6 md:px-5">
-        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Feedback needed:</strong> The preview above renders WITH the (broken) custom CSS layer — the valid uppercase/letter-spacing rules applied to the titles, while the two invalid declarations were dropped by the browser. Invalid CSS is surfaced as a non-blocking status line rather than blocking save — right call?</div>
-        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Feedback needed:</strong> Monaco follows the dashboard theme in the real build (vs-dark shown here). ⌘/Ctrl+S inside the editor triggers Save.</div>
+        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Design note:</strong> The preview above renders WITH the (broken) custom CSS layer — the valid uppercase/letter-spacing rules applied to the titles, while the two invalid declarations were dropped by the browser. Invalid CSS is surfaced as a non-blocking status line rather than blocking save.</div>
+        <div class="mt-3 rounded-card border border-dashed border-primary bg-surface p-2.5 text-micro text-muted"><strong class="font-semibold text-primary">Design note:</strong> Monaco follows the dashboard theme in the real build (vs-dark shown here). ⌘/Ctrl+S inside the editor triggers Save.</div>
       </div>
     </main>
   </div>
 </div>
-<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-1.5 text-micro text-muted opacity-90 shadow-card backdrop-blur"><span class="font-semibold text-foreground">Designer:</span><a class="text-primary underline" href="designer-desktop.html">desktop</a><a class="text-primary underline" href="designer-mobile.html">mobile</a><span class="font-semibold text-foreground">code mode</span><a class="text-primary underline" href="designer-dark-context.html">dark context</a><a class="text-primary underline" href="widget.html">widget.html</a><a class="text-primary underline" href="index.html">← index</a></nav>
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-1.5 text-micro text-muted opacity-90 shadow-card backdrop-blur"><span class="font-semibold text-foreground">Designer:</span><a class="text-primary underline" href="designer-desktop.html">desktop</a><a class="text-primary underline" href="designer-mobile.html">mobile</a><a class="text-primary underline" href="designer-mobile-code-keyboard.html">mobile code</a><span class="font-semibold text-foreground">code mode</span><a class="text-primary underline" href="designer-dark-context.html">dark context</a><a class="text-primary underline" href="widget.html">widget.html</a><a class="text-primary underline" href="index.html">← index</a></nav>
 </body>
 </html>
