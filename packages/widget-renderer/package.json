@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./design-preview": "./src/design-preview.ts"
   },
   "scripts": {
     "test": "vitest run"

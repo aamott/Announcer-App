@@ -20,11 +20,13 @@ export interface CodeEditorProps {
   readonly onCssChange: (text: string) => void;
   /** Ctrl/Cmd+S muscle memory inside Monaco triggers the same explicit Save. */
   readonly onSave: () => void;
+  readonly autoFocus?: boolean;
 }
 
 /** Imperative insertion surface used by the selector reference. */
 export interface CodeEditorHandle {
   readonly insertText: (text: string) => void;
+  readonly focus: () => void;
 }
 
 const MONACO_OPTIONS = {
@@ -62,7 +64,7 @@ function useDashboardDarkMode(): boolean {
 }
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { cssText, onCssChange, onSave },
+  { cssText, onCssChange, onSave, autoFocus },
   ref,
 ) {
   const dark = useDashboardDarkMode();
@@ -73,6 +75,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   }, [onSave]);
 
   useImperativeHandle(ref, () => ({
+    focus() {
+      editorRef.current?.focus();
+    },
     insertText(text) {
       const editor = editorRef.current;
       if (!editor) return;
@@ -86,6 +91,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   const handleMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
+    if (autoFocus) editor.focus();
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current());
     const completions = monaco.languages.registerCompletionItemProvider('css', {
       triggerCharacters: ['-'],

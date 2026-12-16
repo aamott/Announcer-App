@@ -6,6 +6,7 @@
  */
 import { expect, isConfigured, SEEDED_WIDGET_ID, test } from './fixtures/auth.fixture.js';
 import { clickRadioLabel } from './helpers/utils.js';
+import { pathToFileURL } from 'node:url';
 
 // These tests need both a Supabase URL and anon key; skip when either is absent.
 test.skip(!isConfigured, 'Supabase env vars are not configured');
@@ -52,5 +53,48 @@ test.describe('widget designer route', () => {
 
     await clickRadioLabel(authedPage, 'Custom page background');
     await expect(authedPage.getByLabel('Custom page background color')).toBeVisible();
+  });
+
+  test('downloads a working offline preview and imports CSS for review', async ({
+    authedPage,
+    browser,
+  }, testInfo) => {
+    await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
+    const menu = authedPage.getByRole('button', { name: /more designer actions/i });
+    await menu.click();
+    const [preview] = await Promise.all([
+      authedPage.waitForEvent('download'),
+      authedPage.getByRole('menuitem', { name: 'Download local preview' }).click(),
+    ]);
+    const html = testInfo.outputPath('announceit-preview.html');
+    await preview.saveAs(html);
+
+    const offline = await browser.newContext({ offline: true });
+    try {
+      const page = await offline.newPage();
+      await page.goto(pathToFileURL(html).href);
+      const widget = page.frameLocator('iframe').locator('.announceit-widget');
+      await expect(widget).toContainText('New this week');
+      await page.getByLabel('Custom CSS').fill('.announceit-widget { border: 4px solid red; }');
+      await expect(widget).toHaveCSS('border-top-width', '4px');
+      await expect(widget).toHaveCSS('border-top-color', 'rgb(255, 0, 0)');
+      const [patch] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Download CSS changes for review' }).click(),
+      ]);
+      const json = testInfo.outputPath('announceit-design.json');
+      await patch.saveAs(json);
+      await authedPage.locator('input[type=file]').setInputFiles(json);
+      await expect(authedPage.getByText('Review the imported CSS', { exact: false })).toBeVisible();
+      await expect(authedPage.getByText('Unsaved changes')).toBeVisible();
+      await expect(
+        authedPage
+          .frameLocator('iframe[title="Widget preview"]')
+          .locator('.announceit-widget')
+          .first(),
+      ).toHaveCSS('border-top-width', '4px');
+    } finally {
+      await offline.close();
+    }
   });
 });

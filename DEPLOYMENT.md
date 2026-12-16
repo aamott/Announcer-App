@@ -224,6 +224,8 @@ Choose an available evaluation interval within the window and an approved notifi
 
 ## GitHub Actions CI/CD
 
+Before deploying an API Worker with `get_widget_preview`, apply its preview RPC migration to that environment's Supabase project. The dashboard build emits the matching standalone renderer at `/widget-preview-v1.js`. The API tool returns the dashboard URL for its renderer revision. Increment the version in `packages/widget-renderer/src/preview-version.ts` when the renderer or offline contract changes. Validate the linked artifact and a local review round trip after the Pages and Worker deployments agree on the version.
+
 This repository includes two workflows.
 
 ### CI — `.github/workflows/ci.yml`

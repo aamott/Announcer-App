@@ -248,6 +248,18 @@ export async function updateWidgetConfig(
   throw new WidgetConfigConflictError();
 }
 
+/** Commits a reviewed design only against the exact configuration reviewed. */
+export async function saveReviewedWidgetConfig(
+  client: SupabaseClient,
+  id: string,
+  patch: Partial<WidgetConfig>,
+  reviewedConfig: WidgetConfig,
+): Promise<Widget> {
+  const saved = await writeConfigCas(client, id, { ...reviewedConfig, ...patch }, reviewedConfig);
+  if (!saved) throw new WidgetConfigConflictError();
+  return saved;
+}
+
 /** Renames a widget and returns the updated row. */
 export async function renameWidget(
   client: SupabaseClient,

@@ -10,7 +10,16 @@
  * editable here, and survive concurrent Settings writes through the shared
  * optimistic merge helper. Presentation counts are Designer-owned.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from 'react';
 import { useBlocker } from 'react-router-dom';
 import { isFeedWidgetType, type WidgetConfig, type WidgetType } from '@announceit/types';
 import { ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
@@ -24,6 +33,8 @@ import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
 import { usePreviewPreferences } from './previewPreferences.js';
 import { cssIssueSummary } from './cssValidation.js';
+import { composeCss } from './codeSync.js';
+import { downloadLocalDesign, readLocalDesign } from './downloadPreview.js';
 import { useMediaQuery } from './useMediaQuery.js';
 import { CodeTools } from './CodeTools.js';
 import type { CodeEditorHandle } from './CodeEditor.js';
@@ -33,10 +44,11 @@ export interface WidgetDesignerProps {
   readonly widgetName: string;
   readonly config: WidgetConfig;
   readonly widgetType?: WidgetType;
+  readonly active?: boolean;
   /** Editors/owners receive edit controls; other deep-linked roles get read-only. */
   readonly canEdit: boolean;
   /** Persists the config and returns the authoritative saved document; rejects to surface an error. */
-  readonly onSave: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
+  readonly onSave: (patch: WidgetDesignPatch, reviewed?: WidgetConfig) => Promise<WidgetConfig>;
 }
 
 const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
@@ -109,6 +121,7 @@ export function WidgetDesigner({
   widgetName,
   config,
   widgetType = 'announcement',
+  active = false,
   canEdit,
   onSave,
 }: WidgetDesignerProps) {
@@ -130,6 +143,10 @@ export function WidgetDesigner({
   const [previewWithoutCustomCss, setPreviewWithoutCustomCss] = useState(false);
   const [codeWarningDismissed, setCodeWarningDismissed] = useState(readCodeWarningDismissed);
   const codeEditorRef = useRef<CodeEditorHandle | null>(null);
+  const previewFile = useRef<HTMLInputElement | null>(null);
+  const [reviewedConfig, setReviewedConfig] = useState<WidgetConfig | null>(null);
+  const [codePanel, setCodePanel] = useState<'current' | 'overrides'>('current');
+  const [openedOverrides, setOpenedOverrides] = useState(false);
   const preferences = usePreviewPreferences(user?.id ?? null);
   const compactViewport = useMediaQuery('(max-width: 1023px)');
   const visualViewportHeight = useVisualViewportHeight(compactViewport);
@@ -141,6 +158,10 @@ export function WidgetDesigner({
   const compactDesignKeyboard = compactViewport && mode === 'design' && keyboardOpen;
 
   const dirty = designer.dirty;
+  const draftRef = useRef(designer.draft);
+  useEffect(() => {
+    draftRef.current = designer.draft;
+  }, [designer.draft]);
   const blocker = useBlocker(canEdit && dirty);
 
   const previewContent = useMemo<PreviewContent>(() => {
@@ -173,6 +194,42 @@ export function WidgetDesigner({
     [designer.draft, previewWithoutCustomCss],
   );
   const cssIssue = useMemo(() => cssIssueSummary(designer.cssText), [designer.cssText]);
+  const savedDesign = { id: widgetId, type: widgetType, config: designer.saved };
+
+  async function downloadLocalPreview() {
+    setError(null);
+    try {
+      await downloadLocalDesign(savedDesign);
+    } catch (downloadError) {
+      setError(messageOf(downloadError));
+    }
+  }
+
+  async function importLocalPreview(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file || dirty || saving) return;
+    setError(null);
+    try {
+      const changes = await readLocalDesign(file, savedDesign);
+      if (draftRef.current !== designer.draft) {
+        throw new Error(
+          'The draft changed while importing. Save or discard those edits and try again.',
+        );
+      }
+      designer.setCssText(composeCss(changes.tokens, changes.customCss));
+      setReviewedConfig(designer.saved);
+      setPreviewWithoutCustomCss(false);
+      setMode('code');
+    } catch (importError) {
+      setError(messageOf(importError));
+    }
+  }
+
+  function showCodePanel(panel: 'current' | 'overrides') {
+    setCodePanel(panel);
+    if (panel === 'overrides') setOpenedOverrides(true);
+  }
 
   const handleSave = useCallback(async () => {
     if (!canEdit || saving || !designer.dirty) return;
@@ -183,15 +240,18 @@ export function WidgetDesigner({
       // The persistence layer may merge this design patch with a concurrent
       // Settings write; commit the authoritative document it returns rather
       // than the pre-merge draft.
-      const savedConfig = await onSave(designer.patch);
+      const savedConfig = reviewedConfig
+        ? await onSave(designer.patch, reviewedConfig)
+        : await onSave(designer.patch);
       designer.commit(savedConfig);
-      setNotice('Saved — your live embed now uses this design.');
+      setReviewedConfig(null);
+      setNotice(active ? 'Saved. Your live embed now uses this design.' : 'Widget design saved.');
     } catch (saveError) {
       setError(messageOf(saveError));
     } finally {
       setSaving(false);
     }
-  }, [canEdit, designer, onSave, saving]);
+  }, [active, canEdit, designer, onSave, reviewedConfig, saving]);
 
   // Ctrl/Cmd+S is global to the routed designer. Monaco additionally registers
   // the same command internally because it can swallow key events before bubbling.
@@ -239,6 +299,7 @@ export function WidgetDesigner({
 
   const confirmDiscard = useCallback(() => {
     designer.reset();
+    setReviewedConfig(null);
     setDiscardOpen(false);
     setError(null);
     setNotice(null);
@@ -280,7 +341,25 @@ export function WidgetDesigner({
         onDiscard={requestDiscard}
         previewWithoutCustomCss={previewWithoutCustomCss}
         onTogglePreviewWithoutCustomCss={() => setPreviewWithoutCustomCss((value) => !value)}
+        active={active}
+        onDownloadPreview={() => void downloadLocalPreview()}
+        onImportPreview={() => previewFile.current?.click()}
       />
+      {canEdit && (
+        <input
+          ref={previewFile}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => void importLocalPreview(event)}
+        />
+      )}
+      {reviewedConfig && dirty && (
+        <div className="border-b border-border px-3 py-2 text-caption" role="status">
+          Review the imported CSS in the preview before saving.
+          {active && ' Saving updates the live widget.'}
+        </div>
+      )}
 
       {error ? (
         <div className="border-b border-border bg-canvas px-3 py-2 md:px-4">
@@ -352,18 +431,37 @@ export function WidgetDesigner({
                 <CodeTools
                   config={designer.draft}
                   widgetType={widgetType}
+                  panel={codePanel}
+                  onPanelChange={showCodePanel}
+                  onEdit={(text) => {
+                    designer.setCssText(`${designer.cssText}\n${text}`);
+                    showCodePanel('overrides');
+                    requestAnimationFrame(() => codeEditorRef.current?.focus());
+                  }}
+                  onEditToken={(key, value) => {
+                    designer.setToken(key, value);
+                    showCodePanel('overrides');
+                    requestAnimationFrame(() => codeEditorRef.current?.focus());
+                  }}
                   onInsert={(text) => codeEditorRef.current?.insertText(text)}
                 />
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <Suspense fallback={<Spinner label="Loading code editor" />}>
-                    <LazyCodeEditor
-                      ref={codeEditorRef}
-                      cssText={designer.cssText}
-                      onCssChange={designer.setCssText}
-                      onSave={() => void handleSave()}
-                    />
-                  </Suspense>
-                </div>
+                {openedOverrides && (
+                  <div
+                    className={
+                      codePanel === 'overrides' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'
+                    }
+                  >
+                    <Suspense fallback={<Spinner label="Loading code editor" />}>
+                      <LazyCodeEditor
+                        ref={codeEditorRef}
+                        cssText={designer.cssText}
+                        autoFocus={codePanel === 'overrides'}
+                        onCssChange={designer.setCssText}
+                        onSave={() => void handleSave()}
+                      />
+                    </Suspense>
+                  </div>
+                )}
                 <div
                   className="
                     border-t border-border bg-surface px-3 py-2.5

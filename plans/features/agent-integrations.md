@@ -8,6 +8,7 @@ The MCP initialization instructions give the shortest workflow. Tool description
 
 - Use `list_widgets` to find the scoped widget. Resolve ambiguous names with the user and use the returned stable ID.
 - Use `get_embed` to install the public HTML once in the website repository. Its install link points to dashboard setup, where the owner can manage activation and approved websites.
+- Use `get_widget_preview` for CSS changes. A read connection can retrieve a scoped, versioned design snapshot in one management RPC. It uses sample content unless the client requests the bounded currently published content. Download the matching viewer once, iterate on localhost, then return the edited JSON and Designer review URL. An authorized human imports and saves the CSS.
 - Use `list_entries` and `get_entry` for context. Lists use bounded pages and excerpts. The connection can read eligible public feed entries and its own drafts.
 - Use `create_draft` for a new Announcement, Blog, or FAQ entry. Retry the same UUID and content when the outcome is uncertain. A changed payload with the same key conflicts. Use `update_draft` with the current version to revise a draft made by the same connection. A human edit, publication, or scheduling change invalidates stale versions.
 - Return the exact dashboard review link. The human reviews and publishes. The review sheet identifies the connection that drafted the entry. Callout uses the same embed tool and has no agent draft operation.

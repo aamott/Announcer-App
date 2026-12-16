@@ -162,6 +162,16 @@ describe.skipIf(mode !== 'local' && mode !== 'deployed')('MCP hosted draft workf
         code: 'conflict',
       });
       expect(await call('list_entries', { widgetId }, reader.client)).toMatchObject({ items: [] });
+      expect(await call('get_widget_preview', { widgetId }, reader.client)).toMatchObject({
+        snapshot: { widgetId, entries: [{ title: 'New this week' }, {}, {}] },
+        reviewUrl: `${dashboard}/widgets/${widgetId}/design`,
+      });
+      expect(
+        await call('get_widget_preview', { widgetId: otherWidget }, reader.client),
+      ).toMatchObject({ code: 'unavailable' });
+      expect(
+        await call('get_widget_preview', { widgetId, publicContent: true }, reader.client),
+      ).toMatchObject({ snapshot: { entries: [] } });
       const entry = await call('get_entry', { widgetId, entryId: id });
       expect(entry).toMatchObject({
         state: 'draft',
@@ -212,8 +222,14 @@ describe.skipIf(mode !== 'local' && mode !== 'deployed')('MCP hosted draft workf
       expect(
         await call('update_draft', { ...update, expectedVersion: current?.['version'] }),
       ).toMatchObject({ code: 'conflict' });
+      expect(
+        await call('get_widget_preview', { widgetId, publicContent: true }, reader.client),
+      ).toMatchObject({ snapshot: { entries: [{ title: draft.title, content: update.body }] } });
       await request('/rest/v1/rpc/revoke_agent_pilot_connection', 'POST', { p_id: writer.id });
       expect(await call('list_widgets')).toMatchObject({ code: 'unauthorized' });
+      expect(await call('get_widget_preview', { widgetId })).toMatchObject({
+        code: 'unauthorized',
+      });
     } finally {
       await Promise.all(clients.map((client) => client.close()));
       await Promise.all(users.map((id) => request(`/auth/v1/admin/users/${id}`, 'DELETE')));

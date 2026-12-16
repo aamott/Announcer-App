@@ -8,9 +8,11 @@
  * through a data router because `useBlocker` is part of the production contract.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { Announcement, WidgetConfig } from '@announceit/types';
+import { createWidgetDesignPreview, previewJson } from '@announceit/widget-renderer/design-preview';
 import type { WidgetDesignPatch } from './config.js';
 import { withSession } from '../../test/session.js';
 import type { AnnouncementsListState } from '../../content/useAnnouncements.js';
@@ -72,10 +74,12 @@ function makeAnnouncement(id: string): Announcement {
 
 function renderDesigner({
   canEdit = true,
+  widgetId = 'w1',
   onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch })),
   config = makeConfig(),
 }: {
   readonly canEdit?: boolean;
+  readonly widgetId?: string;
   readonly onSave?: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
   readonly config?: WidgetConfig;
 } = {}) {
@@ -85,9 +89,10 @@ function renderDesigner({
         path: '/widgets/:widgetId/design',
         element: (
           <WidgetDesigner
-            widgetId="w1"
+            widgetId={widgetId}
             widgetName="Homepage bar"
             config={config}
+            active
             canEdit={canEdit}
             onSave={onSave}
           />
@@ -95,7 +100,7 @@ function renderDesigner({
       },
       { path: '/widgets/:widgetId', element: <div>widget management route</div> },
     ],
-    { initialEntries: ['/widgets/w1/design'] },
+    { initialEntries: [`/widgets/${widgetId}/design`] },
   );
   render(withSession(<RouterProvider router={router} />));
   return { onSave, router };
@@ -133,6 +138,30 @@ beforeEach(() => {
 });
 
 describe('routed WidgetDesigner shell', () => {
+  it('reviews imported CSS before saving against the reviewed configuration', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    try {
+      const id = 'd15ea5ed-0000-4000-a000-000000000001';
+      const base = makeConfig();
+      const { onSave } = renderDesigner({ widgetId: id, config: base });
+      const preview = await createWidgetDesignPreview(id, 'announcement', base);
+      const css = '.announceit-widget { color: purple; }';
+      const edited = previewJson({ ...preview, config: { ...preview.config, customCss: css } });
+      const file = Object.assign(new File([edited], 'announceit-design.json'), {
+        text: async () => edited,
+      });
+      const input = document.querySelector('input[type="file"]');
+      if (!input) throw new Error('Missing local design importer.');
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(await screen.findByText(/review the imported CSS/i)).toBeVisible();
+      expect(onSave).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith({ customCss: css }, base));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders labeled design controls, preview controls, and no Settings-owned inputs', async () => {
     renderDesigner();
 
@@ -350,6 +379,9 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Design mode active, switch to Code mode' }),
     );
+    expect(screen.getByLabelText('Resolved theme tokens')).toHaveTextContent('--aw-bg');
+    expect(screen.queryByLabelText('CSS editor')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Overrides' }));
 
     const editor = (await screen.findByLabelText('CSS editor')) as HTMLTextAreaElement;
     const frame = screen.getByTitle('Widget preview');
@@ -376,6 +408,7 @@ describe('routed WidgetDesigner shell', () => {
     renderDesigner();
 
     fireEvent.click(await screen.findByRole('radio', { name: '</> Code' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Overrides' }));
     fireEvent.change(await screen.findByLabelText('CSS editor'), {
       target: { value: '.announceit-feed { display }' },
     });
