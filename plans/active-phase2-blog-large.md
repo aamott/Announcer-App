@@ -5,9 +5,9 @@
 
 ## Decisions
 
-Blog and FAQ reuse the existing feed rows for title, plain-text body, publication state, schedule, and manual order. Both need those fields and the same accepted content permissions. Keeping one table and query also reuses the feed limits, content revisions, and scheduled cache expiry. Dedicated tables become useful when posts need their own pages, metadata, or archive queries.
+Blog and FAQ reuse the existing feed rows for title, plain-text body, publication state, schedule, and manual order. Both need those fields and the same accepted content permissions. Keeping one table and query also reuses the feed payload guardrails, content revisions, and scheduled cache expiry. Dedicated tables become useful when posts need their own pages, metadata, or archive queries.
 
-Visitors expand full posts and answers with native disclosure controls. A separate list/detail router would duplicate state in every embed and still require a separate URL strategy for indexable posts. Keep this pilot embedded and bounded to the existing 15 default and 25 maximum feed entries. Authors see the length limit before saving and the database enforces it, so new posts and answers fit the public payload without clipping. Use plain text with preserved line breaks and no upload controls, remote fetching, or rich-text parsing.
+Visitors expand full posts and answers with native disclosure controls. A separate list/detail router would duplicate state in every embed and still require a separate URL strategy for indexable posts. Keep this pilot embedded and bounded by the platform feed-payload guardrail: legacy 15-default/25-maximum `maxItems` values migrate into the Designer-owned **include up to** control, while **visible at once** remains a type- and layout-aware Designer control rather than a backend cap. Authors see the length limit before saving and the database enforces it, so new posts and answers fit the public payload without clipping. Use plain text with preserved line breaks and no upload controls, remote fetching, or rich-text parsing.
 
 Use the existing draft recovery, editor, and publication schedule with labels tailored to each widget type. A longer writing area and optional unsaved preview fit inside the existing responsive editor. Widget settings, sharing, setup, and public billing all use the existing routes.
 

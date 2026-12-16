@@ -97,8 +97,9 @@ Reference mockups (in `plans/ui-overhaul/mockup/`): `widget.html` (owner, live),
 | Overview tab | Setup checklist / embed snippet hero (unverified) | Guided setup mode `/widgets/:id/setup` |
 | Content tab | List, create, edit, delete, schedule announcements | The page body — grouped list |
 | Design tab | Theme summary + Customize launch button | Customize toolbar button → designer route |
-| Design tab / designer Basics | Name, maxItems, restrictedMessage | Settings page → General |
-| Settings tab | Rename, behavioral config, allowed websites | Settings page → General |
+| Design tab / designer Basics | Name, restrictedMessage | Settings page → General |
+| Design tab / designer Basics | maxItems / item count | Designer item-count controls (legacy values migrate); Settings read-only summary/deep link |
+| Settings tab | Rename, restricted-state copy, allowed websites | Settings page → General |
 | Settings tab | Embed code copy, verification facts, install guidance | Settings page → Install (incl. "restart guided setup", email instructions to a developer) |
 | Settings tab | Unpublish, archive, transfer ownership, delete | Settings page → Lifecycle/Danger |
 | Sharing tab | People list, invite, role changes, remove | Share dialog from the toolbar (NOT Settings) |

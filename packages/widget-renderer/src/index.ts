@@ -8,6 +8,7 @@
 import {
   FEED_CONTENT,
   safeCalloutUrl,
+  resolveWidgetPresentation,
   type PublicAnnouncement,
   type WidgetConfig,
   type WidgetType,
@@ -266,6 +267,209 @@ export const BASE_LAYOUT_CSS = `
 }
 `.trim();
 
+/**
+ * Layout/browsing CSS shared by the server-rendered embed and previews. It
+ * remains token-driven and scoped below `.announceit-widget`; behavior is
+ * progressive enhancement supplied by `WIDGET_BROWSING_SCRIPT` or the loader.
+ */
+const BROWSING_LAYOUT_CSS = `
+.announceit-widget .announceit-feed-item[hidden] { display: none; }
+.announceit-widget .announceit-browse-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: var(--aw-gap);
+}
+.announceit-widget .announceit-browse-button {
+  appearance: none;
+  border: 1px solid var(--aw-border);
+  border-radius: var(--aw-radius);
+  background: var(--aw-bg);
+  color: var(--aw-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.announceit-widget .announceit-browse-button:focus-visible,
+.announceit-widget .announceit-dot:focus-visible {
+  outline: 2px solid var(--aw-accent);
+  outline-offset: 2px;
+}
+.announceit-widget .announceit-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.announceit-widget .announceit-dot {
+  appearance: none;
+  border: 1px solid var(--aw-border);
+  border-radius: 999px;
+  background: var(--aw-bg);
+  cursor: pointer;
+  height: 10px;
+  padding: 0;
+  width: 10px;
+}
+.announceit-widget .announceit-dot[aria-current="true"] {
+  background: var(--aw-accent);
+  border-color: var(--aw-accent);
+}
+.announceit-widget[data-layout="card-row"] .announceit-row-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.announceit-widget[data-layout="card-row"] .announceit-row-controls .announceit-browse-controls {
+  margin-top: 0;
+}
+.announceit-widget[data-layout="card-row"] .announceit-feed {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
+  scroll-snap-type: x mandatory;
+}
+.announceit-widget[data-layout="card-row"] .announceit-feed:focus-visible {
+  outline: 2px solid var(--aw-accent);
+  outline-offset: 2px;
+}
+.announceit-widget[data-layout="card-row"] .announceit-feed-item {
+  background: transparent;
+  border: 0;
+  flex: 0 0 var(--aw-row-item-width, 100%);
+  min-width: 0;
+  padding: 0 var(--aw-gap) 0 0;
+  scroll-snap-align: start;
+}
+.announceit-widget[data-layout="card-row"] .announceit-card-inner {
+  background: var(--aw-bg);
+  border: 1px solid var(--aw-border);
+  border-radius: var(--aw-radius);
+  height: 100%;
+  padding: var(--aw-padding);
+}
+`.trim();
+
+/**
+ * Progressive enhancement source shared verbatim by the embed loader and the
+ * sandboxed designer preview. It contains no user input. Keep it ES5-flavored
+ * because it is interpolated into the public embed loader rather than bundled.
+ */
+export const WIDGET_BROWSING_SCRIPT = `
+function announceitInitBrowsing(root){
+  if(!root || !root.querySelectorAll){ return; }
+  var timerKey='__announceitBrowsingTimers';
+  var timers=root[timerKey]||(root[timerKey]=[]);
+  for(var timerIndex=0;timerIndex<timers.length;timerIndex+=1){ clearInterval(timers[timerIndex]); }
+  timers.length=0;
+  var doc=root.nodeType===9?root:root.ownerDocument;
+  var win=doc&&doc.defaultView;
+  var reducedMotion=Boolean(win&&win.matchMedia&&win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function each(list,callback){ Array.prototype.forEach.call(list,callback); }
+  function pauseable(container,start,stop){
+    container.addEventListener('mouseenter',stop);
+    container.addEventListener('mouseleave',start);
+    container.addEventListener('focusin',stop);
+    container.addEventListener('focusout',function(){
+      (root.defaultView||win||window).setTimeout(function(){
+        if(!container.contains(doc.activeElement)){ start(); }
+      },0);
+    });
+  }
+  each(root.querySelectorAll('[data-announceit-accordion="single"]'),function(group){
+    each(group.querySelectorAll('details'),function(detail){
+      detail.addEventListener('toggle',function(){
+        if(!detail.open){ return; }
+        each(group.querySelectorAll('details[open]'),function(other){
+          if(other!==detail){ other.open=false; }
+        });
+      });
+    });
+  });
+  each(root.querySelectorAll('[data-announceit-browsing]'),function(container){
+    var mode=container.getAttribute('data-announceit-browsing');
+    var items=container.querySelectorAll('.announceit-feed-item');
+    if(items.length===0){ return; }
+    var rotating=container.getAttribute('data-auto-rotate')==='true'&&!reducedMotion&&items.length>1;
+    var interval=Math.max(2,parseInt(container.getAttribute('data-rotate-seconds')||'6',10)||6)*1000;
+    if(mode==='arrows-dots'){
+      var current=0;
+      each(items,function(item,index){ if(!item.hidden){ current=index; } });
+      var dots=container.querySelectorAll('[data-announceit-slide]');
+      function show(index){
+        current=(index+items.length)%items.length;
+        each(items,function(item,itemIndex){ item.hidden=itemIndex!==current; });
+        each(dots,function(dot,dotIndex){ dot.setAttribute('aria-current',dotIndex===current?'true':'false'); });
+      }
+      function step(delta){ show(current+delta); }
+      each(container.querySelectorAll('[data-announceit-action]'),function(button){
+        button.addEventListener('click',function(){
+          var action=button.getAttribute('data-announceit-action');
+          if(action==='previous'){ step(-1); }
+          if(action==='next'){ step(1); }
+        });
+      });
+      each(dots,function(dot,index){
+        dot.addEventListener('click',function(){ show(index); });
+      });
+      if(rotating){
+        var rotateTimer=null;
+        var startRotate=function(){
+          if(rotateTimer!==null){ return; }
+          rotateTimer=(root.defaultView||win||window).setInterval(function(){ step(1); },interval);
+          timers.push(rotateTimer);
+        };
+        var stopRotate=function(){
+          if(rotateTimer!==null){ clearInterval(rotateTimer); rotateTimer=null; }
+        };
+        pauseable(container,startRotate,stopRotate);
+        startRotate();
+      }
+    }
+    if(mode==='scroll'){
+      var scroller=container.querySelector('.announceit-card-scroller');
+      if(scroller){
+        var scrollStep=function(direction){
+          var amount=Math.max(80,scroller.clientWidth*0.85)*direction;
+          scroller.scrollLeft+=amount;
+        };
+        each(container.querySelectorAll('[data-announceit-action]'),function(button){
+          button.addEventListener('click',function(){
+            var action=button.getAttribute('data-announceit-action');
+            if(action==='previous'){ scrollStep(-1); }
+            if(action==='next'){ scrollStep(1); }
+          });
+        });
+        if(rotating){
+          var rowTimer=null;
+          var startRow=function(){
+            if(rowTimer!==null){ return; }
+            rowTimer=(root.defaultView||win||window).setInterval(function(){
+              var nearEnd=scroller.scrollLeft+scroller.clientWidth>=scroller.scrollWidth-8;
+              if(nearEnd){ scroller.scrollLeft=0; }else{ scrollStep(1); }
+            },interval);
+            timers.push(rowTimer);
+          };
+          var stopRow=function(){
+            if(rowTimer!==null){ clearInterval(rowTimer); rowTimer=null; }
+          };
+          pauseable(container,startRow,stopRow);
+          startRow();
+        }
+      }
+    }
+  });
+}
+`.trim();
+
 const CALLOUT_LAYOUT_CSS = `
 .announceit-widget .announceit-callout { overflow-wrap: anywhere; }
 .announceit-widget .announceit-callout p { white-space: pre-wrap; }
@@ -283,6 +487,9 @@ const DISCLOSURE_LAYOUT_CSS = `
   padding: var(--aw-padding);
   font-size: var(--aw-title-size);
   color: var(--aw-accent);
+}
+.announceit-widget[data-layout="featured-list"] .announceit-entry:first-child {
+  border-width: 2px;
 }
 .announceit-widget .announceit-entry p {
   margin: 0;
@@ -317,6 +524,7 @@ export function buildEffectiveCss(config: WidgetConfig, type: WidgetType = 'anno
   return [
     `.announceit-widget {\n${variables}\n}`,
     BASE_LAYOUT_CSS,
+    BROWSING_LAYOUT_CSS,
     TYPE_LAYOUT_CSS[type],
     customCss,
   ]
@@ -330,10 +538,25 @@ export interface FeedMarkupOptions {
   readonly emptyMessage?: string;
 }
 
+function browseButton(action: 'previous' | 'next', label: string, glyph: string): string {
+  return `<button type="button" class="announceit-browse-button" data-announceit-action="${action}" aria-label="${escapeHtml(label)}">${glyph}</button>`;
+}
+
+/**
+ * Width calculation for horizontal card rows. Card-row spacing is padding
+ * inside each fixed-width slot, so simple percentage arithmetic remains exact
+ * without relying on newer calc multiplication/division support.
+ */
+function cardRowItemWidth(visibleAtOnce: number): string {
+  const visible = Math.max(1, Math.floor(visibleAtOnce));
+  return `${100 / visible}%`;
+}
+
 /**
  * Builds trusted announcement markup. User-authored announcement fields are
  * escaped here, once, before either a preview iframe or host-page embed sees
- * them. The selected theme is normalized to a catalogued id.
+ * them. Layout and count inputs are normalized because widget config is a
+ * browser-writable JSONB document and must remain untrusted at render time.
  */
 export function buildAnnouncementFeedMarkup(
   config: WidgetConfig,
@@ -342,22 +565,84 @@ export function buildAnnouncementFeedMarkup(
 ): string {
   const themeId = themeById(config.themeId).id;
   const feedLabel = escapeHtml(options.feedLabel ?? 'Announcements');
-  // `role="feed"` articles carry their position so assistive technology can
-  // announce "2 of 5" while moving through the list.
-  const items = announcements
-    .map(
-      (announcement, index) =>
-        `<article aria-posinset="${index + 1}" aria-setsize="${announcements.length}">` +
-        `<h3>${escapeHtml(announcement.title)}</h3><p>${escapeHtml(announcement.content)}</p></article>`,
-    )
+  const presentation = resolveWidgetPresentation(config, 'announcement');
+  const layout = presentation.layout;
+  const includedAnnouncements = announcements.slice(0, presentation.includeUpTo);
+  const items = includedAnnouncements
+    .map((announcement, index) => {
+      const hidden = layout === 'one-at-a-time' && index > 0 ? ' hidden' : '';
+      const body =
+        `<h3>${escapeHtml(announcement.title)}</h3>` + `<p>${escapeHtml(announcement.content)}</p>`;
+      const contents =
+        layout === 'card-row' ? `<div class="announceit-card-inner">${body}</div>` : body;
+      return (
+        `<article class="announceit-feed-item" aria-posinset="${index + 1}" aria-setsize="${includedAnnouncements.length}"${hidden}>` +
+        `${contents}</article>`
+      );
+    })
     .join('');
-  const state = announcements.length === 0 ? 'empty' : 'content';
-  const contents =
-    state === 'empty'
-      ? `<p class="announceit-message" role="status">${escapeHtml(options.emptyMessage ?? 'No announcements yet.')}</p>`
-      : `<div class="announceit-feed" role="feed" aria-label="${feedLabel}">${items}</div>`;
+  const state = includedAnnouncements.length === 0 ? 'empty' : 'content';
+  const empty = `<p class="announceit-message" role="status">${escapeHtml(options.emptyMessage ?? 'No announcements yet.')}</p>`;
+  const supportsRotationAttributes = layout === 'one-at-a-time' || layout === 'card-row';
+  const autoRotateValue = presentation.autoRotate ? 'true' : 'false';
+  const rotateAttributes = supportsRotationAttributes
+    ? ` data-auto-rotate="${autoRotateValue}" data-rotate-seconds="${presentation.autoRotateSeconds}"`
+    : '';
 
-  return `<section class="announceit-widget announceit-theme-${themeId}" data-announceit-state="${state}" aria-busy="false" role="region" aria-label="${feedLabel}">${contents}</section>`;
+  let contents = empty;
+  if (state !== 'empty') {
+    if (layout === 'one-at-a-time') {
+      const controls =
+        includedAnnouncements.length > 1
+          ? `<div class="announceit-browse-controls" aria-label="Announcement navigation">` +
+            browseButton('previous', 'Previous announcement', '‹') +
+            `<div class="announceit-dots">${includedAnnouncements
+              .map(
+                (_, index) =>
+                  `<button type="button" class="announceit-dot" data-announceit-slide="${index}" aria-label="Show announcement ${index + 1} of ${includedAnnouncements.length}" aria-current="${index === 0 ? 'true' : 'false'}"></button>`,
+              )
+              .join('')}</div>` +
+            browseButton('next', 'Next announcement', '›') +
+            `</div>`
+          : '';
+      contents =
+        `<div data-announceit-browsing="arrows-dots"${rotateAttributes}>` +
+        `<div class="announceit-feed" role="feed" aria-label="${feedLabel}">${items}</div>${controls}</div>`;
+    } else if (layout === 'card-row') {
+      const effectiveVisible = Math.max(
+        1,
+        Math.min(
+          presentation.visibleAtOnce,
+          includedAnnouncements.length || presentation.visibleAtOnce,
+        ),
+      );
+      const controls =
+        includedAnnouncements.length > effectiveVisible
+          ? `<div class="announceit-row-controls"><div class="announceit-browse-controls">` +
+            browseButton('previous', 'Scroll announcements backward', '‹') +
+            browseButton('next', 'Scroll announcements forward', '›') +
+            `</div></div>`
+          : '';
+      contents =
+        `<div data-announceit-browsing="scroll"${rotateAttributes}>${controls}` +
+        `<div class="announceit-feed announceit-card-scroller" tabindex="0" role="group" aria-label="${feedLabel} card row">${items}</div></div>`;
+    } else {
+      contents = `<div class="announceit-feed" role="feed" aria-label="${feedLabel}">${items}</div>`;
+    }
+  }
+
+  const effectiveVisible = Math.max(
+    1,
+    Math.min(
+      presentation.visibleAtOnce,
+      includedAnnouncements.length || presentation.visibleAtOnce,
+    ),
+  );
+  const styleAttribute =
+    layout === 'card-row'
+      ? ` style="--aw-row-item-width:${escapeHtml(cardRowItemWidth(effectiveVisible))}"`
+      : '';
+  return `<section class="announceit-widget announceit-theme-${themeId}" data-layout="${layout}"${styleAttribute} data-announceit-state="${state}" aria-busy="false" role="region" aria-label="${feedLabel}">${contents}</section>`;
 }
 
 /** Produces the same escaped Callout markup for the designer and its embed. */
@@ -372,7 +657,7 @@ export function buildCalloutMarkup(config: WidgetConfig): string {
       ? `<a href="${escapeHtml(url)}">${escapeHtml(content.linkLabel)}</a>`
       : '';
   if (!heading && !body && !link) return '';
-  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" aria-label="Callout"><article class="announceit-callout">${heading}${body}${link}</article></section>`;
+  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" data-layout="inline-card" aria-label="Callout"><article class="announceit-callout">${heading}${body}${link}</article></section>`;
 }
 
 /** Shared by public embeds, designer previews, and the unsaved content preview. */
@@ -386,14 +671,22 @@ export function buildWidgetMarkup(
   if (type === 'announcement') return buildAnnouncementFeedMarkup(config, entries, options);
 
   const { list, item } = FEED_CONTENT[type];
+  const presentation = resolveWidgetPresentation(config, type);
+  const layout = presentation.layout;
+  const singleOpen = layout === 'accordion-single';
+  const featured = layout === 'featured-list';
+  const accordionAttribute = singleOpen
+    ? ' data-announceit-accordion="single"'
+    : ' data-announceit-accordion="multi"';
+  const includedEntries = entries.slice(0, presentation.includeUpTo);
   const contents =
-    entries.length === 0
+    includedEntries.length === 0
       ? `<p class="announceit-message" role="status">No ${item}s published yet.</p>`
-      : `<div class="announceit-feed">${entries
-          .map(
-            ({ title, content }) =>
-              `<details class="announceit-entry"${options.openEntries ? ' open' : ''}><summary>${escapeHtml(title)}</summary><p>${escapeHtml(content)}</p></details>`,
-          )
+      : `<div class="announceit-feed"${accordionAttribute}>${includedEntries
+          .map(({ title, content }, index) => {
+            const open = options.openEntries || (featured && index === 0);
+            return `<details class="announceit-entry"${open ? ' open' : ''}><summary>${escapeHtml(title)}</summary><p>${escapeHtml(content)}</p></details>`;
+          })
           .join('')}</div>`;
-  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" aria-label="${list}">${contents}</section>`;
+  return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" data-layout="${layout}" aria-label="${list}">${contents}</section>`;
 }

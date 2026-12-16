@@ -8,16 +8,23 @@
  * `@monaco-editor/react` and the setup boundary so the suite stays fast and
  * offline.
  */
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
+import type * as Monaco from 'monaco-editor';
 import './monacoSetup.js';
 import { useMediaQuery } from './useMediaQuery.js';
+import { TOKEN_DEFS } from './themes.js';
 
 export interface CodeEditorProps {
   readonly cssText: string;
   readonly onCssChange: (text: string) => void;
   /** Ctrl/Cmd+S muscle memory inside Monaco triggers the same explicit Save. */
   readonly onSave: () => void;
+}
+
+/** Imperative insertion surface used by the selector reference. */
+export interface CodeEditorHandle {
+  readonly insertText: (text: string) => void;
 }
 
 const MONACO_OPTIONS = {
@@ -54,15 +61,73 @@ function useDashboardDarkMode(): boolean {
   return systemDark || classDark;
 }
 
-export function CodeEditor({ cssText, onCssChange, onSave }: CodeEditorProps) {
+export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
+  { cssText, onCssChange, onSave },
+  ref,
+) {
   const dark = useDashboardDarkMode();
   const saveRef = useRef(onSave);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   useEffect(() => {
     saveRef.current = onSave;
   }, [onSave]);
 
+  useImperativeHandle(ref, () => ({
+    insertText(text) {
+      const editor = editorRef.current;
+      if (!editor) return;
+      const selection = editor.getSelection();
+      if (!selection) return;
+      editor.executeEdits('announceit-css-reference', [{ range: selection, text }]);
+      editor.pushUndoStop();
+      editor.focus();
+    },
+  }));
+
   const handleMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor;
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current());
+    const completions = monaco.languages.registerCompletionItemProvider('css', {
+      triggerCharacters: ['-'],
+      provideCompletionItems(model: Monaco.editor.ITextModel, position: Monaco.Position) {
+        const beforeCursor = model
+          .getLineContent(position.lineNumber)
+          .slice(0, Math.max(0, position.column - 1));
+        if (!beforeCursor.includes('--')) return { suggestions: [] };
+        // Monaco's default CSS word range does not consistently include the
+        // leading dashes of a custom property. Compute the replacement range
+        // from the actual dashed token so completion never produces `----aw-*`.
+        let tokenStart = beforeCursor.length;
+        while (tokenStart > 0) {
+          const char = beforeCursor.charCodeAt(tokenStart - 1);
+          const isWord =
+            (char >= 48 && char <= 57) ||
+            (char >= 65 && char <= 90) ||
+            (char >= 97 && char <= 122) ||
+            char === 95 ||
+            char === 45;
+          if (!isWord) break;
+          tokenStart -= 1;
+        }
+        const partial = beforeCursor.slice(tokenStart);
+        const range = {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: position.column - partial.length,
+          endColumn: position.column,
+        };
+        return {
+          suggestions: TOKEN_DEFS.map((token) => ({
+            label: token.cssVar,
+            kind: monaco.languages.CompletionItemKind.Variable,
+            insertText: token.cssVar,
+            detail: token.label,
+            range,
+          })),
+        };
+      },
+    });
+    editor.onDidDispose(() => completions.dispose());
   };
 
   return (
@@ -79,4 +144,4 @@ export function CodeEditor({ cssText, onCssChange, onSave }: CodeEditorProps) {
       </div>
     </div>
   );
-}
+});

@@ -1,3 +1,5 @@
+import { WIDGET_BROWSING_SCRIPT } from '@announceit/widget-renderer';
+
 /**
  * Embed loader script served at /embed/:id.js. The user pastes a single
  * <script> tag; this fetches trusted, server-rendered CSS + markup and mounts
@@ -19,6 +21,7 @@
  */
 export function embedScript(widgetId: string, origin: string): string {
   return `(function(){
+  ${WIDGET_BROWSING_SCRIPT}
   var WIDGET_ID=${JSON.stringify(widgetId)};
   var ORIGIN=${JSON.stringify(origin)};
   var CACHE_KEY='announceit:'+WIDGET_ID;
@@ -90,6 +93,7 @@ export function embedScript(widgetId: string, origin: string): string {
         setState(mount, 'empty', false);
         mount.replaceChildren();
       }
+      announceitInitBrowsing(mount);
       return;
     }
     if(data && data.restricted){
@@ -103,6 +107,7 @@ export function embedScript(widgetId: string, origin: string): string {
       }else{
         mount.replaceChildren();
       }
+      announceitInitBrowsing(mount);
       return;
     }
     if(!hasRendered(data)){ lastRendered=null; renderLegacy(data, mount); return; }
@@ -120,6 +125,7 @@ export function embedScript(widgetId: string, origin: string): string {
     setState(mount, next.state, false);
     mount.replaceChildren(style);
     while(container.firstChild){ mount.appendChild(container.firstChild); }
+    announceitInitBrowsing(mount);
   }
   function fromCache(){
     try{ var raw=localStorage.getItem(CACHE_KEY); if(!raw) return null;

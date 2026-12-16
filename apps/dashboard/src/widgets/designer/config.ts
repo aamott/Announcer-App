@@ -1,6 +1,18 @@
 import type { WidgetConfig } from '@announceit/types';
 
-export type WidgetDesignPatch = Partial<Pick<WidgetConfig, 'themeId' | 'tokens' | 'customCss'>>;
+export type WidgetDesignPatch = Partial<
+  Pick<
+    WidgetConfig,
+    | 'themeId'
+    | 'tokens'
+    | 'customCss'
+    | 'layout'
+    | 'includeUpTo'
+    | 'visibleAtOnce'
+    | 'autoRotate'
+    | 'autoRotateSeconds'
+  >
+>;
 
 /** Shallow value-equality for a `Record<string, string>` token map. */
 function tokensEqual(a: Record<string, string>, b: Record<string, string>): boolean {
@@ -17,5 +29,12 @@ export function getDesignPatch(saved: WidgetConfig, draft: WidgetConfig): Widget
     ...(draft.themeId !== saved.themeId && { themeId: draft.themeId }),
     ...(!tokensEqual(draft.tokens, saved.tokens) && { tokens: { ...draft.tokens } }),
     ...(customCss !== (saved.customCss?.trim() || null) && { customCss }),
+    ...(draft.layout !== saved.layout && { layout: draft.layout }),
+    ...(draft.includeUpTo !== saved.includeUpTo && { includeUpTo: draft.includeUpTo }),
+    ...(draft.visibleAtOnce !== saved.visibleAtOnce && { visibleAtOnce: draft.visibleAtOnce }),
+    ...(draft.autoRotate !== saved.autoRotate && { autoRotate: draft.autoRotate }),
+    ...(draft.autoRotateSeconds !== saved.autoRotateSeconds && {
+      autoRotateSeconds: draft.autoRotateSeconds,
+    }),
   };
 }

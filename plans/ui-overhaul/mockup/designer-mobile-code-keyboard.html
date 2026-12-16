@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designer — mobile Code keyboard — AnnounceIt mockup</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="bg-canvas text-foreground">
+
+<main class="min-h-screen bg-canvas px-3 py-4 md:px-6 md:py-6">
+  <div class="mx-auto grid max-w-[1060px] grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+    <div class="mx-auto flex w-full max-w-[390px] flex-col overflow-hidden rounded-[24px] border border-border bg-canvas shadow-raised" style="height:min(780px, calc(100dvh - 2rem));" aria-label="Final mobile Code mode with keyboard open">
+
+<header class="flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-canvas px-2">
+  <a href="widget.html" class="flex shrink-0 items-center rounded-control px-1 py-1 text-micro font-semibold text-muted" aria-label="Back to Holiday Sale Banner">←</a>
+  <h1 class="min-w-0 flex-1 truncate text-micro font-semibold text-foreground">Customize</h1>
+  <a href="designer-mobile.html" class="flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-subtle px-1.5 text-micro font-semibold text-primary" aria-label="Code mode active, switch to Design mode">
+    <span>Code</span><span class="size-[7px] rounded-full bg-primary" aria-hidden="true"></span>
+  </a>
+  <span class="inline-flex size-2 shrink-0 rounded-full bg-warning" title="Unsaved changes" aria-label="Unsaved changes"></span>
+  <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded-control bg-primary px-2 py-1 text-micro font-semibold text-primary-contrast">
+    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>
+    Save
+  </button>
+  <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-title leading-none text-muted" aria-label="More actions — includes Discard">⋮</button>
+</header>
+      <div class="h-[136px] shrink-0">
+      <div class="h-full overflow-hidden" style="background:#fbf4e8;color:#342820;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <div class="px-3 pt-2">
+          <div class="h-1.5 w-24 rounded-full" style="background:#8a7154;"></div>
+          <div class="mt-1.5 h-2.5 w-4/5 rounded-full" style="background:#e6d5b8;"></div>
+          <section class="mt-2 rounded-md p-2" aria-label="Live widget preview" style="background:#14171c;color:#eef1f5;border:1px solid #2b313b;border-radius:4px;">
+            <h3 style="margin:0;font-size:12px;line-height:1.25;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fa5252;">Holiday sale: 25% off everything</h3>
+            <p style="margin:4px 0 0;font-size:10px;line-height:1.4;">Use code HOLIDAY25 — ends Dec 24.</p>
+            <div style="margin-top:6px;border-top:1px solid #2b313b;padding-top:5px;">
+              <h3 style="margin:0;font-size:11px;line-height:1.25;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fa5252;">Extended holiday hours</h3>
+            </div>
+          </section>
+          <div class="mt-2 h-1.5 w-3/5 rounded-full" style="background:#e6d5b8;"></div>
+        </div>
+      </div></div>
+      <div class="h-[5px] shrink-0" style="background:linear-gradient(to bottom,rgb(255 255 255/.68),rgb(0 0 0/.24) 34%,rgb(0 0 0/.72) 52%,rgb(0 0 0/.24) 68%,rgb(255 255 255/.2));" aria-hidden="true"></div>
+      <div class="min-h-0 flex-1">
+      <div class="h-full overflow-hidden font-mono text-[10.5px] leading-[1.55]" style="background:#1e1e1e;color:#d4d4d4;">
+        <div class="h-full overflow-x-auto px-0 py-1.5"><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">1</span><span class="whitespace-pre"><span style="color:#6a9955;">/* announceit:design-tokens — generated */</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">2</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-widget</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">3</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-bg</span>: <span style="color:#ce9178;">#14171c</span>;</span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">4</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-text</span>: <span style="color:#ce9178;">#eef1f5</span>;</span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">5</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">--aw-accent</span>: <span style="color:#ce9178;">#fa5252</span>;</span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">6</span><span class="whitespace-pre"><span style="color:#c586c0;">}</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">7</span><span class="whitespace-pre"></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">8</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-feed h3</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">9</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">text-transform</span>: <span style="color:#ce9178;">uppercase</span>;</span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">10</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">letter-spacing</span>: <span style="color:#ce9178;">0.04em</span>;</span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">11</span><span class="whitespace-pre"><span style="color:#c586c0;">}</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">12</span><span class="whitespace-pre"></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">13</span><span class="whitespace-pre"><span style="color:#d7ba7d;">.announceit-feed article</span> <span style="color:#c586c0;">{</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">14</span><span class="whitespace-pre">  <span style="color:#9cdcfe;text-decoration:underline wavy #f44747;text-underline-offset:3px;">colour</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">: <span style="color:#ce9178;">#fff</span>;</span></span></div><div class="flex"><span class="w-7 shrink-0 select-none pr-2 text-right" style="color:#5a6370;">15</span><span class="whitespace-pre">  <span style="color:#9cdcfe;">box-shadow</span>: <span style="color:#ce9178;">0 4px 14px rgb(0 0 0 / 35%</span><span style="text-decoration:underline wavy #f44747;text-underline-offset:3px;">;</span><span class="ml-1 inline-block h-3 w-px align-middle" style="background:#d4d4d4;"></span></span></div></div>
+      </div></div>
+
+      <div class="h-[244px] shrink-0 border-t border-border bg-canvas px-2 pb-2 pt-1.5" aria-label="Simulated mobile keyboard">
+        <div class="flex h-6 items-center gap-2 border-b border-border text-micro text-muted">
+          <span class="font-semibold">“Holiday”</span><span>sale</span><span>25%</span>
+          <span class="ml-auto">⌄</span>
+        </div>
+        <div class="mt-2 flex gap-1"><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span></div>
+        <div class="mt-1.5 flex gap-1 px-3"><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span></div>
+        <div class="mt-1.5 flex gap-1 px-7"><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span><span class="h-6 flex-1 rounded-[4px] bg-surface shadow-card"></span></div>
+        <div class="mt-1.5 flex gap-1.5">
+          <span class="h-7 w-12 rounded-[4px] bg-surface shadow-card"></span>
+          <span class="h-7 flex-1 rounded-[4px] bg-surface shadow-card"></span>
+          <span class="h-7 w-16 rounded-[4px] bg-primary shadow-card"></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card" aria-labelledby="mobile-code-final-h">
+      <p class="m-0 text-micro font-semibold uppercase tracking-wider text-primary">Final direction · mobile only</p>
+      <h1 id="mobile-code-final-h" class="m-0 mt-1 text-title font-semibold text-foreground">Code mode with keyboard open</h1>
+      <p class="m-0 mt-2 max-w-[68ch] text-caption text-muted">
+        Approved composition: skinny global header → live preview → exact 5px neutral divider → Monaco → keyboard.
+        The outer designer does not scroll. Preview and Monaco are sibling regions; only their own content may scroll.
+      </p>
+
+      <div class="mt-4 grid gap-3 md:grid-cols-2">
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <h2 class="m-0 text-caption font-semibold text-foreground">Header contract</h2>
+          <ul class="m-0 mt-2 list-none space-y-1.5 p-0 text-micro text-muted">
+            <li><strong class="text-foreground">Mode pill:</strong> mobile shows only the current mode — <code>● Design</code> or <code>Code ●</code>. Tap toggles; animation moves the knob/word.</li>
+            <li><strong class="text-foreground">Accessibility:</strong> accessible name includes state and destination — “Code mode active, switch to Design mode.”</li>
+            <li><strong class="text-foreground">Save:</strong> stays explicit in the header.</li>
+            <li><strong class="text-foreground">Overflow ⋮:</strong> contains Discard changes, Preview without custom CSS, and secondary options.</li>
+          </ul>
+        </div>
+        <div class="rounded-card border border-border bg-canvas p-3">
+          <h2 class="m-0 text-caption font-semibold text-foreground">Layout contract</h2>
+          <ul class="m-0 mt-2 list-none space-y-1.5 p-0 text-micro text-muted">
+            <li>Preview receives roughly <code>clamp(64px, 28%, 160px)</code> of post-keyboard space; editor takes the remainder.</li>
+            <li>The 5px divider is visual only — a neutral dual-edge line, never a button row and never widget-accent tinted.</li>
+            <li>Editor-local extras may use an editor toolbar when needed; global mode/save controls stay in the header.</li>
+            <li>No outer page scroll and no scrollbox inside a scrollbox.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-3 overflow-x-auto rounded-card border border-border bg-canvas p-3">
+        <h2 class="m-0 text-caption font-semibold text-foreground">Keyboard reaction matrix</h2>
+        <table class="mt-2 w-full min-w-[520px] border-collapse text-left text-micro">
+          <thead><tr class="border-b border-border text-muted"><th class="py-1 pr-3 font-semibold">State</th><th class="py-1 pr-3 font-semibold">Design mode</th><th class="py-1 font-semibold">Code mode</th></tr></thead>
+          <tbody class="align-top text-muted">
+            <tr class="border-b border-border"><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard closed</th><td class="py-1.5 pr-3">Canvas-first, half-height control sheet; Save stays visible and Discard remains in ⋮ at narrow widths.</td><td class="py-1.5">Same split composition with more editor/preview height; Discard may remain in ⋮ to preserve horizontal space.</td></tr>
+            <tr class="border-b border-border"><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard open</th><td class="py-1.5 pr-3">Active input stays directly above keyboard; unrelated controls collapse rather than nesting scroll regions.</td><td class="py-1.5">Composition shown here. Save remains visible; Discard lives in ⋮ if width is constrained.</td></tr>
+            <tr><th class="py-1.5 pr-3 font-semibold text-foreground">Keyboard closing</th><td class="py-1.5 pr-3" colspan="2">Layout expands in place; focus, selection, dirty state, and preview position are preserved.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3 rounded-card border border-dashed border-primary bg-primary-subtle p-3 text-micro text-muted">
+        <strong class="font-semibold text-primary">Implementation note:</strong> the designer root must respond to visual-viewport/keyboard resizing and own the remaining height. If the browser merely pushes the page upward, the header, divider, cursor, and keyboard alignment will drift. Invalid-CSS details and heavier editor tools belong to the keyboard-closed/workbench state, not this minimal typing state.
+      </div>
+    </section>
+  </div>
+</main>
+<nav id="mockup-bar" class="fixed bottom-3 right-3 z-50 flex max-w-[calc(100vw-24px)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-card border border-border bg-surface/90 px-3 py-1.5 text-micro text-muted opacity-90 shadow-card backdrop-blur"><span class="font-semibold text-foreground">Designer:</span><a class="text-primary underline" href="designer-desktop.html">desktop</a><a class="text-primary underline" href="designer-mobile.html">mobile</a><span class="font-semibold text-foreground">mobile code</span><a class="text-primary underline" href="designer-code-mode.html">code mode</a><a class="text-primary underline" href="designer-dark-context.html">dark context</a><a class="text-primary underline" href="widget.html">widget.html</a><a class="text-primary underline" href="index.html">← index</a></nav>
+</body>
+</html>

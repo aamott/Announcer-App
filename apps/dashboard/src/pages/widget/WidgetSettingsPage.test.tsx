@@ -10,7 +10,7 @@
  * the StaticWidgetRolesProvider map so gating matches production.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Role, Widget } from '@announceit/types';
 import { withSession } from '../../test/session.js';
@@ -181,7 +181,8 @@ describe('WidgetSettingsPage — section rendering by role', () => {
   it('degrades to read-only explanations for a viewer', () => {
     renderPage('viewer');
     expect(screen.getByLabelText('Widget name')).toBeDisabled();
-    expect(screen.getByLabelText('Items shown at once')).toBeDisabled();
+    expect(screen.queryByLabelText('Items shown at once')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Item count' })).toBeInTheDocument();
     expect(screen.getByLabelText('Restricted message')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save name' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Lifecycle & danger' })).not.toBeInTheDocument();
@@ -230,9 +231,8 @@ describe('WidgetSettingsPage — General mutations', () => {
     expect((input as HTMLInputElement).value).toBe('Broken rename');
   });
 
-  it('saves maxItems + restricted message with the loaded config as its optimistic base', async () => {
+  it('saves restricted message with the loaded config as its optimistic base', async () => {
     renderPage('owner');
-    fireEvent.change(screen.getByLabelText('Items shown at once'), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText('Restricted message'), {
       target: { value: 'Back soon.' },
     });
@@ -241,7 +241,6 @@ describe('WidgetSettingsPage — General mutations', () => {
       expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
         'w1',
         {
-          maxItems: 5,
           restrictedMessage: 'Back soon.',
         },
         makeWidget().config,
@@ -289,38 +288,46 @@ describe('WidgetSettingsPage — General mutations', () => {
 
   it('keeps editor configuration saves available without allowing domain changes', async () => {
     renderPage('editor');
-    fireEvent.change(screen.getByLabelText('Items shown at once'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Restricted message'), {
+      target: { value: 'Back soon.' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
     await waitFor(() =>
       expect(mutations.updateWidgetConfig).toHaveBeenCalledWith(
         'w1',
-        { maxItems: 5 },
+        { restrictedMessage: 'Back soon.' },
         makeWidget().config,
       ),
     );
   });
 
-  it('floors fractional persisted maxItems without rewriting it', () => {
+  it('summarizes fractional legacy maxItems without rewriting it', () => {
     widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 7.8 } }));
     renderPage('owner');
-    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('7');
+    expect(screen.getByRole('group', { name: 'Item count' })).toHaveTextContent('Include up to7');
+    expect(screen.getByRole('link', { name: 'Change in Designer' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/design',
+    );
     expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 
-  it('clamps oversized persisted maxItems without rewriting it', () => {
+  it('summarizes oversized legacy maxItems at the payload guardrail without rewriting it', () => {
     widgetState = stateFor(makeWidget({ config: { ...makeWidget().config, maxItems: 100 } }));
     renderPage('owner');
-    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('25');
+    expect(screen.getByRole('group', { name: 'Item count' })).toHaveTextContent('Include up to25');
     expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 
-  it('defaults legacy and invalid maxItems without rewriting them', () => {
+  it('summarizes legacy and invalid missing counts with the runtime default without rewriting them', () => {
     const legacyConfig: Partial<Widget['config']> = { ...makeWidget().config };
     Reflect.deleteProperty(legacyConfig, 'maxItems');
     widgetState = stateFor(makeWidget({ config: legacyConfig as Widget['config'] }));
     renderPage('owner');
-    expect((screen.getByLabelText('Items shown at once') as HTMLSelectElement).value).toBe('15');
-    expect(screen.queryByRole('option', { name: 'Unlimited' })).not.toBeInTheDocument();
+    const summary = screen.getByRole('group', { name: 'Item count' });
+    expect(summary).toHaveTextContent('Include up to15');
+    expect(summary).toHaveTextContent('Visible at onceAll included');
+    expect(within(summary).queryByRole('combobox')).not.toBeInTheDocument();
     expect(mutations.updateWidgetConfig).not.toHaveBeenCalled();
   });
 });

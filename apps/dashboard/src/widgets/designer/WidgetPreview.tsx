@@ -14,7 +14,13 @@
  */
 import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { FEED_CONTENT, type WidgetConfig, type WidgetType } from '@announceit/types';
+import {
+  FEED_CONTENT,
+  isFeedWidgetType,
+  resolveWidgetPresentation,
+  type WidgetConfig,
+  type WidgetType,
+} from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
 import {
   buildPreviewDocument,
@@ -49,6 +55,8 @@ export interface WidgetPreviewProps {
   readonly onCustomColorChange: (color: string) => void;
   /** Reloads the underlying content query when available. */
   readonly onReloadContent?: () => void;
+  /** Keyboard-constrained phone Code mode: chromeless live preview only. */
+  readonly compact?: boolean;
 }
 
 const VIEWPORT_LABELS: Readonly<Record<PreviewViewport, string>> = {
@@ -266,6 +274,7 @@ export function WidgetPreview({
   customColor,
   onCustomColorChange,
   onReloadContent,
+  compact = false,
 }: WidgetPreviewProps) {
   const readyAnnouncements = content.status === 'ready' ? content.announcements : null;
   const [frameReloadKey, setFrameReloadKey] = useState(0);
@@ -275,6 +284,14 @@ export function WidgetPreview({
   );
   const width = PREVIEW_WIDTHS[viewport];
   const announcementCount = readyAnnouncements?.length ?? 0;
+  const presentation = resolveWidgetPresentation(config, widgetType);
+  let countSummary: string | null = null;
+  if (isFeedWidgetType(widgetType)) {
+    const visibility = presentation.usesVisibleCount
+      ? `visible ${presentation.visibleAtOnce}`
+      : 'all visible';
+    countSummary = `include up to ${presentation.includeUpTo} · ${visibility}`;
+  }
 
   let announcementSummary: string;
   if (widgetType === 'callout') {
@@ -291,6 +308,29 @@ export function WidgetPreview({
   function reloadPreview(): void {
     setFrameReloadKey((key) => key + 1);
     onReloadContent?.();
+  }
+
+  if (compact) {
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-canvas">
+        <div
+          className="min-h-0 flex-1 overflow-hidden px-2 py-1"
+          style={contextStyle(pageContext, customColor)}
+        >
+          {content.status === 'ready' ? (
+            <iframe
+              key={frameReloadKey}
+              className="block size-full border-0 bg-transparent"
+              title="Widget preview"
+              sandbox="allow-scripts"
+              srcDoc={srcDoc}
+            />
+          ) : (
+            <PreviewStatus content={content} />
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -396,7 +436,7 @@ export function WidgetPreview({
                         key={frameReloadKey}
                         className="block h-52 w-full border-0 bg-transparent md:h-64"
                         title="Widget preview"
-                        sandbox=""
+                        sandbox="allow-scripts"
                         srcDoc={srcDoc}
                       />
                     ) : (
@@ -429,6 +469,12 @@ export function WidgetPreview({
         </span>
         <span aria-hidden="true">·</span>
         <span>{announcementSummary}</span>
+        {countSummary ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{countSummary}</span>
+          </>
+        ) : null}
         <span aria-hidden="true">·</span>
         <span>context: {CONTEXT_LABELS[pageContext].replace('…', '').toLowerCase()}</span>
         <span className="ml-auto hidden md:inline">

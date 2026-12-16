@@ -5,8 +5,8 @@
  * colors, and corner radius are visible first (the high-frequency customization
  * path); typography and spacing are explicit disclosures; custom CSS is a
  * clearly-labelled power path rather than another token tab. The panel is
- * design-only — name, maxItems, restricted message, and embed setup live in
- * Settings/Overview surfaces outside the designer.
+ * presentation-first — name, restricted message, approved websites, and embed
+ * setup live in Settings/Overview surfaces outside the designer.
  *
  * Token edits write OVERRIDES into the shared draft. Resetting a token removes
  * that override, so the active theme default cascades back in both the preview
@@ -15,19 +15,22 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { WidgetConfig } from '@announceit/types';
+import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { cn, Input, Select } from '@announceit/ui';
 import { THEMES, TOKEN_DEFS, resolveTokens, themeById, type TokenDef } from './themes.js';
 import { CodeIcon } from './icons.js';
+import { PresentationControls } from './PresentationControls.js';
 
 export interface DesignerEditorProps {
   readonly config: WidgetConfig;
   readonly widgetId: string;
+  readonly widgetType: WidgetType;
   readonly onSelectTheme: (themeId: string) => void;
   readonly onSetToken: (key: string, value: string) => void;
   readonly onResetToken: (key: string) => void;
   readonly onResetTokens: () => void;
   readonly onOpenCode: () => void;
+  readonly onPresentationChange: (patch: Partial<WidgetConfig>) => void;
 }
 
 const SANS_STACK = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -538,11 +541,13 @@ function Disclosure({
 export function DesignerEditor({
   config,
   widgetId,
+  widgetType,
   onSelectTheme,
   onSetToken,
   onResetToken,
   onResetTokens,
   onOpenCode,
+  onPresentationChange,
 }: DesignerEditorProps) {
   const tokens = resolveTokens(config);
   const theme = themeById(config.themeId);
@@ -567,7 +572,22 @@ export function DesignerEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <ThemeGallery config={config} onSelectTheme={onSelectTheme} onResetTokens={onResetTokens} />
+        <PresentationControls
+          config={config}
+          widgetType={widgetType}
+          onPresentationChange={onPresentationChange}
+        />
+
+        <div className="mt-6 border-t border-border pt-4">
+          <h2 className="m-0 text-caption font-semibold text-foreground">4 · Style</h2>
+        </div>
+        <div className="mt-3">
+          <ThemeGallery
+            config={config}
+            onSelectTheme={onSelectTheme}
+            onResetTokens={onResetTokens}
+          />
+        </div>
 
         <section className="mt-5" aria-label="Colors">
           <h2 className="m-0 flex items-center gap-1 text-caption font-semibold text-foreground">
@@ -636,7 +656,7 @@ export function DesignerEditor({
           Custom CSS — power path
         </button>
         <p className="mt-2 text-center text-micro text-muted">
-          Name, items shown, and restricted message live in{' '}
+          Name, restricted message, install, and approved websites live in{' '}
           <Link
             className="font-semibold text-primary underline underline-offset-2"
             to={`/widgets/${widgetId}/settings`}

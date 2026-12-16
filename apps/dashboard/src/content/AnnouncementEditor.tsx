@@ -459,7 +459,7 @@ export function AnnouncementEditor({
             <iframe
               className="h-52 w-full rounded-card border border-border bg-canvas"
               title={`Preview ${copy.item}`}
-              sandbox=""
+              sandbox="allow-scripts"
               srcDoc={buildPreviewDocument(
                 previewConfig ?? destination?.config ?? defaultWidgetConfig(),
                 [{ title: trimmedTitle, content: trimmedContent }],
