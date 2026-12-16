@@ -152,6 +152,23 @@ describe('ContentPage (Content hub)', () => {
     expect(screen.getByText(/2 announcements across 2 widgets/)).toBeInTheDocument();
   });
 
+  it('opens the exact agent draft and shows who drafted it', async () => {
+    listState = {
+      ...listState,
+      announcements: [
+        {
+          ...announcement('agent-draft', 'w1', 'Site update', false),
+          agentConnectionName: 'Release editor',
+        },
+      ],
+    };
+    renderPage('owner', undefined, ['/content?edit=agent-draft']);
+    const editor = await screen.findByRole('dialog', { name: 'Edit announcement' });
+    expect(within(editor).getByText('Drafted by Release editor')).toBeVisible();
+    expect(within(editor).getByLabelText('Title')).toHaveValue('Site update');
+    expect(within(editor).getByRole('radio', { name: 'Draft' })).toBeChecked();
+  });
+
   it('shows widget-health markers per row', () => {
     twoWidgetSetup();
     renderPage();

@@ -1,3 +1,5 @@
+import { buildWidgetEmbedSnippet } from '@announceit/types';
+
 /**
  * Embed-snippet generation for the Widgets feature (WP-07).
  *
@@ -39,10 +41,5 @@ export function buildEmbedSnippet(
   widgetId: string,
   origin: string = widgetRuntimeOrigin(),
 ): string {
-  const base = trimTrailingSlashes(origin);
-  return [
-    '<!-- AnnounceIt widget -->',
-    `<div data-announceit="${widgetId}"></div>`,
-    `<script src="${base}/embed/${widgetId}.js" async></script>`,
-  ].join('\n');
+  return buildWidgetEmbedSnippet(widgetId, origin);
 }

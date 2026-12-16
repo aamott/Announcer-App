@@ -69,3 +69,5 @@ npm run test:scripts      # offline script tests (verification, docs links, E2E 
 npm run test:e2e          # Playwright (requires dev Supabase in .env.e2e)
 npm run verify:*          # live integration scripts
 ```
+
+The [agent MCP pilot runbook](../../DEPLOYMENT.md#agent-mcp-pilot-hosted-development) covers local SQL assertions, the hosted-dev MCP SDK test, and the supported client configuration.

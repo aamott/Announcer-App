@@ -42,6 +42,7 @@ export function mapWidget(row: WidgetRow): Widget {
 
 export interface AnnouncementRow {
   id: string;
+  agent_connection_name?: string | null;
   widget_id: string;
   title: string;
   content: string;
@@ -62,6 +63,7 @@ export function mapAnnouncement(row: AnnouncementRow): Announcement {
   return {
     id: row.id,
     widgetId: row.widget_id,
+    ...(row.agent_connection_name ? { agentConnectionName: row.agent_connection_name } : {}),
     title: row.title,
     content: row.content,
     published: row.published,

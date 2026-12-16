@@ -112,6 +112,7 @@ export interface Widget {
 
 export interface Announcement {
   readonly id: string;
+  readonly agentConnectionName?: string;
   readonly widgetId: string;
   readonly title: string;
   readonly content: string;

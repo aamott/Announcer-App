@@ -58,7 +58,7 @@ export default defineConfig({
         },
         {
           // An explicit file replaces .dev.vars, which may point elsewhere.
-          command: `npm run dev:api -- --env-file="${E2E_ENV_PATH}"`,
+          command: `npm run dev --workspace @announceit/api -- --env-file="${E2E_ENV_PATH}"`,
           port: 8787,
           reuseExistingServer: false,
           timeout: 30_000,
@@ -71,7 +71,7 @@ export default defineConfig({
         {
           // Widget-rendering coverage exercises the real edge runtime, so keep it
           // on the same explicitly local Supabase project as the API and dashboard.
-          command: `npm run dev:worker -- --env-file="${E2E_ENV_PATH}"`,
+          command: `npm run dev --workspace @announceit/widget-runtime -- --env-file="${E2E_ENV_PATH}"`,
           port: 8788,
           reuseExistingServer: false,
           timeout: 30_000,
