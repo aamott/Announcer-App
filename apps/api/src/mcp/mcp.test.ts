@@ -104,13 +104,19 @@ describe('AnnounceIt MCP pilot', () => {
     expect(tools.map(({ name }) => name)).toEqual([
       'list_widgets',
       'get_embed',
+      'get_widget_preview',
       'list_entries',
       'get_entry',
       'create_draft',
       'update_draft',
     ]);
     expect(tools[0]?.annotations).toMatchObject({ readOnlyHint: true });
-    expect(tools[4]?.inputSchema.required).toEqual(['widgetId', 'title', 'body', 'idempotencyKey']);
+    expect(tools.find(({ name }) => name === 'create_draft')?.inputSchema.required).toEqual([
+      'widgetId',
+      'title',
+      'body',
+      'idempotencyKey',
+    ]);
     const guide = await worker.fetch(request('resources/read', { uri: WORKFLOW_URI }), env);
     expect(await guide.json()).toMatchObject({
       result: {
@@ -127,6 +133,46 @@ describe('AnnounceIt MCP pilot', () => {
       },
     });
     expect(database).not.toHaveBeenCalled();
+  });
+
+  it('exports a scoped design in a single management read with sample content by default', async () => {
+    vi.stubGlobal('fetch', database);
+    database.mockResolvedValueOnce(
+      Response.json({
+        widgetId,
+        widgetType: 'faq',
+        config: { themeId: 'midnight', tokens: {}, customCss: null },
+        entries: [],
+      }),
+    );
+    const preview = await call('get_widget_preview', { widgetId });
+    expect(await preview.json()).toMatchObject({
+      result: {
+        structuredContent: {
+          snapshot: {
+            widgetId,
+            widgetType: 'faq',
+            config: { themeId: 'midnight' },
+            entries: expect.arrayContaining([expect.objectContaining({ title: 'New this week' })]),
+          },
+          viewerUrl: expect.stringMatching(
+            /^https:\/\/dashboard\.example\/widget-preview-v\d+\.js$/,
+          ),
+          reviewUrl: `https://dashboard.example/widgets/${widgetId}/design`,
+        },
+      },
+    });
+    expect(database).toHaveBeenCalledExactlyOnceWith(
+      'https://database.example/rest/v1/rpc/get_agent_widget_design_preview',
+      expect.objectContaining({
+        body: JSON.stringify({
+          p_connection: connection,
+          p_hash: await pilotBearerHash(token),
+          p_widget_id: widgetId,
+          p_public_content: false,
+        }),
+      }),
+    );
   });
 
   it('uses one authorized RPC per tool call and returns environment-specific links and cursors', async () => {

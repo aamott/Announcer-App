@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(19);
+select extensions.plan(27);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('a9100000-0000-0000-0000-000000000001', 'agent-owner@example.test', '{}', '{}'),
@@ -24,11 +24,21 @@ create function pg_temp.agent(op text, input jsonb default '{}'::jsonb)
 returns jsonb language sql as $$
   select public.run_agent_mcp_tool('a9300000-0000-0000-0000-000000000001', repeat('a', 64), op, input);
 $$;
+create function pg_temp.preview(widget uuid, use_public boolean default false)
+returns jsonb language sql as $$
+  select public.get_agent_widget_design_preview(
+    'a9300000-0000-0000-0000-000000000002', repeat('b', 64), widget, use_public
+  );
+$$;
 
 select extensions.ok(not has_function_privilege('authenticated',
   'public.run_agent_mcp_tool(uuid,text,text,jsonb)', 'execute'), 'browser cannot invoke management tools');
 select extensions.ok(not has_function_privilege('anon',
   'public.issue_agent_pilot_connection(uuid,uuid,text,text,boolean,uuid[])', 'execute'), 'anonymous sessions cannot issue connections');
+select extensions.ok(not has_function_privilege('authenticated',
+  'public.get_agent_widget_design_preview(uuid,text,uuid,boolean)', 'execute'), 'browser cannot bypass preview authorization');
+select extensions.ok(has_function_privilege('service_role',
+  'public.get_agent_widget_design_preview(uuid,text,uuid,boolean)', 'execute'), 'API service can authorize a snapshot');
 select extensions.ok(not has_table_privilege('service_role',
   'private.agent_connections', 'select'), 'credentials can only be accessed through the approved RPCs');
 select extensions.ok(not has_column_privilege('authenticated',
@@ -37,6 +47,10 @@ select extensions.ok(not has_column_privilege('authenticated',
 select extensions.is(jsonb_array_length(pg_temp.agent('list_widgets')->'items'), 2, 'only granted widgets are listed');
 select extensions.is(pg_temp.agent('get_embed', '{"widgetId":"a9200000-0000-0000-0000-000000000003"}')->>'code',
   'unavailable', 'widget belonging to another account is hidden');
+select extensions.is(pg_temp.preview('a9200000-0000-0000-0000-000000000003', true)->>'code',
+  'unavailable', 'another account cannot export the design');
+select extensions.is(pg_temp.preview('a9200000-0000-0000-0000-000000000002')->>'code',
+  'unavailable', 'a connection cannot read another widget owned by the same account');
 select extensions.is(pg_temp.agent('list_entries', '{"widgetId":"a9200000-0000-0000-0000-000000000002"}')->>'code',
   'unsupported_widget', 'Callout does not accept feed tools');
 
@@ -77,6 +91,21 @@ select extensions.is(pg_temp.agent('update_draft', jsonb_build_object(
   'widgetId', 'a9200000-0000-0000-0000-000000000001', 'entryId', id, 'expectedVersion', agent_revision,
   'body', 'Reviewed agent edit'))->>'body', 'Reviewed agent edit', 'current version updates the draft')
   from public.announcements where widget_id = 'a9200000-0000-0000-0000-000000000001';
+
+update public.widgets set status = 'active', config = config || '{"restrictedMessage":"Private setting"}'
+where id = 'a9200000-0000-0000-0000-000000000001';
+insert into public.announcements (widget_id, title, content, published, starts_at) values
+  ('a9200000-0000-0000-0000-000000000001', 'Public now', 'Details', true, now()),
+  ('a9200000-0000-0000-0000-000000000001', 'Future', 'Details', true, now() + interval '1 day');
+select extensions.ok(not (pg_temp.preview('a9200000-0000-0000-0000-000000000001')->'config' ? 'restrictedMessage'),
+  'read-only connection receives design fields only');
+select extensions.is(pg_temp.preview('a9200000-0000-0000-0000-000000000001')->'entries',
+  '[]'::jsonb, 'sample preview returns no saved content');
+select extensions.is(pg_temp.preview('a9200000-0000-0000-0000-000000000001', true)->'entries',
+  '[{"title":"Public now","content":"Details"}]'::jsonb, 'public snapshot excludes drafts and future content');
+select public.revoke_agent_pilot_connection('a9300000-0000-0000-0000-000000000002');
+select extensions.is(pg_temp.preview('a9200000-0000-0000-0000-000000000001', true)->>'code',
+  'unauthorized', 'revoked connection cannot export snapshots');
 
 update public.widgets set owner_id = 'a9100000-0000-0000-0000-000000000002'
 where id = 'a9200000-0000-0000-0000-000000000001';

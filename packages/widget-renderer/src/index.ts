@@ -511,7 +511,7 @@ const TYPE_LAYOUT_CSS: Record<WidgetType, string> = {
  * CSS. Sanitizing at this canonical boundary keeps runtime and dashboard
  * previews on the same fail-closed rendering contract.
  */
-export function buildEffectiveCss(config: WidgetConfig, type: WidgetType = 'announcement'): string {
+export function buildWidgetCssSections(config: WidgetConfig, type: WidgetType) {
   const tokens = resolveTokens(config);
   // flatMap narrows each token value to a string exactly once; missing or
   // non-string values simply contribute no declaration. TOKEN_DEFS order is
@@ -520,16 +520,17 @@ export function buildEffectiveCss(config: WidgetConfig, type: WidgetType = 'anno
     const value = tokens[def.key];
     return typeof value === 'string' ? [`  ${def.cssVar}: ${value};`] : [];
   }).join('\n');
-  const customCss = sanitizeCustomCss(config.customCss) ?? '';
-  return [
-    `.announceit-widget {\n${variables}\n}`,
-    BASE_LAYOUT_CSS,
-    BROWSING_LAYOUT_CSS,
-    TYPE_LAYOUT_CSS[type],
-    customCss,
-  ]
-    .filter((part) => part.length > 0)
-    .join('\n\n');
+  return {
+    tokens: `.announceit-widget {\n${variables}\n}`,
+    layout: [BASE_LAYOUT_CSS, BROWSING_LAYOUT_CSS, TYPE_LAYOUT_CSS[type]]
+      .filter(Boolean)
+      .join('\n\n'),
+    custom: sanitizeCustomCss(config.customCss) ?? '',
+  };
+}
+
+export function buildEffectiveCss(config: WidgetConfig, type: WidgetType = 'announcement'): string {
+  return Object.values(buildWidgetCssSections(config, type)).filter(Boolean).join('\n\n');
 }
 
 /** Options for trusted announcement feed markup. */
@@ -689,4 +690,19 @@ export function buildWidgetMarkup(
           })
           .join('')}</div>`;
   return `<section class="announceit-widget announceit-theme-${themeById(config.themeId).id}" data-layout="${layout}" aria-label="${list}">${contents}</section>`;
+}
+
+/** Canonical payload for a widget with the supplied public content. */
+export function buildRenderedWidget(
+  type: WidgetType,
+  config: WidgetConfig,
+  entries: readonly Pick<PublicAnnouncement, 'title' | 'content'>[],
+) {
+  const markup = buildWidgetMarkup(type, config, entries);
+  const hasContent = type === 'callout' ? markup.length > 0 : entries.length > 0;
+  return {
+    css: buildEffectiveCss(config, type),
+    markup,
+    state: hasContent ? ('content' as const) : ('empty' as const),
+  };
 }

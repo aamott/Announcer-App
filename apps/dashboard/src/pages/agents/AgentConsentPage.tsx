@@ -171,7 +171,8 @@ function AgentReview({ intent }: { readonly intent: string }) {
         </label>
       </fieldset>
       <p className="text-caption text-muted">
-        You publish drafts from AnnounceIt. This connection expires in 30 days.
+        The connection can read the selected widgets’ styles for local previews. You review and save
+        style changes or publish drafts from AnnounceIt. This connection expires in 30 days.
       </p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button

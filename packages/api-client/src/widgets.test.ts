@@ -10,6 +10,8 @@ import {
   listWidgetRoleAssignments,
   renameWidget,
   updateWidgetConfig,
+  saveReviewedWidgetConfig,
+  WidgetConfigConflictError,
 } from './widgets.js';
 import type { WidgetConfig } from '@announceit/types';
 import type { WidgetRow } from './mappers.js';
@@ -211,6 +213,19 @@ describe('widget data-access', () => {
     const saved = await updateWidgetConfig(fixture.client, 'w1', desiredDesignPatch, base);
 
     expect(saved.config).toEqual({ ...upstream, themeId: 'midnight' });
+  });
+
+  it('saves a reviewed style once and rejects a stale review without retrying', async () => {
+    const base = defaultWidgetConfig();
+    const fixture = fakeConfigCasClient(base);
+    const style = { customCss: '.announceit-widget{color:purple}' };
+    const saved = await saveReviewedWidgetConfig(fixture.client, 'w1', style, base);
+    expect(saved.config).toEqual({ ...base, ...style });
+    await expect(
+      saveReviewedWidgetConfig(fixture.client, 'w1', { customCss: 'p{color:red}' }, base),
+    ).rejects.toThrow(WidgetConfigConflictError);
+    expect(fixture.writtenConfigs).toHaveLength(2);
+    expect(fixture.currentConfig()).toEqual(saved.config);
   });
 
   it('exposes no browser hard-delete path (soft delete is API-worker only)', async () => {

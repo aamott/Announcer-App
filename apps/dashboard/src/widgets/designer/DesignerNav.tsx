@@ -27,6 +27,9 @@ export interface DesignerNavProps {
   readonly onDiscard: () => void;
   readonly previewWithoutCustomCss: boolean;
   readonly onTogglePreviewWithoutCustomCss: () => void;
+  readonly active: boolean;
+  readonly onDownloadPreview: () => void;
+  readonly onImportPreview: () => void;
 }
 
 const compactButtonClasses = 'gap-1.5 rounded-control px-3 py-1.5 text-caption';
@@ -43,6 +46,9 @@ export function DesignerNav({
   onDiscard,
   previewWithoutCustomCss,
   onTogglePreviewWithoutCustomCss,
+  active,
+  onDownloadPreview,
+  onImportPreview,
 }: DesignerNavProps) {
   return (
     <header
@@ -141,9 +147,11 @@ export function DesignerNav({
 
       {canEdit ? (
         <>
-          <span className="hidden shrink-0 text-micro text-muted xl:inline">
-            Applies to your live embed immediately
-          </span>
+          {active && (
+            <span className="hidden shrink-0 text-micro text-muted xl:inline">
+              Applies to your live embed immediately
+            </span>
+          )}
           <Button
             variant="secondary"
             className={cn(
@@ -164,13 +172,31 @@ export function DesignerNav({
             <SaveIcon className="size-3.5" />
             {saving ? 'Saving…' : 'Save'}
           </Button>
-          <div className="md:hidden">
+          <div>
             <DropdownMenu
-              label="More designer actions — includes Discard"
+              label="More designer actions"
               triggerClassName="max-md:size-7 max-md:text-body"
             >
               {(close) => (
                 <>
+                  <DropdownMenuItem
+                    disabled={saving || dirty}
+                    onClick={() => {
+                      close();
+                      onDownloadPreview();
+                    }}
+                  >
+                    Download local preview
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={saving || dirty}
+                    onClick={() => {
+                      close();
+                      onImportPreview();
+                    }}
+                  >
+                    Import CSS changes for review
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
                       close();

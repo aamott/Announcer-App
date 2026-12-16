@@ -14,6 +14,7 @@ Mobile uses fixed visual-viewport regions rather than a scrolling page around sc
 ## Stories
 
 - `plan:placement-first-customizer` — active Stage 1 implementation
+- `plan:widget-css-workbench` — completed applied CSS inspection and offline preview workflow
 - `plan:runtime-shell-placement` — pending Stage 2 shell placement after open questions are ruled
 
 ## Acceptance

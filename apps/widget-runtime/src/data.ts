@@ -12,7 +12,7 @@ import {
   type PublicAnnouncement,
   type WidgetRuntimePayload,
 } from '@announceit/types';
-import { buildEffectiveCss, buildWidgetMarkup } from '@announceit/widget-renderer';
+import { buildRenderedWidget } from '@announceit/widget-renderer';
 import { logBillingOperation } from './billing-telemetry.js';
 import type { Env } from './env.js';
 import {
@@ -79,17 +79,11 @@ export async function buildWidgetRuntimePayload(
     logBillingOperation('announcement_read', 'ok', started);
     announcements = capAnnouncements(published, includeUpTo);
   }
-  const markup = buildWidgetMarkup(type, config, announcements);
-  const hasContent = isCallout ? markup.length > 0 : announcements.length > 0;
   return {
     widgetId: widget.id,
     config,
     announcements,
-    rendered: {
-      css: buildEffectiveCss(config, type),
-      markup,
-      state: hasContent ? 'content' : 'empty',
-    },
+    rendered: buildRenderedWidget(type, config, announcements),
     cacheTtlSeconds: defaultTtl,
   };
 }

@@ -15,6 +15,7 @@ import {
   getWidget as getWidgetRow,
   listWidgets as listWidgetRows,
   renameWidget as renameWidgetRow,
+  saveReviewedWidgetConfig,
   updateWidgetConfig as updateWidgetConfigRow,
   type CreateWidgetInput,
 } from '@announceit/api-client';
@@ -60,8 +61,10 @@ export function updateWidgetConfig(
   id: string,
   patch: Partial<WidgetConfig>,
   baseConfig: WidgetConfig,
+  reviewed = false,
 ): Promise<Widget> {
-  return updateWidgetConfigRow(requireClient(), id, patch, baseConfig);
+  const save = reviewed ? saveReviewedWidgetConfig : updateWidgetConfigRow;
+  return save(requireClient(), id, patch, baseConfig);
 }
 
 /**

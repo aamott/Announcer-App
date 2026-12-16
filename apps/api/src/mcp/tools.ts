@@ -1,6 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { buildWidgetEmbedSnippet } from '@announceit/types';
+import { buildWidgetEmbedSnippet, type WidgetConfig } from '@announceit/types';
+import {
+  createWidgetDesignPreview,
+  DESIGN_PREVIEW_DATA_ID,
+  DESIGN_PREVIEW_SCRIPT,
+  previewMount,
+} from '@announceit/widget-renderer/design-preview';
 import { z } from 'zod';
 import { dashboardUrl, type Env } from '../env.js';
 import { createPostgrestClient } from '../postgrest.js';
@@ -39,6 +45,8 @@ const messages: Readonly<Record<string, string>> = {
   rate_limited: 'Wait a minute before retrying the AnnounceIt tool.',
   draft_limit: 'This pilot connection has reached its 100-draft limit.',
   invalid_input: 'Check the tool arguments.',
+  design_too_large:
+    'This design is too large to export. Shorten the custom styles in the dashboard.',
   temporary_error:
     'AnnounceIt could not complete the request. Reuse the same idempotency key when retrying a draft create.',
 };
@@ -57,6 +65,43 @@ function toolError(code: string): CallToolResult {
 
 type Tool =
   'list_widgets' | 'get_embed' | 'list_entries' | 'get_entry' | 'create_draft' | 'update_draft';
+
+const previewInput = z.object({
+  widgetId,
+  publicContent: z
+    .boolean()
+    .optional()
+    .describe('Include currently published visitor-facing content. Omit for sample content.'),
+});
+
+const previewRow = z.object({
+  widgetId: uuid,
+  widgetType: z.enum(['announcement', 'callout', 'blog', 'faq']),
+  config: resultObject,
+  entries: z.array(z.object({ title: z.string(), content: z.string() })).max(25),
+});
+
+async function formatPreview(payload: Record<string, unknown>, env: Env, publicContent: boolean) {
+  if (typeof payload['code'] === 'string') return toolError(payload['code']);
+  const row = previewRow.parse(payload);
+  // The RPC returns the same config document as the serving path, projected to
+  // appearance fields. The shared renderer normalizes legacy field values.
+  const config = row.config as unknown as WidgetConfig;
+  const snapshot = await createWidgetDesignPreview(
+    row.widgetId,
+    row.widgetType,
+    config,
+    publicContent ? { config, entries: row.entries } : undefined,
+  );
+  const dashboard = dashboardUrl(env);
+  return result({
+    snapshot,
+    viewerUrl: `${dashboard}${DESIGN_PREVIEW_SCRIPT}`,
+    dataId: DESIGN_PREVIEW_DATA_ID,
+    mountHtml: previewMount(row.widgetId),
+    reviewUrl: `${dashboard}/widgets/${row.widgetId}/design`,
+  });
+}
 
 function page(tool: Tool, payload: Record<string, unknown>): CallToolResult {
   const items = itemPage.parse(payload['items']);
@@ -97,22 +142,34 @@ export function registerAgentTools(
 ): void {
   const db = createPostgrestClient(env);
 
-  async function run(tool: Tool, input: object): Promise<CallToolResult> {
+  async function run(tool: Tool | 'get_widget_preview', input: object): Promise<CallToolResult> {
     const startedAt = Date.now();
     try {
       if (!(await limit.limit({ key: `tool:${credential.id}` })).success)
         return toolError('rate_limited');
-      const response = await db.request('rpc/run_agent_mcp_tool', tool, {
-        method: 'POST',
-        body: JSON.stringify({
-          p_connection: credential.id,
-          p_hash: credential.hash,
-          p_operation: tool,
-          p_input: input,
-        }),
-      });
+      const previewArgs = tool === 'get_widget_preview' ? previewInput.parse(input) : null;
+      const response = await db.request(
+        previewArgs ? 'rpc/get_agent_widget_design_preview' : 'rpc/run_agent_mcp_tool',
+        tool,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            p_connection: credential.id,
+            p_hash: credential.hash,
+            ...(previewArgs
+              ? {
+                  p_widget_id: previewArgs.widgetId,
+                  p_public_content: previewArgs.publicContent ?? false,
+                }
+              : { p_operation: tool, p_input: input }),
+          }),
+        },
+      );
       const payload = resultObject.parse(await response.json());
-      const output = formatResult(tool, payload, env, runtimeOrigin);
+      const output =
+        tool === 'get_widget_preview'
+          ? await formatPreview(payload, env, previewArgs?.publicContent === true)
+          : formatResult(tool, payload, env, runtimeOrigin);
       console.info('agent_mcp_tool', {
         tool,
         outcome: output.isError ? 'denied' : 'ok',
@@ -156,6 +213,17 @@ export function registerAgentTools(
       annotations: read,
     },
     (input) => run('get_embed', input),
+  );
+
+  server.registerTool(
+    'get_widget_preview',
+    {
+      description:
+        'Get an authorized widget design snapshot for offline styling. Download viewerUrl once to a private local folder. Serialize snapshot into a script type=application/json with dataId, use mountHtml, and load the local viewer script instead of the public embed script. Edit snapshot.config.customCss or tokens, reload locally, and give the edited snapshot JSON and reviewUrl to the owner. The owner imports it for review and applies it in the dashboard.',
+      inputSchema: previewInput.shape,
+      annotations: read,
+    },
+    (input) => run('get_widget_preview', input),
   );
 
   server.registerTool(
