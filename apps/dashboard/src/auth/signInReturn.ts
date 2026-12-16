@@ -24,3 +24,16 @@ export function takeAgentConsent(): string | undefined {
     return undefined;
   }
 }
+
+/** Both the sign-in handler and auth guard must resume the same in-app route. */
+export function signInDestination(state: unknown): string {
+  const from = state && typeof state === 'object' && 'from' in state ? state.from : undefined;
+  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//'))
+    return '/overview';
+  const base = 'https://dashboard.invalid';
+  try {
+    return new URL(from, base).origin === base ? from : '/overview';
+  } catch {
+    return '/overview';
+  }
+}

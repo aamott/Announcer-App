@@ -12,7 +12,11 @@ import {
   type TurnstileState,
 } from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signInWithPassword } from '../../auth/authApi.js';
-import { rememberAgentConsent, takeAgentConsent } from '../../auth/agentConsentResume.js';
+import {
+  rememberAgentConsent,
+  signInDestination,
+  takeAgentConsent,
+} from '../../auth/signInReturn.js';
 import { mapAuthError, type AuthErrorCopy } from '../../auth/authErrors.js';
 import { validateCurrentPassword, validateEmail } from '../../auth/authValidation.js';
 import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
@@ -23,17 +27,13 @@ import {
   useDesktopAutofocus,
 } from './AuthFormPrimitives.js';
 
-interface LocationState {
-  readonly from?: string;
-}
-
 type SignInField = 'email' | 'password';
 type SignInFieldErrors = Partial<Record<SignInField, string>>;
 
 export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as LocationState | null)?.from ?? '/overview';
+  const from = signInDestination(location.state);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

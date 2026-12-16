@@ -1,10 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Widget } from '@announceit/types';
 import { AgentConsentPage } from './AgentConsentPage.js';
 import { AgentConnectionsPage } from './AgentConnectionsPage.js';
-import { rememberAgentConsent, takeAgentConsent } from '../../auth/agentConsentResume.js';
+import {
+  rememberAgentConsent,
+  signInDestination,
+  takeAgentConsent,
+} from '../../auth/signInReturn.js';
+import { RedirectAuthed } from '../../auth/RequireAuth.js';
 import { api } from '../../api/client.js';
 import { writeTextToClipboard } from '../../widgets/clipboard.js';
 
@@ -17,7 +22,7 @@ const { owner, other, signOut } = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 vi.mock('../../auth/SessionContext.js', () => ({
-  useSession: () => ({ user: { id: owner }, signOut }),
+  useSession: () => ({ user: { id: owner }, status: 'authenticated', signOut }),
 }));
 let choices: Widget[] = [];
 vi.mock('../../widgets/useWidgets.js', () => ({
@@ -141,4 +146,22 @@ it('resumes only the same-tab agent consent after Google sign-in', () => {
   expect(takeAgentConsent()).toBeUndefined();
   rememberAgentConsent('https://unrelated.example/agent/authorize?intent=' + intent);
   expect(takeAgentConsent()).toBeUndefined();
+});
+
+it('resumes consent when the auth guard sees sign-in complete before the form handler returns', async () => {
+  function Destination() {
+    const { search } = useLocation();
+    return <p>Resumed {search}</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/signin', state: { from: link } }]}>
+      <Routes>
+        <Route path="/signin" element={<RedirectAuthed>Sign in form</RedirectAuthed>} />
+        <Route path="/agent/authorize" element={<Destination />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText('Resumed ?intent=' + intent)).toBeVisible();
+  expect(signInDestination({ from: '//unrelated.example' })).toBe('/overview');
+  expect(signInDestination({ from: 'https://unrelated.example' })).toBe('/overview');
 });

@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Spinner } from '@announceit/ui';
 import { useSession } from './SessionContext.js';
-import { takeAgentConsent } from './agentConsentResume.js';
+import { signInDestination, takeAgentConsent } from './signInReturn.js';
 
 /** Centered full-viewport loader shown while the session bootstraps. */
 function BootstrapLoader() {
@@ -48,9 +48,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
 export function RedirectAuthed({ children }: { children: ReactNode }) {
   const { status } = useSession();
+  const { state } = useLocation();
 
   if (status === 'loading') return <BootstrapLoader />;
-  if (status === 'authenticated') return <Navigate to="/overview" replace />;
+  if (status === 'authenticated') return <Navigate to={signInDestination(state)} replace />;
   if (status === 'unverified') return <Navigate to="/verify-email" replace />;
   return <>{children}</>;
 }
