@@ -2,6 +2,12 @@
 
 Epic: `plan:agent-integrations`. Start after `plan:agent-mcp-pilot`. Ship with `plan:agent-integration-docs`.
 
+## Provider decision
+
+Use Cloudflare's maintained Workers OAuth provider in the existing API Worker. Supabase Auth remains the dashboard identity provider. Supabase-native OAuth access tokens can also act as the corresponding user at the Data API, so using them directly would require a second enforcement design across every existing browser surface. The Workers provider issues an opaque token for the MCP endpoint alone; the existing private widget grants still control every data operation.
+
+Use dev-only KV for OAuth client registration, token state, and ten-minute consent intents. Only loopback client callbacks are supported in this release. Consent uses the existing authenticated dashboard, which can display the exact selected widgets and can revoke access without sharing browser credentials with the agent. A tool call still makes one database RPC. The provider adds KV reads for token and grant checks; registrations, approvals, and refreshes use bounded KV writes. Monitor these against [Workers KV pricing](https://developers.cloudflare.com/kv/platform/pricing/) before public activation.
+
 ## Connection design
 
 - Use browser sign-in and a consent screen showing the client, selected widgets, and requested permissions. Offer read and read-and-draft access. Users can review named connections and revoke them in the dashboard. Widget transfer or deletion must end existing access, including after a transfer back.
@@ -17,3 +23,9 @@ Epic: `plan:agent-integrations`. Start after `plan:agent-mcp-pilot`. Ship with `
 4. Verify the published guide and revocation on production with a controlled account. If the release needs rollback, switch off MCP, revoke suspect connections if needed, and unlist the setup link until service returns. Dashboard review and public embeds continue through their normal paths.
 
 [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+
+## Hosted development evidence
+
+- Local SQL and hosted API tests verified provider grant binding, single-use approval, resource isolation, denied and cross-account consent, expiry, refresh, and revocation. Abandoned approvals expire after ten minutes and are hidden from the active list until the client redeems the authorization code.
+- Claude Code 2.1.301 and Codex CLI 0.177.3 completed browser consent and native token exchange. Codex used its OAuth connection to install a dev widget and draft from release notes. Chromium confirmed the draft stayed private on a real disposable GitHub Pages site, published it from its dashboard review link, and saw the post appear without a second site deployment. Account settings and the public setup guide worked, and the test connections were revoked.
+- The native client checks used an already verified dashboard session. A clean local Chromium browser signed in by password, resumed the original consent, and redeemed its code. Headless Turnstile blocked the fresh hosted password UI, and Claude Code had no Anthropic model login for the agent-driven content workflow. Keep the production toggle gated until those live checks and the production configuration are verified.

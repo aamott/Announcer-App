@@ -119,11 +119,26 @@ export default {
     await Promise.all([pruneRawWidgetUsage(env), runPaygBilling(env)]);
   },
 
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === '/mcp') {
+    const path = url.pathname;
+    const pilotRequest =
+      path === '/mcp' &&
+      (!env.AGENT_OAUTH_RESOURCE ||
+        request.headers.get('Authorization')?.startsWith('Bearer ait_dev_'));
+    if (pilotRequest) {
       const { handleMcp } = await import('./mcp/index.js');
       return handleMcp(request, env);
+    }
+    if (
+      path === '/mcp' ||
+      path.startsWith('/oauth/') ||
+      path.startsWith('/agent/') ||
+      path.startsWith('/.well-known/oauth-')
+    ) {
+      if (!ctx || !env.AGENT_OAUTH_RESOURCE) return new Response(null, { status: 404 });
+      const { handleAgentOAuth } = await import('./mcp/oauth/index.js');
+      return handleAgentOAuth(request, env, ctx);
     }
     const origin = request.headers.get('Origin');
     const route = resolveRoute(request.method, url.pathname);

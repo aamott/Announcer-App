@@ -4,7 +4,7 @@ import { buildWidgetEmbedSnippet } from '@announceit/types';
 import { z } from 'zod';
 import { dashboardUrl, type Env } from '../env.js';
 import { createPostgrestClient } from '../postgrest.js';
-import type { PilotCredential } from './pilotCredential.js';
+import type { AgentCredential } from './pilotCredential.js';
 
 const uuid = z.uuid();
 const widgetId = uuid.describe('Widget ID returned by list_widgets.');
@@ -91,7 +91,7 @@ function formatResult(
 export function registerAgentTools(
   server: McpServer,
   env: Env,
-  credential: PilotCredential,
+  credential: AgentCredential,
   runtimeOrigin: string,
   limit: NonNullable<Env['AGENT_MCP_RATE_LIMIT']>,
 ): void {

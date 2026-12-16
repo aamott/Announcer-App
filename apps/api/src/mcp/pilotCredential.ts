@@ -1,7 +1,7 @@
 const tokenPattern = /^Bearer (ait_dev_([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.([\w-]{43}))$/;
 const encoder = new TextEncoder();
 
-export interface PilotCredential {
+export interface AgentCredential {
   readonly id: string;
   readonly hash: string;
 }
@@ -36,7 +36,7 @@ export async function pilotBearerHash(token: string): Promise<string> {
 export async function verifyPilotCredential(
   authorization: string | null,
   secret: string,
-): Promise<PilotCredential | null> {
+): Promise<AgentCredential | null> {
   const match = authorization?.match(tokenPattern);
   const token = match?.[1];
   const id = match?.[2];
