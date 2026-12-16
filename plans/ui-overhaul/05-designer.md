@@ -108,7 +108,7 @@ Context: (•) Light page   ( ) Dark page   ( ) Checkerboard   ( ) Custom…
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-The status line under the stage (frame width, active theme, include-up-to/visible-at-once summary) is cheap orientation that prevents "wait, which theme am I looking at?" moments. The widget iframe keeps `sandbox=""` + srcdoc — the security model is correct today; nothing in the redesign weakens it. Loading/error states stay outside the iframe (already correct).
+The status line under the stage (frame width, active theme, include-up-to/visible-at-once summary) is cheap orientation that prevents "wait, which theme am I looking at?" moments. The widget iframe keeps a sandboxed srcdoc security boundary. Static progressive-enhancement scripts are allowed only for layouts that need arrows/dots, scroll buttons, or single-open behavior; purely static and restricted documents remain scriptless. Nothing in the redesign weakens the no-same-origin, no-form, no-popup iframe boundary. Loading/error states stay outside the iframe (already correct).
 
 ### 2.2 Theme gallery — show, don't tell
 

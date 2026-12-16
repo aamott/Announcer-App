@@ -154,7 +154,7 @@ describe('widget data-access', () => {
         owner_id: 'u1',
         name: 'Main',
         type: 'announcement',
-        config: expect.objectContaining({ maxItems: 15 }),
+        config: expect.objectContaining({ includeUpTo: 15, placement: 'inline' }),
       }),
     );
   });
@@ -187,7 +187,7 @@ describe('widget data-access', () => {
       tokens: { accentColor: '#123456' },
       customCss: '.x{color:red}',
     };
-    const desiredSettingsPatch = { maxItems: 5, restrictedMessage: 'Paused' };
+    const desiredSettingsPatch = { restrictedMessage: 'Paused' };
     const fixture = fakeConfigCasClient(base);
 
     // Simulate a designer save landing after Settings loaded but before its
@@ -197,7 +197,7 @@ describe('widget data-access', () => {
     const saved = await updateWidgetConfig(fixture.client, 'w1', desiredSettingsPatch, base);
 
     expect(fixture.writtenConfigs).toHaveLength(2);
-    expect(saved.config).toEqual({ ...upstream, maxItems: 5, restrictedMessage: 'Paused' });
+    expect(saved.config).toEqual({ ...upstream, restrictedMessage: 'Paused' });
     expect(fixture.currentConfig()).toEqual(saved.config);
   });
 

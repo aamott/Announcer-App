@@ -146,13 +146,55 @@ describe('routed WidgetDesigner shell', () => {
     expect(screen.getByRole('link', { name: 'Back to Homepage bar' })).toBeInTheDocument();
     expect(screen.getByText(/2 announcements/)).toBeInTheDocument();
 
-    // Settings-owned behavior fields are deliberately absent from this surface.
+    // Settings-owned behavior fields are deliberately absent; layout count is Designer-owned.
     expect(screen.queryByLabelText(/widget name/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/items shown|max items/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/restricted message/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'widget Settings' })).toHaveAttribute(
       'href',
       '/widgets/w1/settings',
+    );
+  });
+
+  it('organizes controls where → shape → browsing → style and edits designer-owned counts', async () => {
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
+    renderDesigner({ onSave, config: makeConfig({ maxItems: 7 }) });
+
+    expect(await screen.findByRole('heading', { name: /where/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '2 · Shape' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '3 · Browsing' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '4 · Style' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /inline in the page/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /feed \/ list/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /top bar/i })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Include up to'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('radio', { name: /card row/i }));
+    fireEvent.change(screen.getByLabelText('Visible at once'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({
+      layout: 'card-row',
+      includeUpTo: 4,
+      visibleAtOnce: 2,
+    });
+  });
+
+  it('keeps auto-rotate advanced, opt-in, and layout-aware', async () => {
+    const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
+    renderDesigner({ onSave });
+
+    expect(
+      screen.getByText(/only available for one-at-a-time and card-row layouts/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /one at a time/i }));
+    fireEvent.click(screen.getByLabelText(/automatically advance announcements/i));
+    fireEvent.change(screen.getByLabelText('Seconds between advances'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ autoRotate: true, autoRotateSeconds: 8 }),
     );
   });
 
@@ -273,6 +315,61 @@ describe('routed WidgetDesigner shell', () => {
     await waitFor(() => {
       expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toBe(originalSrcdoc);
     });
+  });
+
+  it('uses the fixed compact mobile code composition and preserves editor state across keyboard resize', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 1023px)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+    const listeners = new Map<string, () => void>();
+    const visualViewport = {
+      height: 700,
+      addEventListener: vi.fn((type: string, listener: () => void) =>
+        listeners.set(type, listener),
+      ),
+      removeEventListener: vi.fn((type: string) => listeners.delete(type)),
+    };
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      writable: true,
+      value: visualViewport,
+    });
+
+    renderDesigner();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Design mode active, switch to Code mode' }),
+    );
+
+    const editor = (await screen.findByLabelText('CSS editor')) as HTMLTextAreaElement;
+    const frame = screen.getByTitle('Widget preview');
+    const main = screen.getByRole('main', { name: 'Preview' });
+    const root = screen.getByRole('banner').parentElement as HTMLElement;
+    expect(root.style.height).toBe('700px');
+    expect(frame).toBeInTheDocument();
+    expect(main.lastElementChild).toHaveStyle({ height: '5px' });
+
+    editor.focus();
+    editor.setSelectionRange(3, 8);
+    visualViewport.height = 420;
+    fireEvent(window, new Event('resize'));
+    listeners.get('resize')?.();
+
+    await waitFor(() => expect(root.style.height).toBe('420px'));
+    expect(screen.getByLabelText('CSS editor')).toBe(editor);
+    expect(editor.selectionStart).toBe(3);
+    expect(editor.selectionEnd).toBe(8);
+    expect(screen.getByTitle('Widget preview')).toBe(frame);
   });
 
   it('shows a non-blocking invalid-CSS status and supports the CSS bisect preview', async () => {

@@ -124,6 +124,153 @@ describe('embed loader execution', () => {
     expect(mount.querySelector('script')).toBeNull();
   });
 
+  it('initializes arrows and dots for one-at-a-time browsing without another payload request', async () => {
+    const carouselConfig = { ...config, layout: 'one-at-a-time', includeUpTo: 2, visibleAtOnce: 1 };
+    const payload = {
+      ...contentPayload(),
+      config: carouselConfig,
+      rendered: {
+        css: buildEffectiveCss(carouselConfig),
+        markup: buildAnnouncementFeedMarkup(carouselConfig, ANNOUNCEMENTS),
+        state: 'content',
+      },
+    };
+    stubFetchOnce(payload);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    const articles = mount.querySelectorAll('article');
+    expect(articles[0]?.hidden).toBe(false);
+    expect(articles[1]?.hidden).toBe(true);
+
+    (mount.querySelector('[aria-label="Next announcement"]') as HTMLButtonElement).click();
+    expect(articles[0]?.hidden).toBe(true);
+    expect(articles[1]?.hidden).toBe(false);
+    expect(
+      mount.querySelector('[aria-label="Show announcement 2 of 2"]')?.getAttribute('aria-current'),
+    ).toBe('true');
+
+    (mount.querySelector('[aria-label="Show announcement 1 of 2"]') as HTMLButtonElement).click();
+    expect(articles[0]?.hidden).toBe(false);
+    expect(articles[1]?.hidden).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-rotates only when enabled, then pauses on hover and focus', async () => {
+    const rotatingConfig = {
+      ...config,
+      layout: 'one-at-a-time',
+      includeUpTo: 2,
+      visibleAtOnce: 1,
+      autoRotate: true,
+      autoRotateSeconds: 2,
+    };
+    const payload = {
+      ...contentPayload(),
+      config: rotatingConfig,
+      rendered: {
+        css: buildEffectiveCss(rotatingConfig),
+        markup: buildAnnouncementFeedMarkup(rotatingConfig, ANNOUNCEMENTS),
+        state: 'content',
+      },
+    };
+    vi.useFakeTimers();
+    try {
+      stubFetchOnce(payload);
+      const mount = mountEl();
+      runScript();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const articles = mount.querySelectorAll('article');
+      expect(articles[0]?.hidden).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(articles[0]?.hidden).toBe(true);
+      expect(articles[1]?.hidden).toBe(false);
+
+      const browsing = mount.querySelector('[data-announceit-browsing]') as HTMLElement;
+      browsing.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(articles[1]?.hidden).toBe(false);
+
+      browsing.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      browsing.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(articles[1]?.hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not auto-rotate when the visitor prefers reduced motion', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+    const rotatingConfig = {
+      ...config,
+      layout: 'one-at-a-time',
+      autoRotate: true,
+      autoRotateSeconds: 2,
+    };
+    const payload = {
+      ...contentPayload(),
+      config: rotatingConfig,
+      rendered: {
+        css: buildEffectiveCss(rotatingConfig),
+        markup: buildAnnouncementFeedMarkup(rotatingConfig, ANNOUNCEMENTS),
+        state: 'content',
+      },
+    };
+    vi.useFakeTimers();
+    try {
+      stubFetchOnce(payload);
+      const mount = mountEl();
+      runScript();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const articles = mount.querySelectorAll('article');
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(articles[0]?.hidden).toBe(false);
+      expect(articles[1]?.hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
+
+  it('enforces single-open FAQ accordion behavior in the host page', async () => {
+    const faqConfig = { ...config, layout: 'accordion-single' };
+    const payload = {
+      ...contentPayload(),
+      config: faqConfig,
+      rendered: {
+        css: buildEffectiveCss(faqConfig, 'faq'),
+        markup: buildWidgetMarkup('faq', faqConfig, ANNOUNCEMENTS),
+        state: 'content',
+      },
+    };
+    stubFetchOnce(payload);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    const details = mount.querySelectorAll('details');
+    details[0]!.open = true;
+    details[0]!.dispatchEvent(new Event('toggle'));
+    details[1]!.open = true;
+    details[1]!.dispatchEvent(new Event('toggle'));
+
+    expect(details[0]?.open).toBe(false);
+    expect(details[1]?.open).toBe(true);
+  });
+
   it('renders the accessible empty state', async () => {
     stubFetchOnce(contentPayload([]));
     const mount = mountEl();

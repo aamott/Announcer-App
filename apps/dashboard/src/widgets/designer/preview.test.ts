@@ -55,9 +55,12 @@ describe('preview renderer', () => {
   it('builds a document with the theme class and announcement content', () => {
     const doc = buildPreviewDocument(makeConfig({ themeId: 'card' }), SAMPLE_ANNOUNCEMENTS);
     expect(doc).toContain('announceit-theme-card');
+    expect(doc).not.toContain('announceitInitBrowsing(document)');
     expect(doc).toContain('announceit-feed');
     expect(doc).toContain(SAMPLE_ANNOUNCEMENTS[0]!.title);
-    expect(doc).toContain('<article aria-posinset="1" aria-setsize="3">');
+    expect(doc).toContain(
+      '<article class="announceit-feed-item" aria-posinset="1" aria-setsize="3">',
+    );
   });
 
   it('injects custom CSS into the document', () => {
@@ -136,6 +139,8 @@ describe('preview renderer', () => {
     const doc = buildRestrictedPreviewDocument('   ');
     expect(doc).not.toContain('<p');
     expect(doc).not.toContain('announceit-feed');
+    // restricted doc no behavior
+    expect(doc).not.toContain('announceitInitBrowsing');
   });
 
   it('renders restricted copy as escaped neutral status text without widget CSS', () => {
@@ -168,7 +173,7 @@ describe('selectPreviewAnnouncements', () => {
   ];
 
   it('keeps the runtime order and only shows published rows inside their serving window', () => {
-    expect(selectPreviewAnnouncements(ordered, null, now)).toEqual([
+    expect(selectPreviewAnnouncements(ordered, { maxItems: null }, now)).toEqual([
       { title: 'First', content: 'one' },
       { title: 'Second', content: 'two' },
       { title: 'Third', content: 'three' },
@@ -176,7 +181,7 @@ describe('selectPreviewAnnouncements', () => {
   });
 
   it('applies the saved maxItems cap after filtering', () => {
-    expect(selectPreviewAnnouncements(ordered, 2, now)).toEqual([
+    expect(selectPreviewAnnouncements(ordered, { includeUpTo: 2, maxItems: null }, now)).toEqual([
       { title: 'First', content: 'one' },
       { title: 'Second', content: 'two' },
     ]);
@@ -189,10 +194,17 @@ describe('selectPreviewAnnouncements', () => {
       content: `Item ${index}`,
       published: true,
     }));
-    for (const cap of [undefined, null, Number.POSITIVE_INFINITY, Number.NaN, 0, -2, 0.5]) {
-      expect(selectPreviewAnnouncements(feed, cap, now)).toHaveLength(15);
+    expect(selectPreviewAnnouncements(feed, { maxItems: null }, now)).toHaveLength(15);
+    for (const cap of [null, Number.POSITIVE_INFINITY, Number.NaN, 0, -2, 0.5]) {
+      expect(
+        selectPreviewAnnouncements(feed, { includeUpTo: cap, maxItems: null }, now),
+      ).toHaveLength(15);
     }
-    expect(selectPreviewAnnouncements(feed, 4.9, now)).toHaveLength(4);
-    expect(selectPreviewAnnouncements(feed, 100, now)).toHaveLength(25);
+    expect(
+      selectPreviewAnnouncements(feed, { includeUpTo: 4.9, maxItems: null }, now),
+    ).toHaveLength(4);
+    expect(
+      selectPreviewAnnouncements(feed, { includeUpTo: 100, maxItems: null }, now),
+    ).toHaveLength(25);
   });
 });

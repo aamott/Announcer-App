@@ -10,13 +10,14 @@
  *     without rewriting the text the user is typing (no cursor jumps).
  *   - Both feed the live preview from the same draft.
  *
- * The designer is deliberately design-only: widget behavior fields owned by
- * Settings (`maxItems`, `restrictedMessage`) are carried through the config
- * document but expose no editing mutations here. The sync transforms themselves
+ * The designer owns presentation fields (layout, browsing, and item counts).
+ * Operational Settings fields (`restrictedMessage`, allowed domains, lifecycle)
+ * are carried through the config document but expose no editing mutations here.
+ * Legacy `maxItems` remains read-only migration input rather than a control. The sync transforms themselves
  * live in the pure {@link composeCss} / {@link decomposeCss} functions.
  */
 import { useCallback, useMemo, useState } from 'react';
-import type { WidgetConfig } from '@announceit/types';
+import { resolveIncludeUpTo, type WidgetConfig } from '@announceit/types';
 import { composeCss, decomposeCss } from './codeSync.js';
 import { getDesignPatch, type WidgetDesignPatch } from './config.js';
 
@@ -32,6 +33,8 @@ export interface DesignerState {
   readonly dirty: boolean;
   /** Selects a theme (token overrides are preserved as a cascade on top). */
   readonly setThemeId: (themeId: string) => void;
+  /** Updates type-aware placement/layout/count/browsing presentation fields. */
+  readonly setPresentation: (patch: Partial<WidgetConfig>) => void;
   /** Sets a single token override and regenerates the CSS text. */
   readonly setToken: (key: string, value: string) => void;
   /** Removes one token override, returning it to the active theme default. */
@@ -62,6 +65,17 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
 
   const setThemeId = useCallback((themeId: string) => {
     setDraft((prev) => ({ ...prev, themeId }));
+  }, []);
+
+  const setPresentation = useCallback((patch: Partial<WidgetConfig>) => {
+    setDraft((prev) => ({
+      ...prev,
+      ...patch,
+      // The first presentation edit materializes the legacy maxItems migration
+      // input into the new Designer-owned field without making a merely-opened
+      // designer dirty.
+      includeUpTo: patch.includeUpTo ?? resolveIncludeUpTo({ ...prev, ...patch }),
+    }));
   }, []);
 
   /**
@@ -127,6 +141,7 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     saved,
     dirty: Object.keys(patch).length > 0,
     setThemeId,
+    setPresentation,
     setToken,
     resetToken,
     resetTokens,

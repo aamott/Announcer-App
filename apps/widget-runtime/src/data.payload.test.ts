@@ -71,6 +71,50 @@ describe('widget runtime rendered payload', () => {
     );
   });
 
+  it('uses includeUpTo before legacy maxItems for the content query and defensive cap', async () => {
+    const widget = {
+      id: 'widget-1',
+      owner_id: 'owner-1',
+      config: {
+        themeId: 'midnight',
+        tokens: {},
+        customCss: null,
+        maxItems: 9,
+        includeUpTo: 2,
+        visibleAtOnce: 1,
+        layout: 'one-at-a-time',
+        restrictedMessage: null,
+      },
+    };
+
+    await buildWidgetRuntimePayload(env, widget, 30);
+
+    expect(fetchPublishedAnnouncements).toHaveBeenCalledWith(env, 'widget-1', 2);
+  });
+
+  it('treats visibleAtOnce as presentation-only and never as a payload limit', async () => {
+    const widget = {
+      id: 'widget-1',
+      owner_id: 'owner-1',
+      config: {
+        themeId: 'midnight',
+        tokens: {},
+        customCss: null,
+        maxItems: null,
+        includeUpTo: 6,
+        visibleAtOnce: 1,
+        layout: 'card-row',
+        restrictedMessage: null,
+      },
+    };
+
+    const payload = await buildWidgetRuntimePayload(env, widget, 30);
+
+    expect(fetchPublishedAnnouncements).toHaveBeenCalledWith(env, 'widget-1', 6);
+    expect(payload.rendered.markup).toContain('data-layout="card-row"');
+    expect(payload.rendered.markup).not.toContain('visibleAtOnce');
+  });
+
   it('renders Callout content without fetching the announcement feed', async () => {
     const widget = {
       id: 'widget-1',

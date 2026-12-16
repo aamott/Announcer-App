@@ -8,6 +8,7 @@
  */
 import {
   normalizeMaxItems,
+  resolveIncludeUpTo,
   type PublicAnnouncement,
   type WidgetRuntimePayload,
 } from '@announceit/types';
@@ -27,10 +28,9 @@ import {
  */
 export function capAnnouncements(
   announcements: readonly PublicAnnouncement[],
-  maxItems: number | null,
+  includeUpTo: number | null,
 ): PublicAnnouncement[] {
-  const limit = normalizeMaxItems(maxItems);
-  return announcements.slice(0, limit);
+  return announcements.slice(0, normalizeMaxItems(includeUpTo));
 }
 
 /**
@@ -74,9 +74,10 @@ export async function buildWidgetRuntimePayload(
   let announcements: PublicAnnouncement[] = [];
   if (!isCallout) {
     const started = performance.now();
-    const published = await fetchPublishedAnnouncements(env, widget.id, config.maxItems);
+    const includeUpTo = resolveIncludeUpTo(config);
+    const published = await fetchPublishedAnnouncements(env, widget.id, includeUpTo);
     logBillingOperation('announcement_read', 'ok', started);
-    announcements = capAnnouncements(published, config.maxItems);
+    announcements = capAnnouncements(published, includeUpTo);
   }
   const markup = buildWidgetMarkup(type, config, announcements);
   const hasContent = isCallout ? markup.length > 0 : announcements.length > 0;

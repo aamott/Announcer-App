@@ -35,6 +35,25 @@ describe('getDesignPatch', () => {
     }
   });
 
+  it('includes designer-owned presentation fields only when they change', () => {
+    const draft = {
+      ...base,
+      layout: 'one-at-a-time',
+      includeUpTo: 5,
+      visibleAtOnce: 1,
+      autoRotate: true,
+      autoRotateSeconds: 8,
+    };
+    expect(getDesignPatch(base, draft)).toEqual({
+      layout: 'one-at-a-time',
+      includeUpTo: 5,
+      visibleAtOnce: 1,
+      autoRotate: true,
+      autoRotateSeconds: 8,
+    });
+    expect(getDesignPatch(draft, { ...draft })).toEqual({});
+  });
+
   it('trims changed CSS and represents clearing it as null', () => {
     const withCss = { ...base, customCss: '  .a{}  ' };
     expect(getDesignPatch(base, withCss)).toEqual({ customCss: '.a{}' });

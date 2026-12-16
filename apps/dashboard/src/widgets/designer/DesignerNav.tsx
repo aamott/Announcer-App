@@ -25,6 +25,8 @@ export interface DesignerNavProps {
   readonly canEdit: boolean;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
+  readonly previewWithoutCustomCss: boolean;
+  readonly onTogglePreviewWithoutCustomCss: () => void;
 }
 
 const compactButtonClasses = 'gap-1.5 rounded-control px-3 py-1.5 text-caption';
@@ -39,13 +41,15 @@ export function DesignerNav({
   canEdit,
   onSave,
   onDiscard,
+  previewWithoutCustomCss,
+  onTogglePreviewWithoutCustomCss,
 }: DesignerNavProps) {
   return (
     <header
       className="
-        sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-canvas
-        px-3
-        md:gap-3 md:px-4
+        sticky top-0 z-30 flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-canvas
+        px-2
+        md:h-14 md:gap-3 md:px-4
       "
     >
       <Link
@@ -71,17 +75,47 @@ export function DesignerNav({
       </h1>
 
       {canEdit ? (
-        <SegmentedRadioGroup<EditorMode>
-          ariaLabel="Editor mode"
-          value={mode}
-          compact
-          className="hidden md:inline-flex"
-          options={[
-            { value: 'design', label: 'Design' },
-            { value: 'code', label: <>{'</>'} Code</> },
-          ]}
-          onChange={onModeChange}
-        />
+        <>
+          <SegmentedRadioGroup<EditorMode>
+            ariaLabel="Editor mode"
+            value={mode}
+            compact
+            className="hidden md:inline-flex"
+            options={[
+              { value: 'design', label: 'Design' },
+              { value: 'code', label: <>{'</>'} Code</> },
+            ]}
+            onChange={onModeChange}
+          />
+          <button
+            type="button"
+            className="
+              inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border
+              border-border bg-surface px-2 text-micro font-semibold text-foreground
+              transition-feedback
+              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+              md:hidden
+            "
+            aria-label={
+              mode === 'design'
+                ? 'Design mode active, switch to Code mode'
+                : 'Code mode active, switch to Design mode'
+            }
+            onClick={() => onModeChange(mode === 'design' ? 'code' : 'design')}
+          >
+            {mode === 'design' ? (
+              <>
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                <span>Design</span>
+              </>
+            ) : (
+              <>
+                <span>Code</span>
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </>
       ) : null}
 
       {dirty ? (
@@ -131,18 +165,33 @@ export function DesignerNav({
             {saving ? 'Saving…' : 'Save'}
           </Button>
           <div className="md:hidden">
-            <DropdownMenu label="More designer actions — includes Discard">
+            <DropdownMenu
+              label="More designer actions — includes Discard"
+              triggerClassName="max-md:size-7 max-md:text-body"
+            >
               {(close) => (
-                <DropdownMenuItem
-                  danger
-                  disabled={saving || !dirty}
-                  onClick={() => {
-                    close();
-                    onDiscard();
-                  }}
-                >
-                  Discard changes
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      close();
+                      onTogglePreviewWithoutCustomCss();
+                    }}
+                  >
+                    {previewWithoutCustomCss
+                      ? 'Preview with custom CSS'
+                      : 'Preview without custom CSS'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    danger
+                    disabled={saving || !dirty}
+                    onClick={() => {
+                      close();
+                      onDiscard();
+                    }}
+                  >
+                    Discard changes
+                  </DropdownMenuItem>
+                </>
               )}
             </DropdownMenu>
           </div>

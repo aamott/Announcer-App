@@ -7,4 +7,5 @@ export * from './widget-types.js';
 export * from './billing.js';
 export * from './collaboration.js';
 export * from './runtime.js';
+export * from './presentation.js';
 export * from './admin.js';

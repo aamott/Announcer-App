@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WidgetConfig } from '@announceit/types';
 import {
   BASE_LAYOUT_CSS,
+  WIDGET_BROWSING_SCRIPT,
   buildAnnouncementFeedMarkup,
   buildCalloutMarkup,
   buildEffectiveCss,
@@ -122,8 +123,12 @@ describe('widget renderer', () => {
       { title: 'One', content: 'a' },
       { title: 'Two', content: 'b' },
     ]);
-    expect(markup).toContain('<article aria-posinset="1" aria-setsize="2">');
-    expect(markup).toContain('<article aria-posinset="2" aria-setsize="2">');
+    expect(markup).toContain(
+      '<article class="announceit-feed-item" aria-posinset="1" aria-setsize="2">',
+    );
+    expect(markup).toContain(
+      '<article class="announceit-feed-item" aria-posinset="2" aria-setsize="2">',
+    );
   });
 
   it('scopes every base-layout selector below .announceit-widget so the host page is unaffected', () => {
@@ -168,7 +173,7 @@ describe('widget renderer', () => {
       tokens: { backgroundColor: 'red; } body { display: none' },
     });
     expect(css).toContain('--aw-bg: #ffffff;');
-    expect(css).not.toContain('display: none');
+    expect(css).not.toContain('body { display');
   });
 
   it('drops token overrides with external-resource or script-protocol vectors', () => {
@@ -245,5 +250,76 @@ describe('widget renderer', () => {
     const markup = buildAnnouncementFeedMarkup(config, legacy);
     expect(markup).toContain('<h3></h3>');
     expect(markup).toContain('<h3>42</h3><p>true</p>');
+  });
+
+  it('renders no more than includeUpTo even when a caller passes extra entries', () => {
+    const markup = buildAnnouncementFeedMarkup({ ...config, includeUpTo: 2 }, [
+      { title: 'One', content: 'a' },
+      { title: 'Two', content: 'b' },
+      { title: 'Three', content: 'c' },
+    ]);
+    expect(markup).toContain('<h3>Two</h3>');
+    expect(markup).not.toContain('<h3>Three</h3>');
+    expect(markup).toContain('aria-setsize="2"');
+  });
+
+  it('renders one-at-a-time announcements with hidden successors, arrows, and dots', () => {
+    const markup = buildAnnouncementFeedMarkup({ ...config, layout: 'one-at-a-time' }, [
+      { title: 'One', content: 'a' },
+      { title: 'Two', content: 'b' },
+    ]);
+
+    expect(markup).toContain('data-layout="one-at-a-time"');
+    expect(markup).toContain('data-announceit-browsing="arrows-dots"');
+    expect(markup).toContain('data-auto-rotate="false"');
+    expect(markup).toContain('aria-label="Previous announcement"');
+    expect(markup).toContain('aria-label="Next announcement"');
+    expect(markup).toContain('aria-label="Show announcement 2 of 2"');
+    expect(markup).toContain('aria-posinset="2" aria-setsize="2" hidden');
+  });
+
+  it('renders card rows as a keyboard-focusable native scroll region with button affordances', () => {
+    const markup = buildAnnouncementFeedMarkup(
+      { ...config, layout: 'card-row', includeUpTo: 5, visibleAtOnce: 2 },
+      [
+        { title: 'One', content: 'a' },
+        { title: 'Two', content: 'b' },
+        { title: 'Three', content: 'c' },
+      ],
+    );
+
+    expect(markup).toContain('data-layout="card-row"');
+    expect(markup).toContain('--aw-row-item-width:50%');
+    expect(markup).toContain(
+      'class="announceit-feed announceit-card-scroller" tabindex="0" role="group"',
+    );
+    expect(markup).toContain('aria-label="Scroll announcements backward"');
+    expect(markup).toContain('aria-label="Scroll announcements forward"');
+    expect(markup).toContain('class="announceit-card-inner"');
+    const css = buildEffectiveCss({ ...config, layout: 'card-row' });
+    expect(css).toContain('flex-direction: row');
+    expect(css).toContain('padding: 0 var(--aw-gap) 0 0');
+  });
+
+  it('renders single-open FAQ and featured Blog layout metadata', () => {
+    const faq = buildWidgetMarkup('faq', { ...config, layout: 'accordion-single' }, [
+      { title: 'Question', content: 'Answer' },
+    ]);
+    expect(faq).toContain('data-layout="accordion-single"');
+    expect(faq).toContain('data-announceit-accordion="single"');
+
+    const blog = buildWidgetMarkup('blog', { ...config, layout: 'featured-list' }, [
+      { title: 'First', content: 'Featured' },
+      { title: 'Second', content: 'Later' },
+    ]);
+    expect(blog).toContain('data-layout="featured-list"');
+    expect(blog).toContain('<details class="announceit-entry" open><summary>First</summary>');
+    expect(blog).toContain('<details class="announceit-entry"><summary>Second</summary>');
+  });
+
+  it('keeps the shared browsing behavior source free of script-breakout text', () => {
+    expect(WIDGET_BROWSING_SCRIPT).toContain('function announceitInitBrowsing');
+    expect(WIDGET_BROWSING_SCRIPT.toLowerCase()).not.toContain('</script');
+    expect(WIDGET_BROWSING_SCRIPT).toContain('prefers-reduced-motion');
   });
 });

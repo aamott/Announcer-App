@@ -16,7 +16,7 @@
  */
 import {
   isWithinScheduleWindow,
-  normalizeMaxItems,
+  resolveIncludeUpTo,
   type Announcement,
   type WidgetConfig,
   type WidgetType,
@@ -24,6 +24,7 @@ import {
 import {
   buildWidgetMarkup,
   buildEffectiveCss,
+  WIDGET_BROWSING_SCRIPT,
   escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
@@ -92,14 +93,13 @@ export type RuntimeOrderedAnnouncement = Pick<
  */
 export function selectPreviewAnnouncements(
   orderedAnnouncements: readonly RuntimeOrderedAnnouncement[],
-  maxItems: number | null | undefined,
+  config: Pick<WidgetConfig, 'includeUpTo' | 'maxItems'>,
   now: number,
 ): PreviewAnnouncement[] {
   const live = orderedAnnouncements.filter(
     ({ published, startsAt, endsAt }) => published && isWithinScheduleWindow(startsAt, endsAt, now),
   );
-  const cap = normalizeMaxItems(maxItems);
-  const selected = cap === null ? live : live.slice(0, cap);
+  const selected = live.slice(0, resolveIncludeUpTo(config));
   return selected.map(({ title, content }) => ({ title, content }));
 }
 
@@ -122,6 +122,11 @@ export function buildPreviewDocument(
     emptyMessage: 'No published announcements yet.',
   };
   const markup = buildWidgetMarkup(type, config, announcements, { ...markupOptions, openEntries });
+  const behaviorScript =
+    markup.includes('data-announceit-browsing=') ||
+    markup.includes('data-announceit-accordion="single"')
+      ? `<script>${WIDGET_BROWSING_SCRIPT};announceitInitBrowsing(document);</script>`
+      : '';
   // `customCss` is intentionally previewed through the same sanitizer the
   // runtime uses, but must not be able to terminate this document's style
   // element before the iframe sandbox takes effect.
@@ -136,6 +141,7 @@ export function buildPreviewDocument(
 </head>
 <body>
 ${markup}
+${behaviorScript}
 </body>
 </html>`;
 }
