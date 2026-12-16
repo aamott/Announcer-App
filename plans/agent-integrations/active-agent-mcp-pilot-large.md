@@ -33,3 +33,10 @@ A transport retry of a create returns the existing entry ID for the same request
 - Unit and database tests cover tool schemas, field limits, widget types, scope outside the grant, cross-account enumeration, read-only credentials, expiry, revocation, ownership transfer, deleted/archived widgets, attribution, and browser access boundaries. Prove concurrent creates with the same key deduplicate and concurrent dashboard publish or edit cannot be overwritten.
 - Apply dev migrations, run `npm run verify`, schema and integration checks, and the targeted browser review test. Exercise both clients against the deployed dev Worker with two accounts. Run the GitHub Pages walkthrough with an approved disposable Pages site and widget, check allowed-domain behavior, and verify a unique draft marker appears only after dashboard publication.
 - Record client versions, route/build versions, and measured requests, database round trips, latency, and response sizes. Confirm management calls create no widget view usage. Remove fixtures and pilot credentials. Update the evergreen auth, database, and testing specs.
+
+## Pilot evidence
+
+- Local SQL and hosted-dev SDK runs exercised data scope, draft retries, concurrent edits, revoked connections, and public serving after human publication.
+- Codex CLI 0.177.3 discovered the tools from MCP, installed the snippet in a disposable static site repository, and drafted a release update. Chromium followed its exact review link in the dashboard preview, checked attribution and preview, and published the update. The same installed page showed the new post. Claude Code 2.1.301 connected to the live MCP server. An authenticated Claude Code agent run and a public GitHub Pages rehearsal remain part of the launch walkthrough.
+- The native Codex workflow used three data tools and three database round trips. One hosted measurement returned 808 bytes for initialization (190 ms) and 400 bytes for a one-widget lookup (178 ms) from the test machine.
+- Fixed the browser harness to forward its explicit test env file through the workspace command so Workers use the selected project even in a fresh worktree.

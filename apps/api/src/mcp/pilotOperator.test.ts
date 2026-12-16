@@ -1,11 +1,10 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile, rm, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { verifyPilotCredential } from './pilotCredential.js';
 
 const { runAgentPilot } = await vi.importActual<{
-  runAgentPilot(args: string[], env: Record<string, string>): Promise<void>;
+  runAgentPilot(args: string[], env: Record<string, string>): Promise<string | undefined>;
 }>('../../../../scripts/agent-pilot.mjs');
 const host = 'https://shxvcdyxphabegmtlsuh.supabase.co';
 const env = {
@@ -21,25 +20,16 @@ afterEach(() => {
 });
 
 it('issues to the explicit dev project and keeps the resulting credential private', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'announceit-agent-pilot-'));
-  const output = join(directory, 'connection.env');
   const info = vi.spyOn(console, 'log').mockImplementation(() => {});
   const network = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', network);
-  const args = [
-    'issue',
-    '--owner',
-    id,
-    '--widget',
-    id,
-    '--name',
-    'Test client',
-    '--output',
-    output,
-    '--draft',
-  ];
+  const output = await runAgentPilot(
+    ['issue', '--owner', id, '--widget', id, '--name', 'Test client', '--draft'],
+    env,
+  );
+  if (!output) throw new Error('Expected a freshly created private credential file.');
+  const directory = dirname(output);
   try {
-    await runAgentPilot(args, env);
     const token = (await readFile(output, 'utf8')).trim().split('=')[1];
     expect(token).toBeTruthy();
     const connection = await verifyPilotCredential(`Bearer ${token}`, env.AGENT_MCP_SIGNING_KEY);
@@ -59,7 +49,7 @@ it('issues to the explicit dev project and keeps the resulting credential privat
     );
     expect(info).not.toHaveBeenCalledWith(expect.stringContaining(token ?? 'missing'));
     expect((await stat(output)).mode & 0o777).toBe(0o600);
-    await expect(runAgentPilot(args, env)).rejects.toMatchObject({ code: 'EEXIST' });
+    expect((await stat(directory)).mode & 0o777).toBe(0o700);
     await runAgentPilot(['revoke', connection?.id ?? 'invalid'], env);
     expect(network).toHaveBeenLastCalledWith(
       `${host}/rest/v1/rpc/revoke_agent_pilot_connection`,

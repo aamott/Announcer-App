@@ -162,12 +162,11 @@ Configure values in `apps/api/wrangler.toml` or through Cloudflare environments:
 
 The pilot is available only on the dev API Worker's `/mcp` endpoint. Apply the pilot migration to the dedicated dev Supabase project before the dependent API and dashboard deployment. Set a randomly generated dev-only `AGENT_MCP_SIGNING_KEY` of at least 32 characters with `wrangler secret put AGENT_MCP_SIGNING_KEY --env dev` from the API workspace. Keep it in the operator secret store. The route stays closed until its flag, signing key, rate limit binding, and dev runtime URL are configured.
 
-Issue a one-day pilot credential with the operator script. Supply an owner and one or more widgets they own. Omit `--draft` for read-only access. Use a private path for the output file. The resulting environment variable is `ANNOUNCEIT_MCP_TOKEN`.
+Issue a one-day pilot credential with the operator script. Supply an owner and one or more widgets they own. Omit `--draft` for read-only access. The command prints the path to a private temporary file it creates. The resulting environment variable is `ANNOUNCEIT_MCP_TOKEN`.
 
 ```bash
 node --env-file=.env --env-file=/path/to/dev-mcp.env scripts/agent-pilot.mjs issue \
-  --owner OWNER_ID --widget WIDGET_ID --name 'Release editor' --draft \
-  --output /path/to/private-connection.env
+  --owner OWNER_ID --widget WIDGET_ID --name 'Release editor' --draft
 node --env-file=.env scripts/agent-pilot.mjs revoke CONNECTION_ID
 ```
 

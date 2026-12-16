@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { mintPilotBearer, pilotBearerHash } from '../apps/api/src/mcp/pilotCredential.ts';
 
@@ -30,7 +32,6 @@ export async function runAgentPilot(args = process.argv.slice(2), env = process.
       widget: { type: 'string', multiple: true },
       name: { type: 'string' },
       draft: { type: 'boolean' },
-      output: { type: 'string' },
     },
   });
   const [action, idToRevoke] = positionals;
@@ -40,7 +41,7 @@ export async function runAgentPilot(args = process.argv.slice(2), env = process.
     return;
   }
 
-  const { owner, widget, name, draft = false, output } = values;
+  const { owner, widget, name, draft = false } = values;
   if (
     action !== 'issue' ||
     positionals.length !== 1 ||
@@ -50,12 +51,9 @@ export async function runAgentPilot(args = process.argv.slice(2), env = process.
     widget.length > 20 ||
     !widget.every((id) => uuid.test(id)) ||
     !name?.trim() ||
-    name.trim().length > 80 ||
-    !output
+    name.trim().length > 80
   ) {
-    throw new Error(
-      'Use issue --owner UUID --widget UUID --name NAME [--draft] --output PRIVATE_ENV_FILE or revoke UUID.',
-    );
+    throw new Error('Use issue --owner UUID --widget UUID --name NAME [--draft] or revoke UUID.');
   }
   const secret = env.AGENT_MCP_SIGNING_KEY;
   if (!secret || secret.length < 32)
@@ -64,7 +62,8 @@ export async function runAgentPilot(args = process.argv.slice(2), env = process.
   const token = await mintPilotBearer(id, secret);
   const tokenHash = await pilotBearerHash(token);
   let issued = false;
-  const file = await open(output, 'wx', 0o600);
+  const directory = await mkdtemp(join(tmpdir(), 'announceit-agent-pilot-'));
+  const output = join(directory, 'connection.env');
   try {
     await rpc(env, 'issue_agent_pilot_connection', {
       p_id: id,
@@ -75,16 +74,16 @@ export async function runAgentPilot(args = process.argv.slice(2), env = process.
       p_hash: tokenHash,
     });
     issued = true;
-    await file.writeFile(`ANNOUNCEIT_MCP_TOKEN=${token}\n`);
+    await writeFile(output, `ANNOUNCEIT_MCP_TOKEN=${token}\n`, { mode: 0o600, flag: 'wx' });
   } catch (error) {
+    await rm(directory, { recursive: true, force: true });
     if (issued) await rpc(env, 'revoke_agent_pilot_connection', { p_id: id });
     throw error;
-  } finally {
-    await file.close();
   }
   console.log(
     `Issued pilot connection ${id}. It expires in one day. The credential is in ${output}.`,
   );
+  return output;
 }
 
 if (import.meta.main) {
