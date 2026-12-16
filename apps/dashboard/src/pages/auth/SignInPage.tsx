@@ -12,6 +12,7 @@ import {
   type TurnstileState,
 } from '../../auth/TurnstileSlot.js';
 import { signInWithGoogle, signInWithPassword } from '../../auth/authApi.js';
+import { rememberAgentConsent, takeAgentConsent } from '../../auth/agentConsentResume.js';
 import { mapAuthError, type AuthErrorCopy } from '../../auth/authErrors.js';
 import { validateCurrentPassword, validateEmail } from '../../auth/authValidation.js';
 import { AuthDivider, AuthLayout, authClasses } from './AuthLayout.js';
@@ -97,9 +98,11 @@ export function SignInPage() {
     setBusy(true);
     setServerError(null);
     try {
+      rememberAgentConsent(from);
       await signInWithGoogle();
       // Redirects away to Google; nothing else to do here.
     } catch (error) {
+      takeAgentConsent();
       setServerError(
         mapAuthError(error, 'We could not start Google sign-in. Try again in a moment.'),
       );

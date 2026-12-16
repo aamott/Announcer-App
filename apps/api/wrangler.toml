@@ -48,9 +48,14 @@ WIDGET_INVITATIONS_ENABLED = "true"
 DASHBOARD_URL = "https://develop.announceit-dashboard.pages.dev"
 
 AGENT_MCP_ENABLED = "true"
+AGENT_OAUTH_RESOURCE = "https://announceit-api-dev.adam-amott-bcb.workers.dev/mcp"
 WIDGET_RUNTIME_URL = "https://announceit-widget-runtime-dev.adam-amott-bcb.workers.dev"
 
 [[env.dev.ratelimits]]
 name = "AGENT_MCP_RATE_LIMIT"
 namespace_id = "741203"
 simple = { limit = 60, period = 60 }
+
+[[env.dev.kv_namespaces]]
+binding = "OAUTH_KV"
+id = "693cadc7a523477d8373e0a9b0d7d30d"

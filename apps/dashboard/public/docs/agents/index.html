@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect Claude Code or Codex to AnnounceIt</title>
+  </head>
+  <body>
+    <main>
+      <h1>Connect Claude Code or Codex to AnnounceIt</h1>
+      <ol>
+        <li>
+          Open <a href="/account/agents">Agent connections</a> in AnnounceIt and copy the setup for
+          your client.
+        </li>
+        <li>
+          Run it in your terminal. The browser asks you to sign in to AnnounceIt, select widgets you
+          own, and grant read or draft access.
+        </li>
+        <li>
+          Open your website repository in your client. Ask it to find an existing widget and add the
+          embed once. If the widget uses an approved website list, confirm the live hostname in
+          AnnounceIt.
+        </li>
+        <li>
+          Ask the client to draft content and give you a review link. You preview and publish from
+          the dashboard. An installed widget updates without a site redeploy.
+        </li>
+      </ol>
+      <h2>Example for a GitHub Pages site</h2>
+      <blockquote>
+        Find my Changelog widget and add it to this page once. Draft a post from RELEASE_NOTES.md
+        and give me the AnnounceIt review link.
+      </blockquote>
+      <p>
+        Deploy the site through its usual GitHub Pages workflow. If Pages serves from
+        <code>YOUR-NAME.github.io</code>, that is the hostname to approve when domain restrictions
+        are on. A custom domain uses its own hostname.
+      </p>
+      <h2>Manage access</h2>
+      <p>
+        Review permissions or revoke access in <a href="/account/agents">Agent connections</a>. If a
+        connection expires, rerun the login command for that client and approve the widgets again.
+      </p>
+      <p>
+        Announcement, Blog, and FAQ support agent drafts. Callout supports installation and its copy
+        is edited in the dashboard.
+      </p>
+    </main>
+  </body>
+</html>

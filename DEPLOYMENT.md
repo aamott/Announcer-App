@@ -181,6 +181,21 @@ VERIFY_AGENT_MCP=deployed node --env-file=.env --env-file=/path/to/dev-mcp.env \
 
 Rollback by disabling the dev `AGENT_MCP_ENABLED` switch and redeploying the API Worker. Revoke any affected connections. Retain migration history and let the dashboard manage any drafts already saved.
 
+### Agent browser sign-in
+
+Hosted dev adds a Workers KV namespace bound as `OAUTH_KV`, the exact dev MCP URL in `AGENT_OAUTH_RESOURCE`, and preview-only `VITE_AGENT_OAUTH_ENABLED=true` on the dashboard Pages project. The OAuth Worker uses the existing dev rate limit. Apply the OAuth connection migration before deploying the API and dashboard. The OAuth consent screen lives at `/agent/authorize` on the configured dashboard origin. Keep the authenticated screen's anti-framing and referrer headers.
+
+The setup link under Account provides the supported Claude Code and Codex commands. Client login uses the existing browser sign-in and asks the owner to approve selected widgets. The OAuth access token is for MCP only. Dashboard revocation applies immediately to data tools, even while an edge cache still holds the token. New app connections expire after 30 days. The pilot-token settings continue to support operator-issued hosted-dev credentials.
+
+Run the OAuth flow suite on hosted dev with the dedicated dev Supabase credentials after deploying the Worker.
+
+```bash
+VERIFY_AGENT_OAUTH=deployed node --env-file=.env \
+  node_modules/vitest/vitest.mjs run --config apps/api/vitest.integration.config.ts agent-oauth
+```
+
+Before public activation, create a separate production OAuth namespace and configure the exact production API resource and dashboard origins. Apply the migration before the dependent API deploy. Test sign-in, approval, revocation, and a GitHub Pages embed in both clients before exposing the production setup link. To roll back browser sign-in, remove `AGENT_OAUTH_RESOURCE` and redeploy the API Worker. Remove the dashboard setup flag on its next deploy.
+
 ### Widget runtime worker secrets
 
 Set these secrets in Cloudflare for the widget runtime Worker. Use production values without `--env` and dev values with `--env dev`:

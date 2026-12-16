@@ -2,6 +2,12 @@
 
 Epic: `plan:agent-integrations`. Start after `plan:agent-mcp-pilot`. Ship with `plan:agent-integration-docs`.
 
+## Provider decision
+
+Use Cloudflare's maintained Workers OAuth provider in the existing API Worker. Supabase Auth remains the dashboard identity provider. Supabase-native OAuth access tokens can also act as the corresponding user at the Data API, so using them directly would require a second enforcement design across every existing browser surface. The Workers provider issues an opaque token for the MCP endpoint alone; the existing private widget grants still control every data operation.
+
+Use dev-only KV for OAuth client registration, token state, and ten-minute consent intents. Only loopback client callbacks are supported in this release. Consent uses the existing authenticated dashboard, which can display the exact selected widgets and can revoke access without sharing browser credentials with the agent. A tool call still makes one database RPC. The provider adds KV reads for token and grant checks; registrations, approvals, and refreshes use bounded KV writes. Monitor these against [Workers KV pricing](https://developers.cloudflare.com/kv/platform/pricing/) before public activation.
+
 ## Connection design
 
 - Use browser sign-in and a consent screen showing the client, selected widgets, and requested permissions. Offer read and read-and-draft access. Users can review named connections and revoke them in the dashboard. Widget transfer or deletion must end existing access, including after a transfer back.

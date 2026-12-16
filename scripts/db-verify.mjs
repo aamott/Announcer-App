@@ -261,6 +261,10 @@ const runtimeRpcs = [
   'public.issue_agent_pilot_connection(uuid,uuid,text,text,boolean,uuid[])',
   'public.revoke_agent_pilot_connection(uuid)',
   'public.run_agent_mcp_tool(uuid,text,text,jsonb)',
+  'public.issue_agent_oauth_connection(uuid,uuid,text,text,boolean,uuid[])',
+  'public.validate_agent_oauth_grant(uuid,text,text)',
+  'public.list_agent_oauth_connections(uuid)',
+  'public.revoke_agent_oauth_connection(uuid,uuid)',
 ];
 const { rows: rpcGrants } = await client.query(
   `select name,
