@@ -71,7 +71,11 @@ export async function handleAgentOAuth(
   const url = new URL(request.url);
   if (url.origin !== new URL(AGENT_OAUTH_RESOURCE).origin)
     return new Response(null, { status: 404 });
-  if (url.pathname.startsWith('/oauth/')) {
+  // Reject bursts of signed-in traffic and token guesses before invoking the KV-backed provider.
+  if (
+    url.pathname.startsWith('/oauth/') ||
+    (url.pathname === '/mcp' && request.headers.has('Authorization'))
+  ) {
     const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
     if (!(await AGENT_MCP_RATE_LIMIT.limit({ key: `oauth:${ip}` })).success) {
       return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });

@@ -23,3 +23,9 @@ Use dev-only KV for OAuth client registration, token state, and ten-minute conse
 4. Verify the published guide and revocation on production with a controlled account. If the release needs rollback, switch off MCP, revoke suspect connections if needed, and unlist the setup link until service returns. Dashboard review and public embeds continue through their normal paths.
 
 [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+
+## Hosted development evidence
+
+- Local SQL and hosted API tests verified provider grant binding, single-use approval, resource isolation, denied and cross-account consent, expiry, refresh, and revocation. Abandoned approvals expire after ten minutes and are hidden from the active list until the client redeems the authorization code.
+- Claude Code 2.1.301 and Codex CLI 0.177.3 completed browser consent and native token exchange. Codex used its OAuth connection to install a dev widget and draft from release notes. Chromium confirmed the draft stayed private on a real disposable GitHub Pages site, published it from its dashboard review link, and saw the post appear without a second site deployment. Account settings and the public setup guide worked, and the test connections were revoked.
+- The native client checks used an already verified dashboard session. Headless Turnstile blocked the fresh hosted password UI, and Claude Code had no Anthropic model login for the full agent-driven content workflow. Keep the production toggle gated until those live checks and the production configuration are verified.

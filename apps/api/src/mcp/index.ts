@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Env } from '../env.js';
-import { verifyPilotCredential, type PilotCredential } from './pilotCredential.js';
+import { verifyPilotCredential, type AgentCredential } from './pilotCredential.js';
 import { registerAgentTools } from './tools.js';
 import { SERVER_INSTRUCTIONS, SITE_WIDGET_WORKFLOW, WORKFLOW_URI } from './workflow.js';
 
@@ -30,7 +30,7 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
   return serveMcp(request, env, credential);
 }
 
-export async function serveMcp(request: Request, env: Env, credential: PilotCredential) {
+export async function serveMcp(request: Request, env: Env, credential: AgentCredential) {
   const { WIDGET_RUNTIME_URL: runtimeOrigin, AGENT_MCP_RATE_LIMIT: limit } = env;
   if (!runtimeOrigin || !limit) return new Response(null, { status: 503 });
   const origin = request.headers.get('Origin');
