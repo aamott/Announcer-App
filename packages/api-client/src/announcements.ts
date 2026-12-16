@@ -19,7 +19,7 @@ import { mapAnnouncement, type AnnouncementRow } from './mappers.js';
 /** Table + column list reused by every query so the row shape stays in sync. */
 const ANNOUNCEMENTS_TABLE = 'announcements';
 const ANNOUNCEMENT_COLUMNS =
-  'id, widget_id, title, content, published, starts_at, ends_at, sort_order, created_at, updated_at';
+  'id, widget_id, title, content, published, starts_at, ends_at, sort_order, created_at, updated_at, agent_connection_name';
 
 /** Fields required to create an announcement. */
 export interface CreateAnnouncementInput {

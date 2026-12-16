@@ -38,6 +38,9 @@ export function AnnouncementEditorSheet({
 
   return (
     <Sheet open={isOpen} onClose={onClose} title={heading} closeLabel="Close editor">
+      {initial?.agentConnectionName ? (
+        <p className="text-caption text-muted">Drafted by {initial.agentConnectionName}</p>
+      ) : null}
       <AnnouncementEditor initial={initial} onCancel={onClose} {...editorProps} />
     </Sheet>
   );

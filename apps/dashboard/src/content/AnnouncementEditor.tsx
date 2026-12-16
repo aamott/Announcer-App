@@ -78,7 +78,8 @@ interface AnnouncementWidgetOption {
 
 export interface AnnouncementEditorProps {
   /** Existing values for edit mode; omit/null for a fresh create form. */
-  readonly initial?: Partial<AnnouncementFormValues> | null | undefined;
+  readonly initial?:
+    (Partial<AnnouncementFormValues> & { agentConnectionName?: string }) | null | undefined;
   /**
    * Stable id of the announcement being edited. Edit drafts are keyed by this
    * id so two announcements with identical content never share a draft and a

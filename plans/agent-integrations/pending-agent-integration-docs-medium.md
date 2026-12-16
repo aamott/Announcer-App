@@ -6,7 +6,8 @@ Epic: `plan:agent-integrations`. Draft during `plan:agent-mcp-pilot`. Publish wi
 
 | Audience | Source and owner |
 | --- | --- |
-| Site owners and their agents | One public quickstart at `/docs/agents/`, with readable HTML and copyable text in the existing dashboard Pages deployment. The feature PR owns its source. The business site and dashboard connection settings link to this page. |
+| Site owners | One public quickstart at `/docs/agents/`, with readable HTML and copyable text in the existing dashboard Pages deployment. The feature PR owns its source. The business site and dashboard connection settings link to this page. |
+| Connected agents | MCP initialization instructions give the short workflow. Tool descriptions and schemas explain when to call each tool. A built-in resource and prompt share the longer workflow, covering disambiguation, safe retries, and the handoff for review. |
 | Developers | Living behavior and authorization in `plans/features/`. MCP tool descriptions and input schemas in code are the machine-readable contract. Keep the guide focused on supported workflows and examples. |
 | Operators | `DEPLOYMENT.md` for origins, environment settings, version checks, migrations, rollout, troubleshooting, and rollback. Keep release evidence in the rollout PR. |
 

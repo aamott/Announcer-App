@@ -121,6 +121,10 @@ export default {
 
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/mcp') {
+      const { handleMcp } = await import('./mcp/index.js');
+      return handleMcp(request, env);
+    }
     const origin = request.headers.get('Origin');
     const route = resolveRoute(request.method, url.pathname);
 

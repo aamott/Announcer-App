@@ -46,3 +46,11 @@ HOSTED_BILLING_ENABLED = "true"
 ALLOW_DEV_AUTH = "false"
 WIDGET_INVITATIONS_ENABLED = "true"
 DASHBOARD_URL = "https://develop.announceit-dashboard.pages.dev"
+
+AGENT_MCP_ENABLED = "true"
+WIDGET_RUNTIME_URL = "https://announceit-widget-runtime-dev.adam-amott-bcb.workers.dev"
+
+[[env.dev.ratelimits]]
+name = "AGENT_MCP_RATE_LIMIT"
+namespace_id = "741203"
+simple = { limit = 60, period = 60 }

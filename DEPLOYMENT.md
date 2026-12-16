@@ -158,6 +158,30 @@ Configure values in `apps/api/wrangler.toml` or through Cloudflare environments:
 - Production `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
 - Dev `DASHBOARD_URL=https://develop.announceit-dashboard.pages.dev`
 
+### Agent MCP pilot (hosted development)
+
+The pilot is available only on the dev API Worker's `/mcp` endpoint. Apply the pilot migration to the dedicated dev Supabase project before the dependent API and dashboard deployment. Set a randomly generated dev-only `AGENT_MCP_SIGNING_KEY` of at least 32 characters with `wrangler secret put AGENT_MCP_SIGNING_KEY --env dev` from the API workspace. Keep it in the operator secret store. The route stays closed until its flag, signing key, rate limit binding, and dev runtime URL are configured.
+
+Issue a one-day pilot credential with the operator script. Supply an owner and one or more widgets they own. Omit `--draft` for read-only access. Use a private path for the output file. The resulting environment variable is `ANNOUNCEIT_MCP_TOKEN`.
+
+```bash
+node --env-file=.env --env-file=/path/to/dev-mcp.env scripts/agent-pilot.mjs issue \
+  --owner OWNER_ID --widget WIDGET_ID --name 'Release editor' --draft \
+  --output /path/to/private-connection.env
+node --env-file=.env scripts/agent-pilot.mjs revoke CONNECTION_ID
+```
+
+Use the deployed dev API URL with the Claude Code remote HTTP server configuration or Codex's streamable HTTP MCP configuration. Reference `ANNOUNCEIT_MCP_TOKEN` from the client environment. The connected server supplies instructions, a workflow prompt, and a Markdown resource. See [Claude Code setup](https://code.claude.com/docs/en/mcp) and [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+
+Run `supabase test db` locally. To run the disposable-account SDK smoke against the hosted dev Worker, load the dedicated dev database credentials and the dev signing secret and set `VERIFY_AGENT_MCP=deployed`. For an in-process API and local database use `VERIFY_AGENT_MCP=local`.
+
+```bash
+VERIFY_AGENT_MCP=deployed node --env-file=.env --env-file=/path/to/dev-mcp.env \
+  node_modules/vitest/vitest.mjs run --config apps/api/vitest.integration.config.ts agent-mcp
+```
+
+Rollback by disabling the dev `AGENT_MCP_ENABLED` switch and redeploying the API Worker. Revoke any affected connections. Retain migration history and let the dashboard manage any drafts already saved.
+
 ### Widget runtime worker secrets
 
 Set these secrets in Cloudflare for the widget runtime Worker. Use production values without `--env` and dev values with `--env dev`:

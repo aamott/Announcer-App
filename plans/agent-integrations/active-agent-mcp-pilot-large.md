@@ -23,6 +23,11 @@ A transport retry of a create returns the existing entry ID for the same request
 - Use the existing feed rows, validation constraints, renderer, and content UI. Keep browser and agent permissions distinct. Use the existing Content edit deep link for exact draft review. Show the connection name on the draft and verify it remains meaningful after revocation. Share the snippet generator between the dashboard and Worker, with runtime and dashboard links coming from deployment configuration.
 - Return small pages and actionable validation errors. Put conservative per-connection limits on pilot traffic and tune public defaults from measured request counts. Measure calls for the expected workflow and log only the tool name, status, latency, and a safe request identifier.
 
+## Agent guidance
+
+- Give the client a short workflow during MCP initialization. Describe when to call each tool, where its IDs come from, how to handle conflicts and retries, and what link to return to the user.
+- Serve one maintained workflow as an MCP Markdown resource and reusable prompt. Keep the setup page for people connecting a client and link it to the agent workflow rather than copying the tool reference.
+
 ## Verification and acceptance
 
 - Unit and database tests cover tool schemas, field limits, widget types, scope outside the grant, cross-account enumeration, read-only credentials, expiry, revocation, ownership transfer, deleted/archived widgets, attribution, and browser access boundaries. Prove concurrent creates with the same key deduplicate and concurrent dashboard publish or edit cannot be overwritten.
