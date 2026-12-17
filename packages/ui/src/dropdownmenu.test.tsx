@@ -205,6 +205,48 @@ describe('DropdownMenu', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('merges menuClassName onto the popup menu container', () => {
+    render(
+      <DropdownMenu label="Actions for Product updates" menuClassName="max-h-60 w-64">
+        {(close) => <DropdownMenuItem onClick={close}>Clone</DropdownMenuItem>}
+      </DropdownMenu>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Product updates' }));
+
+    const menu = screen.getByRole('menu');
+    expect(menu.className).toContain('max-h-60');
+    expect(menu.className).toContain('w-64');
+  });
+
+  it('does not restore trigger focus on close when restoreFocusOnClose is false', () => {
+    render(
+      <DropdownMenu label="Actions for Product updates" restoreFocusOnClose={false}>
+        {(close) => <DropdownMenuItem onClick={close}>Clone</DropdownMenuItem>}
+      </DropdownMenu>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Actions for Product updates' });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clone' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('still restores trigger focus on Escape when restoreFocusOnClose is false', () => {
+    render(
+      <DropdownMenu label="Actions for Product updates" restoreFocusOnClose={false}>
+        {(close) => <DropdownMenuItem onClick={close}>Clone</DropdownMenuItem>}
+      </DropdownMenu>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Actions for Product updates' });
+    fireEvent.click(trigger);
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('skips disabled items during keyboard navigation', () => {
     render(
       <DropdownMenu label="Actions for Product updates">

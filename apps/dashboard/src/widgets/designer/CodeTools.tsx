@@ -1,9 +1,9 @@
 /**
  * Inspect generated styles or add overrides without copying the whole theme.
  */
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
-import { Button, cn, Select } from '@announceit/ui';
+import { Button, cn, DropdownMenu, DropdownMenuItem, Select } from '@announceit/ui';
 import { buildWidgetCssSections, resolveTokens, TOKEN_DEFS } from '@announceit/widget-renderer';
 import { hostCssRiskSummary } from './cssValidation.js';
 import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
@@ -55,8 +55,6 @@ export function CodeTools({
   const help = useRef<HTMLDetailsElement>(null);
   const parts = previewParts(widgetType);
   const selectedPart = parts.find(({ id }) => id === inspection.part);
-  const [selectedVariable, setSelectedVariable] = useState('');
-  const selectedToken = TOKEN_DEFS.find(({ cssVar }) => cssVar === selectedVariable);
   const hostWarning = hostCssRiskSummary(config.customCss);
   const sections = panel === 'current' ? buildWidgetCssSections(config, widgetType) : null;
   const tokens = resolveTokens(config);
@@ -85,20 +83,72 @@ export function CodeTools({
           <p className="m-0 text-micro text-muted">{hostWarning}</p>
         </div>
       ) : null}
-      <div className="flex items-center justify-between gap-2 border-b border-border p-2">
+      <div className="flex items-center gap-1.5 border-b border-border px-2 py-1.5">
         <SegmentedRadioGroup
           ariaLabel="CSS view"
           value={panel}
           onChange={onPanelChange}
           compact
           options={[
-            { value: 'current', label: 'Current styles' },
+            { value: 'current', label: 'Styles' },
             { value: 'overrides', label: 'Overrides' },
           ]}
         />
+        {panel === 'overrides' ? (
+          <DropdownMenu
+            label="Design token variables"
+            align="end"
+            restoreFocusOnClose={false}
+            className="min-w-0 flex-1"
+            triggerClassName="h-7 w-full justify-between gap-1 px-2 text-micro font-medium"
+            menuClassName="max-h-60 w-64 overflow-y-auto sm:w-72"
+            trigger={
+              <>
+                <span className="truncate">Design tokens</span>
+                <span className="shrink-0 text-muted" aria-hidden="true">
+                  ▾
+                </span>
+              </>
+            }
+          >
+            {(close) =>
+              TOKEN_DEFS.map((token) => {
+                const value = tokens[token.key];
+                return (
+                  <DropdownMenuItem
+                    key={token.cssVar}
+                    className="
+                      flex items-center justify-between gap-2 px-2.5 py-1.5 text-micro font-normal
+                    "
+                    title={TOKEN_USES[token.key]}
+                    onClick={() => {
+                      close();
+                      onInsert(`var(${token.cssVar})`);
+                    }}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-foreground">
+                        {token.label}
+                      </span>
+                      <span className="block truncate font-mono text-muted">{token.cssVar}</span>
+                    </span>
+                    {value ? (
+                      <code
+                        className="max-w-28 shrink-0 truncate font-mono text-muted"
+                        title={value}
+                      >
+                        {value}
+                      </code>
+                    ) : null}
+                  </DropdownMenuItem>
+                );
+              })
+            }
+          </DropdownMenu>
+        ) : null}
         <details
           ref={help}
-          className="relative shrink-0"
+          className="relative ml-auto shrink-0"
           onToggle={(event) => {
             if (!event.currentTarget.open && inspection.active) inspection.onActiveChange(false);
           }}
@@ -106,7 +156,7 @@ export function CodeTools({
           <summary
             aria-label="CSS help"
             className="
-              flex size-8 cursor-pointer list-none items-center justify-center rounded-full border
+              flex size-7 cursor-pointer list-none items-center justify-center rounded-full border
               border-border bg-canvas text-caption font-semibold text-muted
               hover:text-foreground
               focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
@@ -166,12 +216,12 @@ export function CodeTools({
             ) : (
               <>
                 <p>
-                  <strong>Current styles</strong> shows the rules used by the widget. Choose{' '}
+                  <strong>Styles</strong> shows the rules used by the widget. Choose{' '}
                   <strong>Edit override</strong> to change one.
                 </p>
                 <p>
-                  In <strong>Overrides</strong>, select a design token to see what it controls.
-                  Insert it to use its value in your CSS.
+                  In <strong>Overrides</strong>, open <strong>Design tokens</strong> and click a
+                  token to insert its variable into your CSS.
                 </p>
               </>
             )}
@@ -229,44 +279,7 @@ export function CodeTools({
             ) : null}
           </section>
         </div>
-      ) : (
-        <div className="grid gap-1 px-2 py-1.5">
-          <div className="flex items-center gap-2">
-            <Select
-              aria-label="Design token variables"
-              className="min-w-0 flex-1 text-caption"
-              value={selectedVariable}
-              onChange={(event) => setSelectedVariable(event.currentTarget.value)}
-            >
-              <option value="">Design token variables</option>
-              {TOKEN_DEFS.map(({ cssVar, label }) => (
-                <option key={cssVar} value={cssVar}>
-                  {label} ({cssVar})
-                </option>
-              ))}
-            </Select>
-            <Button
-              variant="secondary"
-              className="shrink-0 px-3 py-1.5 text-caption"
-              disabled={!selectedToken}
-              onClick={() => selectedToken && onInsert(`var(${selectedToken.cssVar})`)}
-            >
-              Insert
-            </Button>
-          </div>
-          {selectedToken && (
-            <p className="flex items-start justify-between gap-2 text-micro text-muted">
-              <span>{TOKEN_USES[selectedToken.key]}</span>
-              <code
-                className="min-w-0 text-right wrap-break-word text-foreground"
-                aria-label="Resolved theme value"
-              >
-                {tokens[selectedToken.key]}
-              </code>
-            </p>
-          )}
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

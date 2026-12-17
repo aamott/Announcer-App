@@ -661,12 +661,12 @@ describe('routed WidgetDesigner shell', () => {
     expect(editor.value.trimEnd().endsWith(saved)).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toContain('--aw-accent:');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     const tokenOverride = editor.value;
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toBe(tokenOverride);
   });

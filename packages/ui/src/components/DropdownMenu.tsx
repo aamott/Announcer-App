@@ -84,8 +84,16 @@ export interface DropdownMenuProps {
   readonly trigger?: ReactNode;
   /** Optional extra class on the trigger button. */
   readonly triggerClassName?: string | undefined;
+  /** Optional extra class on the popup menu container. */
+  readonly menuClassName?: string | undefined;
   /** Horizontal alignment of the popup relative to the trigger. */
   readonly align?: 'start' | 'end';
+  /**
+   * Whether the `close` callback returns focus to the trigger. Set to `false`
+   * when item activation moves focus elsewhere (e.g. into an editor). Escape
+   * and Tab still restore trigger focus regardless.
+   */
+  readonly restoreFocusOnClose?: boolean;
 }
 
 export function DropdownMenu({
@@ -94,7 +102,9 @@ export function DropdownMenu({
   className,
   trigger,
   triggerClassName,
+  menuClassName,
   align = 'end',
+  restoreFocusOnClose = true,
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -112,8 +122,8 @@ export function DropdownMenu({
     setOpen(false);
   }, []);
 
-  /** Consumer-facing close: item activation counts as a selection, so focus returns to the trigger. */
-  const close = useCallback(() => closeMenu(true), [closeMenu]);
+  /** Consumer-facing close: item activation counts as a selection, so focus returns to the trigger unless opted out. */
+  const close = useCallback(() => closeMenu(restoreFocusOnClose), [closeMenu, restoreFocusOnClose]);
 
   const openMenu = useCallback((focusTarget: 'first' | 'last') => {
     openFocusRef.current = focusTarget;
@@ -247,6 +257,7 @@ export function DropdownMenu({
               border-border bg-canvas p-1 shadow-card
             `,
             align === 'end' ? 'right-0' : 'left-0',
+            menuClassName,
           )}
           role="menu"
           aria-label={label}
