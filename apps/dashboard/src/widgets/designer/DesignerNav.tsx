@@ -32,7 +32,8 @@ export interface DesignerNavProps {
   readonly visualViewportHeight: number | null;
 }
 
-const compactButtonClasses = 'gap-1.5 rounded-control px-3 py-1.5 text-caption';
+const compactButtonClasses =
+  'h-6 gap-1.5 rounded-control px-3 py-0 text-micro md:h-8 md:text-caption';
 
 export function DesignerNav({
   widgetId,
@@ -69,10 +70,11 @@ export function DesignerNav({
       <Link
         to={`/widgets/${widgetId}`}
         className="
-          flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-semibold
+          flex h-6 shrink-0 items-center gap-1.5 rounded-control px-2 text-micro font-semibold
           text-muted transition-feedback
           hover:text-foreground
           focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+          md:h-8 md:text-caption
         "
         aria-label={`Back to ${widgetName}`}
       >
@@ -80,7 +82,12 @@ export function DesignerNav({
         <span className="hidden max-w-48 truncate sm:inline">{widgetName}</span>
       </Link>
       <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-      <h1 className="m-0 min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+      <h1
+        className="
+          m-0 min-w-0 flex-1 truncate text-caption font-semibold text-foreground
+          md:text-body
+        "
+      >
         <span className="md:hidden">Customize</span>
         <span className="hidden md:inline">
           <span className="text-muted">Customize: </span>
@@ -94,7 +101,7 @@ export function DesignerNav({
             ariaLabel="Editor mode"
             value={mode}
             compact
-            className="hidden md:inline-flex"
+            className="hidden md:inline-flex md:h-8 md:text-caption"
             options={[
               { value: 'design', label: 'Design' },
               { value: 'code', label: <>{'</>'} Code</> },
@@ -196,11 +203,11 @@ export function DesignerNav({
         popoverTarget={optionsId}
         aria-label={canEdit ? 'More designer actions' : 'Preview options'}
         className="
-          inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-control
-          border border-border bg-canvas text-body leading-none text-foreground transition-feedback
+          inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control
+          border border-border bg-canvas text-micro leading-none text-foreground transition-feedback
           hover:bg-surface
           focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
-          md:size-9 md:text-title
+          md:size-8 md:text-body
         "
       >
         <span aria-hidden="true">⋮</span>

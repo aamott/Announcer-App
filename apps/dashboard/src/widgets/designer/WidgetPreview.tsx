@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
@@ -8,7 +8,11 @@ import {
   type PreviewAnnouncement,
   type PreviewViewport,
 } from './preview.js';
-import { inspectedPreviewPart, type PreviewPartId } from './previewInspection.js';
+import {
+  inspectedPreviewPart,
+  previewHighlightMessage,
+  type PreviewPartId,
+} from './previewInspection.js';
 import type { PreviewPageContext } from './previewPreferences.js';
 
 /** Content resolution state for the preview pane. */
@@ -31,6 +35,7 @@ export interface WidgetPreviewProps {
   readonly reloadKey: number;
   readonly compact: boolean;
   readonly inspecting: boolean;
+  readonly inspectedPart?: PreviewPartId | undefined;
   readonly onInspectPart: (part: PreviewPartId) => void;
 }
 
@@ -210,6 +215,7 @@ export function WidgetPreview({
   reloadKey,
   compact,
   inspecting,
+  inspectedPart,
   onInspectPart,
 }: WidgetPreviewProps) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -240,6 +246,16 @@ export function WidgetPreview({
     return () => window.removeEventListener('message', onMessage);
   }, [inspecting, onInspectPart, widgetType]);
 
+  // The sandboxed srcdoc iframe has an opaque 'null' origin, so the target
+  // must be '*'; only the part-ID enum value is ever sent.
+  const syncHighlight = useCallback(() => {
+    frame.current?.contentWindow?.postMessage(previewHighlightMessage(inspectedPart), '*');
+  }, [inspectedPart]);
+
+  useEffect(() => {
+    if (inspecting) syncHighlight();
+  }, [inspecting, srcDoc, syncHighlight]);
+
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-canvas">
       <div className={cn('flex h-full w-max min-w-full justify-center', !compact && 'items-start')}>
@@ -268,6 +284,10 @@ export function WidgetPreview({
                 title="Widget preview"
                 sandbox="allow-scripts"
                 srcDoc={srcDoc}
+                onLoad={() => {
+                  // A reloaded document loses its markers; resend the selection.
+                  if (inspecting) syncHighlight();
+                }}
               />
             ) : (
               <PreviewStatus content={content} />

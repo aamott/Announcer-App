@@ -2,6 +2,7 @@
  * Inspect generated styles or add overrides without copying the whole theme.
  */
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, cn, DropdownMenu, DropdownMenuItem, Select } from '@announceit/ui';
 import { buildWidgetCssSections, resolveTokens, TOKEN_DEFS } from '@announceit/widget-renderer';
@@ -19,6 +20,8 @@ export interface CodeToolsProps {
   readonly panel: 'current' | 'overrides';
   readonly onPanelChange: (panel: 'current' | 'overrides') => void;
   readonly hidden?: boolean;
+  /** Optional control rendered at the far right of the toolbar row. */
+  readonly resizeHandle?: ReactNode;
   readonly inspection: {
     readonly active: boolean;
     readonly part: PreviewPartId | undefined;
@@ -50,6 +53,7 @@ export function CodeTools({
   panel,
   onPanelChange,
   hidden,
+  resizeHandle,
   inspection,
 }: CodeToolsProps) {
   const help = useRef<HTMLDetailsElement>(null);
@@ -100,7 +104,7 @@ export function CodeTools({
             align="end"
             restoreFocusOnClose={false}
             className="min-w-0 flex-1"
-            triggerClassName="h-7 w-full justify-between gap-1 px-2 text-micro font-medium"
+            triggerClassName="h-7 w-full justify-between gap-1 px-2 text-micro font-semibold"
             menuClassName="max-h-60 w-64 overflow-y-auto sm:w-72"
             trigger={
               <>
@@ -157,7 +161,7 @@ export function CodeTools({
             aria-label="CSS help"
             className="
               flex size-7 cursor-pointer list-none items-center justify-center rounded-full border
-              border-border bg-canvas text-caption font-semibold text-muted
+              border-border bg-canvas text-micro font-semibold text-muted
               hover:text-foreground
               focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
             "
@@ -227,6 +231,7 @@ export function CodeTools({
             )}
           </div>
         </details>
+        {resizeHandle}
       </div>
       {sections ? (
         <div className="min-h-0 flex-1 overflow-auto p-3">

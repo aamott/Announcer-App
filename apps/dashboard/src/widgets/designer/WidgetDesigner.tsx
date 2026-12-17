@@ -27,6 +27,7 @@ import { editCssOverride } from './cssOverrides.js';
 import { useDesignerPersistence, type SaveWidgetDesign } from './useDesignerPersistence.js';
 import { useMediaQuery } from './useMediaQuery.js';
 import { CodeTools } from './CodeTools.js';
+import { PreviewResizeHandle } from './PreviewResizeHandle.js';
 import type { CodeEditorHandle } from './CodeEditor.js';
 import type { PreviewPartId } from './previewInspection.js';
 
@@ -106,6 +107,9 @@ export function WidgetDesigner({
   const [previewWithoutCustomCss, setPreviewWithoutCustomCss] = useState(false);
   const codeEditorRef = useRef<CodeEditorHandle | null>(null);
   const previewFile = useRef<HTMLInputElement | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const [previewRatio, setPreviewRatio] = useState(0.5);
+  const [resizingPreview, setResizingPreview] = useState(false);
   const [codePanel, setCodePanel] = useState<'current' | 'overrides'>('current');
   const [openedOverrides, setOpenedOverrides] = useState(false);
   const [inspecting, setInspecting] = useState(false);
@@ -252,6 +256,24 @@ export function WidgetDesigner({
     if (isFeedWidgetType(widgetType)) reloadAnnouncements();
   }
 
+  // The keyboard-open layout clamps the preview to a fixed strip; otherwise a
+  // compact-viewport preview takes the draggable share of the workspace height.
+  let previewStyle: { height: string; flex: string } | undefined;
+  if (keyboardOpen) {
+    previewStyle = { height: 'clamp(64px, 28%, 160px)', flex: 'none' };
+  } else if (compactViewport) {
+    previewStyle = { height: `${Math.round(previewRatio * 100)}%`, flex: 'none' };
+  }
+
+  const resizeHandle = !keyboardOpen ? (
+    <PreviewResizeHandle
+      ratio={previewRatio}
+      onRatioChange={setPreviewRatio}
+      onDraggingChange={setResizingPreview}
+      containerRef={workspaceRef}
+    />
+  ) : null;
+
   return (
     <div
       className="flex h-dvh flex-col overflow-hidden bg-canvas text-foreground"
@@ -316,7 +338,7 @@ export function WidgetDesigner({
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div ref={workspaceRef} className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {canEdit ? (
           <aside
             className={cn(
@@ -325,7 +347,7 @@ export function WidgetDesigner({
                 lg:order-1 lg:w-84 lg:shrink-0 lg:overflow-hidden lg:border-t-0 lg:border-r
                 xl:w-120
               `,
-              keyboardOpen ? 'flex-1 border-t-0' : 'max-lg:h-1/2',
+              keyboardOpen ? 'flex-1 border-t-0' : 'max-lg:flex-1',
             )}
             aria-label={mode === 'code' ? 'Custom CSS editor' : 'Design controls'}
           >
@@ -347,6 +369,7 @@ export function WidgetDesigner({
                 compact={keyboardOpen}
                 previewWithoutCustomCss={previewWithoutCustomCss}
                 onPresentationChange={designer.setPresentation}
+                resizeHandle={resizeHandle}
               />
             ) : (
               <>
@@ -359,6 +382,7 @@ export function WidgetDesigner({
                   onEditToken={editToken}
                   onInsert={(text) => codeEditorRef.current?.insertText(text)}
                   hidden={compactCodeKeyboard}
+                  resizeHandle={resizeHandle}
                   inspection={{
                     active: inspecting,
                     part: inspectedPart,
@@ -411,8 +435,11 @@ export function WidgetDesigner({
         )}
 
         <main
-          className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-2"
-          style={keyboardOpen ? { height: 'clamp(64px, 28%, 160px)', flex: 'none' } : undefined}
+          className={cn(
+            'order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-2',
+            resizingPreview && 'pointer-events-none select-none',
+          )}
+          style={previewStyle}
           aria-label="Preview"
         >
           <WidgetPreview
@@ -425,6 +452,7 @@ export function WidgetDesigner({
             reloadKey={previewReloadKey}
             compact={keyboardOpen}
             inspecting={previewInspecting}
+            inspectedPart={previewInspecting ? inspectedPart : undefined}
             onInspectPart={setInspectedPart}
           />
           {keyboardOpen && (
