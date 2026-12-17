@@ -34,11 +34,11 @@ describe('CodeTools', () => {
     expect(onEdit).toHaveBeenCalledWith('.announceit-widget', expect.stringContaining('{'));
   });
 
-  it('inserts scoped selectors and design token variables at the editor cursor boundary', () => {
+  it('explains the selected token and inserts its variable on request', () => {
     const onInsert = vi.fn();
     render(
       <CodeTools
-        config={config}
+        config={{ ...config, tokens: { accentColor: '#123456' } }}
         widgetType="announcement"
         onInsert={onInsert}
         onEdit={vi.fn()}
@@ -48,16 +48,19 @@ describe('CodeTools', () => {
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole('button', { name: '.announceit-widget .announceit-feed-item' }),
-    );
-    expect(onInsert).toHaveBeenCalledWith('.announceit-widget .announceit-feed-item {\n  \n}\n');
-
-    fireEvent.click(screen.getByRole('button', { name: '--aw-accent' }));
+    const insert = screen.getByRole('button', { name: 'Insert' });
+    expect(insert).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Design token variables' }), {
+      target: { value: '--aw-accent' },
+    });
+    expect(screen.getByText('Headings, links, and navigation accents.')).toBeVisible();
+    expect(screen.getByLabelText('Resolved theme value')).toHaveTextContent('#123456');
+    expect(onInsert).not.toHaveBeenCalled();
+    fireEvent.click(insert);
     expect(onInsert).toHaveBeenCalledWith('var(--aw-accent)');
   });
 
-  it('exposes compiled CSS and warns when custom selectors can affect the host page', () => {
+  it('warns when custom selectors can affect the host page', () => {
     render(
       <CodeTools
         config={{ ...config, customCss: 'body { background: red; }' }}
@@ -71,8 +74,5 @@ describe('CodeTools', () => {
     );
 
     expect(screen.getByText(/can affect the host page/i)).toBeInTheDocument();
-    expect(screen.getByText('View compiled CSS')).toBeInTheDocument();
-    expect(screen.getByLabelText('Compiled CSS')).toHaveTextContent('--aw-bg');
-    expect(screen.getByLabelText('Compiled CSS')).toHaveTextContent('body { background: red; }');
   });
 });

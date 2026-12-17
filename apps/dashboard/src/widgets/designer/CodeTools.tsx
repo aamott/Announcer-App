@@ -3,13 +3,8 @@
  */
 import { useState } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
-import { cn } from '@announceit/ui';
-import {
-  buildEffectiveCss,
-  buildWidgetCssSections,
-  resolveTokens,
-  TOKEN_DEFS,
-} from '@announceit/widget-renderer';
+import { Button, cn, Select } from '@announceit/ui';
+import { buildWidgetCssSections, resolveTokens, TOKEN_DEFS } from '@announceit/widget-renderer';
 import { hostCssRiskSummary } from './cssValidation.js';
 import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
 import { cssBlocks } from './cssOverrides.js';
@@ -25,21 +20,18 @@ export interface CodeToolsProps {
   readonly hidden?: boolean;
 }
 
-const SELECTOR_REFERENCE = [
-  ['.announceit-widget', 'widget root'],
-  ['.announceit-widget .announceit-feed', 'feed container'],
-  ['.announceit-widget .announceit-feed-item', 'announcement card'],
-  ['.announceit-widget .announceit-entry', 'Blog/FAQ disclosure'],
-  ['.announceit-widget .announceit-entry summary', 'Blog/FAQ heading'],
-  ['.announceit-widget .announceit-callout', 'Callout card'],
-  ['.announceit-widget .announceit-browse-button', 'previous/next buttons'],
-  ['.announceit-widget .announceit-dot', 'carousel dots'],
-  ['.announceit-widget .announceit-message', 'empty/status message'],
-] as const;
-
-function snippetFor(selector: string): string {
-  return `${selector} {\n  \n}\n`;
-}
+const TOKEN_USES: Readonly<Record<string, string>> = {
+  backgroundColor: 'Background of the widget and its cards.',
+  textColor: 'Default text color.',
+  accentColor: 'Headings, links, and navigation accents.',
+  borderColor: 'Borders around cards and browsing controls.',
+  fontFamily: 'Font used by the widget text.',
+  fontSize: 'Default text size.',
+  titleSize: 'Size of widget headings.',
+  cornerRadius: 'Roundness of card and button corners.',
+  itemSpacing: 'Space between feed items.',
+  padding: 'Space inside cards and expandable entries.',
+};
 
 /** Current CSS and the insertion reference used by the Overrides pane. */
 export function CodeTools({
@@ -52,9 +44,10 @@ export function CodeTools({
   onPanelChange,
   hidden,
 }: CodeToolsProps) {
-  const [referenceOpen, setReferenceOpen] = useState(false);
+  const [selectedVariable, setSelectedVariable] = useState('');
+  const selectedToken = TOKEN_DEFS.find(({ cssVar }) => cssVar === selectedVariable);
   const hostWarning = hostCssRiskSummary(config.customCss);
-  const sections = buildWidgetCssSections(config, widgetType);
+  const sections = panel === 'current' ? buildWidgetCssSections(config, widgetType) : null;
   const tokens = resolveTokens(config);
 
   return (
@@ -73,7 +66,7 @@ export function CodeTools({
           <p className="m-0 text-micro text-muted">{hostWarning}</p>
         </div>
       ) : null}
-      <div className="border-b border-border p-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border p-2">
         <SegmentedRadioGroup
           ariaLabel="CSS view"
           value={panel}
@@ -84,8 +77,37 @@ export function CodeTools({
             { value: 'overrides', label: 'Overrides' },
           ]}
         />
+        <details className="relative shrink-0">
+          <summary
+            aria-label="CSS help"
+            className="
+              flex size-8 cursor-pointer list-none items-center justify-center rounded-full border
+              border-border bg-canvas text-caption font-semibold text-muted
+              hover:text-foreground
+              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+            "
+          >
+            <span aria-hidden="true">?</span>
+          </summary>
+          <div
+            className="
+              absolute top-full right-0 z-10 mt-1 grid w-64 gap-2 rounded-control border
+              border-border bg-surface p-3 text-caption text-muted shadow-card
+            "
+          >
+            <h3 className="font-semibold text-foreground">CSS help</h3>
+            <p>
+              <strong>Current styles</strong> shows the rules used by the widget. Choose{' '}
+              <strong>Edit override</strong> to change one.
+            </p>
+            <p>
+              In <strong>Overrides</strong>, select a design token to see what it controls. Insert
+              it to use its value in your CSS.
+            </p>
+          </div>
+        </details>
       </div>
-      {panel === 'current' ? (
+      {sections ? (
         <div className="min-h-0 flex-1 overflow-auto p-3">
           <section aria-label="Resolved theme tokens">
             <h3 className="text-caption font-semibold">Resolved theme tokens</h3>
@@ -136,82 +158,43 @@ export function CodeTools({
             ) : null}
           </section>
         </div>
-      ) : null}
-      {panel === 'overrides' && (
-        <details
-          open={referenceOpen}
-          onToggle={(event) => setReferenceOpen(event.currentTarget.open)}
-        >
-          <summary className="cursor-pointer px-3 py-2 text-caption font-semibold text-foreground">
-            CSS reference and compiled output
-          </summary>
-          <div className="grid gap-3 border-t border-border p-3">
-            <section aria-label="Selector reference">
-              <h3 className="m-0 text-micro font-semibold tracking-wider text-muted uppercase">
-                Insert selector
-              </h3>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {SELECTOR_REFERENCE.map(([selector, label]) => (
-                  <button
-                    key={selector}
-                    type="button"
-                    className="
-                      cursor-pointer rounded-full border border-border bg-canvas px-2 py-1 text-left
-                      font-mono text-micro text-foreground transition-feedback
-                      hover:border-primary
-                      focus-visible:outline-2 focus-visible:outline-offset-1
-                      focus-visible:outline-primary
-                    "
-                    title={`${label} — insert at cursor`}
-                    onClick={() => onInsert(snippetFor(selector))}
-                  >
-                    {selector}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section aria-label="Design token variables">
-              <h3 className="m-0 text-micro font-semibold tracking-wider text-muted uppercase">
-                Design token variables
-              </h3>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {TOKEN_DEFS.map((token) => (
-                  <button
-                    key={token.cssVar}
-                    type="button"
-                    className="
-                      cursor-pointer rounded-full border border-border bg-canvas px-2 py-1 font-mono
-                      text-micro text-foreground transition-feedback
-                      hover:border-primary
-                      focus-visible:outline-2 focus-visible:outline-offset-1
-                      focus-visible:outline-primary
-                    "
-                    title={`${token.label} — insert at cursor`}
-                    onClick={() => onInsert(`var(${token.cssVar})`)}
-                  >
-                    {token.cssVar}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <details>
-              <summary className="cursor-pointer text-caption font-semibold text-foreground">
-                View compiled CSS
-              </summary>
-              <pre
-                className="
-                  mt-2 max-h-64 overflow-auto rounded-control border border-border bg-canvas p-2
-                  font-mono text-micro whitespace-pre-wrap text-foreground
-                "
-                aria-label="Compiled CSS"
-              >
-                {buildEffectiveCss(config, widgetType)}
-              </pre>
-            </details>
+      ) : (
+        <div className="grid gap-1 px-2 py-1.5">
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="Design token variables"
+              className="min-w-0 flex-1 text-caption"
+              value={selectedVariable}
+              onChange={(event) => setSelectedVariable(event.currentTarget.value)}
+            >
+              <option value="">Design token variables</option>
+              {TOKEN_DEFS.map(({ cssVar, label }) => (
+                <option key={cssVar} value={cssVar}>
+                  {label} ({cssVar})
+                </option>
+              ))}
+            </Select>
+            <Button
+              variant="secondary"
+              className="shrink-0 px-3 py-1.5 text-caption"
+              disabled={!selectedToken}
+              onClick={() => selectedToken && onInsert(`var(${selectedToken.cssVar})`)}
+            >
+              Insert
+            </Button>
           </div>
-        </details>
+          {selectedToken && (
+            <p className="flex items-start justify-between gap-2 text-micro text-muted">
+              <span>{TOKEN_USES[selectedToken.key]}</span>
+              <code
+                className="min-w-0 text-right wrap-break-word text-foreground"
+                aria-label="Resolved theme value"
+              >
+                {tokens[selectedToken.key]}
+              </code>
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
