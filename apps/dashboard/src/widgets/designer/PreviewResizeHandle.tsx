@@ -39,13 +39,13 @@ export function PreviewResizeHandle({
 
   const clamp = (value: number) => Math.min(maxRatio, Math.max(minRatio, value));
 
-  function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     dragRef.current = { startY: event.clientY, startRatio: ratio };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     onDraggingChange?.(true);
   }
 
-  function handlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag) return;
     const height = containerRef.current?.getBoundingClientRect().height;
@@ -59,7 +59,7 @@ export function PreviewResizeHandle({
     onDraggingChange?.(false);
   }
 
-  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     let next: number | null = null;
     if (event.key === 'ArrowUp') next = ratio - 0.05;
     else if (event.key === 'ArrowDown') next = ratio + 0.05;
@@ -72,9 +72,9 @@ export function PreviewResizeHandle({
   }
 
   return (
-    <button
-      type="button"
+    <div
       role="separator"
+      tabIndex={0}
       aria-orientation="horizontal"
       aria-label="Resize preview height"
       aria-valuemin={Math.round(minRatio * 100)}
@@ -108,6 +108,6 @@ export function PreviewResizeHandle({
         <path d="m7 9 5-5 5 5" />
         <path d="m7 15 5 5 5-5" />
       </svg>
-    </button>
+    </div>
   );
 }

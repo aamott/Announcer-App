@@ -1,7 +1,6 @@
 import type { WidgetType } from '@announceit/types';
 
 const INSPECTION_MESSAGE = 'announceit:preview-inspection';
-const HIGHLIGHT_MESSAGE = 'announceit:preview-inspection-highlight';
 
 const PARTS = {
   widget: {
@@ -79,22 +78,20 @@ export function previewPartId(value: unknown, type: WidgetType): PreviewPartId |
   return PARTS_BY_WIDGET[type].find((id) => id === value);
 }
 
-/** Parent→iframe message telling the preview which part to highlight. */
-export function previewHighlightMessage(part: PreviewPartId | undefined) {
-  return { type: HIGHLIGHT_MESSAGE, part: part ?? null } as const;
-}
-
 export function inspectedPreviewPart(data: unknown, type: WidgetType): PreviewPartId | undefined {
   const message = data as { type?: unknown; part?: unknown } | null;
   return message?.type === INSPECTION_MESSAGE ? previewPartId(message.part, type) : undefined;
 }
 
 /** Only Designer preview documents receive this script. Public markup stays unchanged. */
-export function previewInspectionScript(type: WidgetType, parentOrigin: string): string {
+export function previewInspectionScript(
+  type: WidgetType,
+  parentOrigin: string,
+  initialPart?: PreviewPartId,
+): string {
   const selectors = previewParts(type).map(({ id, selector }) => [id, selector]);
   return `(() => {
     const type = ${JSON.stringify(INSPECTION_MESSAGE)};
-    const highlightType = ${JSON.stringify(HIGHLIGHT_MESSAGE)};
     const parentOrigin = ${JSON.stringify(parentOrigin).replaceAll('<', '\\u003c')};
     const parts = ${JSON.stringify(selectors)};
     const allSelectors = parts.map(([, selector]) => selector).join(',');
@@ -112,10 +109,6 @@ export function previewInspectionScript(type: WidgetType, parentOrigin: string):
       matches.forEach((element) => element.setAttribute(selectedMarker, ''));
       matches[0]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
-    window.addEventListener('message', (event) => {
-      if (event.source !== window.parent || event.origin !== parentOrigin) return;
-      if (event.data && event.data.type === highlightType) highlightPart(event.data.part);
-    });
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return;
       const element = event.target.closest(allSelectors);
@@ -138,5 +131,6 @@ export function previewInspectionScript(type: WidgetType, parentOrigin: string):
       hovered?.removeAttribute(hoveredMarker);
       hovered = null;
     });
+    ${initialPart ? `highlightPart(${JSON.stringify(initialPart)});` : ''}
   })();`;
 }

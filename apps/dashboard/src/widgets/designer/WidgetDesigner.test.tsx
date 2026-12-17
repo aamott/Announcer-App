@@ -298,7 +298,7 @@ describe('routed WidgetDesigner shell', () => {
     expect(editor.value).toContain('.announceit-widget h3 {');
   });
 
-  it('posts the inspected part highlight to the preview iframe when the dropdown changes', () => {
+  it('renders the inspected part highlight into the preview document when the dropdown changes', () => {
     renderDesigner();
     fireEvent.click(screen.getByRole('radio', { name: '</> Code' }));
     const help = screen.getByLabelText('CSS help').closest('details');
@@ -307,19 +307,12 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Inspect preview' }));
 
     const frame = screen.getByTitle<HTMLIFrameElement>('Widget preview');
-    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
     const partSelect = screen.getByRole('combobox', { name: 'Widget part' });
 
     fireEvent.change(partSelect, { target: { value: 'heading' } });
-    expect(postMessage).toHaveBeenLastCalledWith(
-      { type: 'announceit:preview-inspection-highlight', part: 'heading' },
-      '*',
-    );
+    expect(frame.getAttribute('srcdoc')).toContain('highlightPart("heading")');
     fireEvent.change(partSelect, { target: { value: '' } });
-    expect(postMessage).toHaveBeenLastCalledWith(
-      { type: 'announceit:preview-inspection-highlight', part: null },
-      '*',
-    );
+    expect(frame.getAttribute('srcdoc')).not.toContain('highlightPart("heading")');
   });
 
   it('opens layout controls from the customization buttons and saves designer-owned counts', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
@@ -8,11 +8,7 @@ import {
   type PreviewAnnouncement,
   type PreviewViewport,
 } from './preview.js';
-import {
-  inspectedPreviewPart,
-  previewHighlightMessage,
-  type PreviewPartId,
-} from './previewInspection.js';
+import { inspectedPreviewPart, type PreviewPartId } from './previewInspection.js';
 import type { PreviewPageContext } from './previewPreferences.js';
 
 /** Content resolution state for the preview pane. */
@@ -227,10 +223,13 @@ export function WidgetPreview({
       readyAnnouncements
         ? buildPreviewDocument(config, readyAnnouncements, widgetType, {
             siteIsDark,
-            ...(inspecting && { inspectionOrigin: window.location.origin }),
+            ...(inspecting && {
+              inspectionOrigin: window.location.origin,
+              ...(inspectedPart && { inspectedPart }),
+            }),
           })
         : '',
-    [config, inspecting, readyAnnouncements, siteIsDark, widgetType],
+    [config, inspecting, inspectedPart, readyAnnouncements, siteIsDark, widgetType],
   );
 
   useEffect(() => {
@@ -245,16 +244,6 @@ export function WidgetPreview({
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [inspecting, onInspectPart, widgetType]);
-
-  // The sandboxed srcdoc iframe has an opaque 'null' origin, so the target
-  // must be '*'; only the part-ID enum value is ever sent.
-  const syncHighlight = useCallback(() => {
-    frame.current?.contentWindow?.postMessage(previewHighlightMessage(inspectedPart), '*');
-  }, [inspectedPart]);
-
-  useEffect(() => {
-    if (inspecting) syncHighlight();
-  }, [inspecting, srcDoc, syncHighlight]);
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-canvas">
@@ -284,10 +273,6 @@ export function WidgetPreview({
                 title="Widget preview"
                 sandbox="allow-scripts"
                 srcDoc={srcDoc}
-                onLoad={() => {
-                  // A reloaded document loses its markers; resend the selection.
-                  if (inspecting) syncHighlight();
-                }}
               />
             ) : (
               <PreviewStatus content={content} />
