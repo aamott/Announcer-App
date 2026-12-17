@@ -413,9 +413,10 @@ describe('routed WidgetDesigner shell', () => {
 
     editor.focus();
     editor.setSelectionRange(3, 8);
-    visualViewport.height = 420;
-    fireEvent(window, new Event('resize'));
-    listeners.get('resize')?.();
+    act(() => {
+      visualViewport.height = 420;
+      listeners.get('resize')?.();
+    });
 
     await waitFor(() => expect(root.style.height).toBe('420px'));
     expect(screen.getByLabelText('CSS editor')).toBe(editor);
@@ -425,9 +426,10 @@ describe('routed WidgetDesigner shell', () => {
     expect(screen.queryByRole('group', { name: 'CSS view' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /expected colon/i })).not.toBeInTheDocument();
 
-    visualViewport.height = 700;
-    fireEvent(window, new Event('resize'));
-    listeners.get('resize')?.();
+    act(() => {
+      visualViewport.height = 700;
+      listeners.get('resize')?.();
+    });
     await waitFor(() => expect(screen.getByRole('group', { name: 'CSS view' })).toBeVisible());
     expect(screen.getByLabelText('CSS editor')).toBe(editor);
     expect(editor.selectionStart).toBe(3);
@@ -472,6 +474,15 @@ describe('routed WidgetDesigner shell', () => {
     const editor = await screen.findByLabelText<HTMLTextAreaElement>('CSS editor');
     expect(editor.value.trimEnd().endsWith(saved)).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
+    expect(editor.value).toContain('--aw-accent:');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    const tokenOverride = editor.value;
+    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
+    expect(editor.value).toBe(tokenOverride);
   });
 
   it('shows a real content error with retry instead of substituting sample content', async () => {
