@@ -1,25 +1,22 @@
-/**
- * Visual design controls for the routed Widget Designer.
- *
- * Progressive disclosure is the organizing principle: the visual theme gallery,
- * colors, and corner radius are visible first (the high-frequency customization
- * path); typography and spacing are explicit disclosures; custom CSS is a
- * clearly-labelled power path rather than another token tab. The panel is
- * presentation-first — name, restricted message, approved websites, and embed
- * setup live in Settings/Overview surfaces outside the designer.
- *
- * Token edits write OVERRIDES into the shared draft. Resetting a token removes
- * that override, so the active theme default cascades back in both the preview
- * and the generated CSS block.
- */
+/** Visual controls for the shared Designer draft. */
 import { useEffect, useId, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
-import { cn, Input, Select } from '@announceit/ui';
+import { Button, cn, Input, Select } from '@announceit/ui';
 import { THEMES, TOKEN_DEFS, resolveTokens, themeById, type TokenDef } from './themes.js';
-import { CodeIcon } from './icons.js';
 import { PresentationControls } from './PresentationControls.js';
+import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
+
+const DESIGN_PANELS = [
+  { value: 'theme', label: 'Theme' },
+  { value: 'layout', label: 'Layout' },
+  { value: 'colors', label: 'Colors' },
+  { value: 'text', label: 'Text' },
+  { value: 'spacing', label: 'Spacing' },
+] as const;
+
+export type DesignPanel = (typeof DESIGN_PANELS)[number]['value'];
 
 export interface DesignerEditorProps {
   readonly config: WidgetConfig;
@@ -30,6 +27,10 @@ export interface DesignerEditorProps {
   readonly onResetToken: (key: string) => void;
   readonly onResetTokens: () => void;
   readonly onOpenCode: () => void;
+  readonly panel: DesignPanel;
+  readonly onPanelChange: (panel: DesignPanel) => void;
+  readonly compact: boolean;
+  readonly previewWithoutCustomCss: boolean;
   readonly onPresentationChange: (patch: Partial<WidgetConfig>) => void;
 }
 
@@ -508,36 +509,7 @@ function requiredTokenDef(key: string): TokenDef {
   return def;
 }
 
-function countForGroup(config: WidgetConfig, group: TokenDef['group']): number {
-  return overrideCount(
-    config,
-    TOKEN_DEFS.filter((token) => token.group === group).map((token) => token.key),
-  );
-}
-
-function Disclosure({
-  title,
-  count,
-  children,
-}: {
-  readonly title: string;
-  readonly count: number;
-  readonly children: ReactNode;
-}) {
-  return (
-    <details className="mt-2 rounded-card border border-border bg-canvas px-3 py-2.5">
-      <summary className="cursor-pointer list-none text-caption font-semibold text-foreground">
-        <span className="mr-1 text-muted" aria-hidden="true">
-          ▸
-        </span>
-        {title} <span className="ml-1 text-micro font-normal text-muted">({count})</span>
-      </summary>
-      <div className="grid gap-2 pt-2">{children}</div>
-    </details>
-  );
-}
-
-/** Visual design panel shown in Design mode. */
+/** Visual settings, grouped by the selected customization button. */
 export function DesignerEditor({
   config,
   widgetId,
@@ -548,16 +520,19 @@ export function DesignerEditor({
   onResetTokens,
   onOpenCode,
   onPresentationChange,
+  panel,
+  onPanelChange,
+  compact,
+  previewWithoutCustomCss,
 }: DesignerEditorProps) {
   const tokens = resolveTokens(config);
   const theme = themeById(config.themeId);
-  const colorDefs = TOKEN_DEFS.filter((def) => def.group === 'colors');
-  const typographyDefs = TOKEN_DEFS.filter((def) => def.group === 'typography');
-  const spacingDefs = TOKEN_DEFS.filter(
-    (def) => def.group === 'layout' && def.key !== 'cornerRadius',
-  );
-  const cornerRadiusDef = requiredTokenDef('cornerRadius');
-  const fontFamilyDef = requiredTokenDef('fontFamily');
+  let cssSummary = 'No custom CSS.';
+  if (config.customCss?.trim()) {
+    cssSummary = previewWithoutCustomCss
+      ? 'Previewing without custom CSS.'
+      : 'Custom CSS can override visual settings.';
+  }
 
   function controlProps(def: TokenDef): TokenControlProps {
     return {
@@ -569,101 +544,76 @@ export function DesignerEditor({
     };
   }
 
+  function sizeControls(group: TokenDef['group']) {
+    return TOKEN_DEFS.filter((def) => def.group === group && def.kind === 'size').map((def) => (
+      <SizeTokenControl
+        key={def.key}
+        {...controlProps(def)}
+        themeDefault={theme.tokens[def.key] ?? ''}
+      />
+    ));
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <PresentationControls
-          config={config}
-          widgetType={widgetType}
-          onPresentationChange={onPresentationChange}
-        />
-
-        <div className="mt-6 border-t border-border pt-4">
-          <h2 className="m-0 text-caption font-semibold text-foreground">4 · Style</h2>
+      {!compact && (
+        <div className="shrink-0 border-b border-border p-2">
+          <SegmentedRadioGroup
+            ariaLabel="Customize widget"
+            value={panel}
+            onChange={onPanelChange}
+            options={DESIGN_PANELS}
+            className="flex w-fit flex-wrap"
+            compact
+          />
+          <div className="mt-1 flex items-center justify-between gap-2 px-1">
+            <p className="m-0 text-micro text-muted">{cssSummary}</p>
+            <Button
+              variant="secondary"
+              className="shrink-0 px-2 py-1 text-micro"
+              onClick={onOpenCode}
+            >
+              Edit CSS
+            </Button>
+          </div>
         </div>
-        <div className="mt-3">
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {panel === 'theme' && (
           <ThemeGallery
             config={config}
             onSelectTheme={onSelectTheme}
             onResetTokens={onResetTokens}
           />
-        </div>
-
-        <section className="mt-5" aria-label="Colors">
-          <h2 className="m-0 flex items-center gap-1 text-caption font-semibold text-foreground">
-            Colors
-            {countForGroup(config, 'colors') > 0 ? (
-              <span
-                className="
-                  ml-1 rounded-full bg-primary px-1.5 py-0.5 text-micro font-bold
-                  text-primary-contrast
-                "
-              >
-                {countForGroup(config, 'colors')}
-              </span>
-            ) : null}
-          </h2>
-          <div className="mt-1">
-            {colorDefs.map((def) => (
+        )}
+        {panel === 'layout' && (
+          <PresentationControls
+            config={config}
+            widgetType={widgetType}
+            onPresentationChange={onPresentationChange}
+          />
+        )}
+        {panel === 'colors' && (
+          <section aria-label="Colors">
+            {TOKEN_DEFS.filter((def) => def.group === 'colors').map((def) => (
               <ColorTokenControl key={def.key} {...controlProps(def)} />
             ))}
-          </div>
-        </section>
-
-        <section className="mt-4" aria-label="Shape">
-          <h2 className="m-0 text-caption font-semibold text-foreground">Shape</h2>
-          <SizeTokenControl
-            {...controlProps(cornerRadiusDef)}
-            themeDefault={theme.tokens[cornerRadiusDef.key] ?? ''}
-          />
-        </section>
-
-        <Disclosure title="Fine-tune typography" count={typographyDefs.length}>
-          <FontFamilyControl {...controlProps(fontFamilyDef)} />
-          {typographyDefs
-            .filter((def) => def.kind === 'size')
-            .map((def) => (
-              <SizeTokenControl
-                key={def.key}
-                {...controlProps(def)}
-                themeDefault={theme.tokens[def.key] ?? ''}
-              />
-            ))}
-        </Disclosure>
-
-        <Disclosure title="Layout & spacing" count={spacingDefs.length}>
-          {spacingDefs.map((def) => (
-            <SizeTokenControl
-              key={def.key}
-              {...controlProps(def)}
-              themeDefault={theme.tokens[def.key] ?? ''}
-            />
-          ))}
-        </Disclosure>
-
-        <button
-          type="button"
-          className="
-            mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-card border
-            border-border bg-canvas px-3 py-2.5 text-caption font-semibold text-foreground
-            transition-feedback
-            hover:border-primary
-            focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
-          "
-          onClick={onOpenCode}
-        >
-          <CodeIcon className="size-4" />
-          Custom CSS — power path
-        </button>
-        <p className="mt-2 text-center text-micro text-muted">
-          Name, restricted message, install, and approved websites live in{' '}
+          </section>
+        )}
+        {panel === 'text' && (
+          <section aria-label="Text">
+            <FontFamilyControl {...controlProps(requiredTokenDef('fontFamily'))} />
+            {sizeControls('typography')}
+          </section>
+        )}
+        {panel === 'spacing' && <section aria-label="Spacing">{sizeControls('layout')}</section>}
+        <p className="mt-4 text-center text-micro text-muted">
           <Link
             className="font-semibold text-primary underline underline-offset-2"
             to={`/widgets/${widgetId}/settings`}
           >
             widget Settings
-          </Link>{' '}
-          — the designer is design-only.
+          </Link>
         </p>
       </div>
     </div>

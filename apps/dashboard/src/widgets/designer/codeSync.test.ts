@@ -6,6 +6,7 @@ import {
   decomposeCss,
   isManagedCssVar,
   managedTokenOffset,
+  replaceManagedTokens,
 } from './codeSync.js';
 
 describe('codeSync — config <-> code', () => {
@@ -83,5 +84,17 @@ describe('codeSync — config <-> code', () => {
     expect(managedTokenOffset(composeCss({}, custom), 'accentColor')).toBe(0);
     expect(managedTokenOffset(custom, 'accentColor')).toBe(0);
     expect(managedTokenOffset(code, 'unknown')).toBe(0);
+  });
+
+  it('replaces managed tokens without rearranging CSS on either side', () => {
+    const before = '/* authored first */\n\n';
+    const after = '  .announceit-widget { color: purple; }\n\n';
+    const oldBlock = composeCss({ textColor: 'red' }, null);
+    const newBlock = composeCss({ textColor: 'blue' }, null);
+    expect(replaceManagedTokens(before + oldBlock + after, { textColor: 'blue' })).toBe(
+      before + newBlock + after,
+    );
+    expect(replaceManagedTokens(after, { textColor: 'blue' })).toBe(newBlock + '\n' + after);
+    expect(replaceManagedTokens('', {})).toBe(composeCss({}, null));
   });
 });

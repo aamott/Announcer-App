@@ -26,13 +26,13 @@ import { ConfirmDialog, Spinner, StatusMessage, cn } from '@announceit/ui';
 import { useAnnouncements } from '../../content/useAnnouncements.js';
 import { useSession } from '../../auth/SessionContext.js';
 import { DesignerNav, type EditorMode } from './DesignerNav.js';
-import { DesignerEditor } from './DesignerEditor.js';
+import { DesignerEditor, type DesignPanel } from './DesignerEditor.js';
 import { WidgetPreview, type PreviewContent } from './WidgetPreview.js';
 import type { WidgetDesignPatch } from './config.js';
 import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
 import { usePreviewPreferences } from './previewPreferences.js';
-import { composeCss, managedTokenOffset } from './codeSync.js';
+import { composeCss, managedTokenOffset, replaceManagedTokens } from './codeSync.js';
 import { editCssOverride } from './cssOverrides.js';
 import { downloadLocalDesign, readLocalDesign } from './downloadPreview.js';
 import { useMediaQuery } from './useMediaQuery.js';
@@ -110,6 +110,7 @@ export function WidgetDesigner({
 
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
   const [mode, setMode] = useState<EditorMode>('design');
+  const [designPanel, setDesignPanel] = useState<DesignPanel>('theme');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -215,7 +216,7 @@ export function WidgetDesigner({
     const existing = Object.hasOwn(designer.draft.tokens, key);
     const source = existing
       ? designer.cssText
-      : composeCss({ ...designer.draft.tokens, [key]: value }, designer.draft.customCss);
+      : replaceManagedTokens(designer.cssText, { ...designer.draft.tokens, [key]: value });
     if (!existing) designer.setToken(key, value);
     showCodeLocation(managedTokenOffset(source, key));
   }
@@ -398,7 +399,14 @@ export function WidgetDesigner({
                 onSetToken={designer.setToken}
                 onResetToken={designer.resetToken}
                 onResetTokens={designer.resetTokens}
-                onOpenCode={() => setMode('code')}
+                onOpenCode={() => {
+                  showCodePanel('overrides');
+                  setMode('code');
+                }}
+                panel={designPanel}
+                onPanelChange={setDesignPanel}
+                compact={compactDesignKeyboard}
+                previewWithoutCustomCss={previewWithoutCustomCss}
                 onPresentationChange={designer.setPresentation}
               />
             ) : (

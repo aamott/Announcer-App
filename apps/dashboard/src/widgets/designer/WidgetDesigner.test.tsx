@@ -11,9 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import type { Announcement, WidgetConfig } from '@announceit/types';
+import type { Announcement, WidgetConfig, WidgetType } from '@announceit/types';
 import { createWidgetDesignPreview, previewJson } from '@announceit/widget-renderer/design-preview';
 import type { WidgetDesignPatch } from './config.js';
+import { composeCss } from './codeSync.js';
 import { withSession } from '../../test/session.js';
 import type { AnnouncementsListState } from '../../content/useAnnouncements.js';
 
@@ -89,11 +90,13 @@ function makeAnnouncement(id: string): Announcement {
 function renderDesigner({
   canEdit = true,
   widgetId = 'w1',
+  widgetType = 'announcement',
   onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch })),
   config = makeConfig(),
 }: {
   readonly canEdit?: boolean;
   readonly widgetId?: string;
+  readonly widgetType?: WidgetType;
   readonly onSave?: (patch: WidgetDesignPatch) => Promise<WidgetConfig>;
   readonly config?: WidgetConfig;
 } = {}) {
@@ -105,6 +108,7 @@ function renderDesigner({
           <WidgetDesigner
             widgetId={widgetId}
             widgetName="Homepage bar"
+            widgetType={widgetType}
             config={config}
             active
             canEdit={canEdit}
@@ -198,17 +202,14 @@ describe('routed WidgetDesigner shell', () => {
     );
   });
 
-  it('organizes controls where → shape → browsing → style and edits designer-owned counts', async () => {
+  it('opens layout controls from the customization buttons and saves designer-owned counts', async () => {
     const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave, config: makeConfig({ maxItems: 7 }) });
 
-    expect(await screen.findByRole('heading', { name: /where/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '2 · Shape' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '3 · Browsing' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '4 · Style' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /inline in the page/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Theme' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Layout' }));
     expect(screen.getByRole('radio', { name: /feed \/ list/i })).toBeChecked();
-    expect(screen.getByRole('radio', { name: /top bar/i })).toBeDisabled();
+    expect(screen.queryByRole('radio', { name: /top bar/i })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Include up to'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('radio', { name: /card row/i }));
@@ -227,9 +228,8 @@ describe('routed WidgetDesigner shell', () => {
     const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave });
 
-    expect(
-      screen.getByText(/only available for one-at-a-time and card-row layouts/i),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Layout' }));
+    expect(screen.queryByText('Advanced auto-rotate')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /one at a time/i }));
     fireEvent.click(screen.getByLabelText(/automatically advance announcements/i));
     fireEvent.change(screen.getByLabelText('Seconds between advances'), { target: { value: '8' } });
@@ -239,6 +239,49 @@ describe('routed WidgetDesigner shell', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ autoRotate: true, autoRotateSeconds: 8 }),
     );
+  });
+
+  it('exposes text and spacing settings independently for a Callout', async () => {
+    renderDesigner({ widgetType: 'callout' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Layout' }));
+    expect(screen.getByRole('heading', { name: 'Inline card' })).toBeVisible();
+    expect(screen.queryByLabelText('Include up to')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Text' }));
+    expect(screen.getByRole('combobox', { name: 'Font family' })).toBeVisible();
+    expect(screen.getByLabelText('Title size value')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Spacing' }));
+    expect(screen.queryByLabelText('Title size value')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Corner radius value')).toBeVisible();
+  });
+
+  it('shares CSS changes across Design and Code and keeps the selected visual controls', async () => {
+    const { onSave } = renderDesigner();
+    fireEvent.click(screen.getByRole('radio', { name: 'Colors' }));
+    expect(screen.getByText('No custom CSS.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CSS' }));
+    const before = '.announceit-widget { outline: 1px solid red; }\n\n';
+    const after = '.announceit-widget h3 { font-weight: bold; }';
+    const source = before + composeCss({ backgroundColor: '#112233' }, after);
+    fireEvent.change(await screen.findByLabelText('CSS editor'), { target: { value: source } });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Design' }));
+    expect(screen.getByRole('radio', { name: 'Colors' })).toBeChecked();
+    expect(screen.getByText('Custom CSS can override visual settings.')).toBeVisible();
+    expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain(after);
+    const background = screen.getByRole('textbox', { name: /^background/i });
+    expect(background).toHaveValue('#112233');
+    fireEvent.change(background, { target: { value: '#123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit CSS' }));
+    expect(await screen.findByLabelText('CSS editor')).toHaveValue(
+      before + composeCss({ backgroundColor: '#123456' }, after),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More designer actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preview without custom CSS' }));
+    expect(screen.getByText('Previewing without custom CSS.')).toBeVisible();
+    expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).not.toContain(after);
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('saves only the changed design field, even when saved Settings values need normalization', async () => {
