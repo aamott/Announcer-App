@@ -1,16 +1,11 @@
-/**
- * Routed designer header: wayfinding, Design/Code mode, dirty state, and the
- * explicit labeled Save/Discard actions. Unlike the retired modal toolbar,
- * viewport/context controls live beside the preview itself and Save/Discard are
- * never icon-only. On phones Save remains visible while the rarer destructive
- * Discard action moves into a labeled overflow item — the mobile tradeoff
- * approved in plans/ui-overhaul/05-designer.md.
- */
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, DropdownMenu, DropdownMenuItem, cn } from '@announceit/ui';
+import { Button, Select, cn, dropdownMenuItemVariants } from '@announceit/ui';
 import { BackArrowIcon } from '../../pages/widget/widgetIcons.js';
 import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
 import { DiscardIcon, SaveIcon } from './icons.js';
+import { PREVIEW_WIDTHS, type PreviewViewport } from './preview.js';
+import type { PreviewPageContext, UsePreviewPreferencesResult } from './previewPreferences.js';
 
 /** Which editor surface is active in the designer's left column. */
 export type EditorMode = 'design' | 'code';
@@ -30,6 +25,11 @@ export interface DesignerNavProps {
   readonly active: boolean;
   readonly onDownloadPreview: () => void;
   readonly onImportPreview: () => void;
+  readonly viewport: PreviewViewport;
+  readonly onViewportChange: (viewport: PreviewViewport) => void;
+  readonly preferences: UsePreviewPreferencesResult;
+  readonly onReloadPreview: () => void;
+  readonly visualViewportHeight: number | null;
 }
 
 const compactButtonClasses = 'gap-1.5 rounded-control px-3 py-1.5 text-caption';
@@ -49,7 +49,15 @@ export function DesignerNav({
   active,
   onDownloadPreview,
   onImportPreview,
+  viewport,
+  onViewportChange,
+  preferences,
+  onReloadPreview,
+  visualViewportHeight,
 }: DesignerNavProps) {
+  const optionsId = useId();
+  const itemClassName = dropdownMenuItemVariants();
+  const availableHeight = visualViewportHeight === null ? '100dvh' : `${visualViewportHeight}px`;
   return (
     <header
       className="
@@ -172,55 +180,6 @@ export function DesignerNav({
             <SaveIcon className="size-3.5" />
             {saving ? 'Saving…' : 'Save'}
           </Button>
-          <div>
-            <DropdownMenu
-              label="More designer actions"
-              triggerClassName="max-md:size-7 max-md:text-body"
-            >
-              {(close) => (
-                <>
-                  <DropdownMenuItem
-                    disabled={saving || dirty}
-                    onClick={() => {
-                      close();
-                      onDownloadPreview();
-                    }}
-                  >
-                    Download local preview
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={saving || dirty}
-                    onClick={() => {
-                      close();
-                      onImportPreview();
-                    }}
-                  >
-                    Import CSS changes for review
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      close();
-                      onTogglePreviewWithoutCustomCss();
-                    }}
-                  >
-                    {previewWithoutCustomCss
-                      ? 'Preview with custom CSS'
-                      : 'Preview without custom CSS'}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    danger
-                    disabled={saving || !dirty}
-                    onClick={() => {
-                      close();
-                      onDiscard();
-                    }}
-                  >
-                    Discard changes
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenu>
-          </div>
         </>
       ) : (
         <span
@@ -232,6 +191,123 @@ export function DesignerNav({
           Read-only
         </span>
       )}
+      <button
+        type="button"
+        popoverTarget={optionsId}
+        aria-label={canEdit ? 'More designer actions' : 'Preview options'}
+        className="
+          inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-control
+          border border-border bg-canvas text-body leading-none text-foreground transition-feedback
+          hover:bg-surface
+          focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+          md:size-9 md:text-title
+        "
+      >
+        <span aria-hidden="true">⋮</span>
+      </button>
+      <div
+        id={optionsId}
+        popover="auto"
+        role="group"
+        aria-label="Designer options"
+        className="
+          fixed inset-auto top-9 right-2 m-0 w-64 overflow-y-auto overscroll-contain rounded-control
+          border border-border bg-canvas p-1 text-caption text-foreground shadow-card
+          md:top-15 md:right-4
+        "
+        style={{ maxHeight: `calc(${availableHeight} - 4rem)` }}
+      >
+        <div className="grid gap-2 border-b border-border px-3 py-2">
+          <label className="grid gap-1 font-semibold">
+            Device width
+            <Select
+              value={viewport}
+              onChange={(event) => onViewportChange(event.target.value as PreviewViewport)}
+            >
+              <option value="desktop">Desktop ({PREVIEW_WIDTHS.desktop}px)</option>
+              <option value="tablet">Tablet ({PREVIEW_WIDTHS.tablet}px)</option>
+              <option value="mobile">Mobile ({PREVIEW_WIDTHS.mobile}px)</option>
+            </Select>
+          </label>
+          <label className="grid gap-1 font-semibold">
+            Page background
+            <Select
+              value={preferences.context}
+              onChange={(event) => preferences.setContext(event.target.value as PreviewPageContext)}
+            >
+              <option value="light">Light page</option>
+              <option value="dark">Dark page</option>
+              <option value="checkerboard">Checkerboard</option>
+              <option value="custom">Custom color</option>
+            </Select>
+          </label>
+          {preferences.context === 'custom' && (
+            <label className="flex items-center gap-2 font-semibold">
+              Custom page background color
+              <input
+                type="color"
+                className="
+                  size-7 cursor-pointer rounded-control border border-border bg-canvas p-0.5
+                "
+                value={preferences.customColor}
+                onChange={(event) => preferences.setCustomColor(event.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        <button
+          type="button"
+          className={itemClassName}
+          popoverTarget={optionsId}
+          popoverTargetAction="hide"
+          onClick={onReloadPreview}
+        >
+          Reload preview
+        </button>
+        {canEdit && (
+          <>
+            <button
+              type="button"
+              className={itemClassName}
+              popoverTarget={optionsId}
+              popoverTargetAction="hide"
+              onClick={onTogglePreviewWithoutCustomCss}
+            >
+              {previewWithoutCustomCss ? 'Preview with custom CSS' : 'Preview without custom CSS'}
+            </button>
+            <button
+              type="button"
+              className={itemClassName}
+              popoverTarget={optionsId}
+              popoverTargetAction="hide"
+              disabled={saving || dirty}
+              onClick={onDownloadPreview}
+            >
+              Download local preview
+            </button>
+            <button
+              type="button"
+              className={itemClassName}
+              popoverTarget={optionsId}
+              popoverTargetAction="hide"
+              disabled={saving || dirty}
+              onClick={onImportPreview}
+            >
+              Import CSS changes for review
+            </button>
+            <button
+              type="button"
+              className={cn(dropdownMenuItemVariants({ tone: 'danger' }), 'md:hidden')}
+              popoverTarget={optionsId}
+              popoverTargetAction="hide"
+              disabled={saving || !dirty}
+              onClick={onDiscard}
+            >
+              Discard changes
+            </button>
+          </>
+        )}
+      </div>
     </header>
   );
 }

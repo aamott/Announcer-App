@@ -124,6 +124,14 @@ function renderDesigner({
   return { onSave, router };
 }
 
+function openDesignerOptions(): void {
+  const trigger = screen.getByRole('button', { name: /More designer actions|Preview options/ });
+  const options = document.getElementById(trigger.getAttribute('popovertarget') ?? '');
+  if (!options) throw new Error('Missing designer options.');
+  // JSDOM hides popovers by default but does not implement opening them.
+  options.style.display = 'block';
+}
+
 function chooseMidnightTheme(): void {
   fireEvent.click(screen.getByRole('radio', { name: 'Midnight' }));
 }
@@ -186,12 +194,16 @@ describe('routed WidgetDesigner shell', () => {
     expect(await screen.findByRole('heading', { name: /customize/i })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Editor mode' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Theme' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Preview device width' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
+    openDesignerOptions();
+    expect(screen.getByRole('combobox', { name: 'Device width' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Page background' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload preview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Back to Homepage bar' })).toBeInTheDocument();
-    expect(screen.getByText(/2 announcements/)).toBeInTheDocument();
+    expect(screen.getByTitle('Widget preview')).toHaveAttribute(
+      'srcdoc',
+      expect.stringContaining('Published a2'),
+    );
 
     // Settings-owned behavior fields are deliberately absent; layout count is Designer-owned.
     expect(screen.queryByLabelText(/widget name/i)).not.toBeInTheDocument();
@@ -277,8 +289,8 @@ describe('routed WidgetDesigner shell', () => {
       before + composeCss({ backgroundColor: '#123456' }, after),
     );
     fireEvent.click(screen.getByRole('radio', { name: 'Design' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More designer actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Preview without custom CSS' }));
+    openDesignerOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview without custom CSS' }));
     expect(screen.getByText('Previewing without custom CSS.')).toBeVisible();
     expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).not.toContain(after);
     expect(onSave).not.toHaveBeenCalled();
@@ -371,14 +383,17 @@ describe('routed WidgetDesigner shell', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Editor mode' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Theme' })).not.toBeInTheDocument();
-    // Preview-only device/page controls remain available because they mutate nothing.
-    expect(screen.getByRole('group', { name: 'Preview page context' })).toBeInTheDocument();
+    openDesignerOptions();
+    expect(screen.getByRole('combobox', { name: 'Page background' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import CSS changes for review' })).toBeNull();
   });
 
   it('persists page context per user and exposes the custom color only for custom context', async () => {
     renderDesigner();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Dark page preview context' }));
+    openDesignerOptions();
+    const background = screen.getByRole('combobox', { name: 'Page background' });
+    fireEvent.change(background, { target: { value: 'dark' } });
     await waitFor(() => {
       expect(
         window.localStorage.getItem(`announceit.designer.preview-preferences:${OWNER_ID}`),
@@ -386,16 +401,22 @@ describe('routed WidgetDesigner shell', () => {
     });
 
     expect(screen.queryByLabelText('Custom page background color')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Custom page background' }));
-    expect(screen.getByLabelText('Custom page background color')).toBeInTheDocument();
+    fireEvent.change(background, { target: { value: 'custom' } });
+    const color = screen.getByLabelText('Custom page background color');
+    fireEvent.change(color, { target: { value: '#123456' } });
+    expect(screen.getByLabelText('Simulated customer page')).toHaveStyle({
+      backgroundColor: '#123456',
+    });
   });
 
-  it('reloads the frame and underlying content from the stage toolbar', async () => {
+  it('reloads the frame and underlying content from the options', async () => {
     renderDesigner();
     const frame = await screen.findByTitle('Widget preview');
     const originalSrcdoc = frame.getAttribute('srcdoc');
 
+    openDesignerOptions();
     fireEvent.click(screen.getByRole('button', { name: 'Reload preview' }));
+    expect(screen.getByTitle('Widget preview')).not.toBe(frame);
 
     expect(reloadAnnouncements).toHaveBeenCalledTimes(1);
     await waitFor(() => {
@@ -452,7 +473,6 @@ describe('routed WidgetDesigner shell', () => {
     const root = screen.getByRole('banner').parentElement as HTMLElement;
     expect(root.style.height).toBe('700px');
     expect(frame).toBeInTheDocument();
-    expect(main.lastElementChild).toHaveStyle({ height: '5px' });
 
     editor.focus();
     editor.setSelectionRange(3, 8);
@@ -462,6 +482,7 @@ describe('routed WidgetDesigner shell', () => {
     });
 
     await waitFor(() => expect(root.style.height).toBe('420px'));
+    expect(main.lastElementChild).toHaveStyle({ height: '5px' });
     expect(screen.getByLabelText('CSS editor')).toBe(editor);
     expect(editor.selectionStart).toBe(3);
     expect(editor.selectionEnd).toBe(8);
@@ -500,8 +521,8 @@ describe('routed WidgetDesigner shell', () => {
       '.announceit-feed { display }',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'More designer actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Preview without custom CSS' }));
+    openDesignerOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview without custom CSS' }));
     await waitFor(() => {
       expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).not.toContain(
         '.announceit-feed { display }',
