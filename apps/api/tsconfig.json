@@ -11,7 +11,8 @@
     { "path": "../../packages/types" },
     { "path": "../../packages/billing" },
     { "path": "../../packages/email" },
-    { "path": "../../packages/permissions" }
+    { "path": "../../packages/permissions" },
+    { "path": "../../packages/widget-renderer" }
   ],
   "include": ["src/**/*.ts"]
 }

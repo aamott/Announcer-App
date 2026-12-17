@@ -6,6 +6,7 @@
  * setup/stale/done mockups. All color and surface choices use semantic tokens.
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { WIDGET_TYPES, type WidgetType } from '@announceit/types';
 import { Link } from 'react-router-dom';
 import { CopyButton, Input, Textarea, cn } from '@announceit/ui';
 import { buildEmbedSnippet } from '../../widgets/embed.js';
@@ -465,10 +466,12 @@ export function SetupSuccess({
   widgetId,
   widgetName,
   firstServedAt,
+  widgetType,
 }: {
   readonly widgetId: string;
   readonly widgetName: string;
   readonly firstServedAt: string;
+  readonly widgetType: WidgetType;
 }) {
   return (
     <section className="pt-4 text-center md:pt-8" aria-labelledby="setup-success-title">
@@ -513,7 +516,11 @@ export function SetupSuccess({
 
       <div className="mx-auto mt-7 grid max-w-copy gap-2">
         <Link
-          to={`/content?create=1&widget=${widgetId}`}
+          to={
+            widgetType === 'announcement'
+              ? `/content?create=1&widget=${widgetId}`
+              : `/widgets/${widgetId}`
+          }
           className={cn(
             'inline-flex w-full items-center justify-center gap-2 rounded-card border',
             'border-transparent bg-primary px-5 py-3',
@@ -521,7 +528,9 @@ export function SetupSuccess({
             focusRing,
           )}
         >
-          Post your first announcement
+          {widgetType === 'announcement'
+            ? 'Post your first announcement'
+            : `Add ${WIDGET_TYPES[widgetType].label} content`}
         </Link>
       </div>
     </section>

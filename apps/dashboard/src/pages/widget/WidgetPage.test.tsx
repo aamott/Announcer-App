@@ -276,6 +276,59 @@ describe('WidgetPage grouped announcements', () => {
   });
 });
 
+// ---- Feed type wiring ------------------------------------------------------
+
+describe('WidgetPage feed types', () => {
+  it('uses Blog copy and keeps the owner embed setup link reachable', async () => {
+    setLoaded(makeWidget({ type: 'blog', firstServedAt: null }), []);
+    renderPage('owner');
+
+    expect(await screen.findByRole('region', { name: 'Posts' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New post' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Publish your first post and it will appear on your site right away.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set up your embed' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/setup',
+    );
+  });
+
+  it('reopens the FAQ editor with type-specific fields and saves using the FAQ type', async () => {
+    const question = makeAnnouncement('faq1', {
+      title: 'When are you open?',
+      content: 'Weekdays, nine to five.',
+    });
+    setLoaded(makeWidget({ type: 'faq' }), [question]);
+    renderPage('owner');
+
+    const row = (await screen.findByText(question.title)).closest('li') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: /^edit$/i }));
+    expect(await screen.findByRole('dialog', { name: 'Edit question' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close editor' }));
+
+    fireEvent.click(within(row).getByRole('button', { name: /^edit$/i }));
+    expect(await screen.findByLabelText('Question')).toHaveValue(question.title);
+    expect(screen.getByLabelText('Answer')).toHaveValue(question.content);
+    fireEvent.change(screen.getByLabelText('Answer'), {
+      target: { value: 'We are open on weekdays, nine to five.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save question' }));
+
+    await waitFor(() =>
+      expect(actionsMock.update).toHaveBeenCalledWith(
+        'faq1',
+        expect.objectContaining({
+          title: question.title,
+          content: 'We are open on weekdays, nine to five.',
+        }),
+        'faq',
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
 // ---- Role degradation ------------------------------------------------------
 
 describe('WidgetPage role degradation', () => {

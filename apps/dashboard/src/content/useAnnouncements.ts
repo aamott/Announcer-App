@@ -7,7 +7,7 @@
  * Content tab share one mutation path (busy/error/success feedback included).
  */
 import { createElement, useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { Announcement } from '@announceit/types';
+import { isWithinScheduleWindow, type Announcement, type FeedWidgetType } from '@announceit/types';
 import type { CreateAnnouncementInput, UpdateAnnouncementInput } from '@announceit/api-client';
 import { widgetRuntimeOrigin } from '../widgets/embed.js';
 import {
@@ -63,12 +63,13 @@ export interface AnnouncementsListState {
  * @param widgetId - When provided, restricts the list to that widget. Passing
  *   `undefined` loads every announcement the user can see (the Content hub).
  */
-export function useAnnouncements(widgetId?: string): AnnouncementsListState {
+export function useAnnouncements(widgetId?: string, enabled = true): AnnouncementsListState {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
+    if (!enabled) return;
     setLoading(true);
     setError(null);
     // Defer into the promise chain so a synchronous "not configured" throw from
@@ -78,7 +79,7 @@ export function useAnnouncements(widgetId?: string): AnnouncementsListState {
       .then(setAnnouncements)
       .catch((e: unknown) => setError(messageOf(e, 'Failed to load announcements')))
       .finally(() => setLoading(false));
-  }, [widgetId]);
+  }, [enabled, widgetId]);
 
   useEffect(() => {
     reload();
@@ -96,9 +97,13 @@ export interface AnnouncementActions {
   /** Clears the transient error/notice feedback. */
   readonly clear: () => void;
   /** Creates an announcement; resolves `true` on success, `false` on failure. */
-  readonly create: (input: CreateAnnouncementInput) => Promise<boolean>;
+  readonly create: (input: CreateAnnouncementInput, type?: FeedWidgetType) => Promise<boolean>;
   /** Updates an announcement; resolves `true` on success, `false` on failure. */
-  readonly update: (id: string, patch: UpdateAnnouncementInput) => Promise<boolean>;
+  readonly update: (
+    id: string,
+    patch: UpdateAnnouncementInput,
+    type?: FeedWidgetType,
+  ) => Promise<boolean>;
   /** Deletes an announcement; resolves `true` on success, `false` on failure. */
   readonly remove: (announcement: Announcement) => Promise<boolean>;
 }
@@ -152,20 +157,26 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
   );
 
   const create = useCallback(
-    (input: CreateAnnouncementInput) =>
+    (input: CreateAnnouncementInput, type: FeedWidgetType = 'announcement') =>
       run(
         () => createAnnouncement(input),
-        (created) => publishNotice('Announcement published.', created.widgetId),
+        (created) =>
+          type === 'announcement'
+            ? publishNotice('Announcement published.', created.widgetId)
+            : feedSaveNotice(created),
         'Failed to create announcement.',
       ),
     [run],
   );
 
   const update = useCallback(
-    (id: string, patch: UpdateAnnouncementInput) =>
+    (id: string, patch: UpdateAnnouncementInput, type: FeedWidgetType = 'announcement') =>
       run(
         () => updateAnnouncement(id, patch),
-        (saved) => publishNotice('Announcement saved.', saved.widgetId),
+        (saved) =>
+          type === 'announcement'
+            ? publishNotice('Announcement saved.', saved.widgetId)
+            : feedSaveNotice(saved),
         'Failed to save announcement.',
       ),
     [run],
@@ -182,4 +193,10 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
   );
 
   return { busy, error, notice, clear, create, update, remove };
+}
+
+function feedSaveNotice(entry: Announcement): ReactNode {
+  if (!entry.published) return 'Draft saved.';
+  const live = isWithinScheduleWindow(entry.startsAt, entry.endsAt, Date.now());
+  return publishNotice('Entry saved.', live ? entry.widgetId : undefined);
 }

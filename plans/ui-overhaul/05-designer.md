@@ -1,13 +1,18 @@
 # Widget Designer — Layout Exploration (Surface #6, P2)
 
+The layout exploration below records earlier decisions. The current button-based Design workflow is specified in [UI Design — Widgets](../features/ui-design-widgets.md#widget-designer).
+
 > ## Decided direction (owner-approved)
 >
 > - The designer is a **dedicated full-screen ROUTE** — `/widgets/:id/design` — **not a modal**. This is Approach A below; the spec'd full-screen modal (and Approach B) is rejected.
 > - The **page-context canvas** — your site behind the widget — is the **default preview** (concept A's canvas / `designer-dark-context` direction).
 > - Entry is via the widget page's **Customize** toolbar button (see `04-widget-detail.md`); there is no longer a Design tab, so the "dead-end tab" problem this doc describes is gone entirely.
-> - **Name, maxItems, and restrictedMessage move to the Settings page**, not the designer — the designer is design-only, one persistence call (this doc's §7 point 5, confirmed).
+> - **Name and restrictedMessage live in Settings**; copy-embed/install guidance also remains outside the designer.
+> - **Item count is Designer-owned** through “include up to” and “visible at once,” because count is inseparable from layout. Legacy `maxItems` migrates into “include up to”; backend validation and payload-size/abuse caps remain. Settings keeps only a read-only count summary/deep link. This supersedes the older design-only/maxItems-to-Settings decision in this document.
+> - Final organization is **placement-first**: `where → shape → browsing → style`. Layouts are type-aware. Browsing is manual-first: arrows + dots for one-at-a-time, horizontal swipe/scroll for card rows, expand/collapse for Blog/FAQ. Auto-rotate is advanced-only, off by default, never the only navigation, and must pause on hover/focus and respect reduced motion. Ticker/marquee remains excluded.
+> - Mobile uses the approved fixed-layout keyboard contract below: compact current-mode pill, explicit Save, Discard/secondary actions in `⋮`, no outer scrolling page around scrolling inner regions, and keyboard-open Code mode composed as skinny header → live preview → exact 5px neutral divider → Monaco → keyboard.
 >
-> Superseded below: Approach B (refined modal) as a fallback position and Approach C (inline tab designer). Still binding: the token inventory, progressive disclosure model, preview-context work, mobile position, and the acceptance notes in §8.
+> Superseded below: Approach B (refined modal) as a fallback position, Approach C (inline tab designer), and every older statement that conflicts with the updated count ownership, placement-first organization, compact mobile mode switch, or keyboard-open composition. Still binding where consistent: the token inventory, progressive disclosure model, preview-context work, routed-designer decision, and acceptance notes in §8.
 
 ---
 
@@ -68,7 +73,7 @@ Reasoning:
 - Token editing (color pickers, sliders) works fine on touch. Monaco on a 360px touchscreen genuinely doesn't — but degrading it to "read-only with a desktop notice" would violate fail-loudly and lock out the rare power user. So: Code mode remains available on mobile, simply framed as a cramped-but-functional fallback.
 - The preview is the mobile problem: a phone-width designer previewing a desktop-width embed needs horizontal framing, not lies. Solution shared across approaches: on small screens the preview frame renders at the selected viewport width inside a horizontally scrollable stage, with the width labeled — honest rather than squished.
 
-**Simple/Advanced split decision: yes, but as progressive disclosure, not a mode toggle.** The design panel opens with the theme gallery + the four color controls + radius — the "90% job" — and reveals Typography/Layout sizes and the CSS editor behind explicit disclosure ("Fine-tune", "Advanced CSS"). A hard simple/advanced mode switch was considered and rejected: with only 10 tokens, two modes double the state machine for little gain; disclosure keeps one mental model where advanced controls are simply "more of the same panel". (Exception: Code mode IS a distinct mode — it's a different editing paradigm, not just more controls.)
+**Simple/Advanced split decision: yes, but as progressive disclosure, not a mode toggle.** The final panel leads with placement-first decisions (`where → shape → browsing → style`) rather than opening with Theme. Style remains lightweight — theme/style recipes, colors, and radius are the “90% job” — while typography/spacing details and the CSS editor sit behind explicit disclosure. A hard simple/advanced mode switch was considered and rejected: disclosure keeps one mental model where advanced controls are simply “more of the same panel”. (Exception: Code mode IS a distinct mode — it's a different editing paradigm, not just more controls.)
 
 ---
 
@@ -105,7 +110,7 @@ Context: (•) Light page   ( ) Dark page   ( ) Checkerboard   ( ) Custom…
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-The status line under the stage (frame width, active theme, item count) is cheap orientation that prevents "wait, which theme am I looking at?" moments. The widget iframe keeps `sandbox=""` + srcdoc — the security model is correct today; nothing in the redesign weakens it. Loading/error states stay outside the iframe (already correct).
+The status line under the stage (frame width, active theme, include-up-to/visible-at-once summary) is cheap orientation that prevents "wait, which theme am I looking at?" moments. The widget iframe keeps a sandboxed srcdoc security boundary. Static progressive-enhancement scripts are allowed only for layouts that need arrows/dots, scroll buttons, or single-open behavior; purely static and restricted documents remain scriptless. Nothing in the redesign weakens the no-same-origin, no-form, no-popup iframe boundary. Loading/error states stay outside the iframe (already correct).
 
 ### 2.2 Theme gallery — show, don't tell
 
@@ -185,18 +190,18 @@ Key facts to communicate: (a) it affects the LIVE embed once saved — this is a
 2. New: a non-blocking status line below the editor — "2 declarations invalid — they will be ignored by browsers" — derived from a lightweight client-side parse. Non-blocking because CSS validity is a spectrum and browsers are forgiving; hard- blocking save would violate fail-open philosophy for marginal cases. But invalid CSS that parses into a broken PREVIEW must never break the designer itself — the iframe sandbox already guarantees this; note in acceptance criteria.
 3. A "preview looks empty / broken?" escape hatch: one-click "Disable custom CSS in preview" toggle that renders the preview without the custom layer — lets users bisect whether their CSS or their content is the problem. Cheap, high-debugging-value.
 
-Monaco theme must follow the dashboard theme (`vs-dark` in dark mode, `vs` in light) instead of hardcoded `vs-dark`.
+Monaco theme must follow the dashboard theme (`vs-dark` in dark mode, `vs` in light) instead of hardcoded `vs-dark`. The full workbench also needs selector reference/insertion, a compiled-CSS view, `--aw-*` autocomplete, invalid-CSS status, and warnings for host-affecting selectors or properties. Whether dangerous host-affecting CSS is warn-only or partly hard-blocked remains an explicit open policy decision; do not silently choose it during implementation.
 
 ### 2.5 Dirty state, save/discard/publish flow
 
 Current explicit Save/Discard is correct — embeds are live production surfaces, so autosave is wrong. Keep it, but professionalize the affordances:
 
-- Save/Discard become **labeled buttons** (icon + text), never icon-only, never buried in a kebab. Save is primary-toned and disabled when clean or invalid; Discard is quiet/danger-secondary and disabled when clean.
+- Save/Discard become **labeled buttons** (icon + text), never icon-only. Save is primary-toned and disabled when clean or invalid; Discard is quiet/danger-secondary and disabled when clean. Desktop/wide widths keep both visible; the approved mobile exception keeps Save visible and places Discard in the labeled `⋮` overflow.
 - Persistent dirty indication: "Unsaved changes" pill in the header/toolbar area, visible at all widths. The confirmation-on-close dialog stays (it's correct).
 - Post-save: "Saved ✓" transient notice (existing) + the dirty pill clears. Save is non-navigating — user stays in the designer.
 - `beforeunload` guard while dirty (currently missing — Escape/close are guarded but browser close isn't).
 - Naming: **Save** not "Publish". The config saves are effectively instant-publish to the live embed; a single-word honest label plus one line of microcopy near save ("Applies to your live embed immediately") beats inventing a draft/staging system the backend doesn't have. (A real draft/publish-split is a future feature spec item, not a visual redesign item — noted, not designed here.)
-- Rename and maxItems/restrictedMessage move OUT of the designer (see §3.3) — the designer's save becomes single-purpose, which simplifies the partial-failure matrix the current code carefully documents.
+- Rename and restrictedMessage move OUT of the designer (see §3.3), while layout-facing item count moves INTO it. The designer save remains one config-oriented persistence call rather than the current rename-then-config partial-failure matrix.
 
 ### 2.6 Keyboard accessibility requirements (all approaches)
 
@@ -248,7 +253,7 @@ Key traits:
 
 - **Side-by-side**: controls left (fixed ~360px column, own scroll), preview right (fluid, own scroll). Both visible simultaneously — the core upgrade over the current stacked modal, where at real laptop heights the preview and editor fight for vertical space and the user edits blind-scrolled.
 - Header: back link, widget name, dirty pill, labeled Discard/Save. Viewport + context controls sit in the stage toolbar, close to the thing they control.
-- Disclosure sections (▸) keep the default panel short: Theme + Colors + Radius is the 90% path, visible without scrolling.
+- Disclosure sections (▸) keep the default panel short. The historical ASCII below shows Theme-first exploration; the binding organization is Where/Shape/Browsing/Style, with the lightweight style path visible without scrolling.
 - "Custom CSS" button switches the left panel into Code mode (or swaps panel content — see 1280 code variant below).
 
 ### 3.2 A at 1280px — Code mode active
@@ -269,7 +274,7 @@ Key traits:
 └──────────────────────────┴─────────────────────────────────────────────────────┘
 ```
 
-Code mode replaces the control panel column with Monaco; preview stays put. Design/Code as a labeled segmented control in the header. Monaco width ~480px, wider than design panel — code wants room; resizable splitter is a stretch goal.
+Code mode replaces the control panel column with Monaco; preview stays put. Desktop keeps Design/Code as a labeled segmented control in the header. Monaco width ~480px, wider than design panel — code wants room; resizable splitter is a stretch goal. Mobile instead uses the compact current-mode pill described in §3.5.
 
 ### 3.3 A at 1920px
 
@@ -291,6 +296,8 @@ Same layout; the panel does not widen past ~400px (long measure forms are bad) a
 The context rail lists current overrides with per-token reset — power-user scannability using space that is otherwise dead. Purely additive; hidden below 1600px. (Nice-to-have, flagged as phase 2; not load-bearing for the recommendation.)
 
 ### 3.4 A at 768px — panel becomes a bottom sheet / stacked sections
+
+_Historical exploration note: the ASCII compositions in §§3.4–3.5 predate the final fixed keyboard contract; where their page-flow geometry conflicts, the final contract in §3.5 wins._
 
 At tablet widths a fixed 360px side panel starves the preview. Layout flips to **stacked with collapsible panel**: preview on top (fixed height ~40vh), controls in a bottom half, tab-style or accordion. Actually simpler: same side-by-side but narrower (280px panel) down to 768px? No — previewed desktop frame is 960px wide; at 768 screen the stage can't show it regardless (horizontal scroll handles that). Decision: at ≤1024px stack vertically:
 
@@ -349,16 +356,28 @@ Save stays visible top-right; Discard moves into the ⋮ overflow at narrow widt
 
 Mobile notes (all approaches share these behaviors):
 
-- Sections are accordions; Colors open by default after Theme (they're the 90% path).
+- Sections are accordions. Where/Shape/Browsing stay compact; within Style, theme recipes and colors remain the lightweight 90% path.
 - Theme thumbs scroll horizontally at ~140px each.
 - Color rows stack full-width; the native color picker is a fine touch target.
 - Sliders get ±step buttons at mobile widths for fat-finger safety? No — native range inputs are adequately sized on touch; don't invent control variants. Instead: the number input beside the slider is the precision path.
-- Code mode at 360px: Monaco technically works but is miserable; show it anyway with no special casing beyond word-wrap on (already set). Position per §1.
-- The preview frame min-height shrinks (currently `min-h-55` everywhere) — at 360px a 220px fixed preview is fine since vertical space is the constraint; scrolling is the accepted mobile pattern.
+- Code mode at 360px: Monaco technically works but is miserable; show it anyway. Position per §1, with the final keyboard contract below.
+- The preview frame min-height shrinks (currently `min-h-55` everywhere) — at 360px a 220px fixed preview is fine since vertical space is the constraint. In the keyboard-closed Design sheet, the sheet rests at half height and can expand; the canvas remains dominant.
+- Mobile mode switching uses a compact current-mode pill: `● Design` or `Code ●`. Tapping switches mode and animates the knob/word. The visible label is only the current state; the accessible name states both state and destination, e.g. “Code mode active, switch to Design mode.”
+- Mobile header actions are explicit Save plus a `⋮` overflow containing Discard and secondary actions. This supersedes older proposals that either hid the entire mode switch or kept a full-width Discard button at narrow widths.
+
+**Final mobile keyboard contract (owner-approved):**
+
+- Design mode, keyboard closed: canvas-first with a half-height control sheet.
+- Design mode, keyboard open: the active input remains directly above the keyboard; unrelated controls collapse rather than creating nested scroll regions.
+- Code mode, keyboard closed: the split preview/editor composition has more vertical room and can expose editor-local tools.
+- Code mode, keyboard open: skinny global header (roughly 28–32px) flush to the top; live preview; exact 5px neutral dual-edge divider; Monaco taking all remaining space; keyboard. Preview guidance is `clamp(64px, 28%, 160px)` of post-keyboard space. The divider is visual only, never a button row, and is not widget-accent tinted.
+- The outer designer must not become a scrolling page around scrolling inner regions. Preview and Monaco are sibling fixed-layout regions and may scroll only their own contents.
+- The designer root must respond to visual-viewport/keyboard resizing. If the browser merely pushes the page upward, header/divider/cursor alignment drifts.
+- Keyboard close preserves focus, selection, dirty state, preview position, route, and mode.
 
 ### 3.6 Where do Basics go in approach A?
 
-Nowhere. The designer becomes design-only: theme, tokens, custom CSS. Widget **name**, **maxItems**, **restrictedMessage**, **copy embed** move to the widget **Settings**/ **Overview** tabs where they belong (they're not visual design — the current dialog conflates them because it had a spare tab). Consequence: the save flow no longer juggles rename-then-config partial failures; designer Save is one call. This is a small information-architecture migration, flagged as part of implementation cost. (If that migration is rejected, Basics survives as a final accordion section — the wireframes don't depend on the outcome.)
+Nowhere as a generic “Basics” tab. Widget **name**, **restrictedMessage**, and **copy embed** move to the widget **Settings**/install surfaces where they belong. Layout-facing **item count is the exception**: “include up to” and “visible at once” belong in the Designer because they are inseparable from shape, browsing, and type-aware layout. Legacy `maxItems` migrates into “include up to”; validation and payload-size/abuse caps still apply server-side. Settings keeps only a read-only count summary/deep link. Consequence: the save flow no longer juggles rename-then-config partial failures; designer Save remains a config-oriented call.
 
 ---
 
@@ -503,12 +522,12 @@ Wireframes for these two elided: same anatomy, the delta is chrome density, whic
 | --- | --- | --- | --- |
 | Desktop editing UX (1280) | **Best**: side-by-side, both scroll independently, room to grow | Good: same layout but capped by modal ceiling | Good, but chrome-stacked |
 | 1920 behavior | Scales cleanly; optional context rail | Modal must cap width; dead chrome | Scales, but converges to A anyway |
-| Mobile 360 | Honest scrollable stage; Save visible; normal page scroll semantics | Same layout possible but modal + focus trap on mobile is fragile | Worst: triple chrome, sticky-bar conflicts |
+| Mobile 360 | Fixed canvas-first composition; half-height Design sheet; exact keyboard-open Code contract; Save visible | Same layout possible but modal + focus trap on mobile is fragile | Worst: triple chrome, sticky-bar conflicts |
 | Wayfinding/mental model | "The designer is a place" — deep-linkable, refreshable, back-button works | "A tool you open" — no URL, refresh loses your place, Escape closes | "Just another tab" — but must break tab conventions to work |
 | Dirty-guard complexity | Router blocker on one route — single choke point | Existing close/discard confirm — already built | Router guards across ALL shell navigation — hardest |
 | Accessibility engineering | Normal page semantics; no focus trap needed | Focus trap + modal a11y required (exists, but must be maintained) | No trap, but sticky/stacked landmark chaos |
 | Implementation cost | Medium-high: new route, move Basics out, reuse all editor/preview internals | **Lowest**: internals unchanged; reskin nav, editor, preview; add contexts | Medium: chrome negotiation, sticky bars, router guards |
-| Migration of existing bits | Reuses useDesignerState, codeSync, preview, renderer verbatim | Same reuse | Same reuse |
+| Migration of existing bits | Reuses state/sync/preview/security machinery; renderer contract evolves for type-aware layouts and browsing | Same reuse | Same reuse |
 | Failure risk | Choosing IA change (Basics migration) users must learn | Ships fastest, but locks in the modal ceiling for another cycle | Interaction-edge-case whack-a-mole |
 | Extensibility (theme catalog growth, more widget types) | Room for left-panel growth, catalogs, per-type sections | Constrained — every addition fights modal space | Room, but further diverges from sibling tabs |
 
@@ -522,12 +541,12 @@ Honest note on B: it is the cheap path and the current internals are already sol
 
 Concretely:
 
-1. `/widgets/:widgetId/design` becomes the designer itself (side-by-side at ≥1024px, stacked below; honest horizontal-scroll preview stage at small widths).
-2. Reuse, untouched: `useDesignerState`, `codeSync.ts`, `preview.ts` document builder, the sandboxed-iframe security model, the runtime renderer contract. These are good.
-3. Reskin/rebuild: the control panel (visual theme gallery, slider+number size controls, always-on color swatches, per-token reset + override dots, curated font select), the stage chrome (viewport + page-context axes, status line), the header (labeled Save/Discard, dirty pill, `Cmd/Ctrl+S`, `beforeunload` guard).
-4. Progressive disclosure instead of a simple/advanced mode split: Theme + Colors + Shape visible by default; Typography/Layout accordion'd; Code mode as the explicit power path with warning strip, invalid-CSS status line, and "preview without custom CSS" bisect toggle.
-5. Migrate Basics (name, maxItems, restrictedMessage, embed copy) to the widget's Settings/Overview tabs — design-only save, one persistence call, no partial-failure matrix.
-6. Mobile position per §1: full simple-path support on phones; Code mode available but unapologetically dense; no feature is desktop-only.
+1. `/widgets/:widgetId/design` becomes the designer itself (side-by-side at ≥1024px; below that, canvas-first with a half-height Design control sheet and honest horizontal-scroll preview stage).
+2. Reuse the good machinery — `useDesignerState`, `codeSync.ts`, the `preview.ts` document builder, and the sandboxed-iframe security model. The runtime renderer/payload contract must evolve for type-aware layout presets, browsing state/markup, shell placement, and dual item counts; it is not “untouched.”
+3. Reskin/rebuild around placement-first organization (`where → shape → browsing → style`): recipes as a starting strip, type-aware visual layout presets, Designer-owned count controls, visual theme gallery, slider+number size controls, always-on color swatches, per-token reset + override dots, curated font select, stage chrome, and a header with labeled Save/Discard, dirty pill, `Cmd/Ctrl+S`, and `beforeunload` guard.
+4. Progressive disclosure instead of a simple/advanced mode split: placement/shape/browsing decisions lead, style remains lightweight, typography/spacing details accordion, and Code mode is the explicit power path with warning strip, invalid-CSS status, selector reference/insertion, compiled-CSS view, `--aw-*` autocomplete, host-affecting CSS warnings, and "preview without custom CSS" bisect toggle.
+5. Migrate Basics (name, restrictedMessage, embed copy) out of the designer, migrate legacy `maxItems` into Designer-owned “include up to,” add type/layout-aware “visible at once,” and keep Settings to a read-only count summary/deep link — one config-oriented persistence call, no rename partial-failure matrix.
+6. Mobile position per §1 and §3.5: full simple-path support on phones; compact current-mode pill; fixed half-height Design sheet; exact keyboard-open Code composition; no feature is desktop-only.
 
 **Why not B:** it saves maybe 30% of the implementation cost but keeps the modal ceiling, the non-deep-linkable tool, and the dead-end tab — the redesign would need redoing the moment the theme catalog or widget-type count grows. The cost delta is small precisely because B and A share every internal module; what A buys over B is structural, and structure is the thing that can't be incrementally fixed later.
 
@@ -541,7 +560,8 @@ Concretely:
 
 - Semantic tokens only (`bg-surface`, `border-border`, `text-muted`…); the preview context colors are NOT dashboard theme colors — they're a simulation of customer sites, so they take fixed literal values inside the iframe stage only. Document this exception explicitly or lint rules will fight it.
 - Dashboard dark mode: all chrome (panel, stage surround outside the context area, Monaco) follows dashboard theme. The widget iframe never does — it renders the widget's own tokens. This independence must be visually obvious (the stage surround makes the boundary clear).
-- Reduced motion: disable the viewport-width transition animation.
-- Focus: radiogroup keyboard behavior for theme gallery and viewport/context switchers; no focus trap in the routed design; `Cmd/Ctrl+S` saves; Escape does nothing destructive in a routed page (contrast with modal B).
+- Reduced motion: disable the viewport-width transition animation; auto-rotate is off by default, advanced-only, never the only navigation, pauses on hover/focus, and respects reduced motion.
+- Focus: radiogroup keyboard behavior for theme gallery and viewport/context switchers; browsing controls are keyboard-operable (arrows/dots and Blog/FAQ expand-collapse); the compact mobile mode toggle accessible name includes current mode and destination; no focus trap in the routed design; `Cmd/Ctrl+S` saves; Escape does nothing destructive in a routed page (contrast with modal B).
+- Mobile keyboard: verify visual-viewport resizing rather than page push; keyboard close preserves focus, Monaco selection, dirty state, preview position, route, and mode.
 - Empty-content widgets: preview shows the renderer's real empty state (already correct via `data-announceit-state="empty"`) — additionally offer a "preview with sample content" toggle so users can design before writing their first announcement. Small, high-value addition not present today; flag for the stories.
 - Restricted-state preview: the `restrictedMessage` config lives in Settings after the migration, but a preview-of-restricted-state toggle in the designer is a plausible future addition — note it in the spec as a non-goal for v1 of the redesign.

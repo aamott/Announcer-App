@@ -31,6 +31,17 @@ import { WidgetPage } from '../pages/widget/WidgetPage.js';
 import { WidgetSetupPage } from '../pages/widget/WidgetSetupPage.js';
 import { EmbedTestPage } from '../pages/widget/EmbedTestPage.js';
 
+const AgentConsentPage = lazy(() =>
+  import('../pages/agents/AgentConsentPage.js').then((module) => ({
+    default: module.AgentConsentPage,
+  })),
+);
+const AgentConnectionsPage = lazy(() =>
+  import('../pages/agents/AgentConnectionsPage.js').then((module) => ({
+    default: module.AgentConnectionsPage,
+  })),
+);
+
 const InviteReviewPage = lazy(() =>
   import('../pages/InviteReviewPage.js').then((module) => ({ default: module.InviteReviewPage })),
 );
@@ -121,6 +132,16 @@ export const routes: RouteObject[] = [
       </Suspense>
     ),
   },
+  {
+    path: '/agent/authorize',
+    element: (
+      <RequireAuth>
+        <Suspense fallback={<Spinner label="Loading connection request" />}>
+          <AgentConsentPage />
+        </Suspense>
+      </RequireAuth>
+    ),
+  },
   // Guided setup is a focus mode outside the normal shell: no sidebar, mobile
   // bottom nav, or utility wayfinding bar — just the setup top bar.
   {
@@ -180,6 +201,14 @@ export const routes: RouteObject[] = [
       { path: 'analytics', element: <AnalyticsPage /> },
       { path: 'billing', element: <BillingPage /> },
       { path: 'account', element: <AccountPage /> },
+      {
+        path: 'account/agents',
+        element: (
+          <Suspense fallback={<Spinner label="Loading agent connections" />}>
+            <AgentConnectionsPage />
+          </Suspense>
+        ),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

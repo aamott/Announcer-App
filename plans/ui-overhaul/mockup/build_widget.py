@@ -692,13 +692,13 @@ def field(label: str, control: str, help_text: str = "", field_id: str = "") -> 
 def settings_general() -> str:
     """Render the General settings card."""
     name_control = f'<div class="flex flex-col gap-2 sm:flex-row"><input id="wname" type="text" value="Holiday Sale Banner" class="{INPUT} min-w-0 flex-1"><button type="button" class="{BTN_PRIMARY} sm:self-stretch">Save name</button></div>'
-    max_control = '<select id="maxitems" class="w-full max-w-48 rounded-control border border-border bg-canvas px-3 py-2 text-body text-foreground"><option>3</option><option>5</option><option selected>10</option><option>15</option><option>20</option></select>'
+    count_control = '<div class="flex flex-col gap-2 rounded-control border border-border bg-canvas px-3 py-2 text-body text-foreground sm:flex-row sm:items-center"><span><strong class="font-semibold">Include up to 10</strong> · <strong class="font-semibold">Visible at once 3</strong></span><a href="designer-desktop.html" class="text-caption font-semibold text-primary underline underline-offset-2 sm:ml-auto">Change in Designer</a></div>'
     domain_control = f'<input id="domains" type="text" value="riverstonebakery.com" class="{INPUT}">'
     restricted_control = '<textarea id="restricted-message" rows="2" class="w-full rounded-control border border-border bg-canvas px-3 py-2 text-body text-foreground">This announcement is temporarily unavailable.</textarea>'
     return f'''<section class="rounded-card border border-border bg-surface p-4 shadow-card md:p-5" aria-label="General">
         <h2 class="m-0 text-title font-semibold text-foreground">General</h2>
         {field("Widget name", name_control, field_id="wname")}
-        {field("Items shown at once", max_control, "The only home for maxItems — it is deliberately not duplicated in the designer.", "maxitems")}
+        {field("Item count", count_control, "Item count is owned by the Designer because it is inseparable from layout. Settings keeps this read-only summary and deep link.")}
         {field("Allowed websites", domain_control, "The embed renders only on approved domains. Separate multiple domains with commas.", "domains")}
         {field("Restricted message", restricted_control, "Shown to visitors if usage is paused at the spending cap.", "restricted-message")}
         <div class="mt-4">{note("Domain lock", "The allow-list is what stops a copied embed on someone else’s site from consuming the owner’s view allowance.")}</div>

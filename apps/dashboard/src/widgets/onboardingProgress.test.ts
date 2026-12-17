@@ -36,6 +36,36 @@ describe('deriveOnboardingProgress', () => {
     expect(statuses['verify-embed']).toBe('incomplete');
   });
 
+  it('counts non-empty saved Callout copy as publish evidence', () => {
+    const result = deriveOnboardingProgress({
+      widgets: [
+        {
+          id: 'w1',
+          firstServedAt: null,
+          type: 'callout',
+          config: {
+            themeId: 'default',
+            tokens: {},
+            customCss: null,
+            maxItems: null,
+            callout: {
+              heading: 'Store hours',
+              body: 'Open until 8 PM',
+              linkLabel: '',
+              linkUrl: '',
+            },
+          },
+        },
+      ],
+      announcements: [],
+      copiedWidgetIds: [],
+    });
+    const statuses = Object.fromEntries(result.steps.map((step) => [step.id, step.status]));
+
+    expect(statuses['publish-announcement']).toBe('complete');
+    expect(statuses['install-embed']).toBe('current');
+  });
+
   it('treats browser-local copy as honest install progress but never verification', () => {
     const result = deriveOnboardingProgress({
       widgets: [{ id: 'w1', firstServedAt: null }],

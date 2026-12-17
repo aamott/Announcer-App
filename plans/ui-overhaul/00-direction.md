@@ -31,7 +31,7 @@ Overview = attention triage ("what needs you") + recent content + compact usage.
 
 ### 05 Designer — `05-designer.md` — DECIDED
 
-Dedicated full-screen **route** `/widgets/:id/design` (decision point 3: approved — not the spec'd modal), entered via the widget page's Customize button. **Page-context canvas** (your site behind the widget) is the default preview. Name/maxItems/restrictedMessage live in Settings, not the designer — the designer is design-only, one persistence call.
+Dedicated full-screen **route** `/widgets/:id/design` (decision point 3: approved — not the spec'd modal), entered via the widget page's Customize button. **Page-context canvas** (your site behind the widget) is the default preview. Final organization is placement-first (`where → shape → browsing → style`) with type-aware layouts and manual-first browsing. The Designer owns item count (“include up to” and “visible at once”); legacy `maxItems` migrates, backend payload caps remain, and Settings keeps only a read-only count summary/deep link. Name and restrictedMessage remain in Settings. Mobile uses the approved fixed-layout keyboard contract: compact current-mode pill, explicit Save, Discard/secondary actions in `⋮`, and keyboard-open Code mode composed as skinny header → live preview → 5px neutral divider → Monaco → keyboard.
 
 ### 06 Billing + Account + Analytics — `06-billing-account-analytics.md` — DECIDED
 
@@ -51,6 +51,8 @@ Named email invitations, recipient-bound single-use links, plain-language capabi
 2. ~~HTML mockups of approved layouts~~ — **done** in `plans/ui-overhaul/mockup/`.
 3. ~~Epic + stories per plan-management~~ — **done**. The UI overhaul epic held the stories, landed in roughly this order: a. Primitives (Table/SearchInput/DropdownMenu/chips/LinkTabs/meters) b. App shell (rail + bottom nav + user menu) c. Widgets table page d. Widget page (Layout 2) + guided setup mode e. Designer route migration f. Overview + Content g. Sharing surfaces + invite journey h. Billing/Account/Analytics i. Auth states matrix
 4. `npm run verify` + dashboard build per story; update feature specs as stories land.
+
+Note: the already-completed designer route migration predates the later placement-first, dual-count, browsing, and mobile-keyboard revision recorded above; that revision requires new work items rather than being treated as shipped scope.
 
 ## Decisions
 

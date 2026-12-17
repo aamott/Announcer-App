@@ -57,8 +57,8 @@ console.log(`audit_logs immutable (no UPDATE/DELETE policy): ${!mutable}`);
 
 // Table-level mutation privilege matrix for the browser-facing roles.
 // The browser write surface invariant (plans/features/database.md) allows
-// announcement INSERT/DELETE for signed-in users only. Announcement UPDATE is
-// checked separately as a column-scoped grant below. Everything else —
+// announcement DELETE for signed-in users only. Announcement INSERT and UPDATE
+// have column-scoped grants. Everything else —
 // including all anon mutation grants and every TRUNCATE/TRIGGER — is
 // service-role-only.
 // Column-level grants (users.display_name update, widget creation/update
@@ -67,7 +67,7 @@ console.log(`audit_logs immutable (no UPDATE/DELETE policy): ${!mutable}`);
 // mutation grants at all.
 const mutationPrivileges = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
 const privilegeMatrix = {
-  authenticated: { announcements: ['INSERT', 'DELETE'] },
+  authenticated: { announcements: ['DELETE'] },
   anon: {},
 };
 
@@ -132,7 +132,8 @@ const announcementColumnPrivileges = (
         'public.announcements',
         column_name,
         'UPDATE'
-      ) as granted
+      ) as granted,
+      has_column_privilege('authenticated', 'public.announcements', column_name, 'INSERT') as insert_granted
     from information_schema.columns
     where table_schema = 'public' and table_name = 'announcements'
     order by column_name;
@@ -140,7 +141,7 @@ const announcementColumnPrivileges = (
 ).rows;
 const announcementTableUpdateGrant = (
   await client.query(
-    `select has_table_privilege('authenticated', 'public.announcements', 'UPDATE') as granted;`,
+    `select has_table_privilege('authenticated', 'public.announcements', 'UPDATE, INSERT') as granted;`,
   )
 ).rows[0]?.granted;
 const expectedAnnouncementUpdateColumns = [
@@ -155,10 +156,23 @@ const expectedAnnouncementUpdateColumns = [
 const announcementUpdateColumnProblems = [];
 if (announcementTableUpdateGrant) {
   announcementUpdateColumnProblems.push(
-    'effective table-level UPDATE privilege exposes every announcement column',
+    'effective table-level UPDATE or INSERT privilege exposes every announcement column',
   );
 }
 const expectedAnnouncementUpdateColumnSet = new Set(expectedAnnouncementUpdateColumns);
+const expectedInsertColumns = new Set([
+  ...expectedAnnouncementUpdateColumns,
+  'id',
+  'widget_id',
+  'created_at',
+]);
+for (const { column_name: column, insert_granted: granted } of announcementColumnPrivileges) {
+  if (granted !== expectedInsertColumns.has(column)) {
+    announcementUpdateColumnProblems.push(
+      `unexpected effective authenticated announcement INSERT grant on ${column}`,
+    );
+  }
+}
 const effectiveAnnouncementUpdateColumns = announcementColumnPrivileges
   .filter((column) => column.granted)
   .map((column) => column.column_name);
@@ -244,6 +258,13 @@ const runtimeRpcs = [
   'public.prune_raw_widget_usage()',
   'public.list_widget_public_announcements(uuid,integer,timestamptz)',
   'public.next_widget_content_transition(uuid,timestamptz)',
+  'public.issue_agent_pilot_connection(uuid,uuid,text,text,boolean,uuid[])',
+  'public.revoke_agent_pilot_connection(uuid)',
+  'public.run_agent_mcp_tool(uuid,text,text,jsonb)',
+  'public.issue_agent_oauth_connection(uuid,uuid,text,text,boolean,uuid[])',
+  'public.validate_agent_oauth_grant(uuid,text,text)',
+  'public.list_agent_oauth_connections(uuid)',
+  'public.revoke_agent_oauth_connection(uuid,uuid)',
 ];
 const { rows: rpcGrants } = await client.query(
   `select name,

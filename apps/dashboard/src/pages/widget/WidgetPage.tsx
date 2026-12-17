@@ -22,8 +22,8 @@
  * setup focus mode instead of rendering this management surface.
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router-dom';
-import type { Announcement } from '@announceit/types';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { FEED_CONTENT, isFeedWidgetType, type Announcement } from '@announceit/types';
 import { Button, Skeleton, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
 import { useWidget, type WidgetState } from '../../widgets/useWidgets.js';
@@ -36,6 +36,7 @@ import { AnnouncementEditorSheet } from '../../content/AnnouncementEditorSheet.j
 import type { AnnouncementFormValues } from '../../content/AnnouncementEditor.js';
 import { WidgetPageHeader } from './WidgetPageHeader.js';
 import { AnnouncementsSection } from './AnnouncementsSection.js';
+import { CalloutSection } from './CalloutSection.js';
 import { SitePreviewCard } from './SitePreviewCard.js';
 import { ShareSheet } from './ShareSheet.js';
 import { rowVerbPatch, type RowVerb } from './widgetPageCopy.js';
@@ -118,7 +119,7 @@ function WidgetPageInner({
   readonly widgetState: WidgetState;
   readonly onShareOpen: () => void;
 }) {
-  const { widget, loading, error, reload } = widgetState;
+  const { widget, loading, error, reload, setWidget } = widgetState;
   const roleState = useWidgetRole();
   const role = roleState?.status === 'ready' ? roleState.role : null;
 
@@ -127,7 +128,7 @@ function WidgetPageInner({
     loading: announcementsLoading,
     error: announcementsError,
     reload: reloadAnnouncements,
-  } = useAnnouncements(widgetId);
+  } = useAnnouncements(widgetId, Boolean(widget && isFeedWidgetType(widget.type)));
   const actions = useAnnouncementActions(reloadAnnouncements);
 
   // Monthly views are best-effort: they fill in when the rollup lands and the
@@ -143,6 +144,8 @@ function WidgetPageInner({
   const allowanceRestricted = Boolean(servingRestriction?.allowanceRestricted);
 
   const [editor, setEditor] = useState<EditorState>(null);
+  const feedType = widget && isFeedWidgetType(widget.type) ? widget.type : 'announcement';
+  const actionType = feedType === 'announcement' ? [] : ([feedType] as const);
 
   const counts = useMemo(() => {
     // Group counts for the status line, derived through the SAME shared helper
@@ -164,13 +167,13 @@ function WidgetPageInner({
   async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
     const ok =
       editor?.mode === 'edit'
-        ? await actions.update(editor.announcement.id, values)
-        : await actions.create({ ...values, widgetId });
+        ? await actions.update(editor.announcement.id, values, ...actionType)
+        : await actions.create({ ...values, widgetId }, ...actionType);
     if (ok) setEditor(null);
   }
 
   function handleVerb(announcement: Announcement, verb: RowVerb): void {
-    void actions.update(announcement.id, rowVerbPatch(verb, Date.now()));
+    void actions.update(announcement.id, rowVerbPatch(verb, Date.now()), ...actionType);
   }
 
   function handleDelete(announcement: Announcement): void {
@@ -201,7 +204,7 @@ function WidgetPageInner({
   // the shared widget after accepting rather than being routed into owner
   // onboarding. While role resolution is still in flight, keep the loading
   // skeleton so an owner does not flash the wrong surface.
-  if (widget.firstServedAt === null) {
+  if (widget.type === 'announcement' && widget.firstServedAt === null) {
     if (roleState?.status === 'loading') return <WidgetPageSkeleton />;
     if (role === 'owner') return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
@@ -213,6 +216,7 @@ function WidgetPageInner({
   const canDesign = role !== null && can(role, 'widget.design.edit');
 
   const editing = editor?.mode === 'edit' ? editor.announcement : null;
+  const { list } = FEED_CONTENT[feedType];
 
   // Announcements body: list skeleton while loading, an inline retry card on
   // failure, or the grouped list itself — the page's main job.
@@ -221,8 +225,8 @@ function WidgetPageInner({
     announcementsNode = <AnnouncementsSkeleton />;
   } else if (announcementsError) {
     announcementsNode = (
-      <section className="min-w-0" aria-label="Announcements">
-        <h2 className="m-0 mb-4 text-title font-semibold text-foreground">Announcements</h2>
+      <section className="min-w-0" aria-label={list}>
+        <h2 className="m-0 mb-4 text-title font-semibold text-foreground">{list}</h2>
         <div
           className="
             flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-4
@@ -238,6 +242,7 @@ function WidgetPageInner({
   } else {
     announcementsNode = (
       <AnnouncementsSection
+        feedType={feedType}
         announcements={announcements}
         canCreate={canCreate}
         canEdit={canEdit}
@@ -263,45 +268,67 @@ function WidgetPageInner({
         onShareOpen={onShareOpen}
       />
 
-      {actions.notice ? (
-        <div className="mt-4">
-          <StatusMessage tone="success">{actions.notice}</StatusMessage>
-        </div>
-      ) : null}
-      {!editor && actions.error ? (
-        <div className="mt-4">
-          <StatusMessage tone="error">{actions.error}</StatusMessage>
-        </div>
-      ) : null}
+      {widget.type !== 'announcement' && role === 'owner' && widget.firstServedAt === null && (
+        <Link
+          to={`/widgets/${widget.id}/setup`}
+          className="mt-4 inline-block text-primary underline"
+        >
+          Set up your embed
+        </Link>
+      )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-widget-body">
-        {announcementsNode}
+      {widget.type === 'callout' ? (
+        <CalloutSection
+          key={widget.id}
+          widget={widget}
+          canEdit={role !== null && can(role, 'widget.content.edit')}
+          onSave={setWidget}
+        />
+      ) : (
+        <>
+          {actions.notice ? (
+            <div className="mt-4">
+              <StatusMessage tone="success">{actions.notice}</StatusMessage>
+            </div>
+          ) : null}
+          {!editor && actions.error ? (
+            <div className="mt-4">
+              <StatusMessage tone="error">{actions.error}</StatusMessage>
+            </div>
+          ) : null}
 
-        {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
-        <div className="hidden lg:mt-21 lg:block">
-          <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
-            <SitePreviewCard
-              widget={widget}
-              announcements={announcements}
-              canDesign={canDesign}
-              restricted={restricted}
-            />
+          <div className="mt-6 grid gap-6 lg:grid-cols-widget-body">
+            {announcementsNode}
+
+            {/* The preview rail exists only at ≥1024px — dropped cleanly below. */}
+            <div className="hidden lg:mt-21 lg:block">
+              <div className="space-y-3 lg:sticky lg:top-7 lg:self-start">
+                <SitePreviewCard
+                  widget={widget}
+                  announcements={announcements}
+                  canDesign={canDesign}
+                  restricted={restricted}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <AnnouncementEditorSheet
-        isOpen={editor !== null}
-        onClose={() => setEditor(null)}
-        onSubmit={handleSubmit}
-        busy={actions.busy}
-        error={actions.error}
-        submitLabel={editing ? 'Save changes' : 'Publish announcement'}
-        widgetLabel={widget.name}
-        announcementId={editing?.id}
-        initial={editing}
-        onDelete={editing ? () => handleDelete(editing) : undefined}
-      />
+          <AnnouncementEditorSheet
+            isOpen={editor !== null}
+            onClose={() => setEditor(null)}
+            onSubmit={handleSubmit}
+            busy={actions.busy}
+            error={actions.error}
+            submitLabel={editing ? 'Save changes' : 'Publish announcement'}
+            widgetLabel={widget.name}
+            announcementId={editing?.id}
+            initial={editing}
+            feedType={feedType}
+            previewConfig={widget.config}
+            onDelete={editing ? () => handleDelete(editing) : undefined}
+          />
+        </>
+      )}
     </section>
   );
 }

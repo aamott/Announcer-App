@@ -28,15 +28,18 @@ const WIDGET_COLUMNS =
 /**
  * Returns the default {@link WidgetConfig} persisted for a brand-new widget.
  *
- * Mirrors the DB column default in `supabase/migrations/20261207230844_init.sql`. Shared
- * by the runtime and the Widget Designer (WP-16); see plans/suggestions/widget-designer.md.
+ * Used for every browser-created widget. New rows use the canonical
+ * presentation keys rather than writing legacy `maxItems`; older rows may carry
+ * either form, and runtime normalization treats both as untrusted input.
  */
 export function defaultWidgetConfig(): WidgetConfig {
   return {
     themeId: 'default',
     tokens: {},
     customCss: null,
-    maxItems: DEFAULT_MAX_ITEMS,
+    maxItems: null,
+    includeUpTo: DEFAULT_MAX_ITEMS,
+    placement: 'inline',
     // Restricted widgets disappear unless their owner deliberately adds copy.
     restrictedMessage: null,
   };
@@ -243,6 +246,18 @@ export async function updateWidgetConfig(
   }
 
   throw new WidgetConfigConflictError();
+}
+
+/** Commits a reviewed design only against the exact configuration reviewed. */
+export async function saveReviewedWidgetConfig(
+  client: SupabaseClient,
+  id: string,
+  patch: Partial<WidgetConfig>,
+  reviewedConfig: WidgetConfig,
+): Promise<Widget> {
+  const saved = await writeConfigCas(client, id, { ...reviewedConfig, ...patch }, reviewedConfig);
+  if (!saved) throw new WidgetConfigConflictError();
+  return saved;
 }
 
 /** Renames a widget and returns the updated row. */

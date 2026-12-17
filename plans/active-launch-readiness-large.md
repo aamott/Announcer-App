@@ -17,6 +17,8 @@ See `plans/launch-readiness/` — status visible in filenames.
 
 `plan:billing-self-service` and `plan:concurrent-paid-subscription-creation` share a PR. Initial purchases use hosted Checkout, with a single conditional reservation in the subscription row. Existing plan changes stay in the Billing page, and the Stripe portal handles cards and invoices. Exercise the real development sandbox and signed webhooks before enabling production Checkout. Apply the migration before turning on the checkout switch.
 
+Follow `plan:production-billing-rollout` after Stripe activates live payments. Test a second widget type in hosted development through `plan:pilot-callout-widget` while the activation is pending.
+
 ## Renderer-first implementation batch
 
 This batch implements the recommended vertical slice without duplicating existing stories:

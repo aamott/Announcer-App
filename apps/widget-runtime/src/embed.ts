@@ -1,3 +1,5 @@
+import { WIDGET_BROWSING_SCRIPT } from '@announceit/widget-renderer';
+
 /**
  * Embed loader script served at /embed/:id.js. The user pastes a single
  * <script> tag; this fetches trusted, server-rendered CSS + markup and mounts
@@ -19,6 +21,7 @@
  */
 export function embedScript(widgetId: string, origin: string): string {
   return `(function(){
+  ${WIDGET_BROWSING_SCRIPT}
   var WIDGET_ID=${JSON.stringify(widgetId)};
   var ORIGIN=${JSON.stringify(origin)};
   var CACHE_KEY='announceit:'+WIDGET_ID;
@@ -51,7 +54,7 @@ export function embedScript(widgetId: string, origin: string): string {
       (data.rendered.state==='content' || data.rendered.state==='empty');
   }
   function renderLegacy(data, mount){
-    if(!data || !Array.isArray(data.announcements)){ status(mount, 'error', 'Unable to load announcements.', 'alert'); return; }
+    if(!data || !Array.isArray(data.announcements)){ status(mount, 'error', 'Unable to load widget.', 'alert'); return; }
     var list=document.createElement('div');
     list.className='announceit-feed announceit-theme-'+(data.config&&data.config.themeId||'default');
     list.setAttribute('role', 'feed');
@@ -70,6 +73,7 @@ export function embedScript(widgetId: string, origin: string): string {
   // never replaces visible content (or a deliberate restricted-disappear)
   // with a visitor-facing error.
   var renderedOnce=false;
+  var lastRendered=null;
   function render(data, mount){
     // Lifecycle-unavailable widgets (draft/archived/deleted) share one typed
     // contract. It is deliberate, not an error: draft renders nothing yet
@@ -77,6 +81,7 @@ export function embedScript(widgetId: string, origin: string): string {
     // widget was archived or deleted, nor any billing/internal detail.
     if(data && data.unavailable){
       renderedOnce=true;
+      lastRendered=null;
       if(data.state==='unapproved-site'){
         status(mount, 'unavailable', 'This website is not approved to display this widget. Ask the widget owner to approve this website or remove the embed code.', 'status');
       }else if(data.state==='unavailable'){
@@ -88,10 +93,12 @@ export function embedScript(widgetId: string, origin: string): string {
         setState(mount, 'empty', false);
         mount.replaceChildren();
       }
+      announceitInitBrowsing(mount);
       return;
     }
     if(data && data.restricted){
       renderedOnce=true;
+      lastRendered=null;
       setState(mount, 'restricted', false);
       // Restricted widgets are intentionally invisible unless their owner has
       // explicitly configured visitor-facing copy.
@@ -100,19 +107,25 @@ export function embedScript(widgetId: string, origin: string): string {
       }else{
         mount.replaceChildren();
       }
+      announceitInitBrowsing(mount);
       return;
     }
-    if(!hasRendered(data)){ renderLegacy(data, mount); return; }
+    if(!hasRendered(data)){ lastRendered=null; renderLegacy(data, mount); return; }
+    var next=data.rendered;
+    // Keep open native disclosures when a revalidation confirms cached markup.
+    if(lastRendered && lastRendered.markup===next.markup && lastRendered.css===next.css && lastRendered.state===next.state){ return; }
+    lastRendered=next;
     // CSS is textContent rather than HTML so even a literal </style> in custom
     // CSS cannot escape this element. Markup was escaped by the worker.
     var style=document.createElement('style');
-    style.textContent=data.rendered.css;
+    style.textContent=next.css;
     var container=document.createElement('div');
-    container.innerHTML=data.rendered.markup;
+    container.innerHTML=next.markup;
     renderedOnce=true;
-    setState(mount, data.rendered.state, false);
+    setState(mount, next.state, false);
     mount.replaceChildren(style);
     while(container.firstChild){ mount.appendChild(container.firstChild); }
+    announceitInitBrowsing(mount);
   }
   function fromCache(){
     try{ var raw=localStorage.getItem(CACHE_KEY); if(!raw) return null;
@@ -127,7 +140,7 @@ export function embedScript(widgetId: string, origin: string): string {
     console.warn('[AnnounceIt] Mount not found for widget '+WIDGET_ID+'. Add data-announceit="'+WIDGET_ID+'" to an element.');
     return;
   }
-  status(mount, 'loading', 'Loading announcements…', 'status', true);
+  status(mount, 'loading', 'Loading widget…', 'status', true);
   var cached=fromCache();
   if(cached){ render(cached, mount); }
   fetch(ORIGIN+'/widget/'+WIDGET_ID).then(function(r){
@@ -145,7 +158,7 @@ export function embedScript(widgetId: string, origin: string): string {
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see
     // (cache-rendered within its TTL); the error state is only for first loads.
-    if(!renderedOnce){ status(mount, 'error', 'Unable to load announcements.', 'alert'); }
+    if(!renderedOnce){ status(mount, 'error', 'Unable to load widget.', 'alert'); }
   });
 })();`;
 }

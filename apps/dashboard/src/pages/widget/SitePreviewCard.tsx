@@ -2,10 +2,10 @@
  * "On your site now" side-rail preview card (plan:widget-page), rendered by
  * the page only at ≥1024px. Read-only: the same shared renderer contract the
  * runtime serves. The preview shares the designer's live-content selection
- * and applies the widget's `maxItems` cap. A billing-restricted
+ * and applies the widget's validated include-up-to cap. A billing-restricted
  * active widget instead models the runtime's blank/owner-copy restricted state.
  *
- * The document renders inside a sandboxed iframe (no scripts), so the widget's
+ * The document renders inside a sandboxed iframe (scripts only for static browsing enhancement), so the widget's
  * custom CSS can never restyle the dashboard. Owners/editors get the Customize
  * link; announcement managers and viewers get the explanatory note instead
  * (hide-never-disable). Owner identity is unavailable to non-owners through
@@ -34,7 +34,7 @@ export interface SitePreviewCardProps {
 /**
  * Selects what the runtime would serve right now: the Live now group in feed
  * order (the dashboard query already orders by sort_order then recency),
- * capped by maxItems. Pure so it is unit-testable.
+ * capped by include-up-to. Pure so it is unit-testable.
  */
 export function selectLivePreviewContent(
   widget: Widget,
@@ -43,7 +43,7 @@ export function selectLivePreviewContent(
 ): PreviewAnnouncement[] {
   // Non-active widgets render nothing publicly — the honest preview is empty.
   if (widget.status !== 'active') return [];
-  return selectPreviewAnnouncements(announcements, widget.config.maxItems, now);
+  return selectPreviewAnnouncements(announcements, widget.config, now);
 }
 
 /**
@@ -61,7 +61,7 @@ export function buildSitePreviewDocument(
     return buildRestrictedPreviewDocument(widget.config.restrictedMessage);
   }
   const content = selectLivePreviewContent(widget, announcements, now);
-  return buildPreviewDocument(widget.config, content);
+  return buildPreviewDocument(widget.config, content, widget.type);
 }
 
 export function SitePreviewCard({
@@ -97,7 +97,7 @@ export function SitePreviewCard({
       <iframe
         className="block h-56 w-full rounded-control border border-border bg-canvas"
         title="Preview of the live widget embed"
-        sandbox=""
+        sandbox={restricted && widget.status === 'active' ? '' : 'allow-scripts'}
         srcDoc={srcDoc}
       />
       {canDesign ? (

@@ -14,6 +14,7 @@ import { ContentRowMenu } from './ContentRowMenu.js';
 
 export interface ContentViewProps {
   readonly rows: readonly ContentRow[];
+  readonly mixedFeeds?: boolean;
   readonly now: number;
   readonly busy: boolean;
   readonly onEdit: (row: ContentRow) => void;
@@ -34,6 +35,7 @@ const healthTone: Record<ContentRow['health'], string> = {
 
 export function ContentTableView({
   rows,
+  mixedFeeds = false,
   now,
   busy,
   sortDir,
@@ -44,7 +46,7 @@ export function ContentTableView({
   const columns: ReadonlyArray<TableColumn<ContentRow>> = [
     {
       id: 'announcement',
-      header: 'Announcement',
+      header: mixedFeeds ? 'Entry' : 'Announcement',
       cell: (row) => (
         <>
           <div className="max-w-80 truncate text-body font-semibold text-foreground xl:max-w-md">
@@ -99,7 +101,7 @@ export function ContentTableView({
   return (
     <div className="hidden rounded-card border border-border bg-surface shadow-card md:block">
       <Table<ContentRow>
-        caption="Announcements across all widgets"
+        caption={mixedFeeds ? 'Entries across all widgets' : 'Announcements across all widgets'}
         columns={columns}
         rows={rows}
         rowKey={(row) => row.announcement.id}

@@ -29,6 +29,8 @@ Required flows: onboarding, widget creation/sharing, announcement publishing, su
 
 Release 1.1 adds: PAYG activation, threshold billing.
 
+Widget-rendering regression coverage must explicitly include legacy `maxItems` migration and count clamping, include-up-to versus visible-at-once payload behavior, keyboard-operable arrows/dots, horizontal card-row browsing, Blog/FAQ expand/collapse, auto-rotate default-off/pause/reduced-motion behavior, mobile keyboard-open visual-viewport layout, preservation of focus/selection/dirty/preview state, and the maximum-payload fixture after layout or browsing markup changes.
+
 ## Regression policy
 
 Every bug: reproduction test → fix → regression test before closure.
@@ -67,3 +69,5 @@ npm run test:scripts      # offline script tests (verification, docs links, E2E 
 npm run test:e2e          # Playwright (requires dev Supabase in .env.e2e)
 npm run verify:*          # live integration scripts
 ```
+
+The [agent MCP pilot runbook](../../DEPLOYMENT.md#agent-mcp-pilot-hosted-development) covers local SQL assertions, the hosted-dev MCP SDK test, and the supported client configuration.

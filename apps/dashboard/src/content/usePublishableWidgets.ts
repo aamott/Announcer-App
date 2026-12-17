@@ -10,13 +10,13 @@
  * keeps entry points honest.
  */
 import { useMemo } from 'react';
-import type { Widget } from '@announceit/types';
+import { isFeedWidgetType, type FeedWidgetType, type Widget } from '@announceit/types';
 import { can } from '@announceit/permissions';
 import { useAccountWidgetRoles, type WidgetRoleStatus } from '../auth/WidgetRoleContext.js';
 
 export interface PublishableWidgetsState {
   /** Widgets the user may publish announcements to. Empty until roles resolve. */
-  readonly publishable: Widget[];
+  readonly publishable: Array<Widget & { type: FeedWidgetType }>;
   /** True once roles are ready AND at least one widget is publishable. */
   readonly canPublishAnywhere: boolean;
   /** Resolution status so callers can distinguish loading from genuinely denied. */
@@ -28,9 +28,9 @@ export function usePublishableWidgets(widgets: readonly Widget[]): PublishableWi
 
   const publishable = useMemo(() => {
     if (!roles) return [];
-    return widgets.filter((w) => {
+    return widgets.filter((w): w is Widget & { type: FeedWidgetType } => {
       const role = roles.get(w.id);
-      return role ? can(role, 'announcement.create') : false;
+      return isFeedWidgetType(w.type) && role !== undefined && can(role, 'announcement.create');
     });
   }, [widgets, roles]);
 

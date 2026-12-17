@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Widget, WidgetLifecycleAction } from '@announceit/types';
+import { WIDGET_TYPES, type Widget, type WidgetLifecycleAction } from '@announceit/types';
 import type { Role } from '@announceit/types';
 import { RelativeTime, Table } from '@announceit/ui';
 import type { TableColumn, TableSortState } from '@announceit/ui';
@@ -66,18 +66,23 @@ export function WidgetsTableView({
       sortable: true,
       cell: (row) => (
         <>
-          <Link
-            to={`/widgets/${row.widget.id}`}
-            title={row.widget.name}
-            className="
-              block max-w-64 truncate font-semibold text-primary
-              hover:underline
-              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
-              xl:max-w-80
-            "
-          >
-            {row.widget.name}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/widgets/${row.widget.id}`}
+              title={row.widget.name}
+              className="
+                block max-w-64 truncate font-semibold text-primary
+                hover:underline
+                focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+                xl:max-w-80
+              "
+            >
+              {row.widget.name}
+            </Link>
+            <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-micro text-muted">
+              {WIDGET_TYPES[row.widget.type].label}
+            </span>
+          </div>
           {row.setupIncomplete ? <SetupIncompleteCue /> : null}
           {renderSubline(row, roleFor)}
         </>

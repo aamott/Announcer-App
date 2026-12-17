@@ -14,6 +14,13 @@ export interface Env {
   readonly HOSTED_BILLING_ENABLED?: string;
   readonly ALLOWED_ORIGINS: string;
   readonly WIDGET_INVITATIONS_ENABLED?: string;
+  readonly AGENT_MCP_ENABLED?: string;
+  readonly AGENT_OAUTH_RESOURCE?: string;
+  readonly OAUTH_KV?: KVNamespace;
+  readonly OAUTH_PROVIDER?: import('@cloudflare/workers-oauth-provider').OAuthHelpers;
+  readonly AGENT_MCP_SIGNING_KEY?: string;
+  readonly AGENT_MCP_RATE_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  readonly WIDGET_RUNTIME_URL?: string;
   /** Deployment switch for PAYG. Omit or set to "false" until reporting is ready. */
   readonly PAYG_ACTIVATED?: string;
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */

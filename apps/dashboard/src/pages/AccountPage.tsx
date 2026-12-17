@@ -122,6 +122,15 @@ export function AccountPage() {
           </dl>
         </section>
 
+        {import.meta.env.VITE_AGENT_OAUTH_ENABLED === 'true' ? (
+          <section className={sectionClasses} aria-label="Agent connections">
+            <h2 className="m-0 text-title font-semibold text-foreground">Agent connections</h2>
+            <Link className={rowActionLinkClasses} to="/account/agents">
+              Connect or manage an agent
+            </Link>
+          </section>
+        ) : null}
+
         {/* Reserved integration point for the Sharing section. */}
         <SharingSection />
       </div>

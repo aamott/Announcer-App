@@ -58,14 +58,14 @@ e2e/                  Playwright critical-path specs
 
 ## Widget delivery
 
-Embed once → runtime worker serves config + announcements. Usage metering (`usage_events`) is always on — it feeds analytics at launch and becomes the PAYG input at release 1.1. Billable views recorded per `plans/features/billing-payg.md`. Restricted state is enforced at the included-view allowance while PAYG is inactive, and independently at the owner-set spending cap. The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
+Embed once → runtime worker serves rendered widget content. Announcement widgets load a bounded feed. Callouts keep one content block in their widget configuration, so they skip feed and schedule reads. Usage metering (`usage_events`) is always on — it feeds analytics at launch and becomes the PAYG input at release 1.1. Billable views recorded per `plans/features/billing-payg.md`. Restricted state is enforced at the included-view allowance while PAYG is inactive, and independently at the owner-set spending cap. The upgrade path to 1.1 is activation (cron trigger + UI), not rework.
 
 The runtime reads widget metadata and its owner's subscription together. If the join fails, separate reads preserve best-effort serving. The runtime and Billing status read usage through one lookup over per-widget daily totals and, for a mid-day start, the opening partial day's raw events. The raw event transaction maintains the totals. Entitlement and period selection stay in the shared billing package.
 
 ### Trust boundaries (widget runtime)
 
 - **Billable view = a request that reaches the runtime and is served** (modulo fraud screening). Payload responses are `Cache-Control: private, max-age=<ttl>`: repeat loads in the same browser within the TTL never reach the worker, which is how the "not billable when cache-satisfied" spec is implemented. Shared/edge caching of payloads is deliberately OFF — a shared cache hit would serve content across visitors with no billing and could poison the restricted state across the cap transition. For the same reason there is no client cache-hit signalling: it would be a forgeable billing bypass.
-- **Custom CSS is a trusted-collaborator feature.** Editors control widget content; CSS additionally lets them restyle/deface the host page visually. The canonical renderer strips the highest-risk constructs before serving or previewing CSS as defense-in-depth (`@import`, external `url()`, script-binding vectors, length cap — see `packages/widget-renderer/src/sanitize-css.ts`), but regex sanitization is not a security boundary: visual defacement by a malicious editor remains possible by design. Owners must treat editor access as delegating control over their site's appearance. Sandboxed (iframe) rendering is the only full fix — deferred as disproportionate for Phase 1.
+- **Custom CSS is a trusted-collaborator feature.** Editors control widget content. Generated styles scope to one widget instance. Authored CSS can still restyle the host page. The canonical renderer strips the highest-risk constructs before serving or previewing CSS as defense-in-depth (`@import`, external `url()`, script-binding vectors, length cap — see `packages/widget-renderer/src/sanitize-css.ts`), but regex sanitization is not a security boundary: visual defacement by a malicious editor remains possible by design. Owners must treat editor access as delegating control over their site's appearance. Sandboxed (iframe) rendering is the only full fix — deferred as disproportionate for Phase 1.
 - **Serving-cap enforcement fails open.** When billing data can't be loaded (Supabase outage, missing config), the runtime serves content to keep widgets online (`billing-guard.ts`). The included-view allowance and spending cap provide best-effort protection. The same outage usually prevents usage recording too, and fraud guards still screen views. Workers Logs records fail-open and metering-write warnings for the operator monitors described in `DEPLOYMENT.md`.
 
 ## Frontend standards
@@ -78,7 +78,7 @@ React + TypeScript + Vite on Cloudflare Pages. Styling uses controlled Tailwind 
 | --- | --- | --- |
 | Phase 1 | MVP — architecture validation | Complete |
 | 1.1 | PAYG activation + domain allowlist — weeks after launch, not a phase | Planned |
-| Phase 2 | Blog widget | Not started (gated by hardening epic) |
+| Phase 2 | Blog and FAQ widgets | Hosted development pilot |
 | Phase 3 | Advanced widgets | Not started |
 
 Each phase extends the same UI shell, API patterns, and data model.

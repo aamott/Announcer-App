@@ -26,19 +26,20 @@ Statuses: `pending`, `active`, `blocked`, `complete`. Difficulty values: `small`
 
 ## Specs (living documentation)
 
-| Document                      | Topics                                         |
-| ----------------------------- | ---------------------------------------------- |
-| features/auth.md              | Auth, roles, collaborators, ownership          |
-| features/billing.md           | Tiers, included usage, billable views          |
-| features/billing-payg.md      | PAYG, caps, thresholds, Stripe events          |
-| features/database.md          | Tables, RLS, migrations                        |
-| features/email.md             | Resend, notification types                     |
-| features/embed-ux.md          | Public embed states, accessibility, rendering  |
-| features/security.md          | Turnstile, fraud guards                        |
-| features/infrastructure.md    | Cloudflare, caching, deploy units              |
-| features/testing.md           | Critical paths, harness                        |
-| features/ui-design-core.md    | End-state shell, navigation philosophy         |
-| features/ui-design-widgets.md | End-state widget cards, detail model, designer |
+| Document                       | Topics                                         |
+| ------------------------------ | ---------------------------------------------- |
+| features/agent-integrations.md | MCP tools, agent workflow, pilot limits        |
+| features/auth.md               | Auth, roles, collaborators, ownership          |
+| features/billing.md            | Tiers, included usage, billable views          |
+| features/billing-payg.md       | PAYG, caps, thresholds, Stripe events          |
+| features/database.md           | Tables, RLS, migrations                        |
+| features/email.md              | Resend, notification types                     |
+| features/embed-ux.md           | Public embed states, accessibility, rendering  |
+| features/security.md           | Turnstile, fraud guards                        |
+| features/infrastructure.md     | Cloudflare, caching, deploy units              |
+| features/testing.md            | Critical paths, harness                        |
+| features/ui-design-core.md     | End-state shell, navigation philosophy         |
+| features/ui-design-widgets.md  | End-state widget cards, detail model, designer |
 
 Specs describe current reality, not history. When a story changes behavior, updating the relevant spec is part of its acceptance criteria.
 

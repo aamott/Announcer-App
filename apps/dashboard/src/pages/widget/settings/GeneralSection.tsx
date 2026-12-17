@@ -1,6 +1,6 @@
 /**
- * General widget settings: name, feed size, restricted-state message, and
- * approved websites.
+ * General widget settings: name, restricted-state message, approved websites,
+ * and a read-only layout-count summary that deep-links to the Designer.
  *
  * Presentational: dirty tracking is local, persistence is delegated through
  * callbacks so the page body owns the typed mutation paths. Approved websites
@@ -10,20 +10,20 @@
  * config until the user saves.
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  MAX_MAX_ITEMS,
   MAX_APPROVED_EMBED_DOMAINS,
   normalizeEmbedDomain,
-  normalizeMaxItems,
+  resolveWidgetPresentation,
+  FEED_CONTENT,
+  isFeedWidgetType,
   type Widget,
   type WidgetConfig,
 } from '@announceit/types';
-import { Button, Input, Select, StatusMessage, Textarea, cn, cardVariants } from '@announceit/ui';
-
-const MAX_ITEMS_OPTIONS = Array.from({ length: MAX_MAX_ITEMS }, (_, index) => index + 1);
+import { Button, Input, StatusMessage, Textarea, cn, cardVariants } from '@announceit/ui';
 
 export type WidgetSettingsPatch = Partial<
-  Pick<WidgetConfig, 'allowedDomains' | 'maxItems' | 'restrictedMessage'>
+  Pick<WidgetConfig, 'allowedDomains' | 'restrictedMessage'>
 >;
 
 export interface GeneralSectionProps {
@@ -50,7 +50,6 @@ export function GeneralSection({
   onSaveConfig,
 }: GeneralSectionProps) {
   const [name, setName] = useState(widget.name);
-  const [maxItemsKey, setMaxItemsKey] = useState(String(normalizeMaxItems(widget.config.maxItems)));
   const [restrictedMessage, setRestrictedMessage] = useState(widget.config.restrictedMessage ?? '');
   const [approvedWebsites, setApprovedWebsites] = useState(
     (widget.config.allowedDomains ?? []).join('\n'),
@@ -61,10 +60,6 @@ export function GeneralSection({
   // and the user's input survive errors — including on small screens where
   // the feedback sits directly above the fields.
   useEffect(() => setName(widget.name), [widget.name]);
-  useEffect(
-    () => setMaxItemsKey(String(normalizeMaxItems(widget.config.maxItems))),
-    [widget.config.maxItems],
-  );
   useEffect(
     () => setRestrictedMessage(widget.config.restrictedMessage ?? ''),
     [widget.config.restrictedMessage],
@@ -77,10 +72,8 @@ export function GeneralSection({
   const trimmedName = name.trim();
   const nameUnchanged = trimmedName === widget.name;
 
-  const persistedMaxItemsKey = String(normalizeMaxItems(widget.config.maxItems));
   const persistedRestrictedMessage = widget.config.restrictedMessage ?? '';
   const persistedDomains = widget.config.allowedDomains ?? [];
-  const capChanged = maxItemsKey !== persistedMaxItemsKey;
   const messageChanged = restrictedMessage !== persistedRestrictedMessage;
   const websiteEntries = approvedWebsites
     .split(/[\n,]/)
@@ -108,20 +101,17 @@ export function GeneralSection({
   const domainValidationError = invalidWebsites.length
     ? `Invalid website entries (${invalidWebsites.join(', ')}).`
     : domainLimitError;
+  const presentation = resolveWidgetPresentation(widget.config, widget.type);
 
   /** Sends only the settings the user edited. */
   function saveConfig(): void {
     onSaveConfig({
-      ...(capChanged && {
-        maxItems: Number.parseInt(maxItemsKey, 10),
-      }),
       ...(messageChanged && { restrictedMessage: restrictedMessage.trim() || null }),
       ...(canEditDomains && websitesChanged && { allowedDomains: approvedDomains }),
     });
   }
 
   function discardConfig(): void {
-    setMaxItemsKey(persistedMaxItemsKey);
     setRestrictedMessage(persistedRestrictedMessage);
     setApprovedWebsites(persistedDomains.join('\n'));
   }
@@ -171,29 +161,41 @@ export function GeneralSection({
         </div>
       </div>
 
-      <div className="mt-4">
-        <label className="block text-caption font-semibold text-foreground" htmlFor="max-items">
-          Items shown at once
-        </label>
-        <div className="mt-1.5">
-          <Select
-            id="max-items"
-            className="w-full max-w-48"
-            value={maxItemsKey}
-            disabled={!canEdit || busy}
-            onChange={(e) => setMaxItemsKey(e.target.value)}
+      {isFeedWidgetType(widget.type) ? (
+        <div
+          className="mt-4 rounded-card border border-border bg-canvas p-3"
+          role="group"
+          aria-label="Item count"
+        >
+          <h3 className="m-0 text-caption font-semibold text-foreground">
+            {FEED_CONTENT[widget.type].list} count
+          </h3>
+          <dl className="m-0 mt-2 grid gap-1 text-caption">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted">Include up to</dt>
+              <dd className="m-0 font-semibold text-foreground">{presentation.includeUpTo}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted">Visible at once</dt>
+              <dd className="m-0 font-semibold text-foreground">
+                {presentation.usesVisibleCount ? presentation.visibleAtOnce : 'All included'}
+              </dd>
+            </div>
+          </dl>
+          <p className="m-0 mt-2 text-micro text-muted">
+            Count is layout-dependent and is edited in the Designer. Browsing never fetches
+            additional items.
+          </p>
+          <Link
+            className="
+              mt-2 inline-block text-caption font-semibold text-primary underline underline-offset-2
+            "
+            to={`/widgets/${widget.id}/design`}
           >
-            {MAX_ITEMS_OPTIONS.map((option) => (
-              <option key={option} value={String(option)}>
-                {option}
-              </option>
-            ))}
-          </Select>
+            Change in Designer
+          </Link>
         </div>
-        <p className="m-0 mt-1 text-micro text-muted">
-          Shows 15 by default. Choose from 1 to 25. Saved announcements remain editable.
-        </p>
-      </div>
+      ) : null}
 
       <div className="mt-4">
         <label
@@ -268,7 +270,7 @@ export function GeneralSection({
         ) : null}
       </div>
 
-      {canEdit && (capChanged || messageChanged || (canEditDomains && websitesChanged)) ? (
+      {canEdit && (messageChanged || (canEditDomains && websitesChanged)) ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button
             disabled={busy || (canEditDomains && domainValidationError !== null)}

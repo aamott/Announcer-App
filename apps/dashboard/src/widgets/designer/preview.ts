@@ -16,16 +16,19 @@
  */
 import {
   isWithinScheduleWindow,
-  normalizeMaxItems,
+  resolveIncludeUpTo,
   type Announcement,
   type WidgetConfig,
+  type WidgetType,
 } from '@announceit/types';
 import {
-  buildAnnouncementFeedMarkup,
+  buildWidgetMarkup,
   buildEffectiveCss,
+  WIDGET_BROWSING_SCRIPT,
   escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
+import { previewInspectionScript } from './previewInspection.js';
 
 /** Minimal announcement shape the preview needs (title + body). */
 export interface PreviewAnnouncement {
@@ -91,14 +94,13 @@ export type RuntimeOrderedAnnouncement = Pick<
  */
 export function selectPreviewAnnouncements(
   orderedAnnouncements: readonly RuntimeOrderedAnnouncement[],
-  maxItems: number | null | undefined,
+  config: Pick<WidgetConfig, 'includeUpTo' | 'maxItems'>,
   now: number,
 ): PreviewAnnouncement[] {
   const live = orderedAnnouncements.filter(
     ({ published, startsAt, endsAt }) => published && isWithinScheduleWindow(startsAt, endsAt, now),
   );
-  const cap = normalizeMaxItems(maxItems);
-  const selected = cap === null ? live : live.slice(0, cap);
+  const selected = live.slice(0, resolveIncludeUpTo(config));
   return selected.map(({ title, content }) => ({ title, content }));
 }
 
@@ -112,27 +114,59 @@ export function selectPreviewAnnouncements(
 export function buildPreviewDocument(
   config: WidgetConfig,
   announcements: readonly PreviewAnnouncement[],
+  type: WidgetType = 'announcement',
+  options: {
+    readonly openEntries?: boolean;
+    readonly siteIsDark?: boolean;
+    readonly inspectionOrigin?: string;
+  } = {},
 ): string {
-  const css = buildEffectiveCss(config);
+  const { openEntries = false, siteIsDark, inspectionOrigin } = options;
+  const css = buildEffectiveCss(config, type);
   const markupOptions: FeedMarkupOptions = {
     feedLabel: 'Preview announcements',
     emptyMessage: 'No published announcements yet.',
   };
-  const markup = buildAnnouncementFeedMarkup(config, announcements, markupOptions);
+  const markup = buildWidgetMarkup(type, config, announcements, {
+    ...markupOptions,
+    openEntries: openEntries || Boolean(inspectionOrigin),
+  });
+  const behaviorScript =
+    !inspectionOrigin &&
+    (markup.includes('data-announceit-browsing=') ||
+      markup.includes('data-announceit-accordion="single"'))
+      ? `<script>${WIDGET_BROWSING_SCRIPT};announceitInitBrowsing(document);</script>`
+      : '';
   // `customCss` is intentionally previewed through the same sanitizer the
   // runtime uses, but must not be able to terminate this document's style
   // element before the iframe sandbox takes effect.
   const stylesheet = css.replace(/<\/style/gi, '<\\/style');
+
+  const siteTextColor = siteIsDark ? '#f0f2f5' : '#14171c';
+  const siteStyles =
+    siteIsDark === undefined
+      ? ''
+      : `body { color: ${siteTextColor}; font-family: Georgia, serif; }`;
+  const inspection = inspectionOrigin
+    ? `<script>${previewInspectionScript(type, inspectionOrigin)}</script>`
+    : '';
+  const outline = inspectionOrigin
+    ? '[data-announceit-inspected] { outline: 2px solid #3b5bdb; outline-offset: -2px; }'
+    : '';
 
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<style>${stylesheet}</style>
+<style>${siteStyles}
+${stylesheet}
+${outline}</style>
 </head>
-<body>
+<body${inspectionOrigin ? ' data-announceit-inspection' : ''}>
 ${markup}
+${behaviorScript}
+${inspection}
 </body>
 </html>`;
 }

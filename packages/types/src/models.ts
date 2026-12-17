@@ -11,8 +11,7 @@ import type { Tier } from './tiers.js';
 /** ISO-8601 timestamp string (UTC). */
 export type IsoTimestamp = string;
 
-export type WidgetType = 'announcement';
-// Future: 'blog' | 'changelog' | 'status' | 'newsletter' (Phase 2+).
+export type WidgetType = 'announcement' | 'callout' | 'blog' | 'faq';
 
 /**
  * Customer-facing lifecycle state of a widget.
@@ -63,12 +62,32 @@ export interface WidgetConfig {
   readonly restrictedMessage?: string | null;
   /** Exact embedding domains controlled by the owner. An empty list leaves included views open. */
   readonly allowedDomains?: readonly string[];
+  /** Inline content for a Callout, saved separately from appearance settings. */
+  readonly callout?: CalloutContent;
   /**
-   * Maximum number of announcements rendered in the feed.
-   * Missing, `null`, and invalid legacy values use the default feed size.
-   * Runtime caps the effective value at 25 and floors fractional values.
+   * Legacy maximum number of feed entries. Valid values migrate into
+   * `includeUpTo`; this remains for backward compatibility with existing rows.
    */
   readonly maxItems: number | null;
+  /** Stage-1 embed placement. Only `inline` is currently served. */
+  readonly placement?: string | null;
+  /** Type-aware visual layout preset id. */
+  readonly layout?: string | null;
+  /** Maximum feed entries included in the public payload after validation. */
+  readonly includeUpTo?: number | null;
+  /** Layout-dependent number of entries visible at one time. */
+  readonly visibleAtOnce?: number | null;
+  /** Advanced browsing rotation; always opt-in and never the only navigation. */
+  readonly autoRotate?: boolean | null;
+  /** Auto-rotate cadence in seconds when `autoRotate` is enabled. */
+  readonly autoRotateSeconds?: number | null;
+}
+
+export interface CalloutContent {
+  readonly heading: string;
+  readonly body: string;
+  readonly linkLabel: string;
+  readonly linkUrl: string;
 }
 
 export interface Widget {
@@ -93,6 +112,7 @@ export interface Widget {
 
 export interface Announcement {
   readonly id: string;
+  readonly agentConnectionName?: string;
   readonly widgetId: string;
   readonly title: string;
   readonly content: string;

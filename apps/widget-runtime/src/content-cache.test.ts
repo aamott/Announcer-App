@@ -116,4 +116,17 @@ describe('loadCachedWidgetContent', () => {
 
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('caches Callout content by revision without looking up a schedule transition', async () => {
+    const { cache, ctx, env, fetch, pending } = setup();
+    const callout = { ...widget, type: 'callout' as const };
+    const load = vi.fn(async () => payload);
+
+    await loadCachedWidgetContent('https://widgets.test', env, ctx, callout, load);
+    await Promise.all(pending);
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(cache.put).toHaveBeenCalledOnce();
+    expect(String(cache.put.mock.calls[0]?.[0])).toContain('/revision-1/');
+  });
 });

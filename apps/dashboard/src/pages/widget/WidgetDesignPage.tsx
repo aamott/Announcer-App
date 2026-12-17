@@ -40,8 +40,13 @@ function WidgetDesignBody({ widgetId }: { readonly widgetId: string }) {
 
   const currentWidget = widget;
 
-  async function handleSave(patch: WidgetDesignPatch): Promise<WidgetConfig> {
-    const updated = await updateWidgetConfig(widgetId, patch, currentWidget.config);
+  async function handleSave(
+    patch: WidgetDesignPatch,
+    reviewed?: WidgetConfig,
+  ): Promise<WidgetConfig> {
+    const updated = reviewed
+      ? await updateWidgetConfig(widgetId, patch, reviewed, true)
+      : await updateWidgetConfig(widgetId, patch, currentWidget.config);
     setWidget(updated);
     return updated.config;
   }
@@ -54,6 +59,8 @@ function WidgetDesignBody({ widgetId }: { readonly widgetId: string }) {
     <WidgetDesigner
       widgetId={widget.id}
       widgetName={widget.name}
+      widgetType={widget.type}
+      active={widget.status === 'active'}
       config={widget.config}
       canEdit={canEdit}
       onSave={handleSave}

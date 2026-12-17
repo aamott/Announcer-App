@@ -158,6 +158,44 @@ Configure values in `apps/api/wrangler.toml` or through Cloudflare environments:
 - Production `DASHBOARD_URL=https://announceit-dashboard.pages.dev`
 - Dev `DASHBOARD_URL=https://develop.announceit-dashboard.pages.dev`
 
+### Agent MCP pilot (hosted development)
+
+The pilot is available only on the dev API Worker's `/mcp` endpoint. Apply the pilot migration to the dedicated dev Supabase project before the dependent API and dashboard deployment. Set a randomly generated dev-only `AGENT_MCP_SIGNING_KEY` of at least 32 characters with `wrangler secret put AGENT_MCP_SIGNING_KEY --env dev` from the API workspace. Keep it in the operator secret store. The route stays closed until its flag, signing key, rate limit binding, and dev runtime URL are configured.
+
+Issue a one-day pilot credential with the operator script. Supply an owner and one or more widgets they own. Omit `--draft` for read-only access. The command prints the path to a private temporary file it creates. The resulting environment variable is `ANNOUNCEIT_MCP_TOKEN`.
+
+```bash
+node --env-file=.env --env-file=/path/to/dev-mcp.env scripts/agent-pilot.mjs issue \
+  --owner OWNER_ID --widget WIDGET_ID --name 'Release editor' --draft
+node --env-file=.env scripts/agent-pilot.mjs revoke CONNECTION_ID
+```
+
+Use the deployed dev API URL with the Claude Code remote HTTP server configuration or Codex's streamable HTTP MCP configuration. Reference `ANNOUNCEIT_MCP_TOKEN` from the client environment. The connected server supplies instructions, a workflow prompt, and a Markdown resource. See [Claude Code setup](https://code.claude.com/docs/en/mcp) and [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+
+Run `supabase test db` locally. To run the disposable-account SDK smoke against the hosted dev Worker, load the dedicated dev database credentials and the dev signing secret and set `VERIFY_AGENT_MCP=deployed`. For an in-process API and local database use `VERIFY_AGENT_MCP=local`.
+
+```bash
+VERIFY_AGENT_MCP=deployed node --env-file=.env --env-file=/path/to/dev-mcp.env \
+  node_modules/vitest/vitest.mjs run --config apps/api/vitest.integration.config.ts agent-mcp
+```
+
+Rollback by disabling the dev `AGENT_MCP_ENABLED` switch and redeploying the API Worker. Revoke any affected connections. Retain migration history and let the dashboard manage any drafts already saved.
+
+### Agent browser sign-in
+
+Hosted dev adds a Workers KV namespace bound as `OAUTH_KV`, the exact dev MCP URL in `AGENT_OAUTH_RESOURCE`, and preview-only `VITE_AGENT_OAUTH_ENABLED=true` on the dashboard Pages project. The OAuth Worker uses the existing dev rate limit. Apply the OAuth connection migration before deploying the API and dashboard. The OAuth consent screen lives at `/agent/authorize` on the configured dashboard origin. Keep the authenticated screen's anti-framing and referrer headers.
+
+The setup link under Account provides the supported Claude Code and Codex commands. Client login uses the existing browser sign-in and asks the owner to approve selected widgets. The OAuth access token is for MCP only. Dashboard revocation applies immediately to data tools, even while an edge cache still holds the token. New app connections expire after 30 days. The pilot-token settings continue to support operator-issued hosted-dev credentials.
+
+Run the OAuth flow suite on hosted dev with the dedicated dev Supabase credentials after deploying the Worker.
+
+```bash
+VERIFY_AGENT_OAUTH=deployed node --env-file=.env \
+  node_modules/vitest/vitest.mjs run --config apps/api/vitest.integration.config.ts agent-oauth
+```
+
+Before public activation, create a separate production OAuth namespace and configure the exact production API resource and dashboard origins. Apply the migration before the dependent API deploy. Test sign-in, approval, revocation, and a GitHub Pages embed in both clients before exposing the production setup link. To roll back browser sign-in, remove `AGENT_OAUTH_RESOURCE` and redeploy the API Worker. Remove the dashboard setup flag on its next deploy.
+
 ### Widget runtime worker secrets
 
 Set these secrets in Cloudflare for the widget runtime Worker. Use production values without `--env` and dev values with `--env dev`:
@@ -185,6 +223,8 @@ In [Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitor
 Choose an available evaluation interval within the window and an approved notification destination. Verify query matches and delivery in a disposable dev worker using a fixture backend returning 503 for the relevant operation. A failed billing read must still leave the widget payload available. Investigate either production alert before enabling PAYG reporting. During a write incident, failed usage events may be absent from the database.
 
 ## GitHub Actions CI/CD
+
+Before deploying an API Worker with `get_widget_preview`, apply its preview RPC migration to that environment's Supabase project. The dashboard build emits the matching standalone renderer at `/widget-preview-v1.js`. The API tool returns the dashboard URL for its renderer revision. Increment the version in `packages/widget-renderer/src/preview-version.ts` when the renderer or offline contract changes. Validate the linked artifact and a local review round trip after the Pages and Worker deployments agree on the version.
 
 This repository includes two workflows.
 

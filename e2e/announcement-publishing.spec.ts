@@ -22,9 +22,10 @@ test.describe('Critical Path 3 — Announcement Publishing', () => {
     await page.goto('/content');
 
     // Header creation affordance opens the editor sheet.
-    await page.getByRole('button', { name: /new announcement/i }).click();
+    await page.getByRole('button', { name: /new (announcement|entry)/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Widget', { exact: true }).selectOption(SEEDED_WIDGET_ID);
 
     // Fill the announcement form inside the editor.
     const titleInput = dialog

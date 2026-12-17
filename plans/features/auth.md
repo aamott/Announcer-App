@@ -58,6 +58,8 @@ Record: collaborator added/removed, ownership transferred, role changed, widget 
 
 Implementation: `packages/permissions`, RLS policies, dashboard PermissionGate. Dashboard widget roles are server-derived per widget, loaded account-wide in bounded batched queries, shared across providers, cached/in-flight deduplicated, and invalidated after membership or widget collection changes. Widget-scoped authorization UI fails closed while loading, missing, errored, or outside a widget scope.
 
+The hosted-dev agent pilot checks separate expiring connection credentials and per-widget grants at the API and database boundaries. See [agent integrations](agent-integrations.md).
+
 ## Required tests
 
 Unit tests for every role × action; ownership transfer; collaborator-limit edge cases.
