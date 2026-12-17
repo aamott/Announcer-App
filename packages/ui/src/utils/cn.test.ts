@@ -21,4 +21,15 @@ describe('cn', () => {
   it('preserves unrecognized non-Tailwind class names', () => {
     expect(composeDynamic('embed-frame', 'embed-active')).toBe('embed-frame embed-active');
   });
+
+  it('keeps custom font-size tokens when composed with text colors', () => {
+    expect(cn('text-micro', 'text-foreground')).toBe('text-micro text-foreground');
+    expect(cn('text-caption', 'text-muted')).toBe('text-caption text-muted');
+    expect(cn('text-title', 'text-primary-contrast')).toBe('text-title text-primary-contrast');
+  });
+
+  it('resolves conflicting custom font-size tokens in favor of the later class', () => {
+    expect(cn('text-title', 'text-micro')).toBe('text-micro');
+    expect(cn('text-micro', 'text-title')).toBe('text-title');
+  });
 });

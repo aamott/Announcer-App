@@ -298,6 +298,23 @@ describe('routed WidgetDesigner shell', () => {
     expect(editor.value).toContain('.announceit-widget h3 {');
   });
 
+  it('renders the inspected part highlight into the preview document when the dropdown changes', () => {
+    renderDesigner();
+    fireEvent.click(screen.getByRole('radio', { name: '</> Code' }));
+    const help = screen.getByLabelText('CSS help').closest('details');
+    if (!help) throw new Error('Missing CSS help.');
+    help.open = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect preview' }));
+
+    const frame = screen.getByTitle<HTMLIFrameElement>('Widget preview');
+    const partSelect = screen.getByRole('combobox', { name: 'Widget part' });
+
+    fireEvent.change(partSelect, { target: { value: 'heading' } });
+    expect(frame.getAttribute('srcdoc')).toContain('highlightPart("heading")');
+    fireEvent.change(partSelect, { target: { value: '' } });
+    expect(frame.getAttribute('srcdoc')).not.toContain('highlightPart("heading")');
+  });
+
   it('opens layout controls from the customization buttons and saves designer-owned counts', async () => {
     const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave, config: makeConfig({ maxItems: 7 }) });
@@ -661,12 +678,12 @@ describe('routed WidgetDesigner shell', () => {
     expect(editor.value.trimEnd().endsWith(saved)).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toContain('--aw-accent:');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     const tokenOverride = editor.value;
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toBe(tokenOverride);
   });

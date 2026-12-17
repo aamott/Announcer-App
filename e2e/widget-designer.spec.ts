@@ -170,10 +170,8 @@ test.describe('widget designer route', () => {
     await authedPage.keyboard.press('ControlOrMeta+End');
     await authedPage.keyboard.insertText('\n.announceit-widget { color: }');
     await authedPage.keyboard.press('ArrowLeft');
-    await authedPage
-      .getByRole('combobox', { name: 'Design token variables' })
-      .selectOption('--aw-accent');
-    await authedPage.getByRole('button', { name: 'Insert', exact: true }).click();
+    await authedPage.getByRole('button', { name: 'Design token variables' }).click();
+    await authedPage.getByRole('menuitem', { name: /--aw-accent/ }).click();
     await expect(authedPage.getByTitle('Widget preview')).toHaveAttribute(
       'srcdoc',
       expect.stringContaining('.announceit-widget { color: var(--aw-accent)}'),
@@ -201,7 +199,7 @@ test.describe('widget designer route', () => {
     const preview = authedPage.getByRole('main', { name: 'Preview' });
     const header = authedPage.getByRole('banner');
     const cssView = authedPage.getByRole('group', { name: 'CSS view' });
-    const tokens = authedPage.getByRole('combobox', { name: 'Design token variables' });
+    const tokens = authedPage.getByRole('button', { name: 'Design token variables' });
     const help = authedPage.getByLabel('CSS help', { exact: true });
     await expect(editor).toBeVisible();
     await expect(cssView).toBeVisible();
@@ -209,9 +207,11 @@ test.describe('widget designer route', () => {
     await help.click();
     await expect(authedPage.getByRole('heading', { name: 'CSS help' })).toBeVisible();
     await help.click();
-    await tokens.selectOption('--aw-accent');
-    await expect(authedPage.getByText('Headings, links, and navigation accents.')).toBeVisible();
-    await expect(authedPage.getByLabel('Resolved theme value')).toBeVisible();
+    await tokens.click();
+    const accent = authedPage.getByRole('menuitem', { name: /--aw-accent/ });
+    await expect(accent).toBeVisible();
+    await expect(accent.locator('code')).toBeVisible();
+    await authedPage.keyboard.press('Escape');
     expect(await authedPage.getByText(/line \d+, column \d+/i).count()).toBe(0);
     await editor.click({ position: { x: 95, y: 24 } });
     await authedPage.keyboard.press('ControlOrMeta+End');
