@@ -240,17 +240,18 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Inspect preview' }));
 
     const frame = screen.getByTitle<HTMLIFrameElement>('Widget preview');
-    const message = (source: Window | null, part: string) =>
+    const message = (source: Window | null, part: string, origin = 'null') =>
       act(() => {
         window.dispatchEvent(
           new MessageEvent('message', {
             source,
-            origin: 'null',
+            origin,
             data: { type: 'announceit:preview-inspection', part },
           }),
         );
       });
     message(window, 'heading');
+    message(frame.contentWindow, 'heading', window.location.origin);
     message(frame.contentWindow, 'link');
     expect(screen.getByRole('combobox', { name: 'Widget part' })).toHaveValue('');
     message(frame.contentWindow, 'heading');

@@ -9,7 +9,7 @@ Scope generated CSS to the embed mount with zero extra specificity. The existing
 
 Use the shared renderer's catalog for Announcement strip, Sidebar card, and Match site. The strip selects the existing one-at-a-time Announcement layout. Match site uses inherited styles and an optional host accent variable. Use the simulated page's foreground and font in the dashboard iframe. Local previews continue to use the same renderer and can run with the real host CSS on localhost.
 
-Extend CSS help with an inspect mode and a keyboard-selectable list of parts. A sandboxed frame reports a known part ID, so the parent can expose the existing selectors and tokens through the existing override editor. Keep browsing and the normal preview available when inspection is off.
+Extend CSS help with an inspect mode and a keyboard-selectable list of parts. While inspection is active, the sandbox opens disclosure content and reports a known part ID to the exact dashboard origin. The dashboard accepts reports only from its current opaque preview frame. Keep browsing and the normal preview available when inspection is off.
 
 ## Acceptance
 

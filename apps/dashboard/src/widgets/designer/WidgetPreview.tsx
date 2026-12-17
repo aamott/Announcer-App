@@ -8,11 +8,7 @@ import {
   type PreviewAnnouncement,
   type PreviewViewport,
 } from './preview.js';
-import {
-  inspectedPreviewPart,
-  setFrameInspection,
-  type PreviewPartId,
-} from './previewInspection.js';
+import { inspectedPreviewPart, type PreviewPartId } from './previewInspection.js';
 import type { PreviewPageContext } from './previewPreferences.js';
 
 /** Content resolution state for the preview pane. */
@@ -225,17 +221,19 @@ export function WidgetPreview({
       readyAnnouncements
         ? buildPreviewDocument(config, readyAnnouncements, widgetType, {
             siteIsDark,
-            inspect: true,
+            ...(inspecting && { inspectionOrigin: window.location.origin }),
           })
         : '',
-    [config, readyAnnouncements, siteIsDark, widgetType],
+    [config, inspecting, readyAnnouncements, siteIsDark, widgetType],
   );
 
   useEffect(() => {
-    setFrameInspection(frame.current, inspecting);
     if (!inspecting) return;
     function onMessage(event: MessageEvent<unknown>) {
-      const part = inspectedPreviewPart(event, frame.current, widgetType);
+      // A sandbox without allow-same-origin has an opaque origin.
+      if (event.origin !== 'null') return;
+      if (event.source !== frame.current?.contentWindow) return;
+      const part = inspectedPreviewPart(event.data, widgetType);
       if (part) onInspectPart(part);
     }
     window.addEventListener('message', onMessage);
@@ -263,7 +261,6 @@ export function WidgetPreview({
               <iframe
                 key={reloadKey}
                 ref={frame}
-                onLoad={() => setFrameInspection(frame.current, inspecting)}
                 className={cn(
                   'block w-full border-0 bg-transparent',
                   compact ? 'h-full' : 'h-52 md:h-64',

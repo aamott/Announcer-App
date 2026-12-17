@@ -78,39 +78,22 @@ export function previewPartId(value: unknown, type: WidgetType): PreviewPartId |
   return PARTS_BY_WIDGET[type].find((id) => id === value);
 }
 
-export function setFrameInspection(frame: HTMLIFrameElement | null, active: boolean) {
-  // The sandbox uses an opaque origin. No page data is sent across the boundary.
-  frame?.contentWindow?.postMessage({ type: INSPECTION_MESSAGE, active }, '*');
-}
-
-export function inspectedPreviewPart(
-  event: MessageEvent<unknown>,
-  frame: HTMLIFrameElement | null,
-  type: WidgetType,
-): PreviewPartId | undefined {
-  if (!frame?.contentWindow || event.source !== frame.contentWindow || event.origin !== 'null') {
-    return undefined;
-  }
-  const data = event.data as { type?: unknown; part?: unknown } | null;
-  return data?.type === INSPECTION_MESSAGE ? previewPartId(data.part, type) : undefined;
+export function inspectedPreviewPart(data: unknown, type: WidgetType): PreviewPartId | undefined {
+  const message = data as { type?: unknown; part?: unknown } | null;
+  return message?.type === INSPECTION_MESSAGE ? previewPartId(message.part, type) : undefined;
 }
 
 /** Only Designer preview documents receive this script. Public markup stays unchanged. */
-export function previewInspectionScript(type: WidgetType): string {
+export function previewInspectionScript(type: WidgetType, parentOrigin: string): string {
   const selectors = previewParts(type).map(({ id, selector }) => [id, selector]);
   return `(() => {
     const type = ${JSON.stringify(INSPECTION_MESSAGE)};
+    const parentOrigin = ${JSON.stringify(parentOrigin).replaceAll('<', '\\u003c')};
     const parts = ${JSON.stringify(selectors)};
     const selectedMarker = 'data-announceit-inspected';
-    let active = false;
     let selected;
-    window.addEventListener('message', (event) => {
-      if (event.source !== window.parent || event.data?.type !== type) return;
-      active = event.data.active === true;
-      if (!active) selected?.removeAttribute(selectedMarker);
-    });
     document.addEventListener('click', (event) => {
-      if (!active || !(event.target instanceof Element)) return;
+      if (!(event.target instanceof Element)) return;
       const element = event.target.closest(parts.map(([, selector]) => selector).join(','));
       if (!element) return;
       const part = parts.find(([, selector]) => element.matches(selector));
@@ -120,7 +103,7 @@ export function previewInspectionScript(type: WidgetType): string {
       selected?.removeAttribute(selectedMarker);
       selected = element;
       selected.setAttribute(selectedMarker, '');
-      window.parent.postMessage({ type, part: part[0] }, '*');
+      window.parent.postMessage({ type, part: part[0] }, parentOrigin);
     }, true);
   })();`;
 }

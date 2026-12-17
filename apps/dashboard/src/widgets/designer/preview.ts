@@ -118,19 +118,23 @@ export function buildPreviewDocument(
   options: {
     readonly openEntries?: boolean;
     readonly siteIsDark?: boolean;
-    readonly inspect?: boolean;
+    readonly inspectionOrigin?: string;
   } = {},
 ): string {
-  const { openEntries = false, siteIsDark, inspect } = options;
+  const { openEntries = false, siteIsDark, inspectionOrigin } = options;
   const css = buildEffectiveCss(config, type);
   const markupOptions: FeedMarkupOptions = {
     feedLabel: 'Preview announcements',
     emptyMessage: 'No published announcements yet.',
   };
-  const markup = buildWidgetMarkup(type, config, announcements, { ...markupOptions, openEntries });
+  const markup = buildWidgetMarkup(type, config, announcements, {
+    ...markupOptions,
+    openEntries: openEntries || Boolean(inspectionOrigin),
+  });
   const behaviorScript =
-    markup.includes('data-announceit-browsing=') ||
-    markup.includes('data-announceit-accordion="single"')
+    !inspectionOrigin &&
+    (markup.includes('data-announceit-browsing=') ||
+      markup.includes('data-announceit-accordion="single"'))
       ? `<script>${WIDGET_BROWSING_SCRIPT};announceitInitBrowsing(document);</script>`
       : '';
   // `customCss` is intentionally previewed through the same sanitizer the
@@ -143,8 +147,10 @@ export function buildPreviewDocument(
     siteIsDark === undefined
       ? ''
       : `body { color: ${siteTextColor}; font-family: Georgia, serif; }`;
-  const inspection = inspect ? `<script>${previewInspectionScript(type)}</script>` : '';
-  const outline = inspect
+  const inspection = inspectionOrigin
+    ? `<script>${previewInspectionScript(type, inspectionOrigin)}</script>`
+    : '';
+  const outline = inspectionOrigin
     ? '[data-announceit-inspected] { outline: 2px solid #3b5bdb; outline-offset: -2px; }'
     : '';
 
@@ -157,7 +163,7 @@ export function buildPreviewDocument(
 ${stylesheet}
 ${outline}</style>
 </head>
-<body>
+<body${inspectionOrigin ? ' data-announceit-inspection' : ''}>
 ${markup}
 ${behaviorScript}
 ${inspection}

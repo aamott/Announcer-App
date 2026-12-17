@@ -105,7 +105,7 @@ test.describe('widget designer route', () => {
     await clickRadioLabel(authedPage, '</> Code');
     await authedPage.getByLabel('CSS help', { exact: true }).click();
     await authedPage.getByRole('button', { name: 'Inspect preview' }).click();
-    const heading = frame.locator('.announceit-widget h3').first();
+    const heading = frame.locator('body[data-announceit-inspection] .announceit-widget h3').first();
     await heading.click();
     await expect(heading).toHaveAttribute('data-announceit-inspected', '');
     await expect(authedPage.getByRole('combobox', { name: 'Widget part' })).toHaveValue('heading');
@@ -116,7 +116,7 @@ test.describe('widget designer route', () => {
       'srcdoc',
       expect.stringContaining('/* Add styles here */'),
     );
-    await expect(heading).not.toHaveAttribute('data-announceit-inspected');
+    await expect(frame.locator('body')).not.toHaveAttribute('data-announceit-inspection');
   });
 
   test('downloads a working offline preview and imports CSS for review', async ({

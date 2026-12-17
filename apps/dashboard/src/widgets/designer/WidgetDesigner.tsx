@@ -134,7 +134,7 @@ export function WidgetDesigner({
     visualViewportHeight !== null &&
     window.innerHeight - visualViewportHeight > 100;
   const compactCodeKeyboard = mode === 'code' && codePanel === 'overrides' && keyboardOpen;
-  const previewInspecting = canEdit && mode === 'code' && !keyboardOpen && inspecting;
+  const previewInspecting = canEdit && mode === 'code' && inspecting;
 
   const dirty = designer.dirty;
   const draftRef = useRef(designer.draft);
