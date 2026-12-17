@@ -69,6 +69,17 @@ export function composeCss(tokens: Record<string, string>, customCss: string | n
   return custom.length > 0 ? `${block}\n\n${custom}\n` : `${block}\n`;
 }
 
+/** Updates the generated block in place so visual edits preserve the authored buffer. */
+export function replaceManagedTokens(source: string, tokens: Record<string, string>): string {
+  const start = source.indexOf(TOKENS_START);
+  const end = source.indexOf(TOKENS_END, start + TOKENS_START.length);
+  const block = tokensToBlock(tokens);
+  if (start === -1 || end === -1) {
+    return source ? `${block}\n\n${source}` : `${block}\n`;
+  }
+  return `${source.slice(0, start)}${block}${source.slice(end + TOKENS_END.length)}`;
+}
+
 /**
  * Parses CSS variable declarations from a managed-block body into token
  * overrides, keeping only variables that map to a known token.

@@ -25,6 +25,19 @@ test.describe('widget designer route', () => {
     await expect(authedPage.getByTitle('Widget preview')).toBeVisible();
     await expect(authedPage.getByText(/^\d+px frame$/)).toBeVisible();
 
+    await clickRadioLabel(authedPage, 'Layout');
+    await expect(authedPage.getByLabel('Include up to')).toBeVisible();
+    await clickRadioLabel(authedPage, 'Text');
+    await expect(authedPage.getByLabel('Font family')).toBeVisible();
+    await clickRadioLabel(authedPage, 'Spacing');
+    await expect(authedPage.getByLabel('Corner radius value')).toBeVisible();
+    await clickRadioLabel(authedPage, 'Colors');
+    await authedPage.getByRole('button', { name: 'Edit CSS', exact: true }).click();
+    await expect(authedPage.getByRole('radio', { name: 'Overrides' })).toBeChecked();
+    await clickRadioLabel(authedPage, 'Design');
+    await expect(authedPage.getByRole('radio', { name: 'Colors' })).toBeChecked();
+
+    await clickRadioLabel(authedPage, 'Theme');
     await clickRadioLabel(authedPage, 'Minimal');
     await expect(authedPage.getByText('Unsaved changes')).toBeVisible();
 
@@ -121,6 +134,15 @@ test.describe('widget designer route', () => {
   }) => {
     await authedPage.setViewportSize({ width: 390, height: 844 });
     await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
+    await clickRadioLabel(authedPage, 'Spacing');
+    const radius = authedPage.getByLabel('Corner radius value');
+    await radius.focus();
+    await resizeVisualViewport(440);
+    const customize = authedPage.getByRole('group', { name: 'Customize widget' });
+    await expect(customize).toBeHidden();
+    await expect(radius).toBeFocused();
+    await resizeVisualViewport(844);
+    await expect(customize).toBeVisible();
     await authedPage.getByRole('button', { name: /switch to Code mode/i }).click();
     await clickRadioLabel(authedPage, 'Overrides');
 

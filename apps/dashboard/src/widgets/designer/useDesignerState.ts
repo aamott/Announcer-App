@@ -18,7 +18,7 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { resolveIncludeUpTo, type WidgetConfig } from '@announceit/types';
-import { composeCss, decomposeCss } from './codeSync.js';
+import { composeCss, decomposeCss, replaceManagedTokens } from './codeSync.js';
 import { getDesignPatch, type WidgetDesignPatch } from './config.js';
 
 /** Imperative surface returned by {@link useDesignerState}. */
@@ -56,26 +56,27 @@ export interface DesignerState {
  *
  * @param initial - The widget's currently-saved {@link WidgetConfig}.
  */
+function editingState(draft: WidgetConfig) {
+  return { draft, cssText: composeCss(draft.tokens, draft.customCss) };
+}
+
 export function useDesignerState(initial: WidgetConfig): DesignerState {
   const [saved, setSaved] = useState<WidgetConfig>(initial);
-  const [draft, setDraft] = useState<WidgetConfig>(initial);
-  const [cssText, setCssTextRaw] = useState<string>(() =>
-    composeCss(initial.tokens, initial.customCss),
-  );
+  const [{ draft, cssText }, setEditing] = useState(() => editingState(initial));
 
   const setThemeId = useCallback((themeId: string) => {
-    setDraft((prev) => ({ ...prev, themeId }));
+    setEditing((prev) => ({ ...prev, draft: { ...prev.draft, themeId } }));
   }, []);
 
   const setPresentation = useCallback((patch: Partial<WidgetConfig>) => {
-    setDraft((prev) => ({
-      ...prev,
-      ...patch,
-      // The first presentation edit materializes the legacy maxItems migration
-      // input into the new Designer-owned field without making a merely-opened
-      // designer dirty.
-      includeUpTo: patch.includeUpTo ?? resolveIncludeUpTo({ ...prev, ...patch }),
-    }));
+    setEditing((prev) => {
+      const draft = { ...prev.draft, ...patch };
+      // Materialize the legacy count only when the user edits presentation.
+      return {
+        ...prev,
+        draft: { ...draft, includeUpTo: patch.includeUpTo ?? resolveIncludeUpTo(draft) },
+      };
+    });
   }, []);
 
   /**
@@ -85,10 +86,10 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
    */
   const mutateTokens = useCallback(
     (mutate: (tokens: Record<string, string>) => Record<string, string>) => {
-      setDraft((prev) => {
-        const tokens = mutate({ ...prev.tokens });
-        setCssTextRaw(composeCss(tokens, prev.customCss));
-        return { ...prev, tokens };
+      setEditing((prev) => {
+        const tokens = mutate({ ...prev.draft.tokens });
+        const cssText = replaceManagedTokens(prev.cssText, tokens);
+        return { draft: { ...prev.draft, tokens }, cssText };
       });
     },
     [],
@@ -116,21 +117,18 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
   }, [mutateTokens]);
 
   const setCssText = useCallback((text: string) => {
-    setCssTextRaw(text);
     // Code -> Design: recover tokens + custom CSS without rewriting `text`.
     const { tokens, customCss } = decomposeCss(text);
-    setDraft((prev) => ({ ...prev, tokens, customCss }));
+    setEditing((prev) => ({ draft: { ...prev.draft, tokens, customCss }, cssText: text }));
   }, []);
 
   const reset = useCallback(() => {
-    setDraft(saved);
-    setCssTextRaw(composeCss(saved.tokens, saved.customCss));
+    setEditing(editingState(saved));
   }, [saved]);
 
   const commit = useCallback((config: WidgetConfig) => {
     setSaved(config);
-    setDraft(config);
-    setCssTextRaw(composeCss(config.tokens, config.customCss));
+    setEditing(editingState(config));
   }, []);
 
   const patch = useMemo(() => getDesignPatch(saved, draft), [saved, draft]);

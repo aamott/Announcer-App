@@ -1,5 +1,7 @@
 # Widget Designer — Layout Exploration (Surface #6, P2)
 
+The layout exploration below records earlier decisions. The current button-based Design workflow is specified in [UI Design — Widgets](../features/ui-design-widgets.md#widget-designer).
+
 > ## Decided direction (owner-approved)
 >
 > - The designer is a **dedicated full-screen ROUTE** — `/widgets/:id/design` — **not a modal**. This is Approach A below; the spec'd full-screen modal (and Approach B) is rejected.

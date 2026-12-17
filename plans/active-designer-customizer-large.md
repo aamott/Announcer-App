@@ -1,11 +1,11 @@
-# Epic: Placement-first widget customizer
+# Epic: Widget customizer
 
 - **Target:** hosted development after the designer design revision
 - **Depends on:** the approved direction in `plans/ui-overhaul/05-designer.md`
 
 ## Decisions
 
-The designer is organized **where → shape → browsing → style**. It owns layout-facing item count through **include up to** and **visible at once**; legacy `maxItems` remains a migration input, while backend validation and payload-size guardrails remain authoritative. Settings keeps only a read-only count summary/deep link.
+The designer opens on Theme and offers **Theme, Layout, Colors, Text, and Spacing** buttons beside the preview. Layout owns **include up to**, **visible at once**, and browsing behavior. Legacy `maxItems` remains a migration input, and backend validation and payload-size guardrails remain authoritative. Settings keeps a read-only count summary and deep link.
 
 Stage 1 implements truthful inline placement only. Runtime-controlled top/bottom bars and floating corner shells remain separate work because ownership of snippet behavior, collisions, dismissal memory, and frequency rules are explicit open design questions. Ticker/marquee is excluded. Auto-rotate is advanced-only, off by default, never the only navigation, pauses on hover/focus, and respects reduced motion.
 
@@ -15,6 +15,7 @@ Mobile uses fixed visual-viewport regions rather than a scrolling page around sc
 
 - `plan:placement-first-customizer` — active Stage 1 implementation
 - `plan:widget-css-workbench` — completed applied CSS inspection and offline preview workflow
+- `plan:design-code-workflow` — completed direct design controls and shared CSS editing workflow
 - `plan:runtime-shell-placement` — pending Stage 2 shell placement after open questions are ruled
 
 ## Acceptance

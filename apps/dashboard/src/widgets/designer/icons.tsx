@@ -57,14 +57,6 @@ export function MobileIcon(props: IconProps) {
   );
 }
 
-export function CodeIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M7 6.5 3.5 10 7 13.5M13 6.5 16.5 10 13 13.5" />
-    </Svg>
-  );
-}
-
 export function SaveIcon(props: IconProps) {
   return (
     <Svg {...props}>
