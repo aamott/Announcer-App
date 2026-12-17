@@ -12,6 +12,8 @@ Prioritize dependency health, backend safety, focused refactors, and code qualit
 
 New feature implementation stays queued until this maintenance pass is reviewed with the user. Existing security-hardening work remains governed by `plan:phase1-hardening`.
 
+The current delivery follow-up is `plan:compact-widget-delivery`.
+
 ## Completion
 
 - The selected dependency updates are complete and repository verification is green.

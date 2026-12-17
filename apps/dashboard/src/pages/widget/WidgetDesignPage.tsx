@@ -21,7 +21,7 @@ export function WidgetDesignPage() {
   const { widgetId = '' } = useParams();
   return (
     <WidgetRoleProvider widgetId={widgetId}>
-      <WidgetDesignBody widgetId={widgetId} />
+      <WidgetDesignBody key={widgetId} widgetId={widgetId} />
     </WidgetRoleProvider>
   );
 }

@@ -201,6 +201,7 @@ describe('widget serving path PostgREST cost', () => {
       outcome: 'restricted',
       duration_ms: expect.any(Number),
       sample_rate: 0.01,
+      payload_format: 'legacy',
     });
   });
 
@@ -235,7 +236,7 @@ describe('widget serving path PostgREST cost', () => {
     vi.mocked(Math.random).mockReturnValue(0);
     stubServingPath({ viewCount: 0 });
     const context = ctx();
-    const request = new Request(`https://widgets.test/widget/${SAMPLED_WIDGET_ID}`, {
+    const request = new Request(`https://widgets.test/widget/${SAMPLED_WIDGET_ID}?v=2`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
     });
     await worker.fetch(request, env, context);
@@ -253,6 +254,7 @@ describe('widget serving path PostgREST cost', () => {
         outcome,
         duration_ms: expect.any(Number),
         sample_rate: 0.01,
+        ...(operation === 'billing_read' && { payload_format: 'rendered' }),
       });
     }
   });
@@ -280,6 +282,7 @@ describe('widget serving path PostgREST cost', () => {
         outcome,
         duration_ms: expect.any(Number),
         sample_rate: 1,
+        ...(operation === 'billing_read' && { payload_format: 'legacy' }),
       });
     }
   });

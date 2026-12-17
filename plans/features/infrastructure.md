@@ -13,7 +13,7 @@ See `DEPLOYMENT.md` for production runbook.
 
 ## Caching (widget runtime)
 
-**Shared/edge caching of widget payloads is deliberately OFF** — a shared cache hit would serve content with no billable view recorded and could poison the restricted state across the cap transition. Only the embed script itself is edge-cached.
+Public widget payloads use private browser caching. Serving a public response from a shared cache would bypass the live billing check. The embed script can be cached publicly. After lifecycle, domain, and billing checks pass, the Worker can reuse an internal rendered content snapshot keyed by widget, content revision, and deployment. The unversioned and compact payloads share that snapshot. A snapshot hit still runs view metering and stops at the next content transition.
 
 Normal active/restricted payload responses: `Cache-Control: private, max-age=30` — per-browser HTTP cache is the billing-correctness mechanism (a cached serve is not billable). No stale-while-revalidate: SWR would serve stale announcements and bypass billing. Lifecycle-unavailable responses are `Cache-Control: no-store` because they contain no reusable content value and lifecycle transitions must not become pinned.
 
@@ -25,7 +25,7 @@ The runtime schedules first-serve evidence only for widgets without a recorded t
 
 Sentry: dashboard errors, widget runtime errors, API failures.
 
-The widget runtime emits structured `widget_billing` events to Workers Logs. Billing-read, announcement-read, and usage-write successes are sampled at 1%. Fail-open decisions and failed usage writes emit warnings with application sampling disabled. The records contain operation outcomes and durations. Configure and test the Cloudflare monitors using `DEPLOYMENT.md`.
+The widget runtime emits structured `widget_billing` events to Workers Logs. Billing-read, announcement-read, and usage-write successes are sampled at 1%. Fail-open decisions and failed usage writes emit warnings with application sampling disabled. The records contain operation outcomes and durations. The billing-read event includes the resolved payload format for rollout monitoring. Configure and test the Cloudflare monitors using `DEPLOYMENT.md`.
 
 ## Phase 2
 
