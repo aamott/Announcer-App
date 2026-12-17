@@ -32,8 +32,8 @@ import type { WidgetDesignPatch } from './config.js';
 import { useDesignerState } from './useDesignerState.js';
 import { selectPreviewAnnouncements, type PreviewViewport } from './preview.js';
 import { usePreviewPreferences } from './previewPreferences.js';
-import { cssIssueSummary } from './cssValidation.js';
-import { composeCss } from './codeSync.js';
+import { composeCss, managedTokenOffset } from './codeSync.js';
+import { editCssOverride } from './cssOverrides.js';
 import { downloadLocalDesign, readLocalDesign } from './downloadPreview.js';
 import { useMediaQuery } from './useMediaQuery.js';
 import { CodeTools } from './CodeTools.js';
@@ -51,37 +51,11 @@ export interface WidgetDesignerProps {
   readonly onSave: (patch: WidgetDesignPatch, reviewed?: WidgetConfig) => Promise<WidgetConfig>;
 }
 
-const CODE_WARNING_STORAGE_KEY = 'announceit.designer.code-warning-dismissed';
-
 // Monaco is large even when self-hosted; design-mode users should not download
 // it until they explicitly open Code mode.
 const LazyCodeEditor = lazy(() =>
   import('./CodeEditor.js').then((module) => ({ default: module.CodeEditor })),
 );
-
-function sessionStorageOrNull(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readCodeWarningDismissed(): boolean {
-  try {
-    return sessionStorageOrNull()?.getItem(CODE_WARNING_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function persistCodeWarningDismissed(): void {
-  try {
-    sessionStorageOrNull()?.setItem(CODE_WARNING_STORAGE_KEY, 'true');
-  } catch (error) {
-    console.warn('Unable to remember designer CSS warning dismissal.', error);
-  }
-}
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Failed to save changes.';
@@ -141,20 +115,21 @@ export function WidgetDesigner({
   const [notice, setNotice] = useState<string | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [previewWithoutCustomCss, setPreviewWithoutCustomCss] = useState(false);
-  const [codeWarningDismissed, setCodeWarningDismissed] = useState(readCodeWarningDismissed);
   const codeEditorRef = useRef<CodeEditorHandle | null>(null);
   const previewFile = useRef<HTMLInputElement | null>(null);
   const [reviewedConfig, setReviewedConfig] = useState<WidgetConfig | null>(null);
   const [codePanel, setCodePanel] = useState<'current' | 'overrides'>('current');
   const [openedOverrides, setOpenedOverrides] = useState(false);
+  const [codeLocation, setCodeLocation] = useState<{ offset: number } | null>(null);
   const preferences = usePreviewPreferences(user?.id ?? null);
   const compactViewport = useMediaQuery('(max-width: 1023px)');
   const visualViewportHeight = useVisualViewportHeight(compactViewport);
   const keyboardOpen =
     compactViewport &&
     visualViewportHeight !== null &&
-    visualViewportHeight < window.innerHeight * 0.75;
+    window.innerHeight - visualViewportHeight > 100;
   const compactCodePreview = compactViewport && mode === 'code';
+  const compactCodeKeyboard = compactCodePreview && codePanel === 'overrides' && keyboardOpen;
   const compactDesignKeyboard = compactViewport && mode === 'design' && keyboardOpen;
 
   const dirty = designer.dirty;
@@ -193,7 +168,6 @@ export function WidgetDesigner({
     () => (previewWithoutCustomCss ? { ...designer.draft, customCss: null } : designer.draft),
     [designer.draft, previewWithoutCustomCss],
   );
-  const cssIssue = useMemo(() => cssIssueSummary(designer.cssText), [designer.cssText]);
   const savedDesign = { id: widgetId, type: widgetType, config: designer.saved };
 
   async function downloadLocalPreview() {
@@ -226,8 +200,29 @@ export function WidgetDesigner({
     }
   }
 
+  function showCodeLocation(offset: number) {
+    showCodePanel('overrides');
+    setCodeLocation({ offset });
+  }
+
+  function editRule(prelude: string, rule: string) {
+    const edit = editCssOverride(designer.cssText, prelude, rule);
+    if (edit.source !== designer.cssText) designer.setCssText(edit.source);
+    showCodeLocation(edit.offset);
+  }
+
+  function editToken(key: string, value: string) {
+    const existing = Object.hasOwn(designer.draft.tokens, key);
+    const source = existing
+      ? designer.cssText
+      : composeCss({ ...designer.draft.tokens, [key]: value }, designer.draft.customCss);
+    if (!existing) designer.setToken(key, value);
+    showCodeLocation(managedTokenOffset(source, key));
+  }
+
   function showCodePanel(panel: 'current' | 'overrides') {
     setCodePanel(panel);
+    setCodeLocation(null);
     if (panel === 'overrides') setOpenedOverrides(true);
   }
 
@@ -283,7 +278,7 @@ export function WidgetDesigner({
   // visual-viewport compositions are inconsistent. Reassert proximity after a
   // keyboard resize without remounting the editor or losing selection state.
   useEffect(() => {
-    if (!compactViewport || visualViewportHeight === null) return;
+    if (!compactViewport || compactCodePreview || visualViewportHeight === null) return;
     const active = document.activeElement;
     if (
       active instanceof HTMLElement &&
@@ -291,7 +286,7 @@ export function WidgetDesigner({
     ) {
       active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
-  }, [compactViewport, visualViewportHeight]);
+  }, [compactCodePreview, compactViewport, visualViewportHeight]);
 
   const requestDiscard = useCallback(() => {
     if (dirty) setDiscardOpen(true);
@@ -304,11 +299,6 @@ export function WidgetDesigner({
     setError(null);
     setNotice(null);
   }, [designer]);
-
-  const dismissCodeWarning = useCallback(() => {
-    persistCodeWarningDismissed();
-    setCodeWarningDismissed(true);
-  }, []);
 
   const asideWidth = mode === 'code' ? 'lg:w-120' : 'lg:w-84 xl:w-90';
   let compactAsideSize = 'max-lg:min-h-0 max-lg:flex-1';
@@ -355,19 +345,32 @@ export function WidgetDesigner({
         />
       )}
       {reviewedConfig && dirty && (
-        <div className="border-b border-border px-3 py-2 text-caption" role="status">
+        <div
+          className={
+            compactCodeKeyboard ? 'sr-only' : 'border-b border-border px-3 py-2 text-caption'
+          }
+          role="status"
+        >
           Review the imported CSS in the preview before saving.
           {active && ' Saving updates the live widget.'}
         </div>
       )}
 
       {error ? (
-        <div className="border-b border-border bg-canvas px-3 py-2 md:px-4">
+        <div
+          className={
+            compactCodeKeyboard ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
+          }
+        >
           <StatusMessage tone="error">{error}</StatusMessage>
         </div>
       ) : null}
       {notice && !dirty ? (
-        <div className="border-b border-border bg-canvas px-3 py-2 md:px-4">
+        <div
+          className={
+            compactCodeKeyboard ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
+          }
+        >
           <StatusMessage tone="success">{notice}</StatusMessage>
         </div>
       ) : null}
@@ -382,6 +385,7 @@ export function WidgetDesigner({
                 lg:order-1 lg:min-h-0 lg:shrink-0 lg:overflow-hidden lg:border-t-0 lg:border-r
               `,
               asideWidth,
+              compactCodeKeyboard && 'border-t-0',
             )}
             aria-label={mode === 'code' ? 'Custom CSS editor' : 'Design controls'}
           >
@@ -399,51 +403,15 @@ export function WidgetDesigner({
               />
             ) : (
               <>
-                {!codeWarningDismissed ? (
-                  <div
-                    className="
-                      flex items-start gap-2 border-b border-warning bg-surface px-3 py-2.5
-                    "
-                  >
-                    <span className="mt-0.5 font-semibold text-warning" aria-hidden="true">
-                      ⚠
-                    </span>
-                    <p className="m-0 flex-1 text-micro text-muted">
-                      <strong className="font-semibold text-foreground">
-                        Custom CSS applies to your live embed after save.
-                      </strong>{' '}
-                      It is sanitized server-side, but broken CSS can hide your widget. The token
-                      block at the top is generated — editing the Design controls rewrites it.
-                    </p>
-                    <button
-                      type="button"
-                      className="
-                        shrink-0 cursor-pointer rounded-control px-1 text-caption text-muted
-                        hover:text-foreground
-                      "
-                      aria-label="Dismiss custom CSS warning"
-                      onClick={dismissCodeWarning}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ) : null}
                 <CodeTools
                   config={designer.draft}
                   widgetType={widgetType}
                   panel={codePanel}
                   onPanelChange={showCodePanel}
-                  onEdit={(text) => {
-                    designer.setCssText(`${designer.cssText}\n${text}`);
-                    showCodePanel('overrides');
-                    requestAnimationFrame(() => codeEditorRef.current?.focus());
-                  }}
-                  onEditToken={(key, value) => {
-                    designer.setToken(key, value);
-                    showCodePanel('overrides');
-                    requestAnimationFrame(() => codeEditorRef.current?.focus());
-                  }}
+                  onEdit={editRule}
+                  onEditToken={editToken}
                   onInsert={(text) => codeEditorRef.current?.insertText(text)}
+                  hidden={compactCodeKeyboard}
                 />
                 {openedOverrides && (
                   <div
@@ -455,6 +423,8 @@ export function WidgetDesigner({
                       <LazyCodeEditor
                         ref={codeEditorRef}
                         cssText={designer.cssText}
+                        compact={compactCodeKeyboard}
+                        location={codeLocation}
                         autoFocus={codePanel === 'overrides'}
                         onCssChange={designer.setCssText}
                         onSave={() => void handleSave()}
@@ -462,42 +432,6 @@ export function WidgetDesigner({
                     </Suspense>
                   </div>
                 )}
-                <div
-                  className="
-                    border-t border-border bg-surface px-3 py-2.5
-                    max-lg:order-first max-lg:border-t-0 max-lg:border-b
-                  "
-                >
-                  {cssIssue ? (
-                    <div className="flex items-center gap-2 text-micro" role="status">
-                      <span className="font-semibold text-danger" aria-hidden="true">
-                        ⚠
-                      </span>
-                      <span className="font-semibold text-danger">{cssIssue.split(' — ')[0]}</span>
-                      <span className="text-muted">
-                        — browsers will ignore the broken parts. Save is not blocked.
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-micro text-muted">
-                      CSS checked locally — save is never blocked by this advisory check.
-                    </div>
-                  )}
-                  <label
-                    className="
-                      mt-2 flex cursor-pointer items-center gap-2 text-caption text-foreground
-                    "
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={previewWithoutCustomCss}
-                      onChange={(event) => setPreviewWithoutCustomCss(event.target.checked)}
-                    />
-                    Preview without custom CSS
-                    <span className="text-micro text-muted">— bisect CSS vs content</span>
-                  </label>
-                </div>
               </>
             )}
           </aside>

@@ -18,7 +18,7 @@ describe('codeSync — config <-> code', () => {
   it('emits an empty managed block when there are no overrides', () => {
     const css = composeCss({}, null);
     expect(css).toContain(TOKENS_START);
-    expect(css).toContain(':root {');
+    expect(css).not.toContain(':root {');
     expect(css).not.toContain('--aw-');
   });
 

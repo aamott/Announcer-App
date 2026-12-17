@@ -10,6 +10,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
+import { MarkerSeverity } from 'monaco-editor';
 import type * as Monaco from 'monaco-editor';
 import './monacoSetup.js';
 import { useMediaQuery } from './useMediaQuery.js';
@@ -21,12 +22,24 @@ export interface CodeEditorProps {
   /** Ctrl/Cmd+S muscle memory inside Monaco triggers the same explicit Save. */
   readonly onSave: () => void;
   readonly autoFocus?: boolean;
+  readonly location?: { readonly offset: number } | null;
+  readonly compact?: boolean;
 }
 
 /** Imperative insertion surface used by the selector reference. */
 export interface CodeEditorHandle {
   readonly insertText: (text: string) => void;
-  readonly focus: () => void;
+}
+
+function reveal(editor: Monaco.editor.IStandaloneCodeEditor, position: Monaco.IPosition): void {
+  editor.setPosition(position);
+  editor.revealPositionInCenterIfOutsideViewport(position);
+  editor.focus();
+}
+
+function revealOffset(editor: Monaco.editor.IStandaloneCodeEditor, offset: number): void {
+  const position = editor.getModel()?.getPositionAt(offset);
+  if (position) reveal(editor, position);
 }
 
 const MONACO_OPTIONS = {
@@ -64,20 +77,21 @@ function useDashboardDarkMode(): boolean {
 }
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { cssText, onCssChange, onSave, autoFocus },
+  { cssText, onCssChange, onSave, autoFocus, location, compact },
   ref,
 ) {
   const dark = useDashboardDarkMode();
   const saveRef = useRef(onSave);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const [issue, setIssue] = useState<Monaco.editor.IMarker>();
   useEffect(() => {
     saveRef.current = onSave;
   }, [onSave]);
+  useEffect(() => {
+    if (location && editorRef.current) revealOffset(editorRef.current, location.offset);
+  }, [location]);
 
   useImperativeHandle(ref, () => ({
-    focus() {
-      editorRef.current?.focus();
-    },
     insertText(text) {
       const editor = editorRef.current;
       if (!editor) return;
@@ -91,7 +105,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   const handleMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
-    if (autoFocus) editor.focus();
+    if (location) revealOffset(editor, location.offset);
+    else if (autoFocus) editor.focus();
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current());
     const completions = monaco.languages.registerCompletionItemProvider('css', {
       triggerCharacters: ['-'],
@@ -145,9 +160,30 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
           value={cssText}
           options={MONACO_OPTIONS}
           onMount={handleMount}
+          onValidate={(markers) =>
+            setIssue(markers.find((marker) => marker.severity === MarkerSeverity.Error))
+          }
           onChange={(value) => onCssChange(value ?? '')}
         />
       </div>
+      {issue && !compact && (
+        <div className="shrink-0 border-t border-border px-3 py-1.5 text-caption" role="status">
+          <button
+            type="button"
+            className="cursor-pointer text-danger underline"
+            onClick={() => {
+              if (editorRef.current) {
+                reveal(editorRef.current, {
+                  lineNumber: issue.startLineNumber,
+                  column: issue.startColumn,
+                });
+              }
+            }}
+          >
+            Line {issue.startLineNumber}, column {issue.startColumn}. {issue.message}
+          </button>
+        </div>
+      )}
     </div>
   );
 });

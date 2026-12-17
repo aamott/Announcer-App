@@ -12,15 +12,17 @@ import {
 } from '@announceit/widget-renderer';
 import { hostCssRiskSummary } from './cssValidation.js';
 import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
+import { cssBlocks } from './cssOverrides.js';
 
 export interface CodeToolsProps {
   readonly config: WidgetConfig;
   readonly widgetType: WidgetType;
   readonly onInsert: (text: string) => void;
-  readonly onEdit: (text: string) => void;
+  readonly onEdit: (prelude: string, rule: string) => void;
   readonly onEditToken: (key: string, value: string) => void;
   readonly panel: 'current' | 'overrides';
   readonly onPanelChange: (panel: 'current' | 'overrides') => void;
+  readonly hidden?: boolean;
 }
 
 const SELECTOR_REFERENCE = [
@@ -39,22 +41,6 @@ function snippetFor(selector: string): string {
   return `${selector} {\n  \n}\n`;
 }
 
-/** Split the renderer's built-in CSS at complete blocks, including grouped rules. */
-function layoutRules(css: string): string[] {
-  const rules: string[] = [];
-  let start = 0;
-  let depth = 0;
-  for (let index = 0; index < css.length; index += 1) {
-    if (css[index] === '{') depth += 1;
-    if (css[index] !== '}') continue;
-    depth -= 1;
-    if (depth !== 0) continue;
-    rules.push(css.slice(start, index + 1).trim());
-    start = index + 1;
-  }
-  return rules;
-}
-
 /** Current CSS and the insertion reference used by the Overrides pane. */
 export function CodeTools({
   config,
@@ -64,6 +50,7 @@ export function CodeTools({
   onEditToken,
   panel,
   onPanelChange,
+  hidden,
 }: CodeToolsProps) {
   const [referenceOpen, setReferenceOpen] = useState(false);
   const hostWarning = hostCssRiskSummary(config.customCss);
@@ -72,6 +59,7 @@ export function CodeTools({
 
   return (
     <div
+      hidden={hidden}
       className={cn(
         'border-b border-border bg-surface',
         panel === 'current' && 'flex min-h-0 flex-1 flex-col',
@@ -119,14 +107,16 @@ export function CodeTools({
           </section>
           <section aria-label="Built-in layout rules">
             <h3 className="mt-3 text-caption font-semibold">Built-in layout rules</h3>
-            {layoutRules(sections.layout).map((rule) => (
-              <div key={rule} className="border-b border-border py-2">
-                <pre className="overflow-auto font-mono text-micro whitespace-pre-wrap">{rule}</pre>
+            {cssBlocks(sections.layout).map(({ prelude, offset, end }) => (
+              <div key={offset} className="border-b border-border py-2">
+                <pre className="overflow-auto font-mono text-micro whitespace-pre-wrap">
+                  {sections.layout.slice(offset, end)}
+                </pre>
                 <button
                   type="button"
                   className="cursor-pointer text-micro font-semibold text-primary underline"
-                  aria-label={`Edit override for ${rule.slice(0, rule.indexOf('{')).trim()}`}
-                  onClick={() => onEdit(`${rule}\n`)}
+                  aria-label={`Edit override for ${prelude}`}
+                  onClick={() => onEdit(prelude, sections.layout.slice(offset, end))}
                 >
                   Edit override
                 </button>
