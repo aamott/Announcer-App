@@ -107,11 +107,13 @@ describe('embed loader execution', () => {
   });
 
   it('mounts the server-rendered CSS + markup contract verbatim', async () => {
-    stubFetchOnce(contentPayload());
+    const { widgetId, rendered, cacheTtlSeconds } = contentPayload();
+    stubFetchOnce({ widgetId, rendered, cacheTtlSeconds });
     const mount = mountEl();
     runScript();
     await flush();
 
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('https://widgets.test/widget/widget-1?v=2');
     expect(mount.getAttribute('data-announceit-state')).toBe('content');
     const style = mount.querySelector('style');
     expect(style?.textContent).toBe(buildEffectiveCss(config));

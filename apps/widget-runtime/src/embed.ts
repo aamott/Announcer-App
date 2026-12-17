@@ -1,3 +1,4 @@
+import { RENDERED_WIDGET_PAYLOAD_VERSION } from '@announceit/types';
 import { WIDGET_BROWSING_SCRIPT } from '@announceit/widget-renderer';
 
 /**
@@ -143,7 +144,7 @@ export function embedScript(widgetId: string, origin: string): string {
   status(mount, 'loading', 'Loading widget…', 'status', true);
   var cached=fromCache();
   if(cached){ render(cached, mount); }
-  fetch(ORIGIN+'/widget/'+WIDGET_ID).then(function(r){
+  fetch(ORIGIN+'/widget/'+WIDGET_ID+'?v=${RENDERED_WIDGET_PAYLOAD_VERSION}').then(function(r){
     if(!r.ok){ throw new Error('Widget payload request failed: '+r.status); }
     return r.json();
   }).then(function(data){

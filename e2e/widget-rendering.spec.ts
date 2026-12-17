@@ -68,6 +68,15 @@ test.describe('Critical Path 4 — Widget Rendering', () => {
       expect(payload.rendered?.markup).not.toContain('Product Launch');
       expect(payload.rendered?.markup).not.toContain('Expired Promo');
       expect(payload.rendered?.markup).not.toContain('Quiet Draft');
+
+      const compact = await request.get(`${RUNTIME_URL}/widget/${widgetId}?v=2`);
+      expect(compact.ok()).toBe(true);
+      expect(compact.headers()['cache-control']).toBe(res.headers()['cache-control']);
+      await expect(compact.json()).resolves.toEqual({
+        widgetId,
+        rendered: payload.rendered,
+        cacheTtlSeconds: payload.cacheTtlSeconds,
+      });
     } finally {
       await deleteAuthUser(ownerId);
     }
@@ -104,7 +113,7 @@ test('isolates built-in styles across embeds and inherits styles from the host',
   );
   let views = 0;
   await page.route(`${origin}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
+    const { pathname, search } = new URL(route.request().url());
     if (pathname === '/') {
       await route.fulfill({
         contentType: 'text/html',
@@ -114,6 +123,7 @@ test('isolates built-in styles across embeds and inherits styles from the host',
       });
       return;
     }
+    expect(search).toBe('?v=2');
     views++;
     await route.fulfill({ json: { rendered: pathname.endsWith('/match') ? shared : sidebar } });
   });

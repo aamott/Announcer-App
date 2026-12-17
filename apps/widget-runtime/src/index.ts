@@ -7,7 +7,7 @@
  * loader are in place. WP-12 wires real Supabase reads + usage persistence and
  * WP-15 adds fraud guards.
  */
-import { normalizeEmbedDomain } from '@announceit/types';
+import { normalizeEmbedDomain, RENDERED_WIDGET_PAYLOAD_VERSION } from '@announceit/types';
 import type { Env } from './env.js';
 import { resolveRoute } from './router.js';
 import {
@@ -88,6 +88,8 @@ export default {
           return preflight();
 
         case 'widget': {
+          const format =
+            url.searchParams.get('v') === RENDERED_WIDGET_PAYLOAD_VERSION ? 'rendered' : 'legacy';
           const result = await loadWidgetServingState(env, route.widgetId);
           if (result.kind === 'missing') return notFound();
 
@@ -131,7 +133,7 @@ export default {
           );
           let billingOutcome: 'allowed' | 'restricted' | 'fail_open' = 'fail_open';
           if (serving) billingOutcome = serving.canServe ? 'allowed' : 'restricted';
-          logBillingOperation('billing_read', billingOutcome, billingStartedAt);
+          logBillingOperation('billing_read', billingOutcome, billingStartedAt, format);
           // First-served instrumentation is shared by both active serve paths:
           // normal content and the restricted active payload. It is out-of-band,
           // idempotent, and requires the browser-embed origin signal; direct
@@ -178,7 +180,10 @@ export default {
               ),
             );
           }
-          return jsonResponse(payload, payload.cacheTtlSeconds);
+          // Both versions reuse the same content snapshot and its capped TTL.
+          const { widgetId, rendered, cacheTtlSeconds } = payload;
+          const body = format === 'rendered' ? { widgetId, rendered, cacheTtlSeconds } : payload;
+          return jsonResponse(body, cacheTtlSeconds);
         }
 
         case 'embed': {
