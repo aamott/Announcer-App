@@ -98,6 +98,24 @@ test.describe('widget designer route', () => {
     }
   });
 
+  test('inserts the selected design token at the desktop editor cursor', async ({ authedPage }) => {
+    await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
+    await clickRadioLabel(authedPage, '</> Code');
+    await clickRadioLabel(authedPage, 'Overrides');
+    await authedPage.locator('.monaco-editor').click({ position: { x: 95, y: 24 } });
+    await authedPage.keyboard.press('ControlOrMeta+End');
+    await authedPage.keyboard.insertText('\n.announceit-widget { color: }');
+    await authedPage.keyboard.press('ArrowLeft');
+    await authedPage
+      .getByRole('combobox', { name: 'Design token variables' })
+      .selectOption('--aw-accent');
+    await authedPage.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect(authedPage.getByTitle('Widget preview')).toHaveAttribute(
+      'srcdoc',
+      expect.stringContaining('.announceit-widget { color: var(--aw-accent)}'),
+    );
+  });
+
   test('gives the editor the space below the preview when the phone keyboard is open', async ({
     authedPage,
   }) => {
@@ -110,8 +128,17 @@ test.describe('widget designer route', () => {
     const preview = authedPage.getByRole('main', { name: 'Preview' });
     const header = authedPage.getByRole('banner');
     const cssView = authedPage.getByRole('group', { name: 'CSS view' });
+    const tokens = authedPage.getByRole('combobox', { name: 'Design token variables' });
+    const help = authedPage.getByLabel('CSS help', { exact: true });
     await expect(editor).toBeVisible();
     await expect(cssView).toBeVisible();
+    await expect(help).toBeVisible();
+    await help.click();
+    await expect(authedPage.getByRole('heading', { name: 'CSS help' })).toBeVisible();
+    await help.click();
+    await tokens.selectOption('--aw-accent');
+    await expect(authedPage.getByText('Headings, links, and navigation accents.')).toBeVisible();
+    await expect(authedPage.getByLabel('Resolved theme value')).toBeVisible();
     expect(await authedPage.getByText(/line \d+, column \d+/i).count()).toBe(0);
     await editor.click({ position: { x: 95, y: 24 } });
     await authedPage.keyboard.press('ControlOrMeta+End');
@@ -130,7 +157,8 @@ test.describe('widget designer route', () => {
     await resizeVisualViewport(440);
     await expect(cssView).toBeHidden();
     await expect(diagnostic).toBeHidden();
-    await expect(authedPage.getByText('CSS reference and compiled output')).toBeHidden();
+    await expect(tokens).toBeHidden();
+    await expect(help).toBeHidden();
     await expect
       .poll(async () => {
         const [top, stage, code] = await Promise.all([
@@ -151,6 +179,7 @@ test.describe('widget designer route', () => {
 
     await resizeVisualViewport(844);
     await expect(cssView).toBeVisible();
+    await expect(tokens).toBeVisible();
     await expect(editor).toBeVisible();
     await expect(diagnostic).toBeVisible();
   });
