@@ -108,7 +108,9 @@ export function WidgetDesigner({
     reload: reloadAnnouncements,
   } = useAnnouncements(widgetId, isFeedWidgetType(widgetType));
 
-  const [viewport, setViewport] = useState<PreviewViewport>('desktop');
+  const compactViewport = useMediaQuery('(max-width: 1023px)');
+  const [viewport, setViewport] = useState<PreviewViewport>(compactViewport ? 'mobile' : 'desktop');
+  const [previewReloadKey, setPreviewReloadKey] = useState(0);
   const [mode, setMode] = useState<EditorMode>('design');
   const [designPanel, setDesignPanel] = useState<DesignPanel>('theme');
   const [saving, setSaving] = useState(false);
@@ -123,15 +125,12 @@ export function WidgetDesigner({
   const [openedOverrides, setOpenedOverrides] = useState(false);
   const [codeLocation, setCodeLocation] = useState<{ offset: number } | null>(null);
   const preferences = usePreviewPreferences(user?.id ?? null);
-  const compactViewport = useMediaQuery('(max-width: 1023px)');
   const visualViewportHeight = useVisualViewportHeight(compactViewport);
   const keyboardOpen =
     compactViewport &&
     visualViewportHeight !== null &&
     window.innerHeight - visualViewportHeight > 100;
-  const compactCodePreview = compactViewport && mode === 'code';
-  const compactCodeKeyboard = compactCodePreview && codePanel === 'overrides' && keyboardOpen;
-  const compactDesignKeyboard = compactViewport && mode === 'design' && keyboardOpen;
+  const compactCodeKeyboard = mode === 'code' && codePanel === 'overrides' && keyboardOpen;
 
   const dirty = designer.dirty;
   const draftRef = useRef(designer.draft);
@@ -279,7 +278,7 @@ export function WidgetDesigner({
   // visual-viewport compositions are inconsistent. Reassert proximity after a
   // keyboard resize without remounting the editor or losing selection state.
   useEffect(() => {
-    if (!compactViewport || compactCodePreview || visualViewportHeight === null) return;
+    if (mode !== 'design' || !keyboardOpen) return;
     const active = document.activeElement;
     if (
       active instanceof HTMLElement &&
@@ -287,7 +286,7 @@ export function WidgetDesigner({
     ) {
       active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
-  }, [compactCodePreview, compactViewport, visualViewportHeight]);
+  }, [mode, keyboardOpen, visualViewportHeight]);
 
   const requestDiscard = useCallback(() => {
     if (dirty) setDiscardOpen(true);
@@ -301,24 +300,15 @@ export function WidgetDesigner({
     setNotice(null);
   }, [designer]);
 
-  const asideWidth = mode === 'code' ? 'lg:w-120' : 'lg:w-84 xl:w-90';
-  let compactAsideSize = 'max-lg:min-h-0 max-lg:flex-1';
-  if (mode === 'design' && !compactDesignKeyboard) compactAsideSize = 'max-lg:h-1/2';
-  let compactPreviewStyle: { height: string; flex: string; minWidth: number } | undefined;
-  if (compactCodePreview) {
-    compactPreviewStyle = { height: 'clamp(64px, 28%, 160px)', flex: '0 0 auto', minWidth: 0 };
-  } else if (compactDesignKeyboard) {
-    compactPreviewStyle = { height: 'clamp(48px, 18%, 96px)', flex: '0 0 auto', minWidth: 0 };
+  function reloadPreview() {
+    setPreviewReloadKey((key) => key + 1);
+    if (isFeedWidgetType(widgetType)) reloadAnnouncements();
   }
 
   return (
     <div
       className="flex h-dvh flex-col overflow-hidden bg-canvas text-foreground"
-      style={
-        compactViewport && visualViewportHeight !== null
-          ? { height: `${visualViewportHeight}px` }
-          : undefined
-      }
+      style={visualViewportHeight !== null ? { height: `${visualViewportHeight}px` } : undefined}
     >
       <DesignerNav
         widgetId={widgetId}
@@ -335,6 +325,11 @@ export function WidgetDesigner({
         active={active}
         onDownloadPreview={() => void downloadLocalPreview()}
         onImportPreview={() => previewFile.current?.click()}
+        viewport={viewport}
+        onViewportChange={setViewport}
+        preferences={preferences}
+        onReloadPreview={reloadPreview}
+        visualViewportHeight={visualViewportHeight}
       />
       {canEdit && (
         <input
@@ -347,9 +342,7 @@ export function WidgetDesigner({
       )}
       {reviewedConfig && dirty && (
         <div
-          className={
-            compactCodeKeyboard ? 'sr-only' : 'border-b border-border px-3 py-2 text-caption'
-          }
+          className={keyboardOpen ? 'sr-only' : 'border-b border-border px-3 py-2 text-caption'}
           role="status"
         >
           Review the imported CSS in the preview before saving.
@@ -360,7 +353,7 @@ export function WidgetDesigner({
       {error ? (
         <div
           className={
-            compactCodeKeyboard ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
+            keyboardOpen ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
           }
         >
           <StatusMessage tone="error">{error}</StatusMessage>
@@ -369,7 +362,7 @@ export function WidgetDesigner({
       {notice && !dirty ? (
         <div
           className={
-            compactCodeKeyboard ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
+            keyboardOpen ? 'sr-only' : 'border-b border-border bg-canvas px-3 py-2 md:px-4'
           }
         >
           <StatusMessage tone="success">{notice}</StatusMessage>
@@ -381,12 +374,11 @@ export function WidgetDesigner({
           <aside
             className={cn(
               `
-                order-2 flex w-full flex-col border-t border-border bg-surface
-                ${compactAsideSize}
-                lg:order-1 lg:min-h-0 lg:shrink-0 lg:overflow-hidden lg:border-t-0 lg:border-r
+                order-2 flex min-h-0 w-full flex-col border-t border-border bg-surface
+                lg:order-1 lg:w-84 lg:shrink-0 lg:overflow-hidden lg:border-t-0 lg:border-r
+                xl:w-120
               `,
-              asideWidth,
-              compactCodeKeyboard && 'border-t-0',
+              keyboardOpen ? 'flex-1 border-t-0' : 'max-lg:h-1/2',
             )}
             aria-label={mode === 'code' ? 'Custom CSS editor' : 'Design controls'}
           >
@@ -405,7 +397,7 @@ export function WidgetDesigner({
                 }}
                 panel={designPanel}
                 onPanelChange={setDesignPanel}
-                compact={compactDesignKeyboard}
+                compact={keyboardOpen}
                 previewWithoutCustomCss={previewWithoutCustomCss}
                 onPresentationChange={designer.setPresentation}
               />
@@ -448,7 +440,7 @@ export function WidgetDesigner({
             className="
               order-2 flex w-full shrink-0 flex-col border-t border-border bg-surface
               lg:order-1 lg:min-h-0 lg:w-84 lg:border-t-0 lg:border-r
-              xl:w-preview-mobile
+              xl:w-120
             "
             aria-label="Read-only design information"
           >
@@ -466,8 +458,8 @@ export function WidgetDesigner({
         )}
 
         <main
-          className="order-1 flex min-w-0 flex-1 flex-col lg:order-2 lg:min-h-0"
-          style={compactPreviewStyle}
+          className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-2"
+          style={keyboardOpen ? { height: 'clamp(64px, 28%, 160px)', flex: 'none' } : undefined}
           aria-label="Preview"
         >
           <WidgetPreview
@@ -475,15 +467,12 @@ export function WidgetDesigner({
             widgetType={widgetType}
             content={previewContent}
             viewport={viewport}
-            onViewportChange={setViewport}
             pageContext={preferences.context}
-            onPageContextChange={preferences.setContext}
             customColor={preferences.customColor}
-            onCustomColorChange={preferences.setCustomColor}
-            compact={compactCodePreview || compactDesignKeyboard}
-            {...(isFeedWidgetType(widgetType) && { onReloadContent: reloadAnnouncements })}
+            reloadKey={previewReloadKey}
+            compact={keyboardOpen}
           />
-          {compactCodePreview ? (
+          {keyboardOpen && (
             <div
               className="shrink-0"
               style={{
@@ -494,7 +483,7 @@ export function WidgetDesigner({
               }}
               aria-hidden="true"
             />
-          ) : null}
+          )}
         </main>
       </div>
 
