@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TOKENS_END, TOKENS_START, composeCss, decomposeCss, isManagedCssVar } from './codeSync.js';
+import {
+  TOKENS_END,
+  TOKENS_START,
+  composeCss,
+  decomposeCss,
+  isManagedCssVar,
+  managedTokenOffset,
+} from './codeSync.js';
 
 describe('codeSync — config <-> code', () => {
   it('composes a managed token block plus custom CSS', () => {
@@ -18,7 +25,7 @@ describe('codeSync — config <-> code', () => {
   it('emits an empty managed block when there are no overrides', () => {
     const css = composeCss({}, null);
     expect(css).toContain(TOKENS_START);
-    expect(css).toContain(':root {');
+    expect(css).not.toContain(':root {');
     expect(css).not.toContain('--aw-');
   });
 
@@ -67,5 +74,14 @@ describe('codeSync — config <-> code', () => {
   it('identifies managed css variables', () => {
     expect(isManagedCssVar('--aw-bg')).toBe(true);
     expect(isManagedCssVar('--made-up')).toBe(false);
+  });
+
+  it('locates the managed declaration and ignores matching variables in authored CSS', () => {
+    const custom = '.announceit-widget { --aw-accent: red; }';
+    const code = composeCss({ accentColor: 'blue' }, custom);
+    expect(code.slice(managedTokenOffset(code, 'accentColor'))).toMatch(/^--aw-accent: blue;/);
+    expect(managedTokenOffset(composeCss({}, custom), 'accentColor')).toBe(0);
+    expect(managedTokenOffset(custom, 'accentColor')).toBe(0);
+    expect(managedTokenOffset(code, 'unknown')).toBe(0);
   });
 });

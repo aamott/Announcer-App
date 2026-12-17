@@ -9,7 +9,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { Announcement, WidgetConfig } from '@announceit/types';
 import { createWidgetDesignPreview, previewJson } from '@announceit/widget-renderer/design-preview';
@@ -24,21 +24,35 @@ vi.mock('../../content/useAnnouncements.js', () => ({
 }));
 
 vi.mock('./monacoSetup.js', () => ({}));
+vi.mock('monaco-editor', () => ({ MarkerSeverity: { Error: 8 } }));
+
+type TestMarker = {
+  severity: number;
+  startLineNumber: number;
+  startColumn: number;
+  message: string;
+};
+let validateCss: ((markers: TestMarker[]) => void) | undefined;
 
 vi.mock('@monaco-editor/react', () => ({
   default: ({
     value,
     onChange,
+    onValidate,
   }: {
     readonly value: string;
     readonly onChange?: (value: string | undefined) => void;
-  }) => (
-    <textarea
-      aria-label="CSS editor"
-      value={value}
-      onChange={(event) => onChange?.(event.target.value)}
-    />
-  ),
+    readonly onValidate?: (markers: TestMarker[]) => void;
+  }) => {
+    validateCss = onValidate;
+    return (
+      <textarea
+        aria-label="CSS editor"
+        value={value}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+    );
+  },
   useMonaco: () => null,
 }));
 
@@ -384,6 +398,12 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Overrides' }));
 
     const editor = (await screen.findByLabelText('CSS editor')) as HTMLTextAreaElement;
+    act(() =>
+      validateCss?.([
+        { severity: 8, startLineNumber: 3, startColumn: 2, message: 'Expected colon' },
+      ]),
+    );
+    expect(screen.getByRole('button', { name: /expected colon/i })).toBeVisible();
     const frame = screen.getByTitle('Widget preview');
     const main = screen.getByRole('main', { name: 'Preview' });
     const root = screen.getByRole('banner').parentElement as HTMLElement;
@@ -393,15 +413,26 @@ describe('routed WidgetDesigner shell', () => {
 
     editor.focus();
     editor.setSelectionRange(3, 8);
-    visualViewport.height = 420;
-    fireEvent(window, new Event('resize'));
-    listeners.get('resize')?.();
+    act(() => {
+      visualViewport.height = 420;
+      listeners.get('resize')?.();
+    });
 
     await waitFor(() => expect(root.style.height).toBe('420px'));
     expect(screen.getByLabelText('CSS editor')).toBe(editor);
     expect(editor.selectionStart).toBe(3);
     expect(editor.selectionEnd).toBe(8);
     expect(screen.getByTitle('Widget preview')).toBe(frame);
+    expect(screen.queryByRole('group', { name: 'CSS view' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /expected colon/i })).not.toBeInTheDocument();
+
+    act(() => {
+      visualViewport.height = 700;
+      listeners.get('resize')?.();
+    });
+    await waitFor(() => expect(screen.getByRole('group', { name: 'CSS view' })).toBeVisible());
+    expect(screen.getByLabelText('CSS editor')).toBe(editor);
+    expect(editor.selectionStart).toBe(3);
   });
 
   it('shows a non-blocking invalid-CSS status and supports the CSS bisect preview', async () => {
@@ -413,18 +444,45 @@ describe('routed WidgetDesigner shell', () => {
       target: { value: '.announceit-feed { display }' },
     });
 
-    expect(await screen.findByText(/1 invalid declaration/)).toBeInTheDocument();
-    expect(screen.getByText(/save is not blocked/i)).toBeInTheDocument();
+    act(() =>
+      validateCss?.([
+        { severity: 8, startLineNumber: 1, startColumn: 20, message: 'Expected colon' },
+      ]),
+    );
+    expect(
+      screen.getByRole('button', { name: /line 1, column 20. expected colon/i }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain(
       '.announceit-feed { display }',
     );
 
-    fireEvent.click(screen.getByLabelText(/preview without custom css/i));
+    fireEvent.click(screen.getByRole('button', { name: 'More designer actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preview without custom CSS' }));
     await waitFor(() => {
       expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).not.toContain(
         '.announceit-feed { display }',
       );
     });
+  });
+
+  it('opens an existing override without appending a rule or making the design dirty', async () => {
+    const saved = '.announceit-widget { color: red !important; }';
+    renderDesigner({ config: makeConfig({ customCss: saved }) });
+    fireEvent.click(await screen.findByRole('radio', { name: '</> Code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit override for .announceit-widget' }));
+    const editor = await screen.findByLabelText<HTMLTextAreaElement>('CSS editor');
+    expect(editor.value.trimEnd().endsWith(saved)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
+    expect(editor.value).toContain('--aw-accent:');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    const tokenOverride = editor.value;
+    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
+    expect(editor.value).toBe(tokenOverride);
   });
 
   it('shows a real content error with retry instead of substituting sample content', async () => {

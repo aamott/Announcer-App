@@ -97,4 +97,61 @@ test.describe('widget designer route', () => {
       await offline.close();
     }
   });
+
+  test('gives the editor the space below the preview when the phone keyboard is open', async ({
+    authedPage,
+  }) => {
+    await authedPage.setViewportSize({ width: 390, height: 844 });
+    await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
+    await authedPage.getByRole('button', { name: /switch to Code mode/i }).click();
+    await clickRadioLabel(authedPage, 'Overrides');
+
+    const editor = authedPage.locator('.monaco-editor');
+    const preview = authedPage.getByRole('main', { name: 'Preview' });
+    const header = authedPage.getByRole('banner');
+    const cssView = authedPage.getByRole('group', { name: 'CSS view' });
+    await expect(editor).toBeVisible();
+    await expect(cssView).toBeVisible();
+    expect(await authedPage.getByText(/line \d+, column \d+/i).count()).toBe(0);
+    await editor.click({ position: { x: 95, y: 24 } });
+    await authedPage.keyboard.press('ControlOrMeta+End');
+    await authedPage.keyboard.insertText('\n.announceit-widget { color red; }');
+    const diagnostic = authedPage.getByRole('button', { name: /^line \d+, column \d+\./i });
+    await expect(diagnostic).toContainText(/colon/i);
+
+    async function resizeVisualViewport(height: number) {
+      await authedPage.evaluate((nextHeight) => {
+        const viewport = window.visualViewport;
+        if (!viewport) throw new Error('VisualViewport is required for the phone layout.');
+        Object.defineProperty(viewport, 'height', { configurable: true, value: nextHeight });
+        viewport.dispatchEvent(new Event('resize'));
+      }, height);
+    }
+    await resizeVisualViewport(440);
+    await expect(cssView).toBeHidden();
+    await expect(diagnostic).toBeHidden();
+    await expect(authedPage.getByText('CSS reference and compiled output')).toBeHidden();
+    await expect
+      .poll(async () => {
+        const [top, stage, code] = await Promise.all([
+          header.boundingBox(),
+          preview.boundingBox(),
+          editor.boundingBox(),
+        ]);
+        return Boolean(
+          top &&
+          stage &&
+          code &&
+          Math.abs(stage.y - top.y - top.height) <= 1 &&
+          Math.abs(code.y - stage.y - stage.height) <= 1 &&
+          code.height > 250,
+        );
+      })
+      .toBe(true);
+
+    await resizeVisualViewport(844);
+    await expect(cssView).toBeVisible();
+    await expect(editor).toBeVisible();
+    await expect(diagnostic).toBeVisible();
+  });
 });

@@ -31,7 +31,7 @@ describe('CodeTools', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(onEditToken).toHaveBeenCalledWith('accentColor', expect.any(String));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for .announceit-widget' }));
-    expect(onEdit).toHaveBeenCalledWith(expect.stringContaining('{'));
+    expect(onEdit).toHaveBeenCalledWith('.announceit-widget', expect.stringContaining('{'));
   });
 
   it('inserts scoped selectors and design token variables at the editor cursor boundary', () => {
