@@ -22,7 +22,7 @@ export interface DesignerEditorProps {
   readonly config: WidgetConfig;
   readonly widgetId: string;
   readonly widgetType: WidgetType;
-  readonly onSelectTheme: (themeId: string) => void;
+  readonly onSelectTheme: (themeId: string, layout?: string) => void;
   readonly onSetToken: (key: string, value: string) => void;
   readonly onResetToken: (key: string) => void;
   readonly onResetTokens: () => void;
@@ -194,7 +194,8 @@ function ThemeMiniature({ theme }: { readonly theme: (typeof THEMES)[number] }) 
     lineHeight: 1.2,
   };
   const lineStyle: CSSProperties = {
-    background: tokens.textColor,
+    color: tokens.textColor,
+    background: 'currentColor',
     borderRadius: '2px',
     height: '3px',
     opacity: 0.35,
@@ -217,12 +218,14 @@ function ThemeMiniature({ theme }: { readonly theme: (typeof THEMES)[number] }) 
 
 function ThemeGallery({
   config,
+  widgetType,
   onSelectTheme,
   onResetTokens,
-}: Pick<DesignerEditorProps, 'config' | 'onSelectTheme' | 'onResetTokens'>) {
+}: Pick<DesignerEditorProps, 'config' | 'widgetType' | 'onSelectTheme' | 'onResetTokens'>) {
   const baseId = useId();
   const activeTheme = themeById(config.themeId);
   const count = allOverrideCount(config);
+  const themes = THEMES.filter(({ preset }) => !preset || preset.type === widgetType);
 
   return (
     <section aria-label="Theme">
@@ -236,7 +239,7 @@ function ThemeGallery({
           lg:grid lg:grid-cols-2 lg:overflow-visible lg:pb-0
         "
       >
-        {THEMES.map((theme) => {
+        {themes.map((theme) => {
           const selected = config.themeId === theme.id;
           return (
             <label
@@ -259,7 +262,7 @@ function ThemeGallery({
                 value={theme.id}
                 aria-label={theme.label}
                 checked={selected}
-                onChange={() => onSelectTheme(theme.id)}
+                onChange={() => onSelectTheme(theme.id, theme.preset?.layout)}
               />
               {selected ? (
                 <span
@@ -276,7 +279,7 @@ function ThemeGallery({
               <span className="mt-1 block px-0.5 text-caption font-semibold text-foreground">
                 {theme.label}
               </span>
-              <span className="block truncate px-0.5 pb-0.5 text-micro text-muted">
+              <span className="line-clamp-2 px-0.5 pb-0.5 text-micro text-muted">
                 {theme.description}
               </span>
             </label>
@@ -582,6 +585,7 @@ export function DesignerEditor({
         {panel === 'theme' && (
           <ThemeGallery
             config={config}
+            widgetType={widgetType}
             onSelectTheme={onSelectTheme}
             onResetTokens={onResetTokens}
           />

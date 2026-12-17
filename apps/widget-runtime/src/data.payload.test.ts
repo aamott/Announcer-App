@@ -21,7 +21,7 @@ vi.mock('./supabase.js', () => ({
 }));
 
 import { buildWidgetRuntimePayload } from './data.js';
-import { buildAnnouncementFeedMarkup, buildEffectiveCss } from '@announceit/widget-renderer';
+import { buildRenderedWidget } from '@announceit/widget-renderer';
 import { fetchPublishedAnnouncements } from './supabase.js';
 
 const env = { DEFAULT_CACHE_TTL_SECONDS: '30' } satisfies Env;
@@ -52,6 +52,9 @@ describe('widget runtime rendered payload', () => {
     expect(payload).not.toBeNull();
     expect(payload?.announcements[0]?.title).toBe('<b>Unsafe</b>');
     expect(payload?.rendered.css).toContain('--aw-accent: #abcdef;');
+    expect(payload?.rendered.css).toContain(
+      '.announceit-widget:where([data-announceit-instance="widget-1"])',
+    );
     expect(payload?.rendered.css).toContain('.owner-rule { color: red; }');
     expect(payload?.rendered.markup).toContain('&lt;b&gt;Unsafe&lt;/b&gt;');
     expect(payload?.rendered.markup).toContain('A &amp; B');
@@ -59,16 +62,13 @@ describe('widget runtime rendered payload', () => {
     expect(payload?.rendered.state).toBe('content');
   });
 
-  it('renders exactly the canonical shared-renderer output the designer preview uses', async () => {
+  it('renders canonical CSS for the mount and shares markup with Designer previews', async () => {
     const payload = await readyPayload();
 
-    // Exact-equality parity contract: the live payload is byte-identical to
-    // what the canonical renderer produces for the same config + content, so
-    // the designer preview (which embeds the same builders) cannot drift.
-    expect(payload?.rendered.css).toBe(buildEffectiveCss(payload!.config));
-    expect(payload?.rendered.markup).toBe(
-      buildAnnouncementFeedMarkup(payload!.config, payload!.announcements),
+    expect(payload.rendered).toEqual(
+      buildRenderedWidget('announcement', payload.config, payload.announcements, payload.widgetId),
     );
+    expect(payload.rendered.markup).toContain('data-announceit-instance="widget-1"');
   });
 
   it('uses includeUpTo before legacy maxItems for the content query and defensive cap', async () => {

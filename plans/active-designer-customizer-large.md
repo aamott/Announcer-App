@@ -17,6 +17,7 @@ Mobile uses fixed visual-viewport regions rather than a scrolling page around sc
 - `plan:widget-css-workbench` — completed applied CSS inspection and offline preview workflow
 - `plan:design-code-workflow` — completed direct design controls and shared CSS editing workflow
 - `plan:shared-designer-preview` — shared page and device preview controls
+- `plan:site-adaptive-widget-presets` — inline presets, per-widget styles, and preview inspection
 - `plan:runtime-shell-placement` — pending Stage 2 shell placement after open questions are ruled
 
 ## Acceptance

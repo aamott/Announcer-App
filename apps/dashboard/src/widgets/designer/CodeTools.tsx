@@ -1,13 +1,14 @@
 /**
  * Inspect generated styles or add overrides without copying the whole theme.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, cn, Select } from '@announceit/ui';
 import { buildWidgetCssSections, resolveTokens, TOKEN_DEFS } from '@announceit/widget-renderer';
 import { hostCssRiskSummary } from './cssValidation.js';
 import { SegmentedRadioGroup } from './SegmentedRadioGroup.js';
 import { cssBlocks } from './cssOverrides.js';
+import { previewPartId, previewParts, type PreviewPartId } from './previewInspection.js';
 
 export interface CodeToolsProps {
   readonly config: WidgetConfig;
@@ -18,6 +19,12 @@ export interface CodeToolsProps {
   readonly panel: 'current' | 'overrides';
   readonly onPanelChange: (panel: 'current' | 'overrides') => void;
   readonly hidden?: boolean;
+  readonly inspection: {
+    readonly active: boolean;
+    readonly part: PreviewPartId | undefined;
+    readonly onActiveChange: (active: boolean) => void;
+    readonly onPartChange: (part: PreviewPartId | undefined) => void;
+  };
 }
 
 const TOKEN_USES: Readonly<Record<string, string>> = {
@@ -43,12 +50,24 @@ export function CodeTools({
   panel,
   onPanelChange,
   hidden,
+  inspection,
 }: CodeToolsProps) {
+  const help = useRef<HTMLDetailsElement>(null);
+  const parts = previewParts(widgetType);
+  const selectedPart = parts.find(({ id }) => id === inspection.part);
   const [selectedVariable, setSelectedVariable] = useState('');
   const selectedToken = TOKEN_DEFS.find(({ cssVar }) => cssVar === selectedVariable);
   const hostWarning = hostCssRiskSummary(config.customCss);
   const sections = panel === 'current' ? buildWidgetCssSections(config, widgetType) : null;
   const tokens = resolveTokens(config);
+
+  function editInspectedPart() {
+    if (!selectedPart) return;
+    if (help.current) help.current.open = false;
+    inspection.onActiveChange(false);
+    const { selector } = selectedPart;
+    onEdit(selector, `${selector} {\n  /* Add styles here */\n}`);
+  }
 
   return (
     <div
@@ -77,7 +96,13 @@ export function CodeTools({
             { value: 'overrides', label: 'Overrides' },
           ]}
         />
-        <details className="relative shrink-0">
+        <details
+          ref={help}
+          className="relative shrink-0"
+          onToggle={(event) => {
+            if (!event.currentTarget.open && inspection.active) inspection.onActiveChange(false);
+          }}
+        >
           <summary
             aria-label="CSS help"
             className="
@@ -91,19 +116,65 @@ export function CodeTools({
           </summary>
           <div
             className="
-              absolute top-full right-0 z-10 mt-1 grid w-64 gap-2 rounded-control border
-              border-border bg-surface p-3 text-caption text-muted shadow-card
+              absolute top-full right-0 z-10 mt-1 grid max-h-60 w-64 gap-2 overflow-y-auto
+              rounded-control border border-border bg-surface p-3 text-caption text-muted
+              shadow-card
             "
           >
             <h3 className="font-semibold text-foreground">CSS help</h3>
-            <p>
-              <strong>Current styles</strong> shows the rules used by the widget. Choose{' '}
-              <strong>Edit override</strong> to change one.
-            </p>
-            <p>
-              In <strong>Overrides</strong>, select a design token to see what it controls. Insert
-              it to use its value in your CSS.
-            </p>
+            <Button
+              variant="secondary"
+              className="px-2 py-1 text-caption"
+              aria-pressed={inspection.active}
+              onClick={() => inspection.onActiveChange(!inspection.active)}
+            >
+              {inspection.active ? 'Stop inspecting' : 'Inspect preview'}
+            </Button>
+            {inspection.active ? (
+              <>
+                <p>Tap a part of the preview or choose one here.</p>
+                <Select
+                  aria-label="Widget part"
+                  value={inspection.part ?? ''}
+                  onChange={(event) =>
+                    inspection.onPartChange(previewPartId(event.target.value, widgetType))
+                  }
+                >
+                  <option value="">Select a widget part</option>
+                  {parts.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+                {selectedPart && (
+                  <div className="grid gap-2" aria-live="polite">
+                    <code className="wrap-break-word text-foreground">{selectedPart.selector}</code>
+                    <span className="wrap-break-word">
+                      Tokens: {selectedPart.tokens.join(', ')}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      className="px-2 py-1 text-caption"
+                      onClick={editInspectedPart}
+                    >
+                      Edit {selectedPart.label.toLowerCase()} CSS
+                    </Button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p>
+                  <strong>Current styles</strong> shows the rules used by the widget. Choose{' '}
+                  <strong>Edit override</strong> to change one.
+                </p>
+                <p>
+                  In <strong>Overrides</strong>, select a design token to see what it controls.
+                  Insert it to use its value in your CSS.
+                </p>
+              </>
+            )}
           </div>
         </details>
       </div>

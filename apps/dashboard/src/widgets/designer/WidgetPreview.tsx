@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, Spinner, StatusMessage, cn } from '@announceit/ui';
@@ -8,6 +8,11 @@ import {
   type PreviewAnnouncement,
   type PreviewViewport,
 } from './preview.js';
+import {
+  inspectedPreviewPart,
+  setFrameInspection,
+  type PreviewPartId,
+} from './previewInspection.js';
 import type { PreviewPageContext } from './previewPreferences.js';
 
 /** Content resolution state for the preview pane. */
@@ -29,6 +34,8 @@ export interface WidgetPreviewProps {
   readonly customColor: string;
   readonly reloadKey: number;
   readonly compact: boolean;
+  readonly inspecting: boolean;
+  readonly onInspectPart: (part: PreviewPartId) => void;
 }
 
 /**
@@ -65,8 +72,7 @@ interface WireframePalette {
  * literals (the documented §8 exception), selected according to the simulated
  * surface rather than the dashboard theme.
  */
-function wireframePalette(context: PreviewPageContext, customColor: string): WireframePalette {
-  const dark = context === 'dark' || (context === 'custom' && customColorIsDark(customColor));
+function wireframePalette(dark: boolean): WireframePalette {
   if (dark) {
     return {
       text: 'rgba(255, 255, 255, 0.82)',
@@ -109,14 +115,15 @@ function SimulatedPage({
   context,
   customColor,
   compact,
+  palette,
   children,
 }: {
   readonly context: PreviewPageContext;
   readonly customColor: string;
   readonly compact: boolean;
+  readonly palette: WireframePalette;
   readonly children: ReactNode;
 }) {
-  const palette = wireframePalette(context, customColor);
   return (
     <div
       className={compact ? 'h-full' : 'min-h-84 md:min-h-140'}
@@ -206,12 +213,34 @@ export function WidgetPreview({
   customColor,
   reloadKey,
   compact,
+  inspecting,
+  onInspectPart,
 }: WidgetPreviewProps) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const siteIsDark =
+    pageContext === 'dark' || (pageContext === 'custom' && customColorIsDark(customColor));
   const readyAnnouncements = content.status === 'ready' ? content.announcements : null;
   const srcDoc = useMemo(
-    () => (readyAnnouncements ? buildPreviewDocument(config, readyAnnouncements, widgetType) : ''),
-    [config, readyAnnouncements, widgetType],
+    () =>
+      readyAnnouncements
+        ? buildPreviewDocument(config, readyAnnouncements, widgetType, {
+            siteIsDark,
+            inspect: true,
+          })
+        : '',
+    [config, readyAnnouncements, siteIsDark, widgetType],
   );
+
+  useEffect(() => {
+    setFrameInspection(frame.current, inspecting);
+    if (!inspecting) return;
+    function onMessage(event: MessageEvent<unknown>) {
+      const part = inspectedPreviewPart(event, frame.current, widgetType);
+      if (part) onInspectPart(part);
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [inspecting, onInspectPart, widgetType]);
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-canvas">
@@ -224,10 +253,17 @@ export function WidgetPreview({
           style={{ width: PREVIEW_WIDTHS[viewport] }}
           data-device-frame
         >
-          <SimulatedPage context={pageContext} customColor={customColor} compact={compact}>
+          <SimulatedPage
+            context={pageContext}
+            customColor={customColor}
+            compact={compact}
+            palette={wireframePalette(siteIsDark)}
+          >
             {content.status === 'ready' ? (
               <iframe
                 key={reloadKey}
+                ref={frame}
+                onLoad={() => setFrameInspection(frame.current, inspecting)}
                 className={cn(
                   'block w-full border-0 bg-transparent',
                   compact ? 'h-full' : 'h-52 md:h-64',

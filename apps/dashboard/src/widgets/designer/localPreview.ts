@@ -9,7 +9,7 @@ import {
 import { downloadPreviewFile } from './downloadPreview.js';
 
 function rendered(preview: WidgetDesignPreview) {
-  return buildRenderedWidget(preview.widgetType, preview.config, preview.entries);
+  return buildRenderedWidget(preview.widgetType, preview.config, preview.entries, preview.widgetId);
 }
 
 function paint(mount: HTMLElement, output: ReturnType<typeof rendered>): void {

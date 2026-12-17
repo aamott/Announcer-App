@@ -18,7 +18,14 @@ import { sanitizeCustomCss } from './sanitize-css.js';
 export { CUSTOM_CSS_MAX_LENGTH, sanitizeCustomCss } from './sanitize-css.js';
 
 /** Stable identifier for a built-in theme. */
-export type ThemeId = 'default' | 'minimal' | 'midnight' | 'card';
+export type ThemeId =
+  | 'default'
+  | 'minimal'
+  | 'midnight'
+  | 'card'
+  | 'announcement-strip'
+  | 'sidebar-card'
+  | 'match-site';
 
 /** How a design token is edited in the dashboard. */
 export type TokenKind = 'color' | 'text' | 'size';
@@ -103,6 +110,7 @@ export interface ThemeDef {
   readonly label: string;
   readonly description: string;
   readonly tokens: Readonly<Record<string, string>>;
+  readonly preset?: { readonly type: WidgetType; readonly layout: string };
 }
 
 const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -131,8 +139,15 @@ function defineTheme(
   label: string,
   description: string,
   overrides: Readonly<Record<string, string>>,
+  preset?: ThemeDef['preset'],
 ): ThemeDef {
-  return { id, label, description, tokens: { ...DEFAULT_TOKENS, ...overrides } };
+  return {
+    id,
+    label,
+    description,
+    tokens: { ...DEFAULT_TOKENS, ...overrides },
+    ...(preset && { preset }),
+  };
 }
 
 /** Built-in theme catalogue. Each theme supplies every renderer token. */
@@ -162,6 +177,27 @@ export const THEMES: readonly ThemeDef[] = [
     cornerRadius: '14px',
     itemSpacing: '16px',
     padding: '20px',
+  }),
+  defineTheme(
+    'announcement-strip',
+    'Announcement strip',
+    'Under site navigation. Shows one announcement at a time.',
+    { titleSize: '16px', cornerRadius: '4px', itemSpacing: '6px', padding: '8px' },
+    { type: 'announcement', layout: 'one-at-a-time' },
+  ),
+  defineTheme('sidebar-card', 'Sidebar card', 'Compact cards for narrow columns.', {
+    fontSize: '14px',
+    titleSize: '16px',
+    itemSpacing: '6px',
+    padding: '8px',
+  }),
+  defineTheme('match-site', 'Match site', 'Inherits the surrounding text color and font.', {
+    backgroundColor: 'transparent',
+    textColor: 'inherit',
+    fontFamily: 'inherit',
+    accentColor: 'var(--announceit-accent, currentColor)',
+    borderColor: 'transparent',
+    padding: '0px',
   }),
 ] as const;
 
@@ -272,6 +308,25 @@ export const BASE_LAYOUT_CSS = `
  * remains token-driven and scoped below `.announceit-widget`; behavior is
  * progressive enhancement supplied by `WIDGET_BROWSING_SCRIPT` or the loader.
  */
+const INLINE_PRESET_CSS: Partial<Record<ThemeId, string>> = {
+  'announcement-strip': `
+.announceit-widget { padding: 0; }
+.announceit-widget [data-announceit-browsing="arrows-dots"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aw-gap);
+}
+.announceit-widget[data-layout="one-at-a-time"] .announceit-feed { flex: 1 1 14rem; min-width: 0; }
+.announceit-widget[data-layout="one-at-a-time"] .announceit-browse-controls { margin-top: 0; }
+`.trim(),
+  'sidebar-card': `
+.announceit-widget { padding: 0; }
+.announceit-widget article { overflow-wrap: anywhere; }
+`.trim(),
+  'match-site': '.announceit-widget { padding: 0; }',
+};
+
 const BROWSING_LAYOUT_CSS = `
 .announceit-widget .announceit-feed-item[hidden] { display: none; }
 .announceit-widget .announceit-browse-controls {
@@ -522,7 +577,12 @@ export function buildWidgetCssSections(config: WidgetConfig, type: WidgetType) {
   }).join('\n');
   return {
     tokens: `.announceit-widget {\n${variables}\n}`,
-    layout: [BASE_LAYOUT_CSS, BROWSING_LAYOUT_CSS, TYPE_LAYOUT_CSS[type]]
+    layout: [
+      BASE_LAYOUT_CSS,
+      BROWSING_LAYOUT_CSS,
+      TYPE_LAYOUT_CSS[type],
+      INLINE_PRESET_CSS[themeById(config.themeId).id],
+    ]
       .filter(Boolean)
       .join('\n\n'),
     custom: sanitizeCustomCss(config.customCss) ?? '',
@@ -697,12 +757,24 @@ export function buildRenderedWidget(
   type: WidgetType,
   config: WidgetConfig,
   entries: readonly Pick<PublicAnnouncement, 'title' | 'content'>[],
+  instanceId?: string,
 ) {
   const markup = buildWidgetMarkup(type, config, entries);
   const hasContent = type === 'callout' ? markup.length > 0 : entries.length > 0;
+  const state = hasContent ? ('content' as const) : ('empty' as const);
+  if (instanceId === undefined) return { css: buildEffectiveCss(config, type), markup, state };
+
+  const { tokens, layout, custom } = buildWidgetCssSections(config, type);
+  // Generated roots carry the scope marker, so either kind of host mount can
+  // use the same CSS. :where keeps the specificity of existing host overrides.
+  const selector = `.announceit-widget:where([data-announceit-instance=${JSON.stringify(instanceId)}])`;
+  const builtIn = `${tokens}\n\n${layout}`.replaceAll('.announceit-widget', () => selector);
   return {
-    css: buildEffectiveCss(config, type),
-    markup,
-    state: hasContent ? ('content' as const) : ('empty' as const),
+    css: custom ? `${builtIn}\n\n${custom}` : builtIn,
+    markup: markup.replace(
+      /^<section /,
+      () => `<section data-announceit-instance="${escapeHtml(instanceId)}" `,
+    ),
+    state,
   };
 }

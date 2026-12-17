@@ -214,6 +214,53 @@ describe('routed WidgetDesigner shell', () => {
     );
   });
 
+  it('applies the strip preset and its layout without replacing token or CSS edits', async () => {
+    const { onSave } = renderDesigner({
+      config: makeConfig({
+        tokens: { textColor: '#123456' },
+        customCss: '.announceit-widget { outline: 1px solid; }',
+      }),
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Announcement strip' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Layout' }));
+    expect(screen.getByRole('radio', { name: /^One at a time/ })).toBeChecked();
+    expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain('#123456');
+    expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain('outline');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({ themeId: 'announcement-strip', layout: 'one-at-a-time' });
+    await screen.findByText(/live embed now uses this design/i);
+  });
+
+  it('uses only the active preview sandbox to select a CSS part', async () => {
+    renderDesigner();
+    fireEvent.click(screen.getByRole('radio', { name: '</> Code' }));
+    const help = screen.getByLabelText('CSS help').closest('details');
+    if (!help) throw new Error('Missing CSS help.');
+    help.open = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect preview' }));
+
+    const frame = screen.getByTitle<HTMLIFrameElement>('Widget preview');
+    const message = (source: Window | null, part: string) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            source,
+            origin: 'null',
+            data: { type: 'announceit:preview-inspection', part },
+          }),
+        );
+      });
+    message(window, 'heading');
+    message(frame.contentWindow, 'link');
+    expect(screen.getByRole('combobox', { name: 'Widget part' })).toHaveValue('');
+    message(frame.contentWindow, 'heading');
+    expect(screen.getByRole('combobox', { name: 'Widget part' })).toHaveValue('heading');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit heading CSS' }));
+    const editor = await screen.findByLabelText<HTMLTextAreaElement>('CSS editor');
+    expect(editor.value).toContain('.announceit-widget h3 {');
+  });
+
   it('opens layout controls from the customization buttons and saves designer-owned counts', async () => {
     const onSave = vi.fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }));
     renderDesigner({ onSave, config: makeConfig({ maxItems: 7 }) });
