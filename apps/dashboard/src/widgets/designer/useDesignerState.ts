@@ -32,7 +32,7 @@ export interface DesignerState {
   /** True when the draft differs from the last-saved config. */
   readonly dirty: boolean;
   /** Selects a theme (token overrides are preserved as a cascade on top). */
-  readonly setThemeId: (themeId: string) => void;
+  readonly setThemeId: (themeId: string, layout?: string) => void;
   /** Updates type-aware placement/layout/count/browsing presentation fields. */
   readonly setPresentation: (patch: Partial<WidgetConfig>) => void;
   /** Sets a single token override and regenerates the CSS text. */
@@ -64,8 +64,11 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
   const [saved, setSaved] = useState<WidgetConfig>(initial);
   const [{ draft, cssText }, setEditing] = useState(() => editingState(initial));
 
-  const setThemeId = useCallback((themeId: string) => {
-    setEditing((prev) => ({ ...prev, draft: { ...prev.draft, themeId } }));
+  const setThemeId = useCallback((themeId: string, layout?: string) => {
+    setEditing((prev) => ({
+      ...prev,
+      draft: { ...prev.draft, themeId, ...(layout && { layout }) },
+    }));
   }, []);
 
   const setPresentation = useCallback((patch: Partial<WidgetConfig>) => {

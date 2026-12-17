@@ -11,6 +11,13 @@ const config: WidgetConfig = {
   restrictedMessage: null,
 };
 
+const inactiveInspection = {
+  active: false,
+  part: undefined,
+  onActiveChange: vi.fn(),
+  onPartChange: vi.fn(),
+};
+
 describe('CodeTools', () => {
   it('shows current styles and provides contextual rule and token overrides', () => {
     const onEdit = vi.fn();
@@ -24,6 +31,7 @@ describe('CodeTools', () => {
         onEditToken={onEditToken}
         panel="current"
         onPanelChange={vi.fn()}
+        inspection={inactiveInspection}
       />,
     );
     expect(screen.getByLabelText('Resolved theme tokens')).toHaveTextContent('--aw-bg');
@@ -45,6 +53,7 @@ describe('CodeTools', () => {
         onEditToken={vi.fn()}
         panel="overrides"
         onPanelChange={vi.fn()}
+        inspection={inactiveInspection}
       />,
     );
 
@@ -70,6 +79,7 @@ describe('CodeTools', () => {
         onEditToken={vi.fn()}
         panel="overrides"
         onPanelChange={vi.fn()}
+        inspection={inactiveInspection}
       />,
     );
 

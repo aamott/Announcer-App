@@ -28,6 +28,7 @@ import {
   escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
+import { previewInspectionScript } from './previewInspection.js';
 
 /** Minimal announcement shape the preview needs (title + body). */
 export interface PreviewAnnouncement {
@@ -114,17 +115,26 @@ export function buildPreviewDocument(
   config: WidgetConfig,
   announcements: readonly PreviewAnnouncement[],
   type: WidgetType = 'announcement',
-  openEntries = false,
+  options: {
+    readonly openEntries?: boolean;
+    readonly siteIsDark?: boolean;
+    readonly inspectionOrigin?: string;
+  } = {},
 ): string {
+  const { openEntries = false, siteIsDark, inspectionOrigin } = options;
   const css = buildEffectiveCss(config, type);
   const markupOptions: FeedMarkupOptions = {
     feedLabel: 'Preview announcements',
     emptyMessage: 'No published announcements yet.',
   };
-  const markup = buildWidgetMarkup(type, config, announcements, { ...markupOptions, openEntries });
+  const markup = buildWidgetMarkup(type, config, announcements, {
+    ...markupOptions,
+    openEntries: openEntries || Boolean(inspectionOrigin),
+  });
   const behaviorScript =
-    markup.includes('data-announceit-browsing=') ||
-    markup.includes('data-announceit-accordion="single"')
+    !inspectionOrigin &&
+    (markup.includes('data-announceit-browsing=') ||
+      markup.includes('data-announceit-accordion="single"'))
       ? `<script>${WIDGET_BROWSING_SCRIPT};announceitInitBrowsing(document);</script>`
       : '';
   // `customCss` is intentionally previewed through the same sanitizer the
@@ -132,16 +142,31 @@ export function buildPreviewDocument(
   // element before the iframe sandbox takes effect.
   const stylesheet = css.replace(/<\/style/gi, '<\\/style');
 
+  const siteTextColor = siteIsDark ? '#f0f2f5' : '#14171c';
+  const siteStyles =
+    siteIsDark === undefined
+      ? ''
+      : `body { color: ${siteTextColor}; font-family: Georgia, serif; }`;
+  const inspection = inspectionOrigin
+    ? `<script>${previewInspectionScript(type, inspectionOrigin)}</script>`
+    : '';
+  const outline = inspectionOrigin
+    ? '[data-announceit-inspected] { outline: 2px solid #3b5bdb; outline-offset: -2px; }'
+    : '';
+
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<style>${stylesheet}</style>
+<style>${siteStyles}
+${stylesheet}
+${outline}</style>
 </head>
-<body>
+<body${inspectionOrigin ? ' data-announceit-inspection' : ''}>
 ${markup}
 ${behaviorScript}
+${inspection}
 </body>
 </html>`;
 }

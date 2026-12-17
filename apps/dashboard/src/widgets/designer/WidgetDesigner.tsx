@@ -38,6 +38,7 @@ import { downloadLocalDesign, readLocalDesign } from './downloadPreview.js';
 import { useMediaQuery } from './useMediaQuery.js';
 import { CodeTools } from './CodeTools.js';
 import type { CodeEditorHandle } from './CodeEditor.js';
+import type { PreviewPartId } from './previewInspection.js';
 
 export interface WidgetDesignerProps {
   readonly widgetId: string;
@@ -123,6 +124,8 @@ export function WidgetDesigner({
   const [reviewedConfig, setReviewedConfig] = useState<WidgetConfig | null>(null);
   const [codePanel, setCodePanel] = useState<'current' | 'overrides'>('current');
   const [openedOverrides, setOpenedOverrides] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const [inspectedPart, setInspectedPart] = useState<PreviewPartId | undefined>();
   const [codeLocation, setCodeLocation] = useState<{ offset: number } | null>(null);
   const preferences = usePreviewPreferences(user?.id ?? null);
   const visualViewportHeight = useVisualViewportHeight(compactViewport);
@@ -131,6 +134,7 @@ export function WidgetDesigner({
     visualViewportHeight !== null &&
     window.innerHeight - visualViewportHeight > 100;
   const compactCodeKeyboard = mode === 'code' && codePanel === 'overrides' && keyboardOpen;
+  const previewInspecting = canEdit && mode === 'code' && inspecting;
 
   const dirty = designer.dirty;
   const draftRef = useRef(designer.draft);
@@ -218,6 +222,16 @@ export function WidgetDesigner({
       : replaceManagedTokens(designer.cssText, { ...designer.draft.tokens, [key]: value });
     if (!existing) designer.setToken(key, value);
     showCodeLocation(managedTokenOffset(source, key));
+  }
+
+  function toggleInspection(active: boolean) {
+    setInspecting(active);
+    setInspectedPart(undefined);
+  }
+
+  function changeMode(next: EditorMode) {
+    toggleInspection(false);
+    setMode(next);
   }
 
   function showCodePanel(panel: 'current' | 'overrides') {
@@ -314,7 +328,7 @@ export function WidgetDesigner({
         widgetId={widgetId}
         widgetName={widgetName}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={changeMode}
         dirty={dirty}
         saving={saving}
         canEdit={canEdit}
@@ -412,6 +426,12 @@ export function WidgetDesigner({
                   onEditToken={editToken}
                   onInsert={(text) => codeEditorRef.current?.insertText(text)}
                   hidden={compactCodeKeyboard}
+                  inspection={{
+                    active: inspecting,
+                    part: inspectedPart,
+                    onActiveChange: toggleInspection,
+                    onPartChange: setInspectedPart,
+                  }}
                 />
                 {openedOverrides && (
                   <div
@@ -471,6 +491,8 @@ export function WidgetDesigner({
             customColor={preferences.customColor}
             reloadKey={previewReloadKey}
             compact={keyboardOpen}
+            inspecting={previewInspecting}
+            onInspectPart={setInspectedPart}
           />
           {keyboardOpen && (
             <div

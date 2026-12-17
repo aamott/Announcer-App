@@ -88,6 +88,37 @@ test.describe('widget designer route', () => {
     await expect(authedPage.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  test('previews site adaptation and inspects a rendered heading', async ({ authedPage }) => {
+    await authedPage.goto(`/widgets/${SEEDED_WIDGET_ID}/design`);
+    await clickRadioLabel(authedPage, 'Match site');
+    const frame = authedPage.frameLocator('iframe[title="Widget preview"]');
+    const widget = frame.locator('.announceit-widget');
+    await expect(widget).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(widget).toHaveCSS('font-family', 'Georgia, serif');
+    await expect(widget).toHaveCSS('color', 'rgb(20, 23, 28)');
+    const menu = authedPage.getByRole('button', { name: 'More designer actions' });
+    await menu.click();
+    await authedPage.getByRole('combobox', { name: 'Page background' }).selectOption('dark');
+    await menu.click();
+    await expect(widget).toHaveCSS('color', 'rgb(240, 242, 245)');
+
+    await clickRadioLabel(authedPage, '</> Code');
+    await authedPage.getByLabel('CSS help', { exact: true }).click();
+    await authedPage.getByRole('button', { name: 'Inspect preview' }).click();
+    const heading = frame.locator('body[data-announceit-inspection] .announceit-widget h3').first();
+    await heading.click();
+    await expect(heading).toHaveAttribute('data-announceit-inspected', '');
+    await expect(authedPage.getByRole('combobox', { name: 'Widget part' })).toHaveValue('heading');
+    await expect(authedPage.getByText('Tokens: --aw-title-size, --aw-accent')).toBeVisible();
+    await authedPage.getByRole('button', { name: 'Edit heading CSS' }).click();
+    await expect(authedPage.getByRole('radio', { name: 'Overrides' })).toBeChecked();
+    await expect(authedPage.getByTitle('Widget preview')).toHaveAttribute(
+      'srcdoc',
+      expect.stringContaining('/* Add styles here */'),
+    );
+    await expect(frame.locator('body')).not.toHaveAttribute('data-announceit-inspection');
+  });
+
   test('downloads a working offline preview and imports CSS for review', async ({
     authedPage,
     browser,

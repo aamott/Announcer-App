@@ -83,7 +83,7 @@ export async function buildWidgetRuntimePayload(
     widgetId: widget.id,
     config,
     announcements,
-    rendered: buildRenderedWidget(type, config, announcements),
+    rendered: buildRenderedWidget(type, config, announcements, widget.id),
     cacheTtlSeconds: defaultTtl,
   };
 }

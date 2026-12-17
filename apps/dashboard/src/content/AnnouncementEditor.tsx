@@ -465,7 +465,7 @@ export function AnnouncementEditor({
                 previewConfig ?? destination?.config ?? defaultWidgetConfig(),
                 [{ title: trimmedTitle, content: trimmedContent }],
                 type,
-                true,
+                { openEntries: true },
               )}
             />
           )}
