@@ -205,7 +205,7 @@ export function ContentPage() {
     setDialog({ mode: 'edit', announcement: row.announcement });
   }
 
-  async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
+  async function handleSubmit(values: AnnouncementFormValues): Promise<boolean> {
     const { widgetId, ...fields } = values;
     const targetId = dialog?.mode === 'edit' ? dialog.announcement.widgetId : widgetId;
     const type = feedWidgets.find((widget) => widget.id === targetId)?.type;
@@ -213,9 +213,10 @@ export function ContentPage() {
       type && isFeedWidgetType(type) && type !== 'announcement' ? ([type] as const) : [];
     const ok =
       dialog?.mode === 'edit'
-        ? await actions.update(dialog.announcement.id, fields, ...actionType)
+        ? await actions.update(dialog.announcement, fields, ...actionType)
         : await actions.create({ ...fields, widgetId: widgetId ?? '' }, ...actionType);
     if (ok) setDialog(null);
+    return ok;
   }
 
   async function confirmDelete(): Promise<void> {

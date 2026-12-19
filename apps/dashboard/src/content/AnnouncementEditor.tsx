@@ -79,7 +79,10 @@ interface AnnouncementWidgetOption {
 export interface AnnouncementEditorProps {
   /** Existing values for edit mode; omit/null for a fresh create form. */
   readonly initial?:
-    (Partial<AnnouncementFormValues> & { agentConnectionName?: string }) | null | undefined;
+    | (Partial<AnnouncementFormValues> & { agentConnectionName?: string; revision?: string })
+    | null
+    | undefined;
+  readonly draftAccountId?: string | undefined;
   /**
    * Stable id of the announcement being edited. Edit drafts are keyed by this
    * id so two announcements with identical content never share a draft and a
@@ -100,7 +103,7 @@ export interface AnnouncementEditorProps {
   readonly busy?: boolean;
   readonly error?: string | null;
   /** Persists the values. The component does not close itself. */
-  readonly onSubmit: (values: AnnouncementFormValues) => void;
+  readonly onSubmit: (values: AnnouncementFormValues) => void | Promise<boolean>;
   readonly onCancel?: () => void;
   /**
    * When provided (edit mode), renders a destructive "Delete…" action in the
@@ -127,6 +130,7 @@ const TIMING_OPTIONS: readonly { value: DraftTiming; label: string }[] = [
 
 export function AnnouncementEditor({
   initial,
+  draftAccountId,
   announcementId,
   widgetOptions,
   initialWidgetId,
@@ -155,23 +159,22 @@ export function AnnouncementEditor({
     published: initial?.published ?? true,
     sortOrder: initial?.sortOrder ?? 0,
     widgetId: initial?.widgetId ?? initialWidgetId ?? widgetOptions?.[0]?.id ?? '',
+    revision: initial?.revision ?? null,
     timing: timingOf(initial),
     startInput: isoToLocalDateTimeInput(initial?.startsAt ?? null),
     endsMode: initial?.endsAt ? 'auto' : 'manual',
     endInput: isoToDateInput(initial?.endsAt ?? null),
   }));
 
-  // The draft key never changes for the lifetime of one editor mount: edit
-  // drafts are scoped per widget + per announcement id, so identical content
-  // on two announcements cannot collide and a successful save (which changes
-  // the initial values) never strands the stored draft; create drafts are
-  // scoped per widget context so they cannot leak across widgets.
+  // Keep the same storage key for the lifetime of this editor mount.
   const [draftKey] = useState(() => {
+    if (!draftAccountId) return null;
+    const prefix = `${DRAFT_KEY_PREFIX}:${encodeURIComponent(draftAccountId)}`;
     if (initial) {
-      return `${DRAFT_KEY_PREFIX}:edit:${initial.widgetId ?? 'unknown'}:${announcementId ?? 'unknown'}`;
+      return `${prefix}:edit:${initial.widgetId ?? 'unknown'}:${announcementId ?? 'unknown'}`;
     }
-    const scope = widgetOptions && widgetOptions.length > 0 ? 'picker' : (widgetLabel ?? 'unknown');
-    return `${DRAFT_KEY_PREFIX}:create:${scope}`;
+    const scope = widgetOptions?.length ? 'picker' : initialWidgetId;
+    return scope ? `${prefix}:create:${scope}` : null;
   });
 
   // Synchronous one-shot restore on mount: hydrate only when the stored draft
@@ -195,6 +198,8 @@ export function AnnouncementEditor({
   const [startInput, setStartInput] = useState(seed.startInput);
   const [endsMode, setEndsMode] = useState(seed.endsMode);
   const [endInput, setEndInput] = useState(seed.endInput);
+  const [draftRevision, setDraftRevision] = useState(seed.revision);
+  const draftNeedsReview = draftRestored && draftRevision !== baseline.revision;
   const { sortOrder } = baseline;
 
   const published = timing !== 'draft';
@@ -206,12 +211,24 @@ export function AnnouncementEditor({
       published,
       sortOrder,
       widgetId,
+      revision: draftRevision,
       timing,
       startInput,
       endsMode,
       endInput,
     }),
-    [title, content, published, sortOrder, widgetId, timing, startInput, endsMode, endInput],
+    [
+      title,
+      content,
+      published,
+      sortOrder,
+      widgetId,
+      draftRevision,
+      timing,
+      startInput,
+      endsMode,
+      endInput,
+    ],
   );
   const dirty = !snapshotsEqual(currentSnapshot, baseline);
 
@@ -221,8 +238,7 @@ export function AnnouncementEditor({
     else clearDraft(draftKey);
   }, [dirty, draftKey, currentSnapshot]);
 
-  // A failed save keeps the sheet open: the optimistic submit-time clear must
-  // be undone so the unsaved work survives a later accidental close.
+  // A host that reports an error after a synchronous submit can restore its draft.
   useEffect(() => {
     if (error && !busy && dirty) saveDraft(draftKey, currentSnapshot);
   }, [error, busy, dirty, draftKey, currentSnapshot]);
@@ -238,6 +254,7 @@ export function AnnouncementEditor({
     setStartInput(baseline.startInput);
     setEndsMode(baseline.endsMode);
     setEndInput(baseline.endInput);
+    setDraftRevision(baseline.revision);
     setDeleteArmed(false);
   }
 
@@ -302,12 +319,8 @@ export function AnnouncementEditor({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!valid || busy) return;
-    // Optimistically clear the draft: on success the editor unmounts with no
-    // further chance to clean up. If the save fails, the error effect above
-    // re-persists the still-visible values so nothing is lost.
-    clearDraft(draftKey);
-    onSubmit({
+    if (!valid || busy || draftNeedsReview) return;
+    const save = onSubmit({
       title: trimmedTitle,
       content: trimmedContent,
       published,
@@ -315,6 +328,17 @@ export function AnnouncementEditor({
       endsAt: endsAtIso,
       sortOrder,
       ...(showPicker ? { widgetId } : {}),
+    });
+    if (!save) {
+      clearDraft(draftKey);
+      return;
+    }
+    void save.then((saved) => {
+      if (!saved) return;
+      const stored = loadDraft(draftKey);
+      if (stored && stored.revision === draftRevision && snapshotsEqual(stored, currentSnapshot)) {
+        clearDraft(draftKey);
+      }
     });
   }
 
@@ -393,7 +417,21 @@ export function AnnouncementEditor({
 
       {draftRestored ? (
         <StatusMessage tone="info">
-          <span className="flex-1">Unsaved draft restored.</span>
+          <span className="flex-1">
+            {draftNeedsReview
+              ? 'This entry changed since you saved this draft. Review the draft before using it.'
+              : 'Unsaved draft restored.'}
+          </span>
+          {draftNeedsReview ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setDraftRevision(baseline.revision)}
+            >
+              Use draft values
+            </Button>
+          ) : null}
           <button
             type="button"
             className="shrink-0 cursor-pointer font-semibold underline"
@@ -588,7 +626,7 @@ export function AnnouncementEditor({
           sticky bottom-0 mt-2 flex items-center gap-2 border-t border-border bg-surface pt-3 pb-1
         "
       >
-        <Button type="submit" disabled={!valid || busy}>
+        <Button type="submit" disabled={!valid || busy || draftNeedsReview}>
           {busy ? 'Saving…' : saveCopy}
         </Button>
         {onCancel ? (

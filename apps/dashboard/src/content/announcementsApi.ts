@@ -46,8 +46,9 @@ export function createAnnouncement(input: CreateAnnouncementInput): Promise<Anno
 export function updateAnnouncement(
   id: string,
   patch: UpdateAnnouncementInput,
+  expectedRevision: string | null,
 ): Promise<Announcement> {
-  return updateAnnouncementRow(requireClient(), id, patch);
+  return updateAnnouncementRow(requireClient(), id, patch, expectedRevision);
 }
 
 export function deleteAnnouncement(id: string): Promise<void> {

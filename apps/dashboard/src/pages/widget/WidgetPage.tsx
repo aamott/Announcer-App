@@ -49,6 +49,10 @@ type EditorState =
 
 export function WidgetPage() {
   const { widgetId = '' } = useParams();
+  return <WidgetPageScope key={widgetId} widgetId={widgetId} />;
+}
+
+function WidgetPageScope({ widgetId }: { readonly widgetId: string }) {
   const widgetState = useWidget(widgetId);
   return (
     <WidgetRoleProvider widgetId={widgetId}>
@@ -164,16 +168,17 @@ function WidgetPageInner({
     setEditor({ mode: 'edit', announcement });
   }
 
-  async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
+  async function handleSubmit(values: AnnouncementFormValues): Promise<boolean> {
     const ok =
       editor?.mode === 'edit'
-        ? await actions.update(editor.announcement.id, values, ...actionType)
+        ? await actions.update(editor.announcement, values, ...actionType)
         : await actions.create({ ...values, widgetId }, ...actionType);
     if (ok) setEditor(null);
+    return ok;
   }
 
   function handleVerb(announcement: Announcement, verb: RowVerb): void {
-    void actions.update(announcement.id, rowVerbPatch(verb, Date.now()), ...actionType);
+    void actions.update(announcement, rowVerbPatch(verb, Date.now()), ...actionType);
   }
 
   function handleDelete(announcement: Announcement): void {
@@ -321,6 +326,7 @@ function WidgetPageInner({
             error={actions.error}
             submitLabel={editing ? 'Save changes' : 'Publish announcement'}
             widgetLabel={widget.name}
+            initialWidgetId={widgetId}
             announcementId={editing?.id}
             initial={editing}
             feedType={feedType}

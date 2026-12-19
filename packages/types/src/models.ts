@@ -112,6 +112,8 @@ export interface Widget {
 
 export interface Announcement {
   readonly id: string;
+  /** Database-owned edit revision. Older entries acquire one on their next save. */
+  readonly revision?: string;
   readonly agentConnectionName?: string;
   readonly widgetId: string;
   readonly title: string;

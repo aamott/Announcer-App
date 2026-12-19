@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from '@announceit/types';
 import type { Widget, Announcement } from '@announceit/types';
 import { withSession } from '../../test/session.js';
@@ -32,7 +32,7 @@ const actionsMock = {
   notice: null as string | null,
   clear: vi.fn(),
   create: vi.fn(async () => true),
-  update: vi.fn(async (_id: string, _patch: unknown) => true),
+  update: vi.fn(async (_entry: Announcement, _patch: unknown) => true),
   remove: vi.fn(async () => true),
   reorder: vi.fn(async () => true),
 };
@@ -317,7 +317,7 @@ describe('WidgetPage feed types', () => {
 
     await waitFor(() =>
       expect(actionsMock.update).toHaveBeenCalledWith(
-        'faq1',
+        expect.objectContaining({ id: 'faq1' }),
         expect.objectContaining({
           title: question.title,
           content: 'We are open on weekdays, nine to five.',
@@ -383,13 +383,37 @@ describe('WidgetPage role degradation', () => {
 // ---- Row verbs and delete --------------------------------------------------
 
 describe('WidgetPage row actions', () => {
+  it('closes the previous widget’s editor when navigating to another widget', async () => {
+    setLoaded(makeWidget(), [makeAnnouncement('first-entry')]);
+    render(
+      withSession(
+        <MemoryRouter initialEntries={['/widgets/w1']}>
+          <Link to="/widgets/w2">Open another widget</Link>
+          <Routes>
+            <Route path="/widgets/:widgetId" element={<WidgetPage />} />
+          </Routes>
+        </MemoryRouter>,
+        { widgetRoles: { w1: 'owner', w2: 'owner' } },
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    setLoaded(makeWidget({ id: 'w2', name: 'Second widget' }), []);
+    fireEvent.click(screen.getByText('Open another widget'));
+    expect(await screen.findByRole('heading', { name: 'Second widget' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('end now closes the schedule window at the current time', async () => {
     setLoaded(makeWidget(), [makeAnnouncement('a1')]);
     renderPage('owner');
     fireEvent.click(await screen.findByRole('button', { name: /end now/i }));
     await waitFor(() => expect(actionsMock.update).toHaveBeenCalled());
-    const [id, patch] = actionsMock.update.mock.calls[0] as [string, { endsAt: string | null }];
-    expect(id).toBe('a1');
+    const [entry, patch] = actionsMock.update.mock.calls[0] as [
+      Announcement,
+      { endsAt: string | null },
+    ];
+    expect(entry.id).toBe('a1');
     // Ending now stamps an end time in the immediate past/present.
     expect(Math.abs(Date.parse(patch.endsAt ?? '') - Date.now())).toBeLessThan(10_000);
   });
@@ -400,7 +424,7 @@ describe('WidgetPage row actions', () => {
     fireEvent.click(await screen.findByRole('button', { name: /publish now/i }));
     await waitFor(() => expect(actionsMock.update).toHaveBeenCalled());
     expect(actionsMock.update).toHaveBeenCalledWith(
-      's1',
+      expect.objectContaining({ id: 's1' }),
       expect.objectContaining({ startsAt: null }),
     );
   });
