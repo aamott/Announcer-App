@@ -47,6 +47,7 @@ function stubMirror(overrides: Partial<SubscriptionRow> = {}) {
     stripe_customer_id: null,
     stripe_subscription_id: null,
     stripe_checkout_attempt: null,
+    mirror_revision: 0,
     payg_enabled: false,
     spending_cap_cents: null,
     current_period_start: new Date(0).toISOString(),

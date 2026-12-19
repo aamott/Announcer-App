@@ -209,11 +209,11 @@ async function writeConfigCas(
   baseConfig: WidgetConfig,
 ): Promise<Widget | null> {
   const { data, error } = await client
-    .from(WIDGETS_TABLE)
-    .update({ config, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .is('deleted_at', null)
-    .eq('config', JSON.stringify(baseConfig))
+    .rpc('update_widget_config', {
+      p_widget_id: id,
+      p_expected_config: baseConfig,
+      p_config: config,
+    })
     .select(WIDGET_COLUMNS)
     .maybeSingle();
   assertNoError(error, 'update widget config');

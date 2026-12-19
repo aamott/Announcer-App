@@ -75,8 +75,8 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
       undefined,
       Stripe.createSubtleCryptoProvider(),
     );
-  } catch (err) {
-    console.error('Stripe webhook signature verification failed', err);
+  } catch {
+    console.error('Stripe webhook signature verification failed');
     return { status: 400, body: { error: 'invalid_signature' } };
   }
 
@@ -167,11 +167,15 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
     ) {
       return { status: 200, body: { received: true, patched: false } };
     }
-    const sub = await stripe.subscriptions.retrieve(subscriptionId);
-    const updated = await reconcileSubscription(env, row, sub, paidCheckoutId);
+    const snapshot = await stripe.subscriptions.retrieve(subscriptionId);
+    const {
+      observed,
+      subscription: sub,
+      updated,
+    } = await reconcileSubscription(env, stripe, row, snapshot, paidCheckoutId);
     if (event.type === 'invoice.payment_failed') {
       const invoice = event.data.object;
-      const attempt = row.stripe_checkout_attempt;
+      const attempt = observed.stripe_checkout_attempt;
       if (
         (updated || (attempt && attempt.id === sub.metadata?.announceit_checkout_id)) &&
         (sub.status === 'past_due' || sub.status === 'incomplete' || sub.status === 'unpaid') &&

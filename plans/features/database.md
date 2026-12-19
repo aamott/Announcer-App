@@ -26,6 +26,8 @@ Each widget: one Owner, many collaborators, many announcements. The optional `co
 
 Presentation config is browser-writable but untrusted: runtime/API validation normalizes type-aware placement, layout, browsing, and count values, ignores invalid values, and enforces payload guardrails rather than trusting dashboard input. Legacy valid `maxItems` maps to include-up-to; visible-at-once initializes from the type/layout default and is clamped so it does not exceed include-up-to.
 
+Designer and Settings save configuration through `public.update_widget_config`. Both JSON documents travel in the request body. The function writes only when the saved JSONB still equals the caller's copy and the caller's existing widget permissions allow the update. Reviewed imports reject conflicts while ordinary patch saves retry against the latest document.
+
 Callout copy lives at `widgets.config.callout`. The API uses a service-role RPC to check accepted edit access and patch only that JSON field in one update. The existing configuration revision trigger invalidates cached content. Callouts use the same allowance, usage, and lifecycle paths as other widgets, with no announcement or schedule reads.
 
 ## Announcements
@@ -52,7 +54,7 @@ Direct browser/PostgREST writes stay narrow: widget creation (`INSERT` owner/typ
 
 The `anon` role has no effective SELECT grant on profiles, collaborators, subscriptions, usage, audit, or notifications. Signed-in reads remain governed by their table grants and RLS. `npm run db:verify` checks private read grants as well as the write surface.
 
-A lifecycle write applies only if the row is still live and its owner and status match what the handler read. A conflicting transition returns 409 and does not produce an audit event for the rejected write.
+The service-role-only `public.set_widget_lifecycle` RPC commits the lifecycle change and its immutable audit entry together. It checks that the row is still live and its owner and status match what the handler read. A conflicting transition returns 409 and produces no audit entry.
 
 Tier caps are enforced by BEFORE INSERT triggers (migration `enforce_tier_quotas`). Both triggers take a transaction-scoped advisory lock (per owner / per widget) so the count-then-insert cannot race, count live rows per the accounting rules in `features/billing.md`/`features/auth.md`, and use the free tier when no subscription row exists. Invite rejections raise `tier_limit_exceeded` (SQLSTATE P0001) with the tier checked under lock. The API maps that tier to the 409 limit response without loading a separate seat snapshot.
 

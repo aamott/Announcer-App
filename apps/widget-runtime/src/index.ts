@@ -142,7 +142,7 @@ export default {
           // evidence of a working installation.
           const scheduleFirstServed = () => {
             if (result.firstServedAt === null && appearsEmbedBrowserOriginated(request)) {
-              ctx.waitUntil(recordFirstServed(env, route.widgetId, null));
+              ctx.waitUntil(recordFirstServed(env, result.widget.id, null));
             }
           };
           if (serving && !serving.canServe) {
@@ -166,11 +166,11 @@ export default {
           // reach this worker (payload is `Cache-Control: private, max-age`), so
           // every request that arrives and is served IS a billable candidate —
           // see `responses.ts` for why shared/edge caching must stay off.
-          const decision = fraudGuard.guard(signalFromRequest(request, route.widgetId));
+          const decision = fraudGuard.guard(signalFromRequest(request, result.widget.id));
           if (decision.billable) {
             const usageStartedAt = performance.now();
             ctx.waitUntil(
-              recordBillableView(env, route.widgetId, {
+              recordBillableView(env, result.widget.id, {
                 billable: true,
                 ownerId: result.widget.owner_id,
                 ...(serving?.paygCycleId ? { paygCycleId: serving.paygCycleId } : {}),

@@ -143,6 +143,16 @@ describe('widget route lifecycle orchestration', () => {
     expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the resolved widget identity for background usage and installation writes', async () => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState());
+    await worker.fetch(embedRequest('requested-id'), env, ctx());
+    expect(recordBillableViewMock).toHaveBeenCalledWith(env, 'w1', {
+      billable: true,
+      ownerId: 'owner-1',
+    });
+    expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
+  });
+
   it.each([
     ['', 'legacy'],
     ['?v=2', 'rendered'],

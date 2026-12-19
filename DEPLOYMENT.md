@@ -326,6 +326,8 @@ The daily widget usage migration backfills totals from `usage_events` under a wr
 
 Deploy the `dashboard_daily_usage` migration before the dashboard that calls `list_widget_usage_days`. In hosted dev, verify the RPC as a signed-in widget member before releasing the dashboard. The migration reuses existing daily totals and needs no backfill.
 
+Deploy `atomic_widget_lifecycle_audit`, `widget_config_compare_and_swap`, `check_accepted_invitation_access`, and `version_stripe_subscription_mirror` before their API worker and dashboard callers. In hosted dev, check lifecycle and invitation RPCs as the service role, save configuration as a widget editor, and confirm Stripe webhooks advance the mirror revision.
+
 Deploy `notification_delivery_retries` before the API worker that calls `create_email_notification` and `claim_email_retries`. The worker processes two due email retries per hourly run when Resend is configured, at minute 17 in production and minute 47 in hosted dev. Use `email.send.failed`, `email.send.accepted_unrecorded`, and `email.retry.failed` to investigate failures. Row attempts and the next retry time are recorded in `notifications`.
 
 ## Recommended first deploy

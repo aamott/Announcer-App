@@ -131,7 +131,8 @@ async function resumeCheckout(
           message: 'Stripe is still confirming this payment. Check Billing for updates.',
         };
       }
-      if (!(await reconcileSubscription(env, row, sub, attempt.id))) {
+      const { updated } = await reconcileSubscription(env, stripe, row, sub, attempt.id);
+      if (!updated) {
         console.warn('Stripe Checkout awaiting mirror reconciliation', { id: attempt.id });
       }
       return subscriptionExists;
@@ -171,8 +172,8 @@ export async function startCheckout(
       });
       for await (const subscription of subs) {
         if (mapStripeStatus(subscription.status) === 'canceled') continue;
-        const patched = await reconcileSubscription(env, row, subscription);
-        if (!patched) {
+        const { updated } = await reconcileSubscription(env, stripe, row, subscription);
+        if (!updated) {
           console.error('Stripe customer has an untracked subscription', {
             subscriptionId: subscription.id,
             customerId: row.stripe_customer_id,

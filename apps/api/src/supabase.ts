@@ -17,6 +17,7 @@ export interface SubscriptionRow {
   spending_cap_cents: number | null;
   current_period_start: string;
   current_period_end: string;
+  mirror_revision: number;
   stripe_checkout_attempt?: CheckoutAttempt | null;
 }
 
@@ -94,7 +95,7 @@ export async function ensureSubscription(env: Env, userId: string): Promise<Subs
   return refetched;
 }
 
-type SubscriptionPatch = Partial<Omit<SubscriptionRow, 'user_id'>>;
+export type SubscriptionPatch = Partial<Omit<SubscriptionRow, 'user_id' | 'mirror_revision'>>;
 
 async function patchSubscription(
   env: Env,
@@ -126,13 +127,14 @@ export async function updateSubscription(
   return row;
 }
 
-/** Patches only while the row still tracks the subscription observed by the caller. */
+/** Patches only while the observed Stripe identity and any supplied revision still match. */
 export function updateSubscriptionForStripeSubscription(
   env: Env,
   userId: string,
   expectedStripeSubscriptionId: string | null,
   patch: SubscriptionPatch,
   expectedAttemptId?: string | null,
+  expectedRevision?: number,
 ): Promise<SubscriptionRow | null> {
   const expected =
     expectedStripeSubscriptionId === null
@@ -144,7 +146,13 @@ export function updateSubscriptionForStripeSubscription(
   } else if (expectedAttemptId !== undefined) {
     attempt = `&${encodeURIComponent('stripe_checkout_attempt->>id')}=eq.${encodeURIComponent(expectedAttemptId)}`;
   }
-  return patchSubscription(env, userId, patch, `&stripe_subscription_id=${expected}${attempt}`);
+  const revision = expectedRevision === undefined ? '' : `&mirror_revision=eq.${expectedRevision}`;
+  return patchSubscription(
+    env,
+    userId,
+    patch,
+    `&stripe_subscription_id=${expected}${attempt}${revision}`,
+  );
 }
 
 /** Applies settings only to the paid tier and period the caller reviewed. */
