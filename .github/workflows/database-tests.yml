@@ -1,0 +1,46 @@
+name: Database tests
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database-tests.yml'
+      - 'package-lock.json'
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database-tests.yml'
+      - 'package-lock.json'
+
+concurrency:
+  group: database-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Apply migrations to a fresh local database
+        run: ./node_modules/.bin/supabase db start
+
+      - name: Run pgTAP regression tests
+        run: ./node_modules/.bin/supabase test db

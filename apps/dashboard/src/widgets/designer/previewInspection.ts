@@ -84,26 +84,53 @@ export function inspectedPreviewPart(data: unknown, type: WidgetType): PreviewPa
 }
 
 /** Only Designer preview documents receive this script. Public markup stays unchanged. */
-export function previewInspectionScript(type: WidgetType, parentOrigin: string): string {
+export function previewInspectionScript(
+  type: WidgetType,
+  parentOrigin: string,
+  initialPart?: PreviewPartId,
+): string {
   const selectors = previewParts(type).map(({ id, selector }) => [id, selector]);
   return `(() => {
     const type = ${JSON.stringify(INSPECTION_MESSAGE)};
     const parentOrigin = ${JSON.stringify(parentOrigin).replaceAll('<', '\\u003c')};
     const parts = ${JSON.stringify(selectors)};
+    const allSelectors = parts.map(([, selector]) => selector).join(',');
     const selectedMarker = 'data-announceit-inspected';
-    let selected;
+    const hoveredMarker = 'data-announceit-hovered';
+    let hovered;
+    function highlightPart(partId) {
+      document.querySelectorAll('[' + selectedMarker + ']').forEach((element) => {
+        element.removeAttribute(selectedMarker);
+      });
+      if (typeof partId !== 'string') return;
+      const entry = parts.find(([id]) => id === partId);
+      if (!entry) return;
+      const matches = document.querySelectorAll(entry[1]);
+      matches.forEach((element) => element.setAttribute(selectedMarker, ''));
+      matches[0]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return;
-      const element = event.target.closest(parts.map(([, selector]) => selector).join(','));
+      const element = event.target.closest(allSelectors);
       if (!element) return;
       const part = parts.find(([, selector]) => element.matches(selector));
       if (!part) return;
       event.preventDefault();
       event.stopPropagation();
-      selected?.removeAttribute(selectedMarker);
-      selected = element;
-      selected.setAttribute(selectedMarker, '');
+      highlightPart(part[0]);
       window.parent.postMessage({ type, part: part[0] }, parentOrigin);
     }, true);
+    document.addEventListener('pointerover', (event) => {
+      const element = event.target instanceof Element ? event.target.closest(allSelectors) : null;
+      if (element === hovered) return;
+      hovered?.removeAttribute(hoveredMarker);
+      hovered = element;
+      hovered?.setAttribute(hoveredMarker, '');
+    });
+    document.documentElement.addEventListener('pointerleave', () => {
+      hovered?.removeAttribute(hoveredMarker);
+      hovered = null;
+    });
+    ${initialPart ? `highlightPart(${JSON.stringify(initialPart)});` : ''}
   })();`;
 }

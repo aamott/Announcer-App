@@ -5,12 +5,11 @@
  *
  * The service role bypasses RLS by design; the handler in `lifecycle.ts`
  * re-enforces owner-only authorization before any mutation. Lifecycle columns
- * (`status`, `deleted_at`, `first_served_at`) are never browser-writable
- * (migration 0009), so this store is the ONLY write path for them.
+ * (`status`, `deleted_at`, `first_served_at`) are never browser-writable.
  */
 import type { WidgetStatus } from '@announceit/types';
 import type { Env } from './env.js';
-import { createPostgrestClient, type InsertAuditLogInput } from './postgrest.js';
+import { createPostgrestClient } from './postgrest.js';
 
 /** The lifecycle-relevant shape of a widget row. */
 interface LifecycleWidgetRecord {
@@ -33,12 +32,11 @@ export interface SetWidgetLifecycleInput {
  */
 export interface LifecycleStore {
   getWidgetLifecycle(widgetId: string): Promise<LifecycleWidgetRecord | null>;
-  /** Returns false if the observed live row changed before the write. */
+  /** Commits the state and its audit entry together. Returns false if the observed row changed. */
   setWidgetLifecycle(
     observed: LifecycleWidgetRecord,
     update: SetWidgetLifecycleInput,
   ): Promise<boolean>;
-  insertAuditLog(input: InsertAuditLogInput): Promise<void>;
 }
 
 interface WidgetLifecycleRow {
@@ -71,25 +69,19 @@ export function createSupabaseLifecycleStore(env: Env): LifecycleStore {
     },
 
     async setWidgetLifecycle(observed, update) {
-      const response = await postgrest.request(
-        `widgets?id=eq.${encodeURIComponent(observed.id)}` +
-          `&owner_id=eq.${encodeURIComponent(observed.ownerId)}&status=eq.${observed.status}` +
-          '&deleted_at=is.null&select=id',
-        'setWidgetLifecycle',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
-            status: update.status,
-            deleted_at: update.deletedAt,
-            updated_at: new Date().toISOString(),
-          }),
-        },
-        { Prefer: 'return=representation' },
-      );
-      const rows = (await response.json()) as Array<{ id: string }>;
-      return rows.length > 0;
+      const response = await postgrest.request('rpc/set_widget_lifecycle', 'setWidgetLifecycle', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_widget_id: observed.id,
+          p_owner_id: observed.ownerId,
+          p_expected_status: observed.status,
+          p_status: update.status,
+          p_deleted_at: update.deletedAt,
+        }),
+      });
+      const applied: unknown = await response.json();
+      if (typeof applied !== 'boolean') throw new Error('Invalid lifecycle write response.');
+      return applied;
     },
-
-    insertAuditLog: (input) => postgrest.insertAuditLog(input),
   };
 }

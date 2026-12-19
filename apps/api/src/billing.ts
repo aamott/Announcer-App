@@ -253,7 +253,7 @@ export async function changeSubscription(
   }
   const priceId = (await resolveTierPrices(stripe))[body.tier];
   const stripeSub = await changeSubscriptionTier(stripe, sub.stripe_subscription_id, priceId);
-  const updated = await reconcileSubscription(env, sub, stripeSub);
+  const { updated } = await reconcileSubscription(env, stripe, sub, stripeSub);
   if (!updated) return { status: 409, message: 'Subscription changed. Refresh and try again.' };
   return buildStatusForSubscription(env, userId, updated);
 }

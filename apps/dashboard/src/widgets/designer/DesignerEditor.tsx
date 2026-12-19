@@ -1,6 +1,6 @@
 /** Visual controls for the shared Designer draft. */
 import { useEffect, useId, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { WidgetConfig, WidgetType } from '@announceit/types';
 import { Button, cn, Input, Select } from '@announceit/ui';
@@ -32,6 +32,8 @@ export interface DesignerEditorProps {
   readonly compact: boolean;
   readonly previewWithoutCustomCss: boolean;
   readonly onPresentationChange: (patch: Partial<WidgetConfig>) => void;
+  /** Optional control rendered at the far right of the panel-switcher row. */
+  readonly resizeHandle?: ReactNode;
 }
 
 const SANS_STACK = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -527,6 +529,7 @@ export function DesignerEditor({
   onPanelChange,
   compact,
   previewWithoutCustomCss,
+  resizeHandle,
 }: DesignerEditorProps) {
   const tokens = resolveTokens(config);
   const theme = themeById(config.themeId);
@@ -560,15 +563,18 @@ export function DesignerEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {!compact && (
-        <div className="shrink-0 border-b border-border p-2">
-          <SegmentedRadioGroup
-            ariaLabel="Customize widget"
-            value={panel}
-            onChange={onPanelChange}
-            options={DESIGN_PANELS}
-            className="flex w-fit flex-wrap"
-            compact
-          />
+        <div className="shrink-0 border-b border-border px-2 py-1.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <SegmentedRadioGroup
+              ariaLabel="Customize widget"
+              value={panel}
+              onChange={onPanelChange}
+              options={DESIGN_PANELS}
+              className="flex w-fit flex-wrap"
+              compact
+            />
+            {resizeHandle}
+          </div>
           <div className="mt-1 flex items-center justify-between gap-2 px-1">
             <p className="m-0 text-micro text-muted">{cssSummary}</p>
             <Button

@@ -7,7 +7,7 @@
  * audit-log writes and the email triggers without a DB or network.
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { Role, Tier } from '@announceit/types';
+import type { AuditLog, Role, Tier } from '@announceit/types';
 import { deliverReservedNotification } from '@announceit/email';
 import { InMemoryNotificationStore, RecordingTransport } from '@announceit/email/testing';
 import {
@@ -21,7 +21,7 @@ import {
   type CollaborationDeps,
 } from './collaborators.js';
 import type { CollaboratorStore, UserRecord } from './collaboratorsStore.js';
-import { PostgrestError, type InsertAuditLogInput } from './postgrest.js';
+import { PostgrestError } from './postgrest.js';
 import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = '00000000-0000-4000-8000-000000000001';
@@ -60,7 +60,7 @@ function setup(
   ]);
   const usersByEmail = new Map<string, UserRecord>([...users.values()].map((u) => [u.email, u]));
   const collaborators: MutableCollab[] = [...(options.collaborators ?? [])];
-  const audits: InsertAuditLogInput[] = [];
+  const audits: Pick<AuditLog, 'widgetId' | 'actorUserId' | 'action' | 'metadata'>[] = [];
   const notifications = new InMemoryNotificationStore();
   const transport = new RecordingTransport({ failFirst: options.failFirst ?? 0 });
   const now = '2026-02-01T00:00:00.000Z';
@@ -108,7 +108,7 @@ function setup(
     async mutate(input, emails) {
       const { widgetId, actorUserId, userId } = input;
       const row = collaborators.find((c) => c.widgetId === widgetId && c.userId === userId);
-      let audit: Pick<InsertAuditLogInput, 'action' | 'metadata'>;
+      let audit: Pick<AuditLog, 'action' | 'metadata'>;
       switch (input.action) {
         case 'invite':
           collaborators.push(newMembership(userId, input.role, false));

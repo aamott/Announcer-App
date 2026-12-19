@@ -12,16 +12,12 @@ export interface PublicAnnouncement {
   readonly sortOrder: number;
 }
 
-/** Payload served at the public widget endpoint. */
-export interface WidgetRuntimePayload {
+/** Requested by embed scripts that render the escaped server output. */
+export const RENDERED_WIDGET_PAYLOAD_VERSION = '2';
+
+/** Compact public payload for a rendered widget. */
+export interface RenderedWidgetPayload {
   readonly widgetId: string;
-  readonly config: Omit<WidgetConfig, 'allowedDomains'>;
-  readonly announcements: readonly PublicAnnouncement[];
-  /**
-   * Trusted, server-rendered output for the embed loader. The raw fields above
-   * remain during the transition for consumers that have not adopted this
-   * contract; new loaders must prefer this escaped output.
-   */
   readonly rendered: {
     readonly css: string;
     readonly markup: string;
@@ -29,6 +25,12 @@ export interface WidgetRuntimePayload {
   };
   /** Browser cache TTL in seconds (default 30; premium may customize). */
   readonly cacheTtlSeconds: number;
+}
+
+/** Unversioned compatibility payload, also retained in the shared content snapshot. */
+export interface WidgetRuntimePayload extends RenderedWidgetPayload {
+  readonly config: Omit<WidgetConfig, 'allowedDomains'>;
+  readonly announcements: readonly PublicAnnouncement[];
 }
 
 /** Served instead of content when the account is at its spending cap. */
@@ -58,7 +60,7 @@ export interface WidgetUnavailablePayload {
 }
 
 export type WidgetRuntimeResponse =
-  WidgetRuntimePayload | WidgetRestrictedPayload | WidgetUnavailablePayload;
+  WidgetRuntimePayload | RenderedWidgetPayload | WidgetRestrictedPayload | WidgetUnavailablePayload;
 
 export const DEFAULT_MAX_ITEMS = 15;
 export const MAX_MAX_ITEMS = 25;

@@ -213,6 +213,8 @@ Configure values in `apps/widget-runtime/wrangler.toml` or through Cloudflare en
 
 Both widget workers enable Workers Logs and retain application warnings. The runtime samples healthy operations at 1% and leaves invocation logs disabled. In the worker's Observability view, filter on `event = widget_billing` and chart p95 of `duration_ms` per `operation` for healthy outcomes. The operations are `billing_read`, `announcement_read`, and `usage_write`. Normal subscription reads are part of the widget query. `billing_read` measures the usage lookup and any fallback subscription read. To estimate either failure rate, divide its warning count by that count plus 100 times the matching operation's healthy sample count. Check sample volume before interpreting percentiles or rates.
 
+Filter billing reads by `payload_format` to compare `rendered` and `legacy` callers. Check the two environments independently. Retiring the unversioned raw fields depends on the script cache's stale window and migration of integrations that read the raw fields. Include traffic volume and known integration usage in that review because an empty 1% sample does not establish that all callers migrated.
+
 In [Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitors/), create two account-scoped threshold monitors on Workers Logs, if the dataset is available. Filter both to the target worker, warning severity, and `event = widget_billing`. Count matching records.
 
 | Monitor                   | Operation      | Outcome     | Starting threshold       |
@@ -323,6 +325,10 @@ Keep `db.seed.enabled` false and do not add `remotes` entries just to connect pr
 The daily widget usage migration backfills totals from `usage_events` under a write lock and installs the maintenance trigger in the same transaction. Test the backfill duration on representative data before promotion. Verify the service-role `sum_owner_widget_views_since` RPC is live before deploying its worker callers. Rolling back the workers restores the raw-event reader while the additive migration continues maintaining totals.
 
 Deploy the `dashboard_daily_usage` migration before the dashboard that calls `list_widget_usage_days`. In hosted dev, verify the RPC as a signed-in widget member before releasing the dashboard. The migration reuses existing daily totals and needs no backfill.
+
+Deploy `atomic_widget_lifecycle_audit`, `widget_config_compare_and_swap`, `check_accepted_invitation_access`, and `version_stripe_subscription_mirror` before their API worker and dashboard callers. In hosted dev, check lifecycle and invitation RPCs as the service role, save configuration as a widget editor, and confirm Stripe webhooks advance the mirror revision.
+
+Deploy `version_announcement_edits` before the dashboard update that checks entry revisions. In hosted development, verify that a stale edit is rejected and a fresh edit succeeds. `consistent_agent_reads` retains the existing MCP RPC contract.
 
 Deploy `notification_delivery_retries` before the API worker that calls `create_email_notification` and `claim_email_retries`. The worker processes two due email retries per hourly run when Resend is configured, at minute 17 in production and minute 47 in hosted dev. Use `email.send.failed`, `email.send.accepted_unrecorded`, and `email.retry.failed` to investigate failures. Row attempts and the next retry time are recorded in `notifications`.
 

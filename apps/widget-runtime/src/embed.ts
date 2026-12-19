@@ -1,4 +1,6 @@
+import { RENDERED_WIDGET_PAYLOAD_VERSION } from '@announceit/types';
 import { WIDGET_BROWSING_SCRIPT } from '@announceit/widget-renderer';
+import { CACHE_EXPIRY_HEADER } from './responses.js';
 
 /**
  * Embed loader script served at /embed/:id.js. The user pastes a single
@@ -24,7 +26,8 @@ export function embedScript(widgetId: string, origin: string): string {
   ${WIDGET_BROWSING_SCRIPT}
   var WIDGET_ID=${JSON.stringify(widgetId)};
   var ORIGIN=${JSON.stringify(origin)};
-  var CACHE_KEY='announceit:'+WIDGET_ID;
+  // Ignore entries written by loaders that renewed the local expiry on HTTP cache hits.
+  var CACHE_KEY='announceit:first-paint:'+WIDGET_ID;
   function setState(mount, state, busy){
     mount.setAttribute('data-announceit-state', state);
     mount.setAttribute('aria-busy', busy ? 'true' : 'false');
@@ -129,11 +132,14 @@ export function embedScript(widgetId: string, origin: string): string {
   }
   function fromCache(){
     try{ var raw=localStorage.getItem(CACHE_KEY); if(!raw) return null;
-      var c=JSON.parse(raw); if(Date.now()>c.exp) return null; return c.data;
+      var c=JSON.parse(raw); if(!(c.exp>Date.now())) return null; return c.data;
     }catch(e){ return null; }
   }
-  function toCache(data, ttl){
-    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({exp:Date.now()+ttl*1000,data:data})); }catch(e){}
+  function toCache(data, expiresAt){
+    var now=Date.now();
+    var exp=Math.min(expiresAt, now+(data.cacheTtlSeconds??30)*1000);
+    if(!Number.isFinite(exp) || exp<=now) return;
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({exp:exp,data:data})); }catch(e){}
   }
   var mount=document.querySelector('[data-announceit="'+WIDGET_ID+'"]')||document.getElementById('announceit-'+WIDGET_ID);
   if(!mount){
@@ -143,17 +149,17 @@ export function embedScript(widgetId: string, origin: string): string {
   status(mount, 'loading', 'Loading widget…', 'status', true);
   var cached=fromCache();
   if(cached){ render(cached, mount); }
-  fetch(ORIGIN+'/widget/'+WIDGET_ID).then(function(r){
+  fetch(ORIGIN+'/widget/'+WIDGET_ID+'?v=${RENDERED_WIDGET_PAYLOAD_VERSION}').then(function(r){
     if(!r.ok){ throw new Error('Widget payload request failed: '+r.status); }
-    return r.json();
-  }).then(function(data){
-    render(data, mount);
-    // An explicit withdrawal supersedes the short first-paint cache.
-    if(data && (data.unavailable || data.restricted)){
-      try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
-    }else if(data && (hasRendered(data) || Array.isArray(data.announcements))){
-      toCache(data, data.cacheTtlSeconds??30);
-    }
+    return r.json().then(function(data){
+      render(data, mount);
+      // An explicit withdrawal supersedes the short first-paint cache.
+      if(data && (data.unavailable || data.restricted)){
+        try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+      }else if(data && (hasRendered(data) || Array.isArray(data.announcements))){
+        toCache(data, Number(r.headers.get('${CACHE_EXPIRY_HEADER}')));
+      }
+    });
   }).catch(function(error){
     console.warn('[AnnounceIt] Could not load widget '+WIDGET_ID+'.', error);
     // A transient failure must not clobber content a visitor can already see

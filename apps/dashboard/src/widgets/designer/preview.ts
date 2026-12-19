@@ -28,7 +28,7 @@ import {
   escapeHtml,
   type FeedMarkupOptions,
 } from '@announceit/widget-renderer';
-import { previewInspectionScript } from './previewInspection.js';
+import { previewInspectionScript, type PreviewPartId } from './previewInspection.js';
 
 /** Minimal announcement shape the preview needs (title + body). */
 export interface PreviewAnnouncement {
@@ -119,9 +119,10 @@ export function buildPreviewDocument(
     readonly openEntries?: boolean;
     readonly siteIsDark?: boolean;
     readonly inspectionOrigin?: string;
+    readonly inspectedPart?: PreviewPartId | undefined;
   } = {},
 ): string {
-  const { openEntries = false, siteIsDark, inspectionOrigin } = options;
+  const { openEntries = false, siteIsDark, inspectionOrigin, inspectedPart } = options;
   const css = buildEffectiveCss(config, type);
   const markupOptions: FeedMarkupOptions = {
     feedLabel: 'Preview announcements',
@@ -148,10 +149,25 @@ export function buildPreviewDocument(
       ? ''
       : `body { color: ${siteTextColor}; font-family: Georgia, serif; }`;
   const inspection = inspectionOrigin
-    ? `<script>${previewInspectionScript(type, inspectionOrigin)}</script>`
+    ? `<script>${previewInspectionScript(type, inspectionOrigin, inspectedPart)}</script>`
     : '';
+  // Fixed blue on purpose: the highlight must stay high-contrast over any
+  // customer theme or simulated page context, light or dark.
   const outline = inspectionOrigin
-    ? '[data-announceit-inspected] { outline: 2px solid #3b5bdb; outline-offset: -2px; }'
+    ? `[data-announceit-inspection] { cursor: crosshair; }
+[data-announceit-hovered]:not([data-announceit-inspected]) {
+  outline: 2px dashed #3b5bdb;
+  outline-offset: -2px;
+  background-color: rgba(59, 91, 219, 0.08);
+}
+[data-announceit-inspected] {
+  outline: 2px solid #3b5bdb;
+  outline-offset: -2px;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85) inset,
+    0 0 0 4px rgba(59, 91, 219, 0.25);
+  background-color: rgba(59, 91, 219, 0.14);
+}`
     : '';
 
   return `<!doctype html>

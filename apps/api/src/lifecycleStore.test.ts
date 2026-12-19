@@ -60,60 +60,32 @@ describe('createSupabaseLifecycleStore.getWidgetLifecycle', () => {
 });
 
 describe('createSupabaseLifecycleStore.setWidgetLifecycle', () => {
-  it('conditions lifecycle writes on the widget still being live with the observed owner and status', async () => {
-    const fetchMock = vi.fn(async () => jsonRows([{ id: 'w space' }])) as unknown as typeof fetch;
-    vi.stubGlobal('fetch', fetchMock);
+  it.each([true, false])(
+    'returns the result of the atomic lifecycle write (%s)',
+    async (applied) => {
+      const fetchMock = vi.fn(async () => Response.json(applied)) as unknown as typeof fetch;
+      vi.stubGlobal('fetch', fetchMock);
 
-    const store = createSupabaseLifecycleStore(env);
-    await expect(
-      store.setWidgetLifecycle(
-        { id: 'w space', ownerId: 'u1', status: 'active', deletedAt: null },
-        { status: 'archived', deletedAt: null },
-      ),
-    ).resolves.toBe(true);
+      const store = createSupabaseLifecycleStore(env);
+      await expect(
+        store.setWidgetLifecycle(
+          { id: 'w1', ownerId: 'u1', status: 'active', deletedAt: null },
+          { status: 'archived', deletedAt: null },
+        ),
+      ).resolves.toBe(applied);
 
-    const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(
-      'https://supabase.test/rest/v1/widgets?id=eq.w%20space&owner_id=eq.u1&status=eq.active&deleted_at=is.null&select=id',
-    );
-    expect(init.method).toBe('PATCH');
-    expect(init.headers).toMatchObject({
-      Authorization: 'Bearer service-key',
-      Prefer: 'return=representation',
-    });
-    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(body['status']).toBe('archived');
-    expect(body['deleted_at']).toBeNull();
-    expect(typeof body['updated_at']).toBe('string');
-    expect(Number.isNaN(Date.parse(String(body['updated_at'])))).toBe(false);
-    expect(Object.keys(body).sort()).toEqual(['deleted_at', 'status', 'updated_at']);
-  });
-});
-
-describe('createSupabaseLifecycleStore.insertAuditLog', () => {
-  it('delegates immutable audit insertion with widget, actor, action, and metadata intact', async () => {
-    const fetchMock = vi.fn(
-      async () => ({ ok: true, status: 201 }) as Response,
-    ) as unknown as typeof fetch;
-    vi.stubGlobal('fetch', fetchMock);
-
-    const store = createSupabaseLifecycleStore(env);
-    await store.insertAuditLog({
-      widgetId: 'w1',
-      actorUserId: 'u1',
-      action: 'widget.changed',
-      metadata: { lifecycle: 'archive' },
-    });
-
-    const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://supabase.test/rest/v1/audit_logs');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({ Prefer: 'return=minimal' });
-    expect(JSON.parse(String(init.body))).toEqual({
-      widget_id: 'w1',
-      actor_user_id: 'u1',
-      action: 'widget.changed',
-      metadata: { lifecycle: 'archive' },
-    });
-  });
+      const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://supabase.test/rest/v1/rpc/set_widget_lifecycle');
+      expect(init.method).toBe('POST');
+      expect(init.headers).toMatchObject({ Authorization: 'Bearer service-key' });
+      expect(JSON.parse(String(init.body))).toEqual({
+        p_widget_id: 'w1',
+        p_owner_id: 'u1',
+        p_expected_status: 'active',
+        p_status: 'archived',
+        p_deleted_at: null,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 });

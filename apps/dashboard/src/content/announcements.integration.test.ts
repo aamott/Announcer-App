@@ -91,7 +91,18 @@ run('Announcement CRUD via Supabase (RLS-enforced)', () => {
     // Cross-widget listing (no filter) also sees them.
     expect((await listAnnouncements(anon)).length).toBeGreaterThanOrEqual(2);
 
-    const updated = await updateAnnouncement(anon, first.id, { title: 'Hello (edited)' });
+    const originalRevision = first.revision ?? null;
+    const updated = await updateAnnouncement(
+      anon,
+      first.id,
+      { title: 'Hello (edited)' },
+      originalRevision,
+    );
+    await expect(
+      updateAnnouncement(anon, first.id, { published: false }, originalRevision),
+    ).rejects.toMatchObject({
+      name: 'AnnouncementConflictError',
+    });
     expect(updated.title).toBe('Hello (edited)');
 
     await deleteAnnouncement(anon, first.id);
