@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WidgetRuntimePayload } from '@announceit/types';
 import { jsonResponse } from './responses.js';
 
@@ -33,5 +33,22 @@ describe('jsonResponse cache semantics', () => {
     expect(res.headers.get('Content-Type')).toContain('application/json');
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(await res.json()).toMatchObject({ widgetId: 'w1' });
+  });
+
+  it('exposes the original cache deadline only for first-paint content', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    try {
+      const res = jsonResponse(body, 5);
+      expect(res.headers.get('AnnounceIt-Cache-Expires')).toBe('15000');
+      expect(res.headers.get('Access-Control-Expose-Headers')).toBe('AnnounceIt-Cache-Expires');
+      const unavailable = jsonResponse(
+        { widgetId: 'w1', unavailable: true, state: 'empty' },
+        5,
+        'no-store',
+      );
+      expect(unavailable.headers.has('AnnounceIt-Cache-Expires')).toBe(false);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

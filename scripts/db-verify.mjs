@@ -250,6 +250,7 @@ console.log(
 );
 
 const runtimeRpcs = [
+  'public.set_widget_lifecycle(uuid,uuid,text,text,timestamptz)',
   'public.get_payg_usage(uuid,timestamptz,text)',
   'public.claim_payg_invoice(text,timestamptz,text)',
   'public.finish_payg_invoice(uuid,uuid)',
@@ -280,7 +281,7 @@ const invalidRpcs = rpcGrants.filter(
 console.log(
   invalidRpcs.length
     ? `RPC PRIVILEGE MISMATCH: ${invalidRpcs.map(({ name }) => name).join(', ')}`
-    : 'billing and public-serving RPCs are executable only by the service role',
+    : 'protected RPCs are executable only by the service role',
 );
 
 await client.end();

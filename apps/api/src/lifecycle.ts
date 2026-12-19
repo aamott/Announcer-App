@@ -98,13 +98,5 @@ export async function transitionWidgetLifecycle(
   if (!(await deps.store.setWidgetLifecycle(widget, next))) {
     throw new LifecycleError('Widget changed while saving. Reload and try again.', 409);
   }
-  await deps.store.insertAuditLog({
-    widgetId,
-    actorUserId: actorId,
-    action: 'widget.changed',
-    metadata: {
-      lifecycle: { from: widget.status, to: next.status, deleted: next.deletedAt !== null },
-    },
-  });
   return { widgetId, ...next };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   cloneWidget,
   countOwnedWidgets,
@@ -58,33 +58,30 @@ function fakeConfigCasClient(initialConfig: WidgetConfig) {
   const writtenConfigs: WidgetConfig[] = [];
 
   const client = {
-    from: vi.fn(() => {
-      const filters = new Map<string, unknown>();
-      let updatePayload: { config: WidgetConfig; updated_at: string } | null = null;
-      const builder: Record<string, unknown> = {};
-      const chain = () => builder;
-      builder['select'] = vi.fn(chain);
-      builder['is'] = vi.fn(chain);
-      builder['eq'] = vi.fn((key: string, value: unknown) => {
-        filters.set(key, value);
-        return builder;
-      });
-      builder['update'] = vi.fn((payload: { config: WidgetConfig; updated_at: string }) => {
-        updatePayload = payload;
-        return builder;
-      });
-      builder['maybeSingle'] = vi.fn(async () => {
-        if (!updatePayload) return { data: current, error: null };
-        writtenConfigs.push(updatePayload.config);
-        const compareToken = filters.get('config');
-        if (filters.get('id') !== current.id || compareToken !== JSON.stringify(current.config)) {
-          return { data: null, error: null };
-        }
-        current = { ...current, ...updatePayload };
-        return { data: current, error: null };
-      });
-      return builder;
-    }),
+    from: vi.fn(() => fakeClient({ data: current, error: null }).builder),
+    rpc: vi.fn(
+      (
+        name: string,
+        args: { p_widget_id: string; p_expected_config: WidgetConfig; p_config: WidgetConfig },
+      ) => {
+        expect(name).toBe('update_widget_config');
+        return {
+          select: () => ({
+            maybeSingle: async () => {
+              writtenConfigs.push(args.p_config);
+              if (
+                args.p_widget_id !== current.id ||
+                JSON.stringify(args.p_expected_config) !== JSON.stringify(current.config)
+              ) {
+                return { data: null, error: null };
+              }
+              current = { ...current, config: args.p_config };
+              return { data: current, error: null };
+            },
+          }),
+        };
+      },
+    ),
   } as unknown as SupabaseClient;
 
   return {
@@ -169,16 +166,31 @@ describe('widget data-access', () => {
     expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
   });
 
-  it('updates a widget config from the routed designer', async () => {
-    const base = { ...defaultWidgetConfig(), legacyKey: 'keep' };
+  it('updates a large designer config using a bounded URL and a JSON request body', async () => {
+    const base = {
+      ...defaultWidgetConfig(),
+      customCss: '.thing { color: red; }\n'.repeat(270),
+      legacyKey: 'keep',
+    };
     const patch = { themeId: 'midnight', tokens: { accentColor: '#fff' }, customCss: 'a{}' };
     const newConfig = { ...base, ...patch };
-    const { client, builder } = fakeClient({ data: row({ config: newConfig }), error: null });
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json([row({ config: newConfig })]),
+    );
+    const client = createClient('https://supabase.test', 'anon-key', { global: { fetch } });
     const widget = await updateWidgetConfig(client, 'w1', patch, base);
     expect(widget.config).toEqual(newConfig);
-    expect(builder['update']).toHaveBeenCalledWith(expect.objectContaining({ config: newConfig }));
-    expect(builder['eq']).toHaveBeenCalledWith('id', 'w1');
-    expect(builder['is']).toHaveBeenCalledWith('deleted_at', null);
+    const [url, request] = fetch.mock.calls[0] ?? [];
+    expect(String(url)).toMatch(
+      /^https:\/\/supabase\.test\/rest\/v1\/rpc\/update_widget_config\?select=/,
+    );
+    expect(String(url).length).toBeLessThan(300);
+    expect(request?.method).toBe('POST');
+    expect(JSON.parse(String(request?.body))).toEqual({
+      p_widget_id: 'w1',
+      p_expected_config: base,
+      p_config: newConfig,
+    });
   });
 
   it('preserves concurrent upstream fields while reapplying only the caller-owned patch', async () => {

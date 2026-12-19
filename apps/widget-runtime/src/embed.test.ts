@@ -32,6 +32,7 @@ const ANNOUNCEMENTS = [
   { id: 'a1', title: 'Hello', content: 'First <post>', sortOrder: 0 },
   { id: 'a2', title: 'Second', content: 'More & more', sortOrder: 1 },
 ];
+const CACHE_KEY = 'announceit:first-paint:widget-1';
 
 function contentPayload(announcements = ANNOUNCEMENTS) {
   return {
@@ -57,10 +58,15 @@ function runScript(): void {
   new Function(embedScript('widget-1', 'https://widgets.test'))();
 }
 
-function stubFetchOnce(response: unknown, ok = true): void {
+function stubFetchOnce(response: unknown, ok = true, expiresAt = Date.now() + 30_000): void {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => response })),
+    vi.fn(async () => ({
+      ok,
+      status: ok ? 200 : 500,
+      headers: new Headers({ 'AnnounceIt-Cache-Expires': String(expiresAt) }),
+      json: async () => response,
+    })),
   );
 }
 
@@ -98,7 +104,7 @@ describe('embed loader execution', () => {
     expect(mount.style.minHeight).toBe('3rem');
     expect(mount.querySelector('[role="status"]')?.textContent).toContain('Loading widget');
 
-    resolveFetch({ ok: true, json: async () => contentPayload() });
+    resolveFetch(Response.json(contentPayload()));
     await flush();
     // Reserved space is released once real content arrives (CLS contract).
     expect(mount.style.minHeight).toBe('');
@@ -292,7 +298,7 @@ describe('embed loader execution', () => {
         state: 'content',
       },
     };
-    localStorage.setItem('announceit:widget-1', JSON.stringify({ exp: Date.now() + 30_000, data }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ exp: Date.now() + 30_000, data }));
     stubFetchOnce(data);
     const mount = mountEl();
     runScript();
@@ -316,7 +322,7 @@ describe('embed loader execution', () => {
 
   it('keeps cached content visible when a later fetch fails', async () => {
     localStorage.setItem(
-      'announceit:widget-1',
+      CACHE_KEY,
       JSON.stringify({ exp: Date.now() + 30_000, data: contentPayload() }),
     );
     stubFetchOnce(null, false);
@@ -393,7 +399,7 @@ describe('embed loader execution', () => {
     { restricted: true, message: 'Back soon.' },
   ])('evicts cached content after receiving %j', async (payload) => {
     localStorage.setItem(
-      'announceit:widget-1',
+      CACHE_KEY,
       JSON.stringify({ exp: Date.now() + 30_000, data: contentPayload() }),
     );
     stubFetchOnce({ widgetId: 'widget-1', ...payload });
@@ -401,7 +407,7 @@ describe('embed loader execution', () => {
     runScript();
     await flush();
 
-    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull();
 
     stubFetchOnce(null, false);
     const nextMount = mountEl();
@@ -416,7 +422,7 @@ describe('embed loader execution', () => {
     runScript();
     await flush();
 
-    expect(localStorage.getItem('announceit:widget-1')).toBeNull();
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull();
   });
 
   it('caches valid legacy announcements-array payloads', async () => {
@@ -430,7 +436,7 @@ describe('embed loader execution', () => {
     runScript();
     await flush();
 
-    const cached = localStorage.getItem('announceit:widget-1');
+    const cached = localStorage.getItem(CACHE_KEY);
     expect(cached).not.toBeNull();
     expect(JSON.parse(cached ?? '{}')).toEqual(
       expect.objectContaining({ data: expect.objectContaining({ widgetId: 'widget-1' }) }),
@@ -443,11 +449,35 @@ describe('embed loader execution', () => {
     runScript();
     await flush();
 
-    const cached = localStorage.getItem('announceit:widget-1');
+    const cached = localStorage.getItem(CACHE_KEY);
     expect(cached).not.toBeNull();
     expect(JSON.parse(cached ?? '{}')).toEqual(
       expect.objectContaining({ data: expect.objectContaining({ widgetId: 'widget-1' }) }),
     );
+  });
+
+  it('keeps the original expiry when reusing an HTTP-cached response', async () => {
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const expiresAt = now + 30_000;
+    const data = contentPayload();
+    stubFetchOnce(data, true, expiresAt);
+    mountEl();
+    runScript();
+    await flush();
+
+    now += 29_000;
+    mountEl();
+    runScript();
+    await flush();
+    expect(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')).toEqual({ exp: expiresAt, data });
+
+    now = expiresAt;
+    stubFetchOnce(null, false);
+    const mount = mountEl();
+    runScript();
+    await flush();
+    expect(mount.getAttribute('data-announceit-state')).toBe('error');
   });
 
   it('warns diagnostically when the mount element is missing', () => {

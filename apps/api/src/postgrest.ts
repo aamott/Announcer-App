@@ -2,21 +2,10 @@
  * Shared Supabase PostgREST plumbing for API-worker stores.
  *
  * Centralizes service-role headers, base-URL normalization, common response
- * handling, and immutable audit-log insertion so each store only contains its
- * table-specific queries and row mapping. Server-only — never ships to the
- * browser. This module intentionally stays inside the API worker deploy unit;
- * the widget runtime keeps its own minimal client.
+ * handling so each store only contains its table-specific queries and row
+ * mapping. The widget runtime keeps its own minimal client.
  */
-import type { AuditAction } from '@announceit/types';
 import type { Env } from './env.js';
-
-/** Fields for an immutable audit-log insert. */
-export interface InsertAuditLogInput {
-  readonly widgetId: string;
-  readonly actorUserId: string;
-  readonly action: AuditAction;
-  readonly metadata: Record<string, unknown>;
-}
 
 /**
  * Error thrown for a non-OK PostgREST response. Carries the response body so
@@ -47,8 +36,6 @@ export interface PostgrestClient {
     init?: RequestInit,
     extraHeaders?: Record<string, string>,
   ): Promise<Response>;
-  /** Inserts an immutable audit-log row. */
-  insertAuditLog(input: InsertAuditLogInput): Promise<void>;
 }
 
 /**
@@ -102,22 +89,5 @@ export function createPostgrestClient(env: Env): PostgrestClient {
     },
 
     request,
-
-    async insertAuditLog(input) {
-      await request(
-        'audit_logs',
-        'insertAuditLog',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            widget_id: input.widgetId,
-            actor_user_id: input.actorUserId,
-            action: input.action,
-            metadata: input.metadata,
-          }),
-        },
-        { Prefer: 'return=minimal' },
-      );
-    },
   };
 }

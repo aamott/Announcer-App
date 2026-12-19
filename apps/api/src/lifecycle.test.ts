@@ -1,13 +1,12 @@
 /**
  * Unit tests for the widget lifecycle handler: owner-only authorization,
  * strict input validation, the transition matrix, tombstone immutability,
- * and audit-log writes. The store is an in-memory fake — no DB or network.
+ * and rejected writes. Database tests cover atomic audit logging.
  */
 import { describe, expect, it } from 'vitest';
 import type { WidgetLifecycleAction, WidgetStatus } from '@announceit/types';
 import { LifecycleError, transitionWidgetLifecycle, type LifecycleDeps } from './lifecycle.js';
 import type { LifecycleStore, SetWidgetLifecycleInput } from './lifecycleStore.js';
-import type { InsertAuditLogInput } from './postgrest.js';
 import { TOMBSTONE_CONFLICT_MESSAGE } from './tombstone.js';
 
 const OWNER = 'u-owner';
@@ -30,7 +29,6 @@ function setup(widget: Partial<MutableWidget> = {}) {
     deletedAt: null,
     ...widget,
   };
-  const audits: InsertAuditLogInput[] = [];
   const writes: SetWidgetLifecycleInput[] = [];
 
   const store: LifecycleStore = {
@@ -44,13 +42,10 @@ function setup(widget: Partial<MutableWidget> = {}) {
       writes.push(update);
       return true;
     },
-    async insertAuditLog(input) {
-      audits.push(input);
-    },
   };
 
   const deps: LifecycleDeps = { store, now: () => NOW };
-  return { deps, record, audits, writes };
+  return { deps, record, writes };
 }
 
 async function act(
@@ -94,18 +89,11 @@ describe('transitionWidgetLifecycle validation + authorization', () => {
 });
 
 describe('transitionWidgetLifecycle transitions', () => {
-  it('publishes a draft widget to active and audits the transition', async () => {
-    const { deps, record, audits } = setup({ status: 'draft' });
+  it('publishes a draft widget to active', async () => {
+    const { deps, record } = setup({ status: 'draft' });
     const result = await act(deps, 'activate');
     expect(result).toEqual({ widgetId: WIDGET, status: 'active', deletedAt: null });
     expect(record.status).toBe('active');
-    expect(audits).toHaveLength(1);
-    expect(audits[0]).toMatchObject({
-      widgetId: WIDGET,
-      actorUserId: OWNER,
-      action: 'widget.changed',
-      metadata: { lifecycle: { from: 'draft', to: 'active', deleted: false } },
-    });
   });
 
   it('unpublishes an active widget to draft', async () => {
@@ -129,25 +117,23 @@ describe('transitionWidgetLifecycle transitions', () => {
   });
 
   it('treats re-applying the current state as an audit-free no-op', async () => {
-    const { deps, audits, writes } = setup({ status: 'active' });
+    const { deps, writes } = setup({ status: 'active' });
     const result = await act(deps, 'activate');
     expect(result.status).toBe('active');
     expect(writes).toHaveLength(0);
-    expect(audits).toHaveLength(0);
   });
 
-  it('reports a concurrent change without auditing a rejected write', async () => {
-    const { deps, record, audits } = setup();
+  it('reports a concurrent change as a conflict', async () => {
+    const { deps, record } = setup();
     deps.store.setWidgetLifecycle = async () => false;
     await expect(act(deps, 'draft')).rejects.toMatchObject({ status: 409 });
     expect(record.status).toBe('active');
-    expect(audits).toHaveLength(0);
   });
 });
 
 describe('transitionWidgetLifecycle soft delete', () => {
-  it('archives + tombstones the widget and audits the deletion', async () => {
-    const { deps, record, audits } = setup({ status: 'active' });
+  it('archives and tombstones the widget', async () => {
+    const { deps, record } = setup({ status: 'active' });
     const result = await act(deps, 'delete');
     expect(result).toEqual({
       widgetId: WIDGET,
@@ -156,9 +142,6 @@ describe('transitionWidgetLifecycle soft delete', () => {
     });
     expect(record.status).toBe('archived');
     expect(record.deletedAt).toBe(NOW.toISOString());
-    expect(audits[0]).toMatchObject({
-      metadata: { lifecycle: { from: 'active', to: 'archived', deleted: true } },
-    });
   });
 
   it('preserves the row (never hard-deletes) so history survives', async () => {

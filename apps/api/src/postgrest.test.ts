@@ -82,26 +82,4 @@ describe('createPostgrestClient', () => {
     expect((failure as PostgrestError).body).toBe(body);
     expect((failure as PostgrestError).message).toBe('insertCollaborator failed: 400');
   });
-
-  it('centralizes immutable audit-log insertion', async () => {
-    const calls = stubFetch({ ok: true });
-    const client = createPostgrestClient(env);
-
-    await client.insertAuditLog({
-      widgetId: 'w1',
-      actorUserId: 'u1',
-      action: 'widget.changed',
-      metadata: { from: 'draft', to: 'active' },
-    });
-
-    expect(calls[0]?.url).toBe('https://supabase.test/rest/v1/audit_logs');
-    expect(calls[0]?.init.method).toBe('POST');
-    expect(calls[0]?.init.headers).toMatchObject({ Prefer: 'return=minimal' });
-    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
-      widget_id: 'w1',
-      actor_user_id: 'u1',
-      action: 'widget.changed',
-      metadata: { from: 'draft', to: 'active' },
-    });
-  });
 });

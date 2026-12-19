@@ -102,23 +102,31 @@ interface CapturedPatch {
 /** Stubs Supabase REST: subscription lookups return `row`; PATCHes are captured. */
 function stubSupabase(
   row: Record<string, unknown> | null,
-  options: { conditionalUpdateMiss?: boolean } = {},
+  options: { concurrentRow?: Record<string, unknown> } = {},
 ): { patches: CapturedPatch[] } {
   const patches: CapturedPatch[] = [];
+  let current = row;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: { method?: string; body?: string }) => {
       const url = String(input);
       if (init?.method === 'PATCH') {
         patches.push({ url, body: JSON.parse(init.body ?? '{}') as Record<string, unknown> });
-        const noMatch = options.conditionalUpdateMiss && url.includes('stripe_subscription_id=eq.');
+        if (options.concurrentRow && patches.length === 1) current = options.concurrentRow;
+        const filters = new URL(url).searchParams;
+        const revision = filters.get('mirror_revision');
+        const id = filters.get('stripe_subscription_id');
+        const subscription = current?.['stripe_subscription_id'];
+        const noMatch =
+          (revision && revision !== `eq.${current?.['mirror_revision']}`) ||
+          (id && id !== (subscription === null ? 'is.null' : `eq.${subscription}`));
         return {
           ok: true,
           json: async () => (noMatch ? [] : [{ user_id: 'user-1' }]),
         } as unknown as Response;
       }
       if (url.includes('subscriptions?')) {
-        return { ok: true, json: async () => (row ? [row] : []) } as unknown as Response;
+        return { ok: true, json: async () => (current ? [current] : []) } as unknown as Response;
       }
       return { ok: true, json: async () => [] } as unknown as Response;
     }),
@@ -143,6 +151,7 @@ const mirrorRow = {
   status: 'active',
   stripe_customer_id: 'cus_123',
   stripe_subscription_id: null,
+  mirror_revision: 0,
   payg_enabled: false,
   spending_cap_cents: null,
   current_period_start: new Date(0).toISOString(),
@@ -174,10 +183,16 @@ describe('handleStripeWebhook signature verification', () => {
   });
 
   it('rejects an invalid signature', async () => {
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const payload = eventPayload('customer.subscription.updated', subscriptionFixture());
-    const result = await call(payload, `t=${Math.floor(Date.now() / 1000)},v1=deadbeef`);
-    expect(result.status).toBe(400);
-    expect(result.body.error).toBe('invalid_signature');
+    try {
+      const result = await call(payload, `t=${Math.floor(Date.now() / 1000)},v1=deadbeef`);
+      expect(result.status).toBe(400);
+      expect(result.body.error).toBe('invalid_signature');
+      expect(logError.mock.calls).toEqual([['Stripe webhook signature verification failed']]);
+    } finally {
+      logError.mockRestore();
+    }
   });
 
   it('rejects a valid payload signed with the wrong secret', async () => {
@@ -344,7 +359,13 @@ describe('handleStripeWebhook reconciliation', () => {
     retrieveMock.mockResolvedValue(fixture);
     const { patches } = stubSupabase(
       { ...mirrorRow, stripe_subscription_id: 'sub_123' },
-      { conditionalUpdateMiss: true },
+      {
+        concurrentRow: {
+          ...mirrorRow,
+          stripe_subscription_id: 'sub_replacement',
+          mirror_revision: 1,
+        },
+      },
     );
 
     const payload = eventPayload('customer.subscription.updated', fixture);
@@ -354,6 +375,39 @@ describe('handleStripeWebhook reconciliation', () => {
     expect(result.body.patched).toBe(false);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.url).toContain('stripe_subscription_id=eq.sub_123');
+  });
+
+  it('refetches Stripe when a newer mirror write lands for the same subscription', async () => {
+    const row = { ...mirrorRow, stripe_subscription_id: 'sub_123', tier: 'premium' };
+    const newer = subscriptionFixture({
+      items: {
+        data: [
+          {
+            current_period_start: 1_702_592_000,
+            current_period_end: 1_705_184_000,
+            price: { lookup_key: 'announceit_premium_monthly' },
+          },
+        ],
+      },
+    });
+    const older = subscriptionFixture({ status: 'past_due' });
+    retrieveMock.mockResolvedValueOnce(older).mockResolvedValueOnce(newer);
+    const { patches } = stubSupabase(row, { concurrentRow: { ...row, mirror_revision: 1 } });
+    const payload = eventPayload('customer.subscription.updated', older);
+
+    const result = await call(payload, await signPayload(payload, WEBHOOK_SECRET));
+
+    expect(result.status).toBe(200);
+    expect(result.body.patched).toBe(true);
+    expect(retrieveMock).toHaveBeenCalledTimes(2);
+    expect(patches.map(({ url }) => new URL(url).searchParams.get('mirror_revision'))).toEqual([
+      'eq.0',
+      'eq.1',
+    ]);
+    expect(patches[1]?.body).toMatchObject({
+      status: 'active',
+      current_period_start: new Date(1_702_592_000_000).toISOString(),
+    });
   });
 
   it('reconciles invoice.payment_failed via a fresh subscription retrieval', async () => {
