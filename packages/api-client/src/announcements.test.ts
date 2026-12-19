@@ -32,7 +32,7 @@ function row(overrides: Partial<AnnouncementRow> = {}): AnnouncementRow {
 function fakeClient(result: Record<string, unknown>) {
   const builder: Record<string, unknown> = {};
   const chain = () => builder;
-  for (const m of ['select', 'eq', 'order', 'insert', 'update', 'delete']) {
+  for (const m of ['select', 'eq', 'is', 'order', 'insert', 'update', 'delete']) {
     builder[m] = vi.fn(chain);
   }
   builder['single'] = vi.fn(async () => result);
@@ -44,6 +44,19 @@ function fakeClient(result: Record<string, unknown>) {
 }
 
 describe('announcement data-access', () => {
+  it.each(['version-before-edit', null])(
+    'rejects an update from a stale revision (%s)',
+    async (expected) => {
+      const { client, builder } = fakeClient({ data: null, error: null });
+      await expect(
+        updateAnnouncement(client, 'a1', { published: false }, expected),
+      ).rejects.toMatchObject({
+        name: 'AnnouncementConflictError',
+      });
+      expect(builder[expected ? 'eq' : 'is']).toHaveBeenCalledWith('agent_revision', expected);
+      expect(builder['maybeSingle']).toHaveBeenCalledOnce();
+    },
+  );
   it('lists announcements mapped to camelCase', async () => {
     const { client, from } = fakeClient({ data: [row(), row({ id: 'a2' })], error: null });
     const items = await listAnnouncements(client);

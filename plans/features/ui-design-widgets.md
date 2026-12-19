@@ -83,6 +83,8 @@ On phones, the preview and controls split the screen when the keyboard is closed
 
 Feed lists use `Publish` as the action for a draft. The editor labels its content by type (announcement, post, or question).
 
+Local editor drafts are scoped to the signed-in account and edit target or create destination. Older drafts without an account scope are ineligible for automatic restore. Reopening an edit draft after the entry changed requires reviewing the draft before saving it against the latest version.
+
 ## Long names
 
 Expected (projects, clients, environments). All surfaces: safe wrap/truncate, accessible full name, actions remain reachable.

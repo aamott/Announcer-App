@@ -47,65 +47,81 @@ console.log(
   rlsDisabled.length ? `RLS DISABLED: ${rlsDisabled.join(', ')}` : 'RLS enabled on expected tables',
 );
 
-// audit_logs must be immutable: no UPDATE/DELETE policies.
+// Audit policies never allow writes through RLS.
 const auditPolicies = (
-  await client.query(`select cmd from pg_policies where tablename = 'audit_logs';`)
-).rows.map((r) => r.cmd);
+  await client.query(`
+    select cmd from pg_policies where schemaname = 'public' and tablename = 'audit_logs'
+  `)
+).rows.map((row) => row.cmd);
+const mutable = auditPolicies.some((command) => command !== 'SELECT');
 console.log(`audit_logs policies: ${auditPolicies.join(', ') || '(none)'}`);
-const mutable = auditPolicies.some((c) => c === 'UPDATE' || c === 'DELETE');
-console.log(`audit_logs immutable (no UPDATE/DELETE policy): ${!mutable}`);
+console.log(`audit_logs immutable (read-only policies): ${!mutable}`);
 
-// Table-level mutation privilege matrix for the browser-facing roles.
-// The browser write surface invariant (plans/features/database.md) allows
-// announcement DELETE for signed-in users only. Announcement INSERT and UPDATE
-// have column-scoped grants. Everything else —
-// including all anon mutation grants and every TRUNCATE/TRIGGER — is
-// service-role-only.
-// Column-level grants (users.display_name update, widget creation/update
-// columns) live in information_schema.column_privileges and never surface as
-// table-level privileges here, so users/widgets correctly show no table-level
-// mutation grants at all.
-const mutationPrivileges = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
-const privilegeMatrix = {
-  authenticated: { announcements: ['DELETE'] },
-  anon: {},
+// Use privileges effective via direct grants, inherited roles and PUBLIC.
+// Expected column writes come from the public Data API contract and migrations.
+const announcementUpdate = [
+  'title',
+  'content',
+  'published',
+  'starts_at',
+  'ends_at',
+  'sort_order',
+  'updated_at',
+];
+const allowedColumns = {
+  announcements: {
+    INSERT: [...announcementUpdate, 'id', 'widget_id', 'created_at'],
+    UPDATE: announcementUpdate,
+  },
+  users: { INSERT: ['id', 'email', 'display_name', 'email_verified'], UPDATE: ['display_name'] },
+  widgets: {
+    INSERT: ['owner_id', 'type', 'name', 'config'],
+    UPDATE: ['name', 'config', 'updated_at'],
+  },
 };
+const browserRoles = ['anon', 'authenticated'];
+const mutationPrivileges = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
+const { rows: tablePrivileges } = await client.query(
+  `select role_name, tablename, privilege,
+     has_table_privilege(role_name::name, format('%I.%I', schemaname, tablename), privilege) as granted
+   from pg_tables cross join unnest($2::text[]) as role_name
+   cross join unnest($3::text[]) as privilege
+   where schemaname = 'public' and tablename = any($1)
+   order by role_name, tablename, privilege`,
+  [expected, browserRoles, mutationPrivileges],
+);
+const { rows: columnPrivileges } = await client.query(
+  `select role_name, table_name, column_name, privilege,
+     has_column_privilege(role_name::name, format('%I.%I', table_schema, table_name), column_name, privilege) as granted
+   from information_schema.columns cross join unnest($2::text[]) as role_name
+   cross join unnest(array['INSERT', 'UPDATE']) as privilege
+   where table_schema = 'public' and table_name = any($1)
+   order by role_name, table_name, column_name, privilege`,
+  [expected, browserRoles],
+);
 
-const grants = (
-  await client.query(
-    `
-    select table_name, grantee, privilege_type
-    from information_schema.role_table_grants
-    where table_schema = 'public'
-      and table_name = any($1)
-      and grantee in ('anon', 'authenticated')
-      and privilege_type = any($2)
-    order by table_name, grantee, privilege_type;
-  `,
-    [expected, mutationPrivileges],
-  )
-).rows;
-
-console.log('Mutation privilege matrix (table-level, browser roles):');
 const violations = [];
-for (const role of Object.keys(privilegeMatrix)) {
-  for (const table of expected) {
-    const held = grants
-      .filter((g) => g.grantee === role && g.table_name === table)
-      .map((g) => g.privilege_type);
-    const allowed = privilegeMatrix[role][table] ?? [];
-    const unexpected = held.filter((p) => !allowed.includes(p));
-    console.log(`  ${role.padEnd(14)} ${table.padEnd(22)} ${held.join(',') || '(none)'}`);
-    const missingGrant = allowed.filter((p) => !held.includes(p));
-    for (const p of unexpected) violations.push(`unexpected ${role}.${table}.${p}`);
-    for (const p of missingGrant) violations.push(`missing intended ${role}.${table}.${p}`);
+for (const { role_name: role, tablename: table, privilege, granted } of tablePrivileges) {
+  const allowed = role === 'authenticated' && table === 'announcements' && privilege === 'DELETE';
+  if (allowed !== granted) {
+    violations.push(`${granted ? 'unexpected' : 'missing'} ${role} ${privilege} on ${table}`);
   }
 }
-console.log(
-  violations.length
-    ? `UNEXPECTED GRANTS: ${violations.join(', ')}`
-    : 'privilege matrix matches browser write surface invariant',
-);
+for (const {
+  role_name: role,
+  table_name: table,
+  column_name: column,
+  privilege,
+  granted,
+} of columnPrivileges) {
+  const allowed =
+    role === 'authenticated' && Boolean(allowedColumns[table]?.[privilege].includes(column));
+  if (allowed !== granted) {
+    violations.push(
+      `${granted ? 'unexpected' : 'missing'} ${role} ${privilege} on ${table}.${column}`,
+    );
+  }
+}
 
 const anonReads = (
   await client.query(
@@ -115,85 +131,11 @@ const anonReads = (
     [expected.filter((table) => table !== 'announcements' && table !== 'widgets')],
   )
 ).rows;
-for (const { tablename } of anonReads) violations.push(`unexpected anon.${tablename}.SELECT`);
+for (const { tablename } of anonReads) violations.push(`unexpected anon SELECT on ${tablename}`);
 console.log(
-  anonReads.length
-    ? `UNEXPECTED ANONYMOUS READ GRANTS: ${anonReads.map(({ tablename }) => tablename).join(', ')}`
-    : 'anonymous sessions cannot read private application tables',
-);
-
-// Authenticated announcement UPDATE is column-scoped. Identity, ownership,
-// and creation metadata must not be writable through the browser Data API.
-const announcementColumnPrivileges = (
-  await client.query(`
-    select column_name,
-      has_column_privilege(
-        'authenticated',
-        'public.announcements',
-        column_name,
-        'UPDATE'
-      ) as granted,
-      has_column_privilege('authenticated', 'public.announcements', column_name, 'INSERT') as insert_granted
-    from information_schema.columns
-    where table_schema = 'public' and table_name = 'announcements'
-    order by column_name;
-  `)
-).rows;
-const announcementTableUpdateGrant = (
-  await client.query(
-    `select has_table_privilege('authenticated', 'public.announcements', 'UPDATE, INSERT') as granted;`,
-  )
-).rows[0]?.granted;
-const expectedAnnouncementUpdateColumns = [
-  'title',
-  'content',
-  'published',
-  'starts_at',
-  'ends_at',
-  'sort_order',
-  'updated_at',
-];
-const announcementUpdateColumnProblems = [];
-if (announcementTableUpdateGrant) {
-  announcementUpdateColumnProblems.push(
-    'effective table-level UPDATE or INSERT privilege exposes every announcement column',
-  );
-}
-const expectedAnnouncementUpdateColumnSet = new Set(expectedAnnouncementUpdateColumns);
-const expectedInsertColumns = new Set([
-  ...expectedAnnouncementUpdateColumns,
-  'id',
-  'widget_id',
-  'created_at',
-]);
-for (const { column_name: column, insert_granted: granted } of announcementColumnPrivileges) {
-  if (granted !== expectedInsertColumns.has(column)) {
-    announcementUpdateColumnProblems.push(
-      `unexpected effective authenticated announcement INSERT grant on ${column}`,
-    );
-  }
-}
-const effectiveAnnouncementUpdateColumns = announcementColumnPrivileges
-  .filter((column) => column.granted)
-  .map((column) => column.column_name);
-for (const column of effectiveAnnouncementUpdateColumns) {
-  if (!expectedAnnouncementUpdateColumnSet.has(column)) {
-    announcementUpdateColumnProblems.push(
-      `forbidden effective authenticated announcement UPDATE on ${column}`,
-    );
-  }
-}
-for (const column of expectedAnnouncementUpdateColumns) {
-  if (!effectiveAnnouncementUpdateColumns.includes(column)) {
-    announcementUpdateColumnProblems.push(
-      `missing effective authenticated announcement UPDATE on ${column}`,
-    );
-  }
-}
-console.log(
-  announcementUpdateColumnProblems.length
-    ? `ANNOUNCEMENT UPDATE COLUMN GRANTS MISMATCH: ${announcementUpdateColumnProblems.join(', ')}`
-    : 'authenticated announcement UPDATE is limited to mutable content columns',
+  violations.length
+    ? `BROWSER GRANT MISMATCH: ${violations.join(', ')}`
+    : 'Effective browser grants match the write and private-read boundaries',
 );
 
 // Invitation lifecycle foundations (migration 20261209210000): invite emails
@@ -291,7 +233,6 @@ if (
   rlsDisabled.length ||
   mutable ||
   violations.length ||
-  announcementUpdateColumnProblems.length ||
   columnProblems.length ||
   missingActions.length ||
   invalidRpcs.length

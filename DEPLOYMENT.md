@@ -328,6 +328,8 @@ Deploy the `dashboard_daily_usage` migration before the dashboard that calls `li
 
 Deploy `atomic_widget_lifecycle_audit`, `widget_config_compare_and_swap`, `check_accepted_invitation_access`, and `version_stripe_subscription_mirror` before their API worker and dashboard callers. In hosted dev, check lifecycle and invitation RPCs as the service role, save configuration as a widget editor, and confirm Stripe webhooks advance the mirror revision.
 
+Deploy `version_announcement_edits` before the dashboard update that checks entry revisions. In hosted development, verify that a stale edit is rejected and a fresh edit succeeds. `consistent_agent_reads` retains the existing MCP RPC contract.
+
 Deploy `notification_delivery_retries` before the API worker that calls `create_email_notification` and `claim_email_retries`. The worker processes two due email retries per hourly run when Resend is configured, at minute 17 in production and minute 47 in hosted dev. Use `email.send.failed`, `email.send.accepted_unrecorded`, and `email.retry.failed` to investigate failures. Row attempts and the next retry time are recorded in `notifications`.
 
 ## Recommended first deploy

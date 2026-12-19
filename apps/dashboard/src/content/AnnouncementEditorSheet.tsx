@@ -6,20 +6,19 @@
  * the former dialog host — the editing experience is identical across the
  * Content hub and the widget page.
  */
-import {
-  AnnouncementEditor,
-  type AnnouncementEditorProps,
-  type AnnouncementFormValues,
-} from './AnnouncementEditor.js';
+import { AnnouncementEditor, type AnnouncementEditorProps } from './AnnouncementEditor.js';
 import { Sheet } from '@announceit/ui';
 import { FEED_CONTENT } from '@announceit/types';
+import { useSession } from '../auth/SessionContext.js';
 
-export interface AnnouncementEditorSheetProps extends Omit<AnnouncementEditorProps, 'onCancel'> {
+export interface AnnouncementEditorSheetProps extends Omit<
+  AnnouncementEditorProps,
+  'onCancel' | 'draftAccountId'
+> {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   /** Sheet heading; defaults reflect create vs edit. */
   readonly title?: string;
-  readonly onSubmit: (values: AnnouncementFormValues) => void;
 }
 
 export function AnnouncementEditorSheet({
@@ -29,6 +28,7 @@ export function AnnouncementEditorSheet({
   initial,
   ...editorProps
 }: AnnouncementEditorSheetProps) {
+  const { user } = useSession();
   // Mount-only-when-open: a closed sheet carries no state, and reopening always
   // starts a fresh editor mount (which is what re-keys the draft baseline).
   if (!isOpen) return null;
@@ -41,7 +41,13 @@ export function AnnouncementEditorSheet({
       {initial?.agentConnectionName ? (
         <p className="text-caption text-muted">Drafted by {initial.agentConnectionName}</p>
       ) : null}
-      <AnnouncementEditor initial={initial} onCancel={onClose} {...editorProps} />
+      <AnnouncementEditor
+        key={user?.id}
+        initial={initial}
+        draftAccountId={user?.id}
+        onCancel={onClose}
+        {...editorProps}
+      />
     </Sheet>
   );
 }

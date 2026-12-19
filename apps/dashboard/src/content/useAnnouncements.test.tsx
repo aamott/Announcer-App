@@ -52,7 +52,10 @@ function Harness({ action }: { action: 'create' | 'update' }) {
           if (action === 'create') {
             void actions.create({ widgetId: 'w1', title: 'T', content: 'C' });
           } else {
-            void actions.update('a1', { title: 'T2' });
+            void actions.update(
+              { ...announcement('w9'), revision: 'shown-version' },
+              { title: 'T2' },
+            );
           }
         }}
       >
@@ -83,6 +86,7 @@ describe('useAnnouncementActions success confirmation', () => {
 
     await waitFor(() => expect(screen.getByTestId('notice')).toBeInTheDocument());
     expect(screen.getByTestId('notice')).toHaveTextContent('Announcement saved.');
+    expect(updateAnnouncement).toHaveBeenCalledWith('a1', { title: 'T2' }, 'shown-version');
     expect(screen.getByRole('link', { name: 'View live' })).toHaveAttribute(
       'href',
       `${origin}/widget/w9`,

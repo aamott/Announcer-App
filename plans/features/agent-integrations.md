@@ -26,3 +26,5 @@ Use the [deployment guide](../../DEPLOYMENT.md#agent-browser-sign-in) for activa
 Hosted-dev connections are issued by an operator for selected widgets owned by the account. They have read or read-and-draft permissions, expire after one day, and can be revoked. A transfer or soft deletion invalidates the widget grant. The database rechecks the scope on every data tool and keeps create retry receipts for the life of the pilot connection. The pilot bounds each connection to 100 created drafts and the edge limits up to 60 requests and 60 data calls per minute per location.
 
 The Worker rejects invalid credential signatures before accessing Supabase. Each data tool uses a single service-only SQL call. The public tool contract lives in the code, and the operator setup and testing steps are in [the deployment guide](../../DEPLOYMENT.md#agent-mcp-pilot-hosted-development).
+
+Agent entry reads use one database snapshot for connection authorization, widget scope, and content. Draft writes recheck authorization inside the existing write transaction.

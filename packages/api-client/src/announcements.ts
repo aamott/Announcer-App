@@ -19,7 +19,7 @@ import { mapAnnouncement, type AnnouncementRow } from './mappers.js';
 /** Table + column list reused by every query so the row shape stays in sync. */
 const ANNOUNCEMENTS_TABLE = 'announcements';
 const ANNOUNCEMENT_COLUMNS =
-  'id, widget_id, title, content, published, starts_at, ends_at, sort_order, created_at, updated_at, agent_connection_name';
+  'id, widget_id, title, content, published, starts_at, ends_at, sort_order, created_at, updated_at, agent_connection_name, agent_revision';
 
 /** Fields required to create an announcement. */
 export interface CreateAnnouncementInput {
@@ -149,18 +149,25 @@ export async function updateAnnouncement(
   client: SupabaseClient,
   id: string,
   patch: UpdateAnnouncementInput,
+  expectedRevision?: string | null,
 ): Promise<Announcement> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   assignAnnouncementFields(row, patch);
 
-  const { data, error } = await client
-    .from(ANNOUNCEMENTS_TABLE)
-    .update(row)
-    .eq('id', id)
-    .select(ANNOUNCEMENT_COLUMNS)
-    .single();
+  let query = client.from(ANNOUNCEMENTS_TABLE).update(row).eq('id', id);
+  if (expectedRevision === null) query = query.is('agent_revision', null);
+  if (typeof expectedRevision === 'string') query = query.eq('agent_revision', expectedRevision);
+  const { data, error } = await query.select(ANNOUNCEMENT_COLUMNS).maybeSingle();
   assertNoError(error, 'update announcement');
+  if (!data) throw new AnnouncementConflictError();
   return mapAnnouncement(data as AnnouncementRow);
+}
+
+export class AnnouncementConflictError extends Error {
+  constructor() {
+    super('This entry changed or is unavailable. Reopen it to review the latest version.');
+    this.name = 'AnnouncementConflictError';
+  }
 }
 
 /** Permanently deletes an announcement. */
