@@ -19,6 +19,7 @@ import type {
 import type { Env } from './env.js';
 import { AdminError, lookupAdmin } from './admin.js';
 import { authenticate } from './auth.js';
+import { PayloadTooLargeError, readBoundedText } from './body.js';
 import { dashboardUrl } from './env.js';
 import { json, corsHeaders } from './cors.js';
 import { resolveRoute } from './router.js';
@@ -66,52 +67,14 @@ class InvalidJsonError extends Error {
   }
 }
 
-class PayloadTooLargeError extends Error {
-  readonly status = 413;
-  constructor() {
-    super('Request body is too large.');
-    this.name = 'PayloadTooLargeError';
-  }
-}
-
 const MAX_JSON_BODY_BYTES = 32 * 1024;
 
 async function readJsonBody<T>(request: Request): Promise<T> {
-  // Stream the body with a hard byte cap so a spoofed Content-Length cannot
-  // bypass the limit.
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  const reader = request.body?.getReader();
-  if (reader) {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes += value.byteLength;
-        if (bytes > MAX_JSON_BODY_BYTES) {
-          // A cancel rejection must never mask the 413.
-          await reader.cancel().catch(() => undefined);
-          throw new PayloadTooLargeError();
-        }
-        chunks.push(value);
-      }
-    } catch (err) {
-      if (err instanceof PayloadTooLargeError) throw err;
-      throw new InvalidJsonError();
-    } finally {
-      reader.releaseLock();
-    }
-  }
   let parsed: unknown;
   try {
-    const body = new Uint8Array(bytes);
-    let offset = 0;
-    for (const chunk of chunks) {
-      body.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    parsed = JSON.parse(new TextDecoder().decode(body));
-  } catch {
+    parsed = JSON.parse(await readBoundedText(request, MAX_JSON_BODY_BYTES));
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) throw err;
     throw new InvalidJsonError();
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {

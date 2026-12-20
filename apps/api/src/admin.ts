@@ -41,6 +41,8 @@ interface SubscriptionRow {
   readonly current_period_end: string;
 }
 
+const MAX_ADMIN_QUERY_LENGTH = 200;
+
 export class AdminError extends Error {
   constructor(
     message: string,
@@ -216,6 +218,9 @@ export async function lookupAdmin(
 ): Promise<AdminLookupResponse> {
   const trimmed = query.trim();
   if (trimmed.length < 2) throw new AdminError('Enter at least 2 characters to search.', 400);
+  if (trimmed.length > MAX_ADMIN_QUERY_LENGTH) {
+    throw new AdminError('Search query must be 200 characters or fewer.', 400);
+  }
 
   await requireAdmin(env, actorId);
 

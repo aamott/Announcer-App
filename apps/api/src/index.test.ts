@@ -174,6 +174,32 @@ describe('request body size limit', () => {
     });
   }
 
+  it('enforces the byte cap even with a spoofed Content-Length and streamed body', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(JSON.stringify({ pad: 'x'.repeat(40 * 1024) })),
+        );
+        controller.close();
+      },
+    });
+    const req = new Request('https://api.test/billing/payg', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+        'Content-Length': '10',
+      },
+      body: stream,
+      ...({ duplex: 'half' } as RequestInit),
+    });
+
+    const res = await worker.fetch(req, baseEnv);
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toEqual({ error: 'Request body is too large.' });
+  });
+
   it('returns a typed 413 for a JSON body over 32 KB', async () => {
     const res = await worker.fetch(
       paygRequest(JSON.stringify({ pad: 'x'.repeat(40 * 1024) })),

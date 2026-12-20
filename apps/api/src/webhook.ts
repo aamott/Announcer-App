@@ -17,6 +17,7 @@
  */
 import Stripe from 'stripe';
 import { createStripe } from '@announceit/billing/stripe';
+import { PayloadTooLargeError, readBoundedText } from './body.js';
 import type { Env } from './env.js';
 import { notifyPaymentFailure } from './email.js';
 import { settlePaygRenewal } from './payg.js';
@@ -31,6 +32,9 @@ export interface WebhookResult {
   readonly status: number;
   readonly body: Record<string, unknown>;
 }
+
+/** Signature verification happens over the raw body, so cap it before any parse. */
+const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 export { mapStripeStatus } from '@announceit/billing';
 export { tierFromSubscription } from './stripeMirror.js';
@@ -63,7 +67,15 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<W
   const signature = request.headers.get('stripe-signature');
   if (!signature) return { status: 400, body: { error: 'missing_signature' } };
 
-  const payload = await request.text();
+  let payload: string;
+  try {
+    payload = await readBoundedText(request, MAX_WEBHOOK_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return { status: 413, body: { error: 'payload_too_large' } };
+    }
+    throw err;
+  }
   const stripe = createStripe(env.STRIPE_SECRET_KEY);
 
   let event: Stripe.Event;
