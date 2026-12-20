@@ -14,6 +14,13 @@ const CORS_HEADERS: Record<string, string> = {
 export const CACHE_EXPIRY_HEADER = 'AnnounceIt-Cache-Expires';
 
 /**
+ * Hard ceiling on the first-paint localStorage/browser TTL the server can
+ * grant — enforced when writing `AnnounceIt-Cache-Expires` and again when the
+ * embed loader reads a cached entry (a poisoned far-future `exp` is ignored).
+ */
+export const MAX_CACHE_TTL_SECONDS = 300;
+
+/**
  * Builds a JSON response for a widget payload with per-visitor browser caching.
  *
  * Cache semantics are load-bearing for billing (see architecture.md):

@@ -13,6 +13,7 @@ import { resolveRoute } from './router.js';
 import {
   internalError,
   jsonResponse,
+  MAX_CACHE_TTL_SECONDS,
   notFound,
   preflight,
   restrictedPayload,
@@ -80,7 +81,8 @@ export default {
     const url = new URL(request.url);
     const route = resolveRoute(request.method, url.pathname);
     const parsedTtl = Number.parseInt(env.DEFAULT_CACHE_TTL_SECONDS ?? '30', 10);
-    const defaultTtl = Number.isFinite(parsedTtl) && parsedTtl > 0 ? parsedTtl : 30;
+    const defaultTtl =
+      Number.isFinite(parsedTtl) && parsedTtl > 0 ? Math.min(parsedTtl, MAX_CACHE_TTL_SECONDS) : 30;
 
     try {
       switch (route.kind) {

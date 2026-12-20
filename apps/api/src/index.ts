@@ -89,11 +89,15 @@ async function readJsonBody<T>(request: Request): Promise<T> {
         if (done) break;
         bytes += value.byteLength;
         if (bytes > MAX_JSON_BODY_BYTES) {
-          await reader.cancel();
+          // A cancel rejection must never mask the 413.
+          await reader.cancel().catch(() => undefined);
           throw new PayloadTooLargeError();
         }
         chunks.push(value);
       }
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) throw err;
+      throw new InvalidJsonError();
     } finally {
       reader.releaseLock();
     }
@@ -229,9 +233,10 @@ export default {
       const user = await authenticate(request, env);
       if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
       // Supabase issues tokens to unverified accounts; every privileged route
-      // requires a confirmed email. `=== false` spares the ALLOW_DEV_AUTH test
-      // path where emailConfirmed is undefined.
-      if (user.emailConfirmed === false) {
+      // requires a verified email — but a pending `new_email` change must not
+      // lock out an already-verified account. `=== false` spares the
+      // ALLOW_DEV_AUTH test path where emailVerified is undefined.
+      if (user.emailVerified === false) {
         return json(env, origin, { error: 'email_not_verified' }, 403);
       }
 
