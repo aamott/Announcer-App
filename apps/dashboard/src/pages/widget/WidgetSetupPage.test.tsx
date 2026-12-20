@@ -75,6 +75,10 @@ describe('WidgetSetupPage platform flow', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /exit setup/i })).toHaveAttribute('href', '/widgets');
+    expect(screen.getByRole('link', { name: 'Skip for now' })).toHaveAttribute(
+      'href',
+      '/widgets/w1',
+    );
     expect(screen.queryByText('Put it on the page')).not.toBeInTheDocument();
     expect(screen.queryByText(/Waiting for your widget/)).not.toBeInTheDocument();
   });
@@ -150,6 +154,10 @@ describe('WidgetSetupPage verification states', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('The four most likely causes')).toBeInTheDocument();
     expect(screen.getByText(/That’s common/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Skip for now' })).toHaveAttribute(
+      'href',
+      '/widgets/w1',
+    );
     expect(screen.queryByText(/failed/i)).not.toBeInTheDocument();
   });
 
@@ -174,6 +182,7 @@ describe('WidgetSetupPage verification states', () => {
       '/content?create=1&widget=w1',
     );
     expect(screen.queryByRole('link', { name: 'Go to your widget' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Skip for now' })).not.toBeInTheDocument();
   });
 
   it('redirects a direct setup deep link for an already verified widget to management', () => {
