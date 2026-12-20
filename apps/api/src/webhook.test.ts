@@ -19,22 +19,34 @@ if (!globalThis.crypto?.subtle) {
 
 const WEBHOOK_SECRET = 'whsec_testsecret';
 
-const { retrieveMock, notifyPaymentFailure, settlePaygRenewal } = vi.hoisted(() => ({
-  retrieveMock: vi.fn(),
-  notifyPaymentFailure: vi.fn(),
-  settlePaygRenewal: vi.fn(),
-}));
+const { retrieveMock, notifyPaymentFailure, settlePaygRenewal, constructEventSpy } = vi.hoisted(
+  () => ({
+    retrieveMock: vi.fn(),
+    notifyPaymentFailure: vi.fn(),
+    settlePaygRenewal: vi.fn(),
+    constructEventSpy: vi.fn(),
+  }),
+);
 vi.mock('./email.js', () => ({ notifyPaymentFailure }));
 vi.mock('./payg.js', () => ({ settlePaygRenewal }));
 
 // Keep real signature verification (constructEventAsync is offline crypto) but
-// prevent any network calls by replacing subscriptions.retrieve.
+// prevent any network calls by replacing subscriptions.retrieve. The wrapped
+// constructEventAsync records invocations so tests can prove oversized bodies
+// never reach verification.
 vi.mock('@announceit/billing/stripe', async () => {
   const StripeReal = (await import('stripe')).default;
   return {
     createStripe: () => {
       const client = new StripeReal('sk_test_x');
       Object.assign(client.subscriptions, { retrieve: retrieveMock });
+      const realConstruct = client.webhooks.constructEventAsync.bind(client.webhooks);
+      Object.assign(client.webhooks, {
+        constructEventAsync: (...args: Parameters<typeof realConstruct>) => {
+          constructEventSpy();
+          return realConstruct(...args);
+        },
+      });
       return client;
     },
   };
@@ -201,6 +213,15 @@ describe('handleStripeWebhook signature verification', () => {
     const result = await call(payload, signature);
     expect(result.status).toBe(400);
     expect(result.body.error).toBe('invalid_signature');
+  });
+
+  it('rejects an oversized payload before any signature verification', async () => {
+    constructEventSpy.mockClear();
+    const oversized = `{"pad":"${'x'.repeat(300 * 1024)}"}`;
+    const result = await call(oversized, 't=1,v1=forged');
+    expect(result.status).toBe(413);
+    expect(result.body).toEqual({ error: 'payload_too_large' });
+    expect(constructEventSpy).not.toHaveBeenCalled();
   });
 });
 

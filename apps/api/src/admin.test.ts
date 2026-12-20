@@ -100,6 +100,21 @@ describe('lookupAdmin', () => {
     }
   });
 
+  it('rejects queries longer than 200 characters before hitting PostgREST', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    await expect(lookupAdmin(fakeEnv(), ADMIN_USER_ID, 'x'.repeat(201))).rejects.toThrow(
+      AdminError,
+    );
+    try {
+      await lookupAdmin(fakeEnv(), ADMIN_USER_ID, 'x'.repeat(201));
+    } catch (err) {
+      expect((err as AdminError).status).toBe(400);
+      expect((err as AdminError).message).toBe('Search query must be 200 characters or fewer.');
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('quotes ilike input and preserves asterisks instead of silently dropping them', async () => {
     const urls: string[] = [];
     vi.stubGlobal(

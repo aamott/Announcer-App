@@ -173,6 +173,17 @@ describe('widget route lifecycle orchestration', () => {
     expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
   });
 
+  it('clamps a configured TTL above the hard maximum to MAX_CACHE_TTL_SECONDS', async () => {
+    const res = await worker.fetch(
+      new Request('https://widgets.test/embed/w1.js'),
+      { ...env, DEFAULT_CACHE_TTL_SECONDS: '9999' },
+      ctx(),
+    );
+    expect(res.headers.get('Cache-Control')).toBe(
+      'public, max-age=300, stale-while-revalidate=86400',
+    );
+  });
+
   it('uses one cached content snapshot for both response formats', async () => {
     let cached: Response | undefined;
     const cache = {
