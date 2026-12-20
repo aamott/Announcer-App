@@ -349,6 +349,15 @@ describe('WidgetSettingsPage — Install section', () => {
       '/widgets/w1/setup',
     );
   });
+
+  it('links restart guided setup with ?restart=1 for an already verified widget', () => {
+    widgetState = stateFor(makeWidget({ firstServedAt: '2026-03-01T14:47:00Z' }));
+    renderPage('owner');
+    expect(screen.getByRole('link', { name: 'Restart guided setup' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/setup?restart=1',
+    );
+  });
 });
 
 describe('WidgetSettingsPage — Lifecycle & danger', () => {

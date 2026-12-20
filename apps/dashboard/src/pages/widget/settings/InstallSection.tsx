@@ -11,19 +11,11 @@
  */
 import { Link } from 'react-router-dom';
 import type { Widget } from '@announceit/types';
-import { CopyButton, cn, cardVariants } from '@announceit/ui';
+import { CopyButton, cn, cardVariants, buttonVariants } from '@announceit/ui';
 import { buildEmbedSnippet } from '../../../widgets/embed.js';
 import { useCopyEmbed } from '../../../widgets/useCopyEmbed.js';
 import { buildDeveloperHandoffMailto } from '../../../widgets/developerHandoff.js';
 import { EmbedVerificationStatus } from '../../../widgets/EmbedVerificationStatus.js';
-
-/** Secondary-button chrome shared by the email handoff link (matches `Button` secondary). */
-const secondaryActionClasses = cn(
-  `
-    inline-flex cursor-pointer items-center justify-center gap-2 rounded-card border border-border
-    bg-surface px-4 py-2 text-caption font-semibold text-foreground transition-feedback
-  `,
-);
 
 const textLinkClasses = cn(
   `
@@ -66,10 +58,17 @@ export function InstallSection({ widget }: { readonly widget: Widget }) {
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <a className={secondaryActionClasses} href={mailto}>
+        <a className={buttonVariants({ variant: 'secondary' })} href={mailto}>
           Email instructions to a developer
         </a>
-        <Link className={textLinkClasses} to={`/widgets/${widget.id}/setup`}>
+        <Link
+          className={textLinkClasses}
+          to={
+            widget.firstServedAt
+              ? `/widgets/${widget.id}/setup?restart=1`
+              : `/widgets/${widget.id}/setup`
+          }
+        >
           Restart guided setup
         </Link>
       </div>

@@ -158,14 +158,21 @@ export interface WidgetRow {
  *   excluded upstream by the list query).
  * @param viewsByWidgetId - Per-widget monthly views, or `null` while the
  *   rollup is unavailable/loading (every row degrades to `–`).
+ * @param currentUserId - Signed-in account id; setup-incomplete pinning/cues
+ *   are owner-only, so shared widgets never pin. When omitted (pure-model
+ *   tests), every active unserved widget counts.
  */
 export function buildWidgetRows(
   widgets: readonly Widget[],
   viewsByWidgetId: ReadonlyMap<string, number> | null,
+  currentUserId?: string,
 ): WidgetRow[] {
   return widgets.map((widget) => ({
     widget,
-    setupIncomplete: widget.firstServedAt === null && widget.status === 'active',
+    setupIncomplete:
+      widget.firstServedAt === null &&
+      widget.status === 'active' &&
+      (currentUserId === undefined || widget.ownerId === currentUserId),
     embedVerified: widget.firstServedAt !== null,
     // A loaded rollup with no events for this widget means zero views this
     // month (a fact), while a missing rollup means unknown (renders `–`).
