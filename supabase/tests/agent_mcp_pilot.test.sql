@@ -1,6 +1,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(27);
+select extensions.plan(28);
+
+select extensions.is(
+  (select provolatile::text from pg_proc
+   where oid = 'private.read_agent_mcp_tool(uuid,text,text,jsonb)'::regprocedure),
+  's', 'MCP reads use one stable snapshot for authorization and content'
+);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('a9100000-0000-0000-0000-000000000001', 'agent-owner@example.test', '{}', '{}'),

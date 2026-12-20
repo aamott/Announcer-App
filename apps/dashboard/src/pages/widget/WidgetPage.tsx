@@ -17,14 +17,15 @@
  * the same path the Content hub uses; RLS remains the authorization boundary
  * and role gating here is advisory UX (hide-never-disable).
  *
- * Routing seam closed by plan:widget-guided-setup: once the widget record has
- * loaded, unverified widgets (`firstServedAt == null`) redirect into guided
- * setup focus mode instead of rendering this management surface.
+ * Routing seam reopened by plan:widget-guided-setup skip option: unverified
+ * widgets (`firstServedAt == null`) render this management surface with a
+ * non-blocking owner-only setup banner linking into `/widgets/:id/setup`
+ * instead of redirecting into guided setup focus mode.
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { FEED_CONTENT, isFeedWidgetType, type Announcement } from '@announceit/types';
-import { Button, Skeleton, StatusMessage } from '@announceit/ui';
+import { Button, buttonVariants, Skeleton, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
 import { useWidget, type WidgetState } from '../../widgets/useWidgets.js';
 import { useBillingStatus } from '../../api/billing.js';
@@ -49,6 +50,10 @@ type EditorState =
 
 export function WidgetPage() {
   const { widgetId = '' } = useParams();
+  return <WidgetPageScope key={widgetId} widgetId={widgetId} />;
+}
+
+function WidgetPageScope({ widgetId }: { readonly widgetId: string }) {
   const widgetState = useWidget(widgetId);
   return (
     <WidgetRoleProvider widgetId={widgetId}>
@@ -164,16 +169,17 @@ function WidgetPageInner({
     setEditor({ mode: 'edit', announcement });
   }
 
-  async function handleSubmit(values: AnnouncementFormValues): Promise<void> {
+  async function handleSubmit(values: AnnouncementFormValues): Promise<boolean> {
     const ok =
       editor?.mode === 'edit'
-        ? await actions.update(editor.announcement.id, values, ...actionType)
+        ? await actions.update(editor.announcement, values, ...actionType)
         : await actions.create({ ...values, widgetId }, ...actionType);
     if (ok) setEditor(null);
+    return ok;
   }
 
   function handleVerb(announcement: Announcement, verb: RowVerb): void {
-    void actions.update(announcement.id, rowVerbPatch(verb, Date.now()), ...actionType);
+    void actions.update(announcement, rowVerbPatch(verb, Date.now()), ...actionType);
   }
 
   function handleDelete(announcement: Announcement): void {
@@ -195,18 +201,6 @@ function WidgetPageInner({
   // --- Loading: fixed-geometry skeleton of header + list (no layout shift). --
   if (loading || !widget) {
     return <WidgetPageSkeleton />;
-  }
-
-  // --- Setup gate: unverified OWNER widgets start in guided setup. ----------
-  // The redirect is deliberately after the definitive miss/transient failure/
-  // loading branches so those states retain their established behavior. It is
-  // owner-only: invited collaborators did not create the embed and must land on
-  // the shared widget after accepting rather than being routed into owner
-  // onboarding. While role resolution is still in flight, keep the loading
-  // skeleton so an owner does not flash the wrong surface.
-  if (widget.type === 'announcement' && widget.firstServedAt === null) {
-    if (roleState?.status === 'loading') return <WidgetPageSkeleton />;
-    if (role === 'owner') return <Navigate to={`/widgets/${widgetId}/setup`} replace />;
   }
 
   // Advisory client gating through the shared permissions matrix (the same
@@ -268,13 +262,28 @@ function WidgetPageInner({
         onShareOpen={onShareOpen}
       />
 
-      {widget.type !== 'announcement' && role === 'owner' && widget.firstServedAt === null && (
-        <Link
-          to={`/widgets/${widget.id}/setup`}
-          className="mt-4 inline-block text-primary underline"
+      {role === 'owner' && widget.firstServedAt === null && widget.status !== 'archived' && (
+        <aside
+          aria-label="Embed setup"
+          className="
+            mt-4 flex flex-col gap-3 rounded-card border border-l-2 border-border border-l-warning
+            bg-warning-subtle p-4
+            sm:flex-row sm:items-center sm:justify-between
+          "
         >
-          Set up your embed
-        </Link>
+          <div>
+            <p className="m-0 text-body font-semibold text-foreground">Embed setup not finished</p>
+            <p className="m-0 mt-1 text-caption text-muted">
+              Install the embed code on your website when you’re ready to go live.
+            </p>
+          </div>
+          <Link
+            to={`/widgets/${widget.id}/setup`}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            Set up your embed
+          </Link>
+        </aside>
       )}
 
       {widget.type === 'callout' ? (
@@ -321,6 +330,7 @@ function WidgetPageInner({
             error={actions.error}
             submitLabel={editing ? 'Save changes' : 'Publish announcement'}
             widgetLabel={widget.name}
+            initialWidgetId={widgetId}
             announcementId={editing?.id}
             initial={editing}
             feedType={feedType}

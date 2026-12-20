@@ -8,7 +8,7 @@
  * `EmbedVerificationStatus`'s shared state machine.
  */
 import { useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { Button, Spinner, StatusMessage } from '@announceit/ui';
 import { useWidget } from '../../widgets/useWidgets.js';
 import {
@@ -135,6 +135,18 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
 
   return (
     <SetupFocusShell widgetName={widget.name} step={step}>
+      <div className="mb-4 flex justify-end">
+        <Link
+          to={`/widgets/${widgetId}`}
+          className="
+            rounded-control px-2 py-1 text-caption font-semibold text-muted transition-feedback
+            hover:text-foreground
+            focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
+          "
+        >
+          Skip for now
+        </Link>
+      </div>
       {platform && verification.phase === 'stale' ? (
         <>
           <EmbedVerificationStatus

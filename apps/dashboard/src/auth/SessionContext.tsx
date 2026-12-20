@@ -82,6 +82,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!session || !client) {
         return commit(SIGNED_OUT, operation);
       }
+      const previousUser = currentBoot.current.user;
+      if (previousUser && previousUser.id !== session.user.id) {
+        commit({ ...SIGNED_OUT, status: 'loading' }, operation);
+      }
       const resolved = await resolveSession(client, session);
       const status: SessionStatus = resolved.emailVerified ? 'authenticated' : 'unverified';
       return commit(

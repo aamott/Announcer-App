@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import { StaticSessionProvider } from '../auth/SessionContext.js';
+import { RequireAuth } from '../auth/RequireAuth.js';
 import { makeSession } from '../test/session.js';
 import { routes } from './routes.js';
 
@@ -36,6 +37,26 @@ afterEach(() => {
 });
 
 describe('dashboard routing', () => {
+  it('resets protected state on account changes but keeps it for same-account refreshes', () => {
+    const original = makeSession();
+    const renderSession = (session: ReturnType<typeof makeSession>) => (
+      <StaticSessionProvider value={session}>
+        <MemoryRouter>
+          <RequireAuth>
+            <input aria-label="Protected input" />
+          </RequireAuth>
+        </MemoryRouter>
+      </StaticSessionProvider>
+    );
+    const view = render(renderSession(original));
+    const input = screen.getByLabelText('Protected input');
+    fireEvent.change(input, { target: { value: 'Local account state' } });
+    view.rerender(renderSession({ ...original, tier: 'premium' }));
+    expect(screen.getByLabelText('Protected input')).toHaveValue('Local account state');
+    if (!original.user) throw new Error('Missing account fixture.');
+    view.rerender(renderSession({ ...original, user: { ...original.user, id: 'new-account' } }));
+    expect(screen.getByLabelText('Protected input')).toHaveValue('');
+  });
   it('renders the Overview page and primary navigation', () => {
     renderAt('/overview');
     expect(screen.getAllByText('AnnounceIt').length).toBeGreaterThan(0);

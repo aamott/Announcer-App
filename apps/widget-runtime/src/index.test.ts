@@ -143,6 +143,68 @@ describe('widget route lifecycle orchestration', () => {
     expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the resolved widget identity for background usage and installation writes', async () => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState());
+    await worker.fetch(embedRequest('requested-id'), env, ctx());
+    expect(recordBillableViewMock).toHaveBeenCalledWith(env, 'w1', {
+      billable: true,
+      ownerId: 'owner-1',
+    });
+    expect(recordFirstServedMock).toHaveBeenCalledWith(env, 'w1', null);
+  });
+
+  it.each([
+    ['', 'legacy'],
+    ['?v=2', 'rendered'],
+    ['?v=unknown', 'legacy'],
+  ])('serves %s through the same billing path', async (query, format) => {
+    loadWidgetServingStateMock.mockResolvedValueOnce(activeState());
+    const incoming = embedRequest('w1');
+    const res = await worker.fetch(new Request(incoming.url + query, incoming), env, ctx());
+    const body = await res.json();
+    const full = readyPayload();
+    const { widgetId, rendered, cacheTtlSeconds } = full;
+
+    expect(body).toEqual(format === 'rendered' ? { widgetId, rendered, cacheTtlSeconds } : full);
+    expect(res.headers.get('Cache-Control')).toBe('private, max-age=30');
+    expect(res.headers.get('Vary')).toBe('Origin, Referer');
+    expect(evaluateWidgetSpendingMock).toHaveBeenCalledTimes(1);
+    expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledTimes(1);
+    expect(recordBillableViewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses one cached content snapshot for both response formats', async () => {
+    let cached: Response | undefined;
+    const cache = {
+      match: vi.fn(async () => cached?.clone()),
+      put: vi.fn(async (_key: string, value: Response) => {
+        cached = value;
+      }),
+    };
+    vi.stubGlobal('caches', { open: async () => cache });
+    try {
+      const state = activeState();
+      loadWidgetServingStateMock.mockResolvedValue({
+        ...state,
+        widget: { ...state.widget, type: 'callout', content_revision: 'revision-1' },
+      });
+      const versionedEnv = { ...env, CF_VERSION_METADATA: { id: 'test-build' } };
+      const context = ctx();
+      const compact = await worker.fetch(request('w1?v=2'), versionedEnv, context);
+      await Promise.all(context.pending);
+      const legacy = await worker.fetch(request('w1'), versionedEnv, ctx());
+
+      expect(await compact.json()).not.toHaveProperty('config');
+      expect(await legacy.json()).toEqual(readyPayload());
+      expect(cache.match.mock.calls).toHaveLength(2);
+      expect(cache.put).toHaveBeenCalledOnce();
+      expect(buildWidgetRuntimePayloadMock).toHaveBeenCalledOnce();
+      expect(evaluateWidgetSpendingMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each<Record<string, string>>([
     {},
     { Origin: 'https://copied.example' },

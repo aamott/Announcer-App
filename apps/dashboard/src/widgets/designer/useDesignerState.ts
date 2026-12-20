@@ -20,6 +20,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { resolveIncludeUpTo, type WidgetConfig } from '@announceit/types';
 import { composeCss, decomposeCss, replaceManagedTokens } from './codeSync.js';
 import { getDesignPatch, type WidgetDesignPatch } from './config.js';
+import { CSS_VAR_BY_TOKEN } from '@announceit/widget-renderer';
+
+type EditingState = { readonly draft: WidgetConfig; readonly cssText: string };
+type ReviewedStyles = Pick<WidgetConfig, 'tokens' | 'customCss'>;
 
 /** Imperative surface returned by {@link useDesignerState}. */
 export interface DesignerState {
@@ -43,10 +47,12 @@ export interface DesignerState {
   readonly resetTokens: () => void;
   /** Replaces the CSS text and re-derives tokens + custom CSS from it. */
   readonly setCssText: (text: string) => void;
+  /** Applies validated preview styles without reparsing tokens that have no CSS variable. */
+  readonly applyReviewedStyles: (styles: ReviewedStyles) => void;
   /** Reverts the draft (and both editors) to the last-saved config. */
   readonly reset: () => void;
-  /** Marks the current draft as saved (call after a successful persist). */
-  readonly commit: (config: WidgetConfig) => void;
+  /** Accepts the authoritative save result and retains changes made after submission. */
+  readonly commit: (config: WidgetConfig, submitted: EditingState) => void;
   /** Only the changed design fields, with normalized CSS. */
   readonly patch: WidgetDesignPatch;
 }
@@ -56,8 +62,31 @@ export interface DesignerState {
  *
  * @param initial - The widget's currently-saved {@link WidgetConfig}.
  */
-function editingState(draft: WidgetConfig) {
+function editingState(draft: WidgetConfig): EditingState {
   return { draft, cssText: composeCss(draft.tokens, draft.customCss) };
+}
+
+function unmanagedTokens(tokens: WidgetConfig['tokens']): WidgetConfig['tokens'] {
+  return Object.fromEntries(
+    Object.entries(tokens).filter(([key]) => !Object.hasOwn(CSS_VAR_BY_TOKEN, key)),
+  );
+}
+
+/** Replays only token keys edited after submission over the server response. */
+function rebaseTokens(
+  saved: WidgetConfig['tokens'],
+  submitted: WidgetConfig['tokens'],
+  current: WidgetConfig['tokens'],
+): WidgetConfig['tokens'] {
+  const tokens = new Map(Object.entries(saved));
+  for (const key of new Set([...Object.keys(submitted), ...Object.keys(current)])) {
+    const value = Object.hasOwn(current, key) ? current[key] : undefined;
+    const before = Object.hasOwn(submitted, key) ? submitted[key] : undefined;
+    if (value === before) continue;
+    if (value === undefined) tokens.delete(key);
+    else tokens.set(key, value);
+  }
+  return Object.fromEntries(tokens);
 }
 
 export function useDesignerState(initial: WidgetConfig): DesignerState {
@@ -116,22 +145,55 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
   );
 
   const resetTokens = useCallback(() => {
-    mutateTokens(() => ({}));
+    mutateTokens(unmanagedTokens);
   }, [mutateTokens]);
 
   const setCssText = useCallback((text: string) => {
     // Code -> Design: recover tokens + custom CSS without rewriting `text`.
     const { tokens, customCss } = decomposeCss(text);
-    setEditing((prev) => ({ draft: { ...prev.draft, tokens, customCss }, cssText: text }));
+    setEditing((prev) => ({
+      draft: {
+        ...prev.draft,
+        tokens: { ...unmanagedTokens(prev.draft.tokens), ...tokens },
+        customCss,
+      },
+      cssText: text,
+    }));
+  }, []);
+
+  const applyReviewedStyles = useCallback((styles: ReviewedStyles) => {
+    setEditing((prev) => editingState({ ...prev.draft, ...styles }));
   }, []);
 
   const reset = useCallback(() => {
     setEditing(editingState(saved));
   }, [saved]);
 
-  const commit = useCallback((config: WidgetConfig) => {
+  const commit = useCallback((config: WidgetConfig, submitted: EditingState) => {
     setSaved(config);
-    setEditing(editingState(config));
+    setEditing((current) => {
+      if (current.draft === submitted.draft && current.cssText === submitted.cssText) {
+        return editingState(config);
+      }
+
+      // Apply only the edits made since submission over the authoritative response.
+      const changes = getDesignPatch(submitted.draft, current.draft);
+      const draft = {
+        ...config,
+        ...changes,
+        ...(changes.tokens && {
+          tokens: rebaseTokens(config.tokens, submitted.draft.tokens, current.draft.tokens),
+        }),
+      };
+      const mergedStyles = getDesignPatch(current.draft, draft);
+      if (current.cssText === submitted.cssText || mergedStyles.customCss !== undefined) {
+        return editingState(draft);
+      }
+      const cssText = mergedStyles.tokens
+        ? replaceManagedTokens(current.cssText, draft.tokens)
+        : current.cssText;
+      return { draft, cssText };
+    });
   }, []);
 
   const patch = useMemo(() => getDesignPatch(saved, draft), [saved, draft]);
@@ -147,6 +209,7 @@ export function useDesignerState(initial: WidgetConfig): DesignerState {
     resetToken,
     resetTokens,
     setCssText,
+    applyReviewedStyles,
     reset,
     commit,
     patch,

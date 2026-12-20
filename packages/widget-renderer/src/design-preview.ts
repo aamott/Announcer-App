@@ -4,7 +4,8 @@ import {
   type WidgetConfig,
   type WidgetType,
 } from '@announceit/types';
-import { CUSTOM_CSS_MAX_LENGTH, isSafeTokenValue, themeById, TOKEN_DEFS } from './index.js';
+import { CUSTOM_CSS_MAX_LENGTH } from './sanitize-css.js';
+import { isSafeTokenValue, themeById, TOKEN_DEFS } from './themes.js';
 import { DESIGN_PREVIEW_VERSION } from './preview-version.js';
 
 export { DESIGN_PREVIEW_SCRIPT } from './preview-version.js';

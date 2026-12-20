@@ -31,6 +31,7 @@ export interface WidgetPreviewProps {
   readonly reloadKey: number;
   readonly compact: boolean;
   readonly inspecting: boolean;
+  readonly inspectedPart?: PreviewPartId | undefined;
   readonly onInspectPart: (part: PreviewPartId) => void;
 }
 
@@ -210,6 +211,7 @@ export function WidgetPreview({
   reloadKey,
   compact,
   inspecting,
+  inspectedPart,
   onInspectPart,
 }: WidgetPreviewProps) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -221,10 +223,13 @@ export function WidgetPreview({
       readyAnnouncements
         ? buildPreviewDocument(config, readyAnnouncements, widgetType, {
             siteIsDark,
-            ...(inspecting && { inspectionOrigin: window.location.origin }),
+            ...(inspecting && {
+              inspectionOrigin: window.location.origin,
+              ...(inspectedPart && { inspectedPart }),
+            }),
           })
         : '',
-    [config, inspecting, readyAnnouncements, siteIsDark, widgetType],
+    [config, inspecting, inspectedPart, readyAnnouncements, siteIsDark, widgetType],
   );
 
   useEffect(() => {

@@ -2,7 +2,14 @@ import type Stripe from 'stripe';
 import { mapStripeStatus } from '@announceit/billing';
 import type { Tier } from '@announceit/types';
 import type { Env } from './env.js';
-import { updateSubscriptionForStripeSubscription, type SubscriptionRow } from './supabase.js';
+import {
+  getSubscription,
+  updateSubscriptionForStripeSubscription,
+  type SubscriptionPatch,
+  type SubscriptionRow,
+} from './supabase.js';
+
+const MAX_RECONCILIATION_ATTEMPTS = 3;
 
 interface SubscriptionTierSource {
   readonly items?: {
@@ -32,9 +39,6 @@ function unixToIso(seconds: number | null | undefined): string | undefined {
 }
 
 /**
- * Mirrors the current Stripe subscription state into the local `subscriptions`
- * table. Naturally idempotent: the same input always produces the same write.
- *
  * Tier mirroring rule (security-hardening): the paid tier is only written when
  * Stripe reports the subscription as active/trialing — i.e. payment actually
  * confirmed. A canceled subscription mirrors down to the free tier. Other
@@ -42,12 +46,11 @@ function unixToIso(seconds: number | null | undefined): string | undefined {
  * previously mirrored tier; entitlement enforcement on non-active statuses is
  * downstream (widget-runtime) — see plans/features/billing.md.
  */
-export async function reconcileSubscription(
-  env: Env,
+function subscriptionPatch(
   row: SubscriptionRow,
   sub: Stripe.Subscription,
   paidCheckoutId?: string,
-): Promise<SubscriptionRow | null> {
+): SubscriptionPatch | null {
   const customerId = expandableObjectId(sub.customer);
   if (row.stripe_customer_id && row.stripe_customer_id !== customerId) return null;
   const attemptId = row.stripe_checkout_attempt?.id ?? null;
@@ -65,7 +68,7 @@ export async function reconcileSubscription(
   const priceTier = tierFromSubscription(sub);
   if (row.stripe_checkout_attempt && priceTier !== row.stripe_checkout_attempt.tier) return null;
 
-  const patch: Partial<Omit<SubscriptionRow, 'user_id'>> = {
+  const patch: SubscriptionPatch = {
     status,
     stripe_customer_id: customerId,
     ...(attemptId ? { stripe_checkout_attempt: null } : {}),
@@ -86,15 +89,58 @@ export async function reconcileSubscription(
   if (periodStart) patch.current_period_start = periodStart;
   if (periodEnd) patch.current_period_end = periodEnd;
 
-  return updateSubscriptionForStripeSubscription(
-    env,
-    row.user_id,
-    row.stripe_subscription_id,
-    patch,
-    row.stripe_subscription_id === null && row.stripe_checkout_attempt !== undefined
-      ? attemptId
-      : undefined,
-  );
+  return patch;
+}
+
+interface Reconciliation {
+  readonly observed: SubscriptionRow;
+  readonly subscription: Stripe.Subscription;
+  readonly updated: SubscriptionRow | null;
+}
+
+/** Apply a Stripe snapshot only to the mirror revision read before obtaining it. */
+export async function reconcileSubscription(
+  env: Env,
+  stripe: Stripe,
+  row: SubscriptionRow,
+  sub: Stripe.Subscription,
+  paidCheckoutId?: string,
+): Promise<Reconciliation> {
+  let observed = row;
+  let subscription = sub;
+  for (let attempt = 0; attempt < MAX_RECONCILIATION_ATTEMPTS; attempt += 1) {
+    const patch = subscriptionPatch(observed, subscription, paidCheckoutId);
+    if (!patch) return { observed, subscription, updated: null };
+    if (!Number.isSafeInteger(observed.mirror_revision)) {
+      throw new Error('Missing subscription mirror revision.');
+    }
+    const updated = await updateSubscriptionForStripeSubscription(
+      env,
+      observed.user_id,
+      observed.stripe_subscription_id,
+      patch,
+      observed.stripe_subscription_id === null && observed.stripe_checkout_attempt !== undefined
+        ? (observed.stripe_checkout_attempt?.id ?? null)
+        : undefined,
+      observed.mirror_revision,
+    );
+    if (updated) return { observed, subscription, updated };
+
+    const latest = await getSubscription(env, row.user_id);
+    if (
+      !latest ||
+      (latest.stripe_subscription_id !== sub.id &&
+        latest.stripe_subscription_id !== observed.stripe_subscription_id)
+    ) {
+      // The original subscription was detached or replaced while we reconciled.
+      return { observed: latest ?? observed, subscription, updated: null };
+    }
+    if (attempt + 1 < MAX_RECONCILIATION_ATTEMPTS) {
+      observed = latest;
+      subscription = await stripe.subscriptions.retrieve(sub.id);
+    }
+  }
+  throw new Error('Concurrent subscription updates prevented Stripe reconciliation.');
 }
 
 /** Reads the id from a Stripe expandable reference represented as a string or object. */

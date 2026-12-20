@@ -11,6 +11,8 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+export const CACHE_EXPIRY_HEADER = 'AnnounceIt-Cache-Expires';
+
 /**
  * Builds a JSON response for a widget payload with per-visitor browser caching.
  *
@@ -36,14 +38,19 @@ export function jsonResponse(
   browserTtlSeconds: number,
   cacheControl?: string,
 ): Response {
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': cacheControl ?? `private, max-age=${browserTtlSeconds}`,
+    Vary: 'Origin, Referer',
+    ...CORS_HEADERS,
+  });
+  if (!cacheControl && 'rendered' in body && browserTtlSeconds > 0) {
+    headers.set(CACHE_EXPIRY_HEADER, String(Date.now() + browserTtlSeconds * 1_000));
+    headers.set('Access-Control-Expose-Headers', CACHE_EXPIRY_HEADER);
+  }
   return new Response(JSON.stringify(body), {
     status: 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': cacheControl ?? `private, max-age=${browserTtlSeconds}`,
-      Vary: 'Origin, Referer',
-      ...CORS_HEADERS,
-    },
+    headers,
   });
 }
 

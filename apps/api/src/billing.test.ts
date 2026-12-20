@@ -39,6 +39,7 @@ const freeRow = {
   status: 'active',
   stripe_customer_id: 'cus_123',
   stripe_subscription_id: null,
+  mirror_revision: 0,
   payg_enabled: false,
   spending_cap_cents: null,
   current_period_start: new Date(0).toISOString(),

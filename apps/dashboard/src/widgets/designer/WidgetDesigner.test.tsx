@@ -14,7 +14,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { Announcement, WidgetConfig, WidgetType } from '@announceit/types';
 import { createWidgetDesignPreview, previewJson } from '@announceit/widget-renderer/design-preview';
 import type { WidgetDesignPatch } from './config.js';
-import { composeCss } from './codeSync.js';
+import { composeCss, replaceManagedTokens } from './codeSync.js';
+import * as localPreviewFiles from './downloadPreview.js';
 import { withSession } from '../../test/session.js';
 import type { AnnouncementsListState } from '../../content/useAnnouncements.js';
 
@@ -168,8 +169,12 @@ describe('routed WidgetDesigner shell', () => {
     vi.stubGlobal('crypto', webcrypto);
     try {
       const id = 'd15ea5ed-0000-4000-a000-000000000001';
-      const base = makeConfig();
-      const { onSave } = renderDesigner({ widgetId: id, config: base });
+      const base = makeConfig({ tokens: { futureToken: 'keep me' } });
+      const conflict = 'The widget changed elsewhere. Download a fresh preview.';
+      const onSave = vi
+        .fn(async (patch: WidgetDesignPatch) => ({ ...base, ...patch }))
+        .mockRejectedValueOnce(new Error(conflict));
+      renderDesigner({ widgetId: id, config: base, onSave });
       const preview = await createWidgetDesignPreview(id, 'announcement', base);
       const css = '.announceit-widget { color: purple; }';
       const edited = previewJson({ ...preview, config: { ...preview.config, customCss: css } });
@@ -182,9 +187,40 @@ describe('routed WidgetDesigner shell', () => {
       expect(await screen.findByText(/review the imported CSS/i)).toBeVisible();
       expect(onSave).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() => expect(onSave).toHaveBeenCalledWith({ customCss: css }, base));
+      expect(await screen.findByText(conflict)).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSave).toHaveBeenNthCalledWith(1, { customCss: css }, base);
+      expect(onSave).toHaveBeenNthCalledWith(2, { customCss: css }, base);
+      await screen.findByText(/live embed now uses this design/i);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('ignores an earlier import that finishes after a newer file', async () => {
+    type Styles = Awaited<ReturnType<typeof localPreviewFiles.readLocalDesign>>;
+    let finishFirst!: (styles: Styles) => void;
+    const first = new Promise<Styles>((resolve) => {
+      finishFirst = resolve;
+    });
+    const newer = '.announceit-widget { color: blue; }';
+    const read = vi
+      .spyOn(localPreviewFiles, 'readLocalDesign')
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce({ tokens: {}, customCss: newer });
+    try {
+      renderDesigner();
+      const input = document.querySelector('input[type="file"]');
+      if (!input) throw new Error('Missing local design importer.');
+      fireEvent.change(input, { target: { files: [new File(['old'], 'old.json')] } });
+      fireEvent.change(input, { target: { files: [new File(['new'], 'new.json')] } });
+      await screen.findByText(/review the imported CSS/i);
+      await act(async () =>
+        finishFirst({ tokens: {}, customCss: '.announceit-widget { color: red; }' }),
+      );
+      expect(screen.getByTitle('Widget preview').getAttribute('srcdoc')).toContain(newer);
+    } finally {
+      read.mockRestore();
     }
   });
 
@@ -260,6 +296,23 @@ describe('routed WidgetDesigner shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit heading CSS' }));
     const editor = await screen.findByLabelText<HTMLTextAreaElement>('CSS editor');
     expect(editor.value).toContain('.announceit-widget h3 {');
+  });
+
+  it('renders the inspected part highlight into the preview document when the dropdown changes', () => {
+    renderDesigner();
+    fireEvent.click(screen.getByRole('radio', { name: '</> Code' }));
+    const help = screen.getByLabelText('CSS help').closest('details');
+    if (!help) throw new Error('Missing CSS help.');
+    help.open = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect preview' }));
+
+    const frame = screen.getByTitle<HTMLIFrameElement>('Widget preview');
+    const partSelect = screen.getByRole('combobox', { name: 'Widget part' });
+
+    fireEvent.change(partSelect, { target: { value: 'heading' } });
+    expect(frame.getAttribute('srcdoc')).toContain('highlightPart("heading")');
+    fireEvent.change(partSelect, { target: { value: '' } });
+    expect(frame.getAttribute('srcdoc')).not.toContain('highlightPart("heading")');
   });
 
   it('opens layout controls from the customization buttons and saves designer-owned counts', async () => {
@@ -377,6 +430,44 @@ describe('routed WidgetDesigner shell', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave).toHaveBeenNthCalledWith(2, { themeId: 'default' });
+  });
+
+  it('coalesces Save and preserves exact CSS authored while it is pending', async () => {
+    let finishSave!: (saved: WidgetConfig) => void;
+    const pending = new Promise<WidgetConfig>((resolve) => {
+      finishSave = resolve;
+    });
+    const onSave = vi
+      .fn(async (patch: WidgetDesignPatch) => ({ ...makeConfig(), ...patch }))
+      .mockImplementationOnce(() => pending);
+    renderDesigner({ onSave });
+
+    fireEvent.click(screen.getByRole('radio', { name: '</> Code' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Overrides' }));
+    const editor = await screen.findByLabelText<HTMLTextAreaElement>('CSS editor');
+    const firstCss = '.announceit-widget { color: red; }';
+    fireEvent.change(editor, { target: { value: composeCss({}, firstCss) } });
+    act(() => {
+      fireEvent.keyDown(document, { key: 's', ctrlKey: true });
+      fireEvent.keyDown(document, { key: 's', ctrlKey: true });
+    });
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ customCss: firstCss });
+
+    const nextCss = '.announceit-widget { color: blue; }';
+    const ownTokens = { accentColor: '#004488' };
+    const serverTokens = { fontFamily: 'Georgia' };
+    const mergedTokens = { ...serverTokens, ...ownTokens };
+    const source = '  ' + composeCss(ownTokens, nextCss) + '\n';
+    fireEvent.change(editor, { target: { value: source } });
+    await act(async () =>
+      finishSave({ ...makeConfig(), tokens: serverTokens, customCss: firstCss, maxItems: 3 }),
+    );
+    expect(editor.value).toBe(replaceManagedTokens(source, mergedTokens));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenNthCalledWith(2, { tokens: mergedTokens, customCss: nextCss });
+    await screen.findByText(/live embed now uses this design/i);
   });
 
   it('Ctrl+S uses the same explicit save path', async () => {
@@ -587,12 +678,12 @@ describe('routed WidgetDesigner shell', () => {
     expect(editor.value.trimEnd().endsWith(saved)).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toContain('--aw-accent:');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     const tokenOverride = editor.value;
-    fireEvent.click(screen.getByRole('radio', { name: 'Current styles' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Styles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(editor.value).toBe(tokenOverride);
   });

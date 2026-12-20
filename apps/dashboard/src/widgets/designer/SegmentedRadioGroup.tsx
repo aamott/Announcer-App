@@ -43,14 +43,15 @@ export function SegmentedRadioGroup<T extends string>({
     <fieldset
       aria-label={ariaLabel}
       className={cn(
-        'm-0 inline-flex shrink-0 rounded-control border border-border bg-canvas p-0.5',
+        'm-0 inline-flex shrink-0 rounded-control border border-border bg-canvas p-0.5 text-micro',
+        compact && 'h-7 items-center',
         className,
       )}
     >
       {options.map((option) => {
         const checked = option.value === value;
         return (
-          <label key={option.value} className="inline-flex">
+          <label key={option.value} className={cn('inline-flex', compact && 'h-full')}>
             <input
               type="radio"
               name={groupName}
@@ -70,7 +71,7 @@ export function SegmentedRadioGroup<T extends string>({
                   peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1
                   peer-focus-visible:outline-primary
                 `,
-                compact ? 'px-2 py-1 text-micro' : 'px-2.5 py-1 text-micro',
+                compact ? 'h-full px-1.5' : 'px-2.5 py-1',
                 checked ? 'bg-primary text-primary-contrast' : 'text-muted hover:text-foreground',
               )}
             >

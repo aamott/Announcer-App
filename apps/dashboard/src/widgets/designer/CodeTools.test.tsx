@@ -36,13 +36,16 @@ describe('CodeTools', () => {
     );
     expect(screen.getByLabelText('Resolved theme tokens')).toHaveTextContent('--aw-bg');
     expect(screen.getByLabelText('Built-in layout rules')).toHaveTextContent('.announceit-widget');
+    expect(
+      screen.queryByRole('button', { name: 'Design token variables' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for Accent' }));
     expect(onEditToken).toHaveBeenCalledWith('accentColor', expect.any(String));
     fireEvent.click(screen.getByRole('button', { name: 'Edit override for .announceit-widget' }));
     expect(onEdit).toHaveBeenCalledWith('.announceit-widget', expect.stringContaining('{'));
   });
 
-  it('explains the selected token and inserts its variable on request', () => {
+  it('lists design tokens with resolved values and inserts the variable on click', () => {
     const onInsert = vi.fn();
     render(
       <CodeTools
@@ -57,16 +60,15 @@ describe('CodeTools', () => {
       />,
     );
 
-    const insert = screen.getByRole('button', { name: 'Insert' });
-    expect(insert).toBeDisabled();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Design token variables' }), {
-      target: { value: '--aw-accent' },
-    });
-    expect(screen.getByText('Headings, links, and navigation accents.')).toBeVisible();
-    expect(screen.getByLabelText('Resolved theme value')).toHaveTextContent('#123456');
+    fireEvent.click(screen.getByRole('button', { name: 'Design token variables' }));
+    const item = screen.getByRole('menuitem', { name: /Accent/ });
+    expect(item).toHaveTextContent('--aw-accent');
+    expect(item).toHaveTextContent('#123456');
+    expect(item).toHaveAttribute('title', 'Headings, links, and navigation accents.');
     expect(onInsert).not.toHaveBeenCalled();
-    fireEvent.click(insert);
+    fireEvent.click(item);
     expect(onInsert).toHaveBeenCalledWith('var(--aw-accent)');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
   it('warns when custom selectors can affect the host page', () => {

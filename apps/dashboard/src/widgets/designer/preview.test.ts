@@ -129,6 +129,27 @@ describe('preview renderer', () => {
     );
   });
 
+  it('injects hover/selected highlight styles and applies the inspected part when inspecting', () => {
+    const doc = buildPreviewDocument(makeConfig(), SAMPLE_ANNOUNCEMENTS, 'announcement', {
+      inspectionOrigin: 'https://dash.example.com',
+      inspectedPart: 'heading',
+    });
+    expect(doc).toContain('data-announceit-inspection');
+    expect(doc).toContain('[data-announceit-hovered]:not([data-announceit-inspected])');
+    expect(doc).toContain('outline: 2px dashed #3b5bdb');
+    expect(doc).toContain('outline: 2px solid #3b5bdb');
+    expect(doc).toContain('data-announceit-hovered');
+    expect(doc).toContain('highlightPart("heading")');
+    expect(doc).toContain('https://dash.example.com');
+  });
+
+  it('omits inspection script and highlight styles without an inspection origin', () => {
+    const doc = buildPreviewDocument(makeConfig(), SAMPLE_ANNOUNCEMENTS);
+    expect(doc).not.toContain('data-announceit-hovered');
+    expect(doc).not.toContain('data-announceit-inspected');
+    expect(doc).not.toContain('announceit:preview-inspection');
+  });
+
   it('renders a machine-readable empty state when there is no published content', () => {
     const doc = buildPreviewDocument(makeConfig(), []);
     expect(doc).toContain('data-announceit-state="empty"');

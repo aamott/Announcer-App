@@ -5,14 +5,8 @@
  * The editor keeps its field values in component state, so an accidental close
  * (overlay tap, navigation, dropped mobile browser tab) used to silently lose
  * the draft. These helpers persist the in-progress values to `localStorage`
- * under a key scoped to the editing context (per-widget, per-announcement) so
+ * under a key scoped to the account and editing context so
  * the draft can be restored — and explicitly discarded — on the next open.
- *
- * Scoping note: keys are namespaced per widget + per edit target, but NOT per
- * user. `localStorage` is per-browser; two different users sharing one browser
- * profile and one widget could see each other's unsaved draft. That is an
- * accepted Phase 1 trade-off — the draft never crosses widgets, and server-side
- * content always stays behind RLS.
  *
  * All storage access is defensive: private-mode/full-storage failures degrade
  * to a no-op rather than breaking the editor.
@@ -35,6 +29,7 @@ export interface AnnouncementDraftSnapshot {
   readonly published: boolean;
   readonly sortOrder: number;
   readonly widgetId: string;
+  readonly revision?: string | null;
   /**
    * Raw scheduling UI state (input values, not ISO instants). Optional because
    * drafts written before scheduling existed carry no such fields — loaders
@@ -52,7 +47,7 @@ export interface StoredAnnouncementDraft extends Required<AnnouncementDraftSnaps
 }
 
 /** Key prefix for every announcement-editor draft. */
-export const DRAFT_KEY_PREFIX = 'announceit:announcement-draft:v1';
+export const DRAFT_KEY_PREFIX = 'announceit:announcement-draft:v2';
 
 /** True when two snapshots carry identical field values. */
 export function snapshotsEqual(
@@ -85,9 +80,9 @@ function storage(): Storage | null {
  *
  * @param key - The full storage key.
  */
-export function loadDraft(key: string): StoredAnnouncementDraft | null {
+export function loadDraft(key: string | null): StoredAnnouncementDraft | null {
   const store = storage();
-  if (!store) return null;
+  if (!key || !store) return null;
   try {
     const raw = store.getItem(key);
     if (!raw) return null;
@@ -115,6 +110,7 @@ export function loadDraft(key: string): StoredAnnouncementDraft | null {
       published,
       sortOrder: typeof candidate.sortOrder === 'number' ? candidate.sortOrder : 0,
       widgetId: typeof candidate.widgetId === 'string' ? candidate.widgetId : '',
+      revision: typeof candidate.revision === 'string' ? candidate.revision : null,
       timing: resolvedTiming,
       startInput: typeof candidate.startInput === 'string' ? candidate.startInput : '',
       endsMode: endsMode === 'manual' || endsMode === 'auto' ? endsMode : 'manual',
@@ -132,9 +128,9 @@ export function loadDraft(key: string): StoredAnnouncementDraft | null {
  * @param key - The full storage key.
  * @param snapshot - The current field values.
  */
-export function saveDraft(key: string, snapshot: AnnouncementDraftSnapshot): void {
+export function saveDraft(key: string | null, snapshot: AnnouncementDraftSnapshot): void {
   const store = storage();
-  if (!store) return;
+  if (!key || !store) return;
   try {
     store.setItem(key, JSON.stringify({ ...snapshot, savedAt: Date.now() }));
   } catch {
@@ -147,9 +143,9 @@ export function saveDraft(key: string, snapshot: AnnouncementDraftSnapshot): voi
  *
  * @param key - The full storage key.
  */
-export function clearDraft(key: string): void {
+export function clearDraft(key: string | null): void {
   const store = storage();
-  if (!store) return;
+  if (!key || !store) return;
   try {
     store.removeItem(key);
   } catch {

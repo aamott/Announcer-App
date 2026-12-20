@@ -112,6 +112,40 @@ describe('SessionProvider refresh', () => {
 });
 
 describe('SessionProvider ordering', () => {
+  it('clears the previous account while the replacement profile is loading', async () => {
+    let listener: (event: string, session: Session | null) => void = () => {};
+    mocks.client = {
+      auth: {
+        onAuthStateChange: vi.fn((callback) => {
+          listener = callback;
+          return { data: { subscription: { unsubscribe: vi.fn() } } };
+        }),
+      },
+    } as unknown as SupabaseClient;
+    const oldUser = supabaseUser(true);
+    const newUser = { ...oldUser, id: 'user-2' };
+    const profile = { user: oldUser, tier: 'free', emailVerified: true };
+    const replacement = { ...profile, user: newUser };
+    let finish!: (value: typeof replacement) => void;
+    const pending = new Promise<typeof replacement>((resolve) => {
+      finish = resolve;
+    });
+    mocks.resolveSession.mockResolvedValueOnce(profile).mockReturnValueOnce(pending);
+
+    render(
+      <SessionProvider>
+        <RefreshProbe />
+      </SessionProvider>,
+    );
+    await act(async () => listener('INITIAL_SESSION', { user: oldUser } as Session));
+    expect(screen.getByTestId('user')).toHaveTextContent('user-1');
+    act(() => listener('SIGNED_IN', { user: newUser } as Session));
+    expect(screen.getByTestId('status')).toHaveTextContent('loading');
+    expect(screen.getByTestId('user')).toBeEmptyDOMElement();
+    await act(async () => finish(replacement));
+    expect(screen.getByTestId('user')).toHaveTextContent('user-2');
+  });
+
   it('does not let an older session resolution restore a signed-out user', async () => {
     let listener: (event: string, session: Session | null) => void = () => {};
     let finish!: (value: {

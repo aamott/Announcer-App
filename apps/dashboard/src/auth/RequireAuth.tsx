@@ -9,7 +9,7 @@
  * `RedirectAuthed` wraps the public auth screens so an already-signed-in user is
  * bounced into the app instead of seeing the sign-in/up forms again.
  */
-import { useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Spinner } from '@announceit/ui';
 import { useSession } from './SessionContext.js';
@@ -25,7 +25,7 @@ function BootstrapLoader() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, user } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
@@ -43,7 +43,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (status === 'unverified') return <Navigate to="/verify-email" replace />;
-  return <>{children}</>;
+  return <Fragment key={user?.id}>{children}</Fragment>;
 }
 
 export function RedirectAuthed({ children }: { children: ReactNode }) {

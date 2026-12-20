@@ -8,7 +8,11 @@
  */
 import { createElement, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { isWithinScheduleWindow, type Announcement, type FeedWidgetType } from '@announceit/types';
-import type { CreateAnnouncementInput, UpdateAnnouncementInput } from '@announceit/api-client';
+import {
+  AnnouncementConflictError,
+  type CreateAnnouncementInput,
+  type UpdateAnnouncementInput,
+} from '@announceit/api-client';
 import { widgetRuntimeOrigin } from '../widgets/embed.js';
 import {
   createAnnouncement,
@@ -100,7 +104,7 @@ export interface AnnouncementActions {
   readonly create: (input: CreateAnnouncementInput, type?: FeedWidgetType) => Promise<boolean>;
   /** Updates an announcement; resolves `true` on success, `false` on failure. */
   readonly update: (
-    id: string,
+    announcement: Announcement,
     patch: UpdateAnnouncementInput,
     type?: FeedWidgetType,
   ) => Promise<boolean>;
@@ -148,6 +152,7 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
         return true;
       } catch (e) {
         setError(messageOf(e, fallback));
+        if (e instanceof AnnouncementConflictError) onChange();
         return false;
       } finally {
         setBusy(false);
@@ -170,9 +175,13 @@ export function useAnnouncementActions(onChange: () => void): AnnouncementAction
   );
 
   const update = useCallback(
-    (id: string, patch: UpdateAnnouncementInput, type: FeedWidgetType = 'announcement') =>
+    (
+      announcement: Announcement,
+      patch: UpdateAnnouncementInput,
+      type: FeedWidgetType = 'announcement',
+    ) =>
       run(
-        () => updateAnnouncement(id, patch),
+        () => updateAnnouncement(announcement.id, patch, announcement.revision ?? null),
         (saved) =>
           type === 'announcement'
             ? publishNotice('Announcement saved.', saved.widgetId)

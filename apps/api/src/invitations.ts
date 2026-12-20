@@ -84,8 +84,15 @@ export async function reviewInvitation(
   const row = await findToken(env, token);
   const view = invitationView(row);
   const viewer = viewerFor(row.email, user);
-  if (view.state === 'accepted' && (viewer !== 'recipient' || row.accepted_by !== user?.id)) {
-    throw unavailable();
+  if (view.state === 'accepted') {
+    if (!user || viewer !== 'recipient' || row.accepted_by !== user.id) throw unavailable();
+    if (row.widgets.owner_id !== user.id) {
+      const member = await createSupabaseCollaboratorStore(env).getCollaborator(
+        row.widgets.id,
+        user.id,
+      );
+      if (!member?.accepted) throw unavailable();
+    }
   }
   return {
     widgetId: row.widgets.id,

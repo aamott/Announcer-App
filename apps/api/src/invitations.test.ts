@@ -45,7 +45,9 @@ function invitation(overrides: Partial<InvitationRecord> = {}): InvitationRecord
   };
 }
 
-function setup(options: { row?: InvitationRecord; rpcStatus?: number } = {}) {
+function setup(
+  options: { row?: InvitationRecord; rpcStatus?: number; acceptedMember?: boolean } = {},
+) {
   const row = options.row ?? invitation();
   const requests: Array<{ readonly url: string; readonly init?: RequestInit }> = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,6 +67,9 @@ function setup(options: { row?: InvitationRecord; rpcStatus?: number } = {}) {
       return Response.json([
         { id: WIDGET, owner_id: OWNER, name: 'Product updates', deleted_at: null },
       ]);
+    }
+    if (parsed.pathname.endsWith('/widget_collaborators')) {
+      return Response.json(options.acceptedMember ? [{ accepted: true }] : []);
     }
     if (parsed.pathname.endsWith('/rpc/create_widget_invitation')) {
       return Response.json([]);
@@ -156,6 +161,22 @@ describe('invitation handlers', () => {
     await expect(respondToInvitation(env, TOKEN, null, false)).rejects.toMatchObject({
       status: 404,
       code: 'invitation_not_available',
+    });
+  });
+
+  it('requires current access to show a previously accepted invitation', async () => {
+    const row = invitation({ status: 'accepted', accepted_by: RECIPIENT });
+    setup({ row });
+    await expect(reviewInvitation(env, TOKEN, authUser())).rejects.toMatchObject({ status: 404 });
+
+    setup({ row, acceptedMember: true });
+    await expect(reviewInvitation(env, TOKEN, authUser())).resolves.toMatchObject({
+      state: 'accepted',
+    });
+
+    setup({ row: { ...row, widgets: { ...row.widgets, owner_id: RECIPIENT } } });
+    await expect(reviewInvitation(env, TOKEN, authUser())).resolves.toMatchObject({
+      state: 'accepted',
     });
   });
 
