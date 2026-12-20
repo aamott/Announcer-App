@@ -144,7 +144,6 @@ Price provisioning is a separate setup operation: run `node --env-file=.env scri
 
 Optional but recommended:
 
-- `TURNSTILE_SECRET_KEY` — note: signup/login/password-reset run through Supabase Auth directly, so bot protection for those flows is configured in the Supabase Auth captcha settings (Cloudflare Turnstile), not in this worker. The worker secret is only needed if/when the API adds genuinely public endpoints.
 - `RESEND_API_KEY` and `EMAIL_FROM` — production/live email only by default. Leave them unset in dev unless using a dedicated test sender; without them collaboration emails persist but delivery no-ops.
 
 ### API worker variables
