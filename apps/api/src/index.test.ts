@@ -108,6 +108,100 @@ describe('malformed JSON body handling', () => {
   });
 });
 
+describe('verified-email enforcement', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function supabaseAuthed(path: string): Request {
+    return new Request(`https://api.test${path}`, {
+      headers: { Authorization: 'Bearer supabase-token', Origin: 'http://localhost:5173' },
+    });
+  }
+
+  it('rejects a Supabase token with no email_confirmed_at', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ id: 'user-1', email: 'u@example.com' })),
+    );
+    const res = await worker.fetch(supabaseAuthed('/billing/status'), {
+      ...baseEnv,
+      ALLOW_DEV_AUTH: 'false',
+    });
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: 'email_not_verified' });
+  });
+
+  it.each([
+    [
+      'a confirmed email',
+      { id: 'user-1', email: 'u@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+    ],
+    [
+      'a confirmed email with a pending new_email',
+      {
+        id: 'user-1',
+        email: 'u@example.com',
+        email_confirmed_at: '2026-01-01T00:00:00Z',
+        new_email: 'new@example.com',
+      },
+    ],
+  ])('admits a Supabase token with %s past the auth gate', async (_label, supabaseUser) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(supabaseUser)),
+    );
+    const res = await worker.fetch(supabaseAuthed('/billing/status'), {
+      ...baseEnv,
+      ALLOW_DEV_AUTH: 'false',
+    });
+
+    // Past the gate means whatever the handler does next — never 401/403.
+    expect(res.status).not.toBe(401);
+    expect(res.status).not.toBe(403);
+  });
+});
+
+describe('request body size limit', () => {
+  function paygRequest(body?: string): Request {
+    return new Request('https://api.test/billing/payg', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      ...(body === undefined ? {} : { body }),
+    });
+  }
+
+  it('returns a typed 413 for a JSON body over 32 KB', async () => {
+    const res = await worker.fetch(
+      paygRequest(JSON.stringify({ pad: 'x'.repeat(40 * 1024) })),
+      baseEnv,
+    );
+
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toEqual({ error: 'Request body is too large.' });
+  });
+
+  it('returns a typed 400 for an empty body rather than a 500', async () => {
+    const res = await worker.fetch(paygRequest(), baseEnv);
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({ error: 'Invalid JSON request body.' });
+  });
+
+  it('accepts a JSON body at the 32 KB boundary', async () => {
+    const res = await worker.fetch(
+      paygRequest(JSON.stringify({ pad: 'x'.repeat(30 * 1024) })),
+      baseEnv,
+    );
+
+    expect(res.status).not.toBe(413);
+    await expect(res.json()).resolves.not.toEqual({ error: 'Invalid JSON request body.' });
+  });
+});
+
 describe('hosted billing routes', () => {
   it.each(['checkout', 'portal'])('rejects anonymous requests to %s', async (route) => {
     const request = new Request(`https://api.test/billing/${route}`, { method: 'POST' });

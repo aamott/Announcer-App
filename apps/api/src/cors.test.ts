@@ -76,3 +76,20 @@ describe('corsHeaders origin matching', () => {
     ).toBe('https://fallback.example.com');
   });
 });
+
+describe('corsHeaders allowed headers', () => {
+  it('omits the dev-auth header when ALLOW_DEV_AUTH is off', () => {
+    const headers = corsHeaders(env('https://app.example.com'), 'https://app.example.com');
+    expect(headers['Access-Control-Allow-Headers']).toBe('Content-Type, Authorization');
+  });
+
+  it('advertises X-Dev-User-Id only when ALLOW_DEV_AUTH is enabled', () => {
+    const headers = corsHeaders(
+      { ...env('https://app.example.com'), ALLOW_DEV_AUTH: 'true' },
+      'https://app.example.com',
+    );
+    expect(headers['Access-Control-Allow-Headers']).toBe(
+      'Content-Type, Authorization, X-Dev-User-Id',
+    );
+  });
+});

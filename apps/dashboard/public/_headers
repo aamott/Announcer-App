@@ -1,5 +1,11 @@
-/agent/authorize
-  Content-Security-Policy: frame-ancestors 'none'
+/*
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+
+/invite/*
+  Cache-Control: no-store
+
+/agent/authorize
   Cache-Control: no-store

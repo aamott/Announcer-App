@@ -335,6 +335,22 @@ describe('embed loader execution', () => {
     expect(mount.querySelectorAll('article')).toHaveLength(2);
   });
 
+  it('ignores a cached entry whose expiry exceeds the maximum TTL', async () => {
+    // A poisoned localStorage entry with a far-future exp must not render or
+    // persist beyond the TTL a server could ever grant.
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ exp: Date.now() + 86_400_000, data: contentPayload() }),
+    );
+    stubFetchOnce(null, false);
+    const mount = mountEl();
+    runScript();
+    await flush();
+
+    expect(mount.querySelectorAll('article')).toHaveLength(0);
+    expect(mount.getAttribute('data-announceit-state')).toBe('error');
+  });
+
   it('disappears by default when restricted and honors opt-in owner copy', async () => {
     stubFetchOnce({ widgetId: 'widget-1', restricted: true, message: null });
     const mount = mountEl();

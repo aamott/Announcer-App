@@ -12,6 +12,7 @@ export interface AuthUser {
   readonly id: string;
   readonly email: string | null;
   readonly emailConfirmed?: boolean;
+  readonly emailVerified?: boolean;
 }
 
 /**
@@ -46,5 +47,9 @@ export async function authenticate(request: Request, env: Env): Promise<AuthUser
     id: user.id,
     email: user.email ?? null,
     emailConfirmed: Boolean(user.email_confirmed_at && !user.new_email),
+    // Verified-at-least-once: a pending `new_email` does not un-verify the
+    // account. The strict `emailConfirmed` stays for flows (invitations, OAuth
+    // consent) that must not act while an email change is unconfirmed.
+    emailVerified: Boolean(user.email_confirmed_at),
   };
 }

@@ -35,7 +35,12 @@ describe('authenticate bearer token verification', () => {
 
     await expect(
       authenticate(request({ Authorization: 'Bearer access-token' }), env),
-    ).resolves.toEqual({ id: 'user-1', email: 'user@example.com', emailConfirmed: true });
+    ).resolves.toEqual({
+      id: 'user-1',
+      email: 'user@example.com',
+      emailConfirmed: true,
+      emailVerified: true,
+    });
 
     const [url, init] = vi.mocked(fetchMock).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://supabase.test/auth/v1/user');
@@ -92,7 +97,37 @@ describe('authenticate bearer token verification', () => {
 
     await expect(
       authenticate(request({ Authorization: 'Bearer access-token' }), env),
-    ).resolves.toEqual({ id: 'user-1', email: null, emailConfirmed: false });
+    ).resolves.toEqual({
+      id: 'user-1',
+      email: null,
+      emailConfirmed: false,
+      emailVerified: false,
+    });
+  });
+
+  it('keeps a pending new_email verified at the account level but unconfirmed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 'user-1',
+          email: 'user@example.com',
+          email_confirmed_at: '2026-12-13T00:00:00Z',
+          new_email: 'new@example.com',
+        }),
+      })) as unknown as typeof fetch,
+    );
+
+    await expect(
+      authenticate(request({ Authorization: 'Bearer access-token' }), env),
+    ).resolves.toEqual({
+      id: 'user-1',
+      email: 'user@example.com',
+      emailConfirmed: false,
+      emailVerified: true,
+    });
   });
 });
 

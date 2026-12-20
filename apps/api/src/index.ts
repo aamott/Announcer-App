@@ -66,10 +66,51 @@ class InvalidJsonError extends Error {
   }
 }
 
+class PayloadTooLargeError extends Error {
+  readonly status = 413;
+  constructor() {
+    super('Request body is too large.');
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+const MAX_JSON_BODY_BYTES = 32 * 1024;
+
 async function readJsonBody<T>(request: Request): Promise<T> {
+  // Stream the body with a hard byte cap so a spoofed Content-Length cannot
+  // bypass the limit.
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  const reader = request.body?.getReader();
+  if (reader) {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > MAX_JSON_BODY_BYTES) {
+          // A cancel rejection must never mask the 413.
+          await reader.cancel().catch(() => undefined);
+          throw new PayloadTooLargeError();
+        }
+        chunks.push(value);
+      }
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) throw err;
+      throw new InvalidJsonError();
+    } finally {
+      reader.releaseLock();
+    }
+  }
   let parsed: unknown;
   try {
-    parsed = await request.json();
+    const body = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    parsed = JSON.parse(new TextDecoder().decode(body));
   } catch {
     throw new InvalidJsonError();
   }
@@ -191,6 +232,13 @@ export default {
       // All other routes require authentication.
       const user = await authenticate(request, env);
       if (!user) return json(env, origin, { error: 'unauthorized' }, 401);
+      // Supabase issues tokens to unverified accounts; every privileged route
+      // requires a verified email — but a pending `new_email` change must not
+      // lock out an already-verified account. `=== false` spares the
+      // ALLOW_DEV_AUTH test path where emailVerified is undefined.
+      if (user.emailVerified === false) {
+        return json(env, origin, { error: 'email_not_verified' }, 403);
+      }
 
       switch (route.kind) {
         case 'billing_status': {
@@ -392,6 +440,7 @@ export default {
       // Handler-level failures carry an HTTP status; everything else is a 500.
       if (
         err instanceof InvalidJsonError ||
+        err instanceof PayloadTooLargeError ||
         err instanceof CollaborationError ||
         err instanceof LifecycleError ||
         err instanceof TombstoneConflictError ||
