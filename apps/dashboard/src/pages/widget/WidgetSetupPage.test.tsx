@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Role, Widget } from '@announceit/types';
-import { withSession } from '../../test/session.js';
+import { makeSession, withSession } from '../../test/session.js';
+import { StaticSessionProvider } from '../../auth/SessionContext.js';
 import type { WidgetState } from '../../widgets/useWidgets.js';
 import { selectGuidedSetupPlatform } from '../../widgets/guidedSetupProgress.js';
 
@@ -16,6 +17,23 @@ let widgetState: WidgetState;
 vi.mock('../../widgets/useWidgets.js', () => ({
   useWidget: () => widgetState,
 }));
+
+// Controlled seams for the account-level role loader: most tests bypass it via
+// StaticWidgetRolesProvider, but the role-error test exercises the real
+// failure path through these mocks.
+const fetchRolesMock = vi.fn<(userId: string) => Promise<ReadonlyMap<string, Role>>>(
+  async () => new Map(),
+);
+const invalidateRolesMock = vi.fn();
+vi.mock('../../auth/widgetMembershipApi.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../auth/widgetMembershipApi.js')>();
+  return {
+    ...original,
+    fetchAccountWidgetRoles: (userId: string) => fetchRolesMock(userId),
+    subscribeToWidgetRoleInvalidations: () => () => {},
+    invalidateWidgetRoles: () => invalidateRolesMock(),
+  };
+});
 
 const { WidgetSetupPage } = await import('./WidgetSetupPage.js');
 
@@ -75,6 +93,8 @@ function renderSetup(path = '/widgets/w1/setup', role: Role = 'owner') {
 
 beforeEach(() => {
   window.localStorage.clear();
+  fetchRolesMock.mockReset().mockResolvedValue(new Map());
+  invalidateRolesMock.mockReset();
   setWidget(makeWidget());
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
@@ -216,6 +236,30 @@ describe('WidgetSetupPage verification states', () => {
     expect(screen.queryByRole('link', { name: 'Skip for now' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('management-route')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'It’s live!' })).not.toBeInTheDocument();
+    // Restart has no step metaphor — the "Step n of 3" indicator stays hidden.
+    expect(screen.queryByText(/Step \d of 3/)).not.toBeInTheDocument();
+  });
+});
+
+describe('WidgetSetupPage role resolution failure', () => {
+  it('shows the shared error state with retry instead of redirecting', async () => {
+    fetchRolesMock.mockRejectedValue(new Error('Roles unavailable'));
+    render(
+      <StaticSessionProvider value={makeSession()}>
+        <MemoryRouter initialEntries={['/widgets/w1/setup']}>
+          <Routes>
+            <Route path="/widgets/:widgetId/setup" element={<WidgetSetupPage />} />
+            <Route path="/widgets/:widgetId" element={<div data-testid="management-route" />} />
+          </Routes>
+        </MemoryRouter>
+      </StaticSessionProvider>,
+    );
+
+    expect(await screen.findByText('Roles unavailable')).toBeInTheDocument();
+    expect(screen.queryByTestId('management-route')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(invalidateRolesMock).toHaveBeenCalledTimes(1);
   });
 });
 

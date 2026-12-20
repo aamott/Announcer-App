@@ -26,7 +26,13 @@ const textLinkClasses = cn(
   `,
 );
 
-export function InstallSection({ widget }: { readonly widget: Widget }) {
+export function InstallSection({
+  widget,
+  canEdit,
+}: {
+  readonly widget: Widget;
+  readonly canEdit: boolean;
+}) {
   const snippet = buildEmbedSnippet(widget.id);
   const { copyAction } = useCopyEmbed(widget.id);
   const mailto = buildDeveloperHandoffMailto({ widgetId: widget.id, widgetName: widget.name });
@@ -58,19 +64,22 @@ export function InstallSection({ widget }: { readonly widget: Widget }) {
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <a className={buttonVariants({ variant: 'secondary' })} href={mailto}>
+        <a className={cn(buttonVariants({ variant: 'secondary' }), 'text-caption')} href={mailto}>
           Email instructions to a developer
         </a>
-        <Link
-          className={textLinkClasses}
-          to={
-            widget.firstServedAt
-              ? `/widgets/${widget.id}/setup?restart=1`
-              : `/widgets/${widget.id}/setup`
-          }
-        >
-          Restart guided setup
-        </Link>
+        {/* Hidden for roles that guided setup would bounce back to this page. */}
+        {canEdit ? (
+          <Link
+            className={textLinkClasses}
+            to={
+              widget.firstServedAt
+                ? `/widgets/${widget.id}/setup?restart=1`
+                : `/widgets/${widget.id}/setup`
+            }
+          >
+            Restart guided setup
+          </Link>
+        ) : null}
       </div>
     </section>
   );

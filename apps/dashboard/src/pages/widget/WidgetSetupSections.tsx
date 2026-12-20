@@ -90,7 +90,7 @@ export function LocalEmbedTestLink({ widgetId }: { readonly widgetId: string }) 
         to={`/dev/embed-test/${widgetId}`}
         target="_blank"
         rel="noreferrer"
-        className={cn(buttonVariants(), 'mt-3 hover:opacity-90')}
+        className={cn(buttonVariants(), 'mt-3 text-caption hover:opacity-90')}
       >
         Open local embed test page
       </Link>
@@ -350,7 +350,7 @@ export function DeveloperHandoff({
         </label>
         <a
           href={mailto}
-          className={cn(buttonVariants({ variant: 'secondary' }), 'w-full sm:w-fit')}
+          className={cn(buttonVariants({ variant: 'secondary' }), 'w-full text-caption sm:w-fit')}
         >
           Open email draft
         </a>
