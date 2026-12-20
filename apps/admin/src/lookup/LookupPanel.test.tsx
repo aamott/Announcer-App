@@ -63,6 +63,11 @@ describe('LookupPanel', () => {
     mocks.adminLookup.mockReset();
   });
 
+  it('caps the search input at the API query length limit', () => {
+    render(<LookupPanel />);
+    expect(screen.getByLabelText('Search query')).toHaveAttribute('maxlength', '200');
+  });
+
   it('does not query the API for blank or one-character input', () => {
     mocks.adminLookup.mockResolvedValue({ query: '', results: [] });
     render(<LookupPanel />);

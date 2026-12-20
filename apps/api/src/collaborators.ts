@@ -43,6 +43,7 @@ import {
   prepareRoleChanged,
 } from './collaboratorNotifications.js';
 import { assertNotTombstoned } from './tombstone.js';
+import { isUuid } from './uuid.js';
 
 /** A handler failure carrying the HTTP status the worker should return. */
 export class CollaborationError extends Error {
@@ -155,8 +156,6 @@ export function inviteConflict(error: unknown): CollaborationError | null {
     409,
   );
 }
-
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function invalidTransferInput(): CollaborationError {
   return new CollaborationError(
@@ -391,11 +390,11 @@ export async function transferOwnership(
   widgetId: string,
   body: TransferOwnershipRequest,
 ): Promise<CollaboratorsResponse> {
-  if (!UUID_SHAPE.test(widgetId)) throw invalidTransferInput();
+  if (!isUuid(widgetId)) throw invalidTransferInput();
   const widget = await requireOwnerWidget(deps, actorId, widgetId);
 
   const newOwnerUserId = typeof body?.newOwnerUserId === 'string' ? body.newOwnerUserId.trim() : '';
-  if (!UUID_SHAPE.test(newOwnerUserId)) throw invalidTransferInput();
+  if (!isUuid(newOwnerUserId)) throw invalidTransferInput();
 
   // Confirmation must be the exact boolean `true`: the body is untyped JSON at
   // runtime, and truthy strings (e.g. "true", "yes") must not bypass the

@@ -23,11 +23,11 @@ import {
   type InvitationRecord,
 } from './invitationsStore.js';
 import { PostgrestError } from './postgrest.js';
+import { isUuid } from './uuid.js';
 import { assertNotTombstoned } from './tombstone.js';
 
 const INVITATION_LIFETIME_MS = 30 * 86_400_000;
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
-const UUID_SHAPE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 function isInviteEmail(email: string): boolean {
   const [local, domain, extra] = email.split('@');
   return Boolean(
@@ -175,7 +175,7 @@ export async function inviteByEmail(
     throw new CollaborationError('Enter a valid email address.', 400);
   if (!isAssignableCollaboratorRole(body.role))
     throw new CollaborationError('Invalid collaborator role.', 400);
-  if (!UUID_SHAPE.test(widgetId)) throw new CollaborationError('Widget not found.', 404);
+  if (!isUuid(widgetId)) throw new CollaborationError('Widget not found.', 404);
 
   const members = createSupabaseCollaboratorStore(env);
   const [widget, owner] = await Promise.all([
@@ -300,7 +300,7 @@ export async function manageInvitation(
   action: 'link' | 'resend' | 'role' | 'revoke',
   role?: unknown,
 ) {
-  if (!UUID_SHAPE.test(widgetId) || !UUID_SHAPE.test(invitationId)) throw unavailable();
+  if (!isUuid(widgetId) || !isUuid(invitationId)) throw unavailable();
   const store = createInvitationStore(env);
   const row = await store.findForWidget(widgetId, invitationId);
   if (!row) throw unavailable();
