@@ -184,21 +184,41 @@ beforeEach(() => {
 // ---- Setup routing gate -----------------------------------------------------
 
 describe('WidgetPage setup routing', () => {
-  it('redirects an unverified widget into guided setup instead of rendering management UI', async () => {
+  it('renders the management UI plus the embed setup banner for an unverified owner widget', async () => {
     setLoaded(makeWidget({ firstServedAt: null }), [makeAnnouncement('a1')]);
     renderPage('owner');
 
-    expect(await screen.findByTestId('setup-route')).toBeInTheDocument();
-    expect(screen.queryByText('Announcement a1')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /new announcement/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /new announcement/i })).toBeInTheDocument();
+    const banner = screen.getByRole('complementary', { name: 'Embed setup' });
+    expect(within(banner).getByRole('link', { name: 'Set up your embed' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/setup',
+    );
   });
 
-  it('does not redirect an unverified shared widget into owner setup for a collaborator', async () => {
+  it('hides the setup banner from a collaborator on an unverified widget', async () => {
     setLoaded(makeWidget({ firstServedAt: null }), [makeAnnouncement('a1')]);
     renderPage('editor');
 
     expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
-    expect(screen.queryByTestId('setup-route')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Set up your embed' })).not.toBeInTheDocument();
+  });
+
+  it('hides the setup banner for a verified owner widget', async () => {
+    setLoaded(makeWidget(), [makeAnnouncement('a1')]);
+    renderPage('owner');
+
+    expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Set up your embed' })).not.toBeInTheDocument();
+  });
+
+  it('hides the setup banner for an archived unverified owner widget', async () => {
+    setLoaded(makeWidget({ firstServedAt: null, status: 'archived' }), [makeAnnouncement('a1')]);
+    renderPage('owner');
+
+    expect(await screen.findByText('Announcement a1')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Set up your embed' })).not.toBeInTheDocument();
   });
 });
 
