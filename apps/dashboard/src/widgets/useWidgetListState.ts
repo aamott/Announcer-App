@@ -70,7 +70,7 @@ export function useWidgetListState(
   }, [setSearchParams]);
 
   const filteredRows = useMemo(() => {
-    const rows = buildWidgetRows(widgets, viewsByWidgetId);
+    const rows = buildWidgetRows(widgets, viewsByWidgetId, currentUserId);
     const filtered = filterWidgetRows(rows, query, currentUserId);
     return sortWidgetRows(filtered, query.sort, query.dir);
   }, [widgets, viewsByWidgetId, query, currentUserId]);

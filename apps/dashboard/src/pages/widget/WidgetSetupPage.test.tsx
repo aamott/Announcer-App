@@ -7,7 +7,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { Widget } from '@announceit/types';
+import type { Role, Widget } from '@announceit/types';
+import { withSession } from '../../test/session.js';
 import type { WidgetState } from '../../widgets/useWidgets.js';
 import { selectGuidedSetupPlatform } from '../../widgets/guidedSetupProgress.js';
 
@@ -45,15 +46,30 @@ function setWidget(widget: Widget | null): void {
   };
 }
 
-function renderSetup(path = '/widgets/w1/setup') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
+function setupRoutes() {
+  return (
+    <MemoryRouter initialEntries={['/widgets/w1/setup']}>
       <Routes>
         <Route path="/widgets/:widgetId/setup" element={<WidgetSetupPage />} />
         <Route path="/widgets/:widgetId" element={<div data-testid="management-route" />} />
         <Route path="/widgets" element={<div data-testid="widgets-list" />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+  );
+}
+
+function renderSetup(path = '/widgets/w1/setup', role: Role = 'owner') {
+  return render(
+    withSession(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/widgets/:widgetId/setup" element={<WidgetSetupPage />} />
+          <Route path="/widgets/:widgetId" element={<div data-testid="management-route" />} />
+          <Route path="/widgets" element={<div data-testid="widgets-list" />} />
+        </Routes>
+      </MemoryRouter>,
+      { widgetRoles: { w1: role } },
+    ),
   );
 }
 
@@ -166,14 +182,7 @@ describe('WidgetSetupPage verification states', () => {
     fireEvent.click(screen.getByRole('button', { name: /Squarespace/ }));
 
     setWidget(makeWidget({ firstServedAt: '2026-03-01T14:47:00Z' }));
-    view.rerender(
-      <MemoryRouter initialEntries={['/widgets/w1/setup']}>
-        <Routes>
-          <Route path="/widgets/:widgetId/setup" element={<WidgetSetupPage />} />
-          <Route path="/widgets/:widgetId" element={<div data-testid="management-route" />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    view.rerender(withSession(setupRoutes(), { widgetRoles: { w1: 'owner' } }));
 
     expect(screen.getByRole('heading', { name: 'It’s live!' })).toBeInTheDocument();
     expect(screen.getByText(/browser-originated embed request/)).toBeInTheDocument();
@@ -191,6 +200,45 @@ describe('WidgetSetupPage verification states', () => {
 
     expect(screen.getByTestId('management-route')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'It’s live!' })).not.toBeInTheDocument();
+  });
+
+  it('reopens the install flow for a verified widget via ?restart=1', () => {
+    setWidget(makeWidget({ firstServedAt: '2026-03-01T14:47:00Z' }));
+    renderSetup('/widgets/w1/setup?restart=1');
+
+    expect(
+      screen.getByRole('heading', { name: 'Where is your website built?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to widget' })).toHaveAttribute(
+      'href',
+      '/widgets/w1',
+    );
+    expect(screen.queryByRole('link', { name: 'Skip for now' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('management-route')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'It’s live!' })).not.toBeInTheDocument();
+  });
+});
+
+describe('WidgetSetupPage role gating', () => {
+  it('redirects a collaborator without widget config access to the widget page', () => {
+    renderSetup('/widgets/w1/setup', 'viewer');
+
+    expect(screen.getByTestId('management-route')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Where is your website built?' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lets an editor use guided setup', () => {
+    renderSetup('/widgets/w1/setup', 'editor');
+
+    expect(
+      screen.getByRole('heading', { name: 'Where is your website built?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Skip for now' })).toHaveAttribute(
+      'href',
+      '/widgets/w1',
+    );
   });
 });
 

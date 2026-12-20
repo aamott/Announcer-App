@@ -18,7 +18,12 @@ import { WIDGET_TYPES, type Widget, type WidgetLifecycleAction } from '@announce
 import type { Role } from '@announceit/types';
 import { cn, RelativeTime } from '@announceit/ui';
 import { accessSubline, type WidgetRow } from './widgetListModel.js';
-import { viewsCellContent, WidgetEmbedBadge, WidgetStatusBadge } from './WidgetRowContent.js';
+import {
+  SetupIncompleteCue,
+  viewsCellContent,
+  WidgetEmbedBadge,
+  WidgetStatusBadge,
+} from './WidgetRowContent.js';
 import { WidgetRowMenu } from './WidgetRowMenu.js';
 
 export interface WidgetCardsViewProps {
@@ -76,13 +81,8 @@ export function WidgetCardsView({
                 <WidgetEmbedBadge row={row} />
               </div>
               {row.setupIncomplete ? (
-                <p
-                  className="
-                    mt-1.5 flex items-center gap-1.5 text-caption font-semibold text-warning
-                  "
-                >
-                  <span aria-hidden="true">◔</span> Setup unfinished —{' '}
-                  <span className="underline">Finish setup →</span>
+                <p className="mt-1.5 text-caption">
+                  <SetupIncompleteCue />
                 </p>
               ) : (
                 <p className="mt-1.5 text-caption text-muted">

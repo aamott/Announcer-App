@@ -59,7 +59,7 @@ export function WidgetRowMenu({
       <DropdownMenu label={`Actions for ${widget.name}`} className={className}>
         {(close) => (
           <>
-            {setupIncomplete ? (
+            {setupIncomplete && role === 'owner' ? (
               <>
                 <Link
                   role="menuitem"

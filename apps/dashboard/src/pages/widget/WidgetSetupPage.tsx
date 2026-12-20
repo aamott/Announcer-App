@@ -8,8 +8,10 @@
  * `EmbedVerificationStatus`'s shared state machine.
  */
 import { useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { can } from '@announceit/permissions';
 import { Button, Spinner, StatusMessage } from '@announceit/ui';
+import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import {
   deriveEmbedVerificationState,
@@ -27,23 +29,36 @@ import {
   PlatformInstallSteps,
   PlatformPicker,
   SetupFocusShell,
-  SetupSuccess,
-  StaleTroubleshooting,
 } from './WidgetSetupSections.js';
+import { SetupSuccess, StaleTroubleshooting } from './WidgetSetupOutcomes.js';
 
 export function WidgetSetupPage() {
   const { widgetId = '' } = useParams();
-  return <WidgetSetupBody key={widgetId} widgetId={widgetId} />;
+  return (
+    <WidgetRoleProvider widgetId={widgetId}>
+      <WidgetSetupBody key={widgetId} widgetId={widgetId} />
+    </WidgetRoleProvider>
+  );
 }
 
 function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
   const { widget, loading, error, reload, refresh } = useWidget(widgetId);
+  const roleState = useWidgetRole();
+  const [searchParams] = useSearchParams();
   const [progress, setProgress] = useState(() => readGuidedSetupProgress(widgetId));
   const enteredUnverified = useRef<boolean | null>(null);
 
+  // `?restart=1` (Settings → "Restart guided setup") reopens the install flow
+  // for an already-verified widget instead of bouncing to the management page.
+  const isRestart = searchParams.get('restart') === '1';
+  const role = roleState?.status === 'ready' ? roleState.role : null;
+  // Setup edits the embed config surface: owner/editor only, matching the
+  // Settings Install section. Roles fail closed while unresolved.
+  const canEditConfig = role !== null && can(role, 'widget.config.edit');
+
   const unverified = widget?.firstServedAt === null;
   const { lastCheckedAt, checkNow } = usePassiveEmbedVerification({
-    active: Boolean(widget && unverified),
+    active: Boolean(widget && unverified && canEditConfig),
     onCheck: refresh,
   });
 
@@ -51,7 +66,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     enteredUnverified.current = widget.firstServedAt === null;
   }
 
-  if (loading) {
+  if (loading || roleState?.status === 'loading') {
     return (
       <SetupFocusShell widgetName="Widget setup" step={null}>
         <div className="flex min-h-64 items-center justify-center">
@@ -86,10 +101,18 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     );
   }
 
+  // Guided setup is owner/editor territory (embed config). Collaborators who
+  // cannot edit widget config land on the shared widget page instead — and
+  // never start passive verification polling (gated above by canEditConfig).
+  if (!canEditConfig) {
+    return <Navigate to={`/widgets/${widgetId}`} replace />;
+  }
+
   // A direct/deep link to setup for an already verified widget belongs on the
-  // recurring management page. The success state below is only for a widget
-  // that was unverified when this setup session began and verifies in place.
-  if (enteredUnverified.current === false) {
+  // recurring management page — unless `?restart=1` deliberately reopens the
+  // install flow. The success state below is only for a widget that was
+  // unverified when this setup session began and verifies in place.
+  if (enteredUnverified.current === false && !isRestart) {
     return <Navigate to={`/widgets/${widgetId}`} replace />;
   }
 
@@ -100,7 +123,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
   });
   const platform = progress ? getSetupPlatform(progress.platformId) : null;
   let step: 1 | 2 | 3 = 1;
-  if (verification.phase === 'verified' || verification.phase === 'stale') {
+  if (verification.phase === 'stale' || (verification.phase === 'verified' && !isRestart)) {
     step = 3;
   } else if (platform) {
     step = 2;
@@ -120,7 +143,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     }, 0);
   }
 
-  if (widget.firstServedAt !== null) {
+  if (enteredUnverified.current && widget.firstServedAt !== null) {
     return (
       <SetupFocusShell widgetName={widget.name} step={3}>
         <SetupSuccess
@@ -144,7 +167,7 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
             focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary
           "
         >
-          Skip for now
+          {isRestart && !unverified ? 'Back to widget' : 'Skip for now'}
         </Link>
       </div>
       {platform && verification.phase === 'stale' ? (

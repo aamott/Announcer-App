@@ -111,6 +111,19 @@ describe('buildWidgetRows', () => {
     expect(rows.find((r) => r.widget.id === 'c')?.setupIncomplete).toBe(false);
   });
 
+  it('scopes setup-incomplete to widgets owned by the current user', () => {
+    const rows = buildWidgetRows(
+      [
+        makeWidget({ id: 'mine', firstServedAt: null, ownerId: 'current-user' }),
+        makeWidget({ id: 'shared', firstServedAt: null, ownerId: 'another-user' }),
+      ],
+      null,
+      'current-user',
+    );
+    expect(rows.find((r) => r.widget.id === 'mine')?.setupIncomplete).toBe(true);
+    expect(rows.find((r) => r.widget.id === 'shared')?.setupIncomplete).toBe(false);
+  });
+
   it('treats a missing rollup as unknown but a loaded rollup without events as zero', () => {
     const widget = makeWidget({ id: 'a' });
     const [unknown] = buildWidgetRows([widget], null);
