@@ -13,7 +13,6 @@ Entries are removed when done or when the area is rewritten. Keep entries small 
 | Added | Area | Size | Notes |
 | --- | --- | --- | --- |
 | 2026-12-08 | `apps/dashboard/src/widgets/designer/DesignerEditor.tsx` (651 lines) | medium | Past the 500-line refactor-candidate threshold and approaching the 800 limit. Controls, theme gallery, and disclosures likely separate cleanly. |
-| 2026-12-08 | `apps/dashboard/src/content/AnnouncementEditor.tsx` (641 lines) | small-med | Past the threshold. |
 | 2026-12-08 | ConfirmButton inside DropdownMenu is mouse-only | small | Pre-existing keyboard gap noted during the ui-primitives story: inline two-step delete doesn't participate in menu keyboard navigation. Needs menu-aware focus handling or a different composition. |
 | 2026-12-08 | Duplicated table/row-card desktop-mobile split | small | WidgetsPage, ContentPage, and the widget announcement list each implement the "table ≥768px, cards on phones" responsive pattern. A second real consumer pattern exists — evaluate a shared responsive list primitive now that ≥2 consumers are stable. |
 | 2026-12-08 | `apps/dashboard/src/widgets/OnboardingChecklist.tsx` (497) | small | Approaching threshold; first-run checklist logic may compress after guided-setup ownership settles. |

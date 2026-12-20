@@ -26,12 +26,6 @@ export interface Env {
   /** When "true", allows the X-Dev-User-Id header to stand in for auth (dev only). */
   readonly ALLOW_DEV_AUTH: string;
   /**
-   * Cloudflare Turnstile secret (WP-15). Used server-side to verify Turnstile
-   * tokens on auth-adjacent / public endpoints. Optional: when unset (dev),
-   * verification is bypassed; when set, it is ENFORCED. Set via `wrangler secret put`.
-   */
-  readonly TURNSTILE_SECRET_KEY?: string;
-  /**
    * Resend API key (WP-14). Optional: when unset, collaboration emails no-op
    * (the transport falls back to NoopTransport). Set via `wrangler secret put`.
    */
