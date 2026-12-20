@@ -99,6 +99,7 @@ export function LookupPanel() {
           className="flex-1"
           type="text"
           placeholder="Search by email, name, UUID, or Stripe ID…"
+          maxLength={200}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           disabled={loading}

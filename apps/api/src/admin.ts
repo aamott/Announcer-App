@@ -10,6 +10,7 @@ import type {
 } from '@announceit/types';
 import type { Env } from './env.js';
 import { createPostgrestClient, type PostgrestClient } from './postgrest.js';
+import { isUuid } from './uuid.js';
 
 interface UserRow {
   readonly id: string;
@@ -51,10 +52,6 @@ export class AdminError extends Error {
     super(message);
     this.name = 'AdminError';
   }
-}
-
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function esc(value: string): string {

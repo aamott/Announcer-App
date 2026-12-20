@@ -17,8 +17,7 @@ import { dashboardUrl, type Env } from './env.js';
 import { ownershipTransferErrorShape } from './ownershipTransferErrors.js';
 import { createPostgrestClient, PostgrestError } from './postgrest.js';
 import { assertNotTombstoned } from './tombstone.js';
-
-const UUID_SHAPE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+import { isUuid } from './uuid.js';
 
 interface TransferRow {
   readonly id: string;
@@ -32,7 +31,7 @@ interface TransferRow {
 }
 
 async function findTransfer(env: Env, widgetId: string, actorId: string) {
-  if (!UUID_SHAPE.test(widgetId)) throw new CollaborationError('Widget not found.', 404);
+  if (!isUuid(widgetId)) throw new CollaborationError('Widget not found.', 404);
   const actor = encodeURIComponent(actorId);
   const [row] = await createPostgrestClient(env).getRows<TransferRow>(
     `widget_ownership_transfers?widget_id=eq.${widgetId}&or=(owner_id.eq.${actor},recipient_id.eq.${actor})` +
@@ -102,11 +101,7 @@ export async function requestOwnership(
   widgetId: string,
   body: TransferOwnershipRequest,
 ) {
-  if (
-    !UUID_SHAPE.test(widgetId) ||
-    !UUID_SHAPE.test(body.newOwnerUserId) ||
-    body.confirmed !== true
-  ) {
+  if (!isUuid(widgetId) || !isUuid(body.newOwnerUserId) || body.confirmed !== true) {
     throw new CollaborationError('Select a collaborator and confirm the ownership request.', 400);
   }
   const store = createSupabaseCollaboratorStore(env);
@@ -146,7 +141,7 @@ export async function respondToOwnership(
   widgetId: string,
   body: RespondToOwnershipRequest,
 ) {
-  if (!UUID_SHAPE.test(body.transferId) || !['accept', 'decline', 'cancel'].includes(body.action)) {
+  if (!isUuid(body.transferId) || !['accept', 'decline', 'cancel'].includes(body.action)) {
     throw new CollaborationError('Invalid ownership response.', 400);
   }
   const row = await findTransfer(env, widgetId, actorId);

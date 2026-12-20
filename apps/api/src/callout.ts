@@ -1,6 +1,7 @@
 import { parseCalloutContent, type WidgetConfig } from '@announceit/types';
 import type { Env } from './env.js';
 import { createPostgrestClient } from './postgrest.js';
+import { isUuid } from './uuid.js';
 
 export async function saveWidgetCallout(
   env: Env,
@@ -8,7 +9,7 @@ export async function saveWidgetCallout(
   actorId: string,
   input: unknown,
 ) {
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(widgetId)) {
+  if (!isUuid(widgetId)) {
     return { status: 404, body: { error: 'Callout unavailable.' } };
   }
   const content = parseCalloutContent(input);
