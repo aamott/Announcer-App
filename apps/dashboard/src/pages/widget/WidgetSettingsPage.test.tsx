@@ -358,6 +358,18 @@ describe('WidgetSettingsPage — Install section', () => {
       '/widgets/w1/setup?restart=1',
     );
   });
+
+  it('hides restart guided setup from roles guided setup would bounce', () => {
+    const viewerView = renderPage('viewer');
+    expect(screen.queryByRole('link', { name: 'Restart guided setup' })).not.toBeInTheDocument();
+    viewerView.unmount();
+
+    renderPage('editor');
+    expect(screen.getByRole('link', { name: 'Restart guided setup' })).toHaveAttribute(
+      'href',
+      '/widgets/w1/setup',
+    );
+  });
 });
 
 describe('WidgetSettingsPage — Lifecycle & danger', () => {

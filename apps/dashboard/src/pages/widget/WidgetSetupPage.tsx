@@ -12,6 +12,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { can } from '@announceit/permissions';
 import { Button, Spinner, StatusMessage } from '@announceit/ui';
 import { WidgetRoleProvider, useWidgetRole } from '../../auth/WidgetRoleContext.js';
+import { invalidateWidgetRoles } from '../../auth/widgetMembershipApi.js';
 import { useWidget } from '../../widgets/useWidgets.js';
 import {
   deriveEmbedVerificationState,
@@ -76,12 +77,26 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     );
   }
 
-  if (error) {
+  // Widget-load and role-load failures share one error state; Try again
+  // retries whichever source failed (role resolution re-fetches the shared
+  // account map via invalidation).
+  const roleError =
+    roleState?.status === 'error'
+      ? (roleState.error?.message ?? 'Could not verify your permissions for this widget.')
+      : null;
+  const loadError = error ?? roleError;
+  if (loadError) {
     return (
-      <SetupFocusShell widgetName="Widget setup" step={null}>
+      <SetupFocusShell widgetName={widget?.name ?? 'Widget setup'} step={null}>
         <div className="mt-8 flex flex-col items-start gap-3">
-          <StatusMessage tone="error">{error}</StatusMessage>
-          <Button variant="secondary" onClick={reload}>
+          <StatusMessage tone="error">{loadError}</StatusMessage>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              if (error) reload();
+              if (roleError) invalidateWidgetRoles();
+            }}
+          >
             Try again
           </Button>
         </div>
@@ -122,11 +137,12 @@ function WidgetSetupBody({ widgetId }: { readonly widgetId: string }) {
     waitingSince,
   });
   const platform = progress ? getSetupPlatform(progress.platformId) : null;
-  let step: 1 | 2 | 3 = 1;
-  if (verification.phase === 'stale' || (verification.phase === 'verified' && !isRestart)) {
-    step = 3;
-  } else if (platform) {
-    step = 2;
+  // `null` hides the "Step n of 3" indicator — used when `?restart=1` reopens
+  // the flow on an already-verified widget, where the step metaphor is moot.
+  let step: 1 | 2 | 3 | null = null;
+  if (unverified) {
+    if (verification.phase === 'stale') step = 3;
+    else step = platform ? 2 : 1;
   }
 
   function handlePlatformSelect(platformId: SetupPlatformId): void {
