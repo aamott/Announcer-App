@@ -1,3 +1,13 @@
+/*
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/invite/*
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
 /agent/authorize
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY

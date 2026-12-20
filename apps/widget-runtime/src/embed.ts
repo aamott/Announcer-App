@@ -28,6 +28,7 @@ export function embedScript(widgetId: string, origin: string): string {
   var ORIGIN=${JSON.stringify(origin)};
   // Ignore entries written by loaders that renewed the local expiry on HTTP cache hits.
   var CACHE_KEY='announceit:first-paint:'+WIDGET_ID;
+  var MAX_CACHE_TTL_MS=300000;
   function setState(mount, state, busy){
     mount.setAttribute('data-announceit-state', state);
     mount.setAttribute('aria-busy', busy ? 'true' : 'false');
@@ -132,7 +133,12 @@ export function embedScript(widgetId: string, origin: string): string {
   }
   function fromCache(){
     try{ var raw=localStorage.getItem(CACHE_KEY); if(!raw) return null;
-      var c=JSON.parse(raw); if(!(c.exp>Date.now())) return null; return c.data;
+      var c=JSON.parse(raw);
+      // Clamp on read: a poisoned entry with a far-future exp must not persist
+      // beyond the TTL the server could ever have granted.
+      var now=Date.now();
+      if(!(Number.isFinite(c.exp) && c.exp>now && c.exp<=now+MAX_CACHE_TTL_MS)) return null;
+      return c.data;
     }catch(e){ return null; }
   }
   function toCache(data, expiresAt){

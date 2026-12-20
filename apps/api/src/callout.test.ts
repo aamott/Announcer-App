@@ -50,7 +50,9 @@ describe('saveWidgetCallout', () => {
     const result = { config: { callout: content }, updatedAt: '2030-01-01T00:00:00Z' };
     const fetch = vi
       .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json({ id: ACTOR }))
+      .mockResolvedValueOnce(
+        Response.json({ id: ACTOR, email_confirmed_at: '2026-01-01T00:00:00Z' }),
+      )
       .mockResolvedValueOnce(Response.json(result));
     vi.stubGlobal('fetch', fetch);
 

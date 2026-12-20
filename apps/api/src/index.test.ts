@@ -108,6 +108,53 @@ describe('malformed JSON body handling', () => {
   });
 });
 
+describe('verified-email enforcement', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['no email_confirmed_at', { id: 'user-1', email: 'u@example.com' }],
+    [
+      'a pending new_email',
+      {
+        id: 'user-1',
+        email: 'u@example.com',
+        email_confirmed_at: '2026-01-01T00:00:00Z',
+        new_email: 'new@example.com',
+      },
+    ],
+  ])('rejects a Supabase token with %s', async (_label, supabaseUser) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(supabaseUser)),
+    );
+    const req = new Request('https://api.test/billing/status', {
+      headers: { Authorization: 'Bearer supabase-token', Origin: 'http://localhost:5173' },
+    });
+    const res = await worker.fetch(req, { ...baseEnv, ALLOW_DEV_AUTH: 'false' });
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: 'email_not_verified' });
+  });
+});
+
+describe('request body size limit', () => {
+  it('returns a typed 413 for a JSON body over 32 KB', async () => {
+    const req = new Request('https://api.test/billing/payg', {
+      method: 'POST',
+      headers: {
+        'X-Dev-User-Id': 'user-1',
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ pad: 'x'.repeat(40 * 1024) }),
+    });
+    const res = await worker.fetch(req, baseEnv);
+
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toEqual({ error: 'Request body is too large.' });
+  });
+});
+
 describe('hosted billing routes', () => {
   it.each(['checkout', 'portal'])('rejects anonymous requests to %s', async (route) => {
     const request = new Request(`https://api.test/billing/${route}`, { method: 'POST' });
